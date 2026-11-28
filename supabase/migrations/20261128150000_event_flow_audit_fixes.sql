@@ -16,11 +16,19 @@
 --    keeps it in review with the NEW reason). DECISION FOR GROK: this lets an owner clear a mechanical hold (missing venue, past date, duplicate) without staff. If staff also use status 'review' for a manual hold
 --    (feat/event-review-queue, review_event), an owner edit would re-run only the mechanical guard and could release it; tell me and I will limit this to rows whose review_reason came from the guard.
 -- 5. claim_profile: concurrent first-sign-in claims no longer 409 (advisory lock; the second call returns the first call's slug). See the section at the end.
--- 4. fulfill_ticket_order had no event-status check. Checkout (create-checkout v59) only creates a session for status = 'published', so a paid order can only legitimately arrive for an event
---    that was published when the buyer paid. A webhook for an event that was cancelled / sold out / went past AFTER that is still recorded (the money was taken: the organizer must see the order to refund it,
---    and the buyer must see their ticket). A webhook for a draft / review / archived (or missing) event cannot come from our checkout, so it is REFUSED: nothing is inserted, no tier count moves, and the function
---    returns {"ok": false, "error": "event_not_sellable", "status": <status>} so the webhook can alert / refund instead of silently issuing a ticket. The webhook (not changed here) must treat ok=false as
---    "do not retry, flag for a manual refund".
+-- 4. fulfill_ticket_order had no event-status awareness. Stripe-webhook v52 logs the RPC result and returns 200, so a refusal would silently lose a PAID order. It now refuses ONLY an event row that does not exist
+--    ({"ok":false,"error":"event_not_found"}); every other order is recorded and the result carries "event_status" so the webhook can alert when it is not 'published'. Checkout (create-checkout v59) only sells 'published' events.
+
+-- ── 0: md5 guard (Grok's rule): refuse to run if any function this file replaces or alters is not byte-for-byte what was read from keepitil-prod on 2026-11-28 ─────
+do $guard$
+declare want constant jsonb := '{"duplicate_event":"64e1633bb72b14f34175c3a7fff64892","organizer_dashboard":"0288cbdeb6b55d7fb523e4665af2a233","kil_update_own_event":"2fd14662e3219e3a1fdea34ad266c508","fulfill_ticket_order":"bf1926543c21f1f5f303ca1745748047","claim_profile":"9c85cfd39cc9b709e4bea0a318fdaf04","get_event_for_edit":"d90d8f00d7d0c54c131073fd35c574ad","get_event_view":"3a0856cb4085eeb18053526473ab5fd6"}'; k text; got text;
+begin
+  for k in select jsonb_object_keys(want) loop
+    select md5(p.prosrc) into got from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = k;
+    if got is distinct from want->>k then raise exception 'event_flow_audit_fixes: public.% is not the version this migration was written against (md5 % , expected %): re-read it and re-review before applying', k, coalesce(got, 'missing'), want->>k; end if;
+  end loop;
+end
+$guard$;
 
 -- ── 1 + 2: duplicate_event ───────────────────────────────────────────────────────────────────────
 create or replace function public.duplicate_event(p_event_id bigint)
@@ -34,6 +42,7 @@ declare
 begin
   if auth.uid() is null then return jsonb_build_object('error','unauth'); end if;
   if p_event_id is null or not public.kil_row_owned(p_event_id) then return jsonb_build_object('error','notyours'); end if;
+  if not public.kil_publish_room(1) then return jsonb_build_object('error','publish_limit'); end if;   -- same daily limit as kil_publish_own_event (10 per 24 h): a copy is a new event
   select * into src from public.events where id = p_event_id;
   if not found then return jsonb_build_object('error','notyours'); end if;
   h := coalesce(public.kil_caller_handle(), src.owner_handle);
@@ -187,11 +196,12 @@ begin
     raise exception 'fulfill_ticket_order: session, event_id and items[] are required';
   end if;
 
-  -- Checkout only sells 'published' events. cancelled / sold_out / past can legitimately arrive here (the buyer paid while it was on sale), so those are recorded;
-  -- anything else (draft, review, archived, missing) cannot come from our checkout: refuse, insert nothing, and tell the webhook to flag it for a manual refund.
+  -- NEVER drop a paid order (Grok, stripe-webhook v52 logs the result and returns 200: an ok:false would mean a buyer who paid gets no ticket, no alert and no retry; an event demoted to review or
+  -- archived while a checkout was open could cause exactly that). Only an event row that does not exist is refused. For any status other than 'published' the order IS recorded and the status is returned
+  -- as 'event_status' so the webhook can alert (draft / review / archived / cancelled / sold_out / past).
   select e.status into v_status from public.events e where e.id = p_event_id;
-  if v_status is null or v_status not in ('published', 'sold_out', 'cancelled', 'past') then
-    return jsonb_build_object('ok', false, 'error', 'event_not_sellable', 'status', v_status, 'event_id', p_event_id, 'session', p_session_id);
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'event_not_found', 'event_id', p_event_id, 'session', p_session_id);
   end if;
 
   if p_buyer_email is not null then
@@ -232,7 +242,7 @@ begin
   end loop;
 
   return jsonb_build_object('ok', true, 'inserted', v_inserted, 'skipped_duplicate', v_skipped,
-                            'event_id', p_event_id, 'session', p_session_id, 'qr_tokens', v_tokens);
+                            'event_id', p_event_id, 'session', p_session_id, 'qr_tokens', v_tokens, 'event_status', v_status);
 end $function$;
 
 -- ── 5: claim_profile 409 at first sign-in ───────────────────────────────────────────────────────
@@ -243,7 +253,7 @@ create or replace function public.claim_profile(p_handle text, p_display text)
  returns text
  language plpgsql
  security definer
- set search_path to 'public'
+ set search_path to ''
 as $function$
 declare
   v_slug text := trim(both '-' from lower(regexp_replace(coalesce(p_handle,''), '[^a-z0-9]+', '-', 'g')));
@@ -267,3 +277,6 @@ begin
   return v_slug;
 end;
 $function$;
+
+revoke all on function public.claim_profile(text, text) from public, anon;
+grant execute on function public.claim_profile(text, text) to authenticated;   -- it raises 'not authenticated' for anon anyway; every object in the body is public.- or auth.-qualified

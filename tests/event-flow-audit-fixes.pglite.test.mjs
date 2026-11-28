@@ -40,6 +40,7 @@ const STANDIN = `
   create table public.profile_meta (slug text primary key, display_name text, handle text);
   create table public.profile_owners (profile_slug text primary key, owner_id uuid);
   create function public.is_reserved(h text) returns boolean language sql as $$ select lower(h) in ('admin','keepitil') $$;
+  create function public.kil_publish_room(p_adding int) returns boolean language sql stable security definer set search_path to '' as $$ select (select count(*) from public.events e where e.submitted_by = auth.uid()) + greatest(coalesce(p_adding,1),1) <= 7 $$;
   create function public.is_admin() returns boolean language sql stable as $$ select false $$;
   create function public.kil_err(c text, m text) returns jsonb language sql as $$ select jsonb_build_object('error', c, 'message', m) $$;
   create function public.kil_bad_link(u text) returns boolean language sql as $$ select u is not null and u <> '' and u !~ '^https://' $$;
@@ -71,7 +72,7 @@ async function fresh(file) {
   const db = new PGlite(); await db.exec(STANDIN);
   // the prod functions as they are today (the rollback file restores exactly those), so BEFORE tests reproduce the defects
   await db.exec(rd(BACK));
-  if (file) await db.exec(rd(file));
+  if (file) await db.exec(file === FWD ? rd(file).replace(/do \$guard\$[\s\S]*?\$guard\$;/, '') : rd(file));   // the md5 guard only fits the real prod functions: tested on its own below
   await db.exec('grant execute on all functions in schema public to service_role');   // prod: the service key holds its own direct grant on every function (ACLs read 2026-11-28)
   return db;
 }
@@ -133,23 +134,36 @@ test('BEFORE/AFTER: an owner cannot edit an event in review today; after the cha
   assert.equal((await q(db, 'authenticated', A, `select public.kil_update_own_event('mine-cancelled', '{"venue":"Y"}'::jsonb) as r`))[0].r.error, 'not_editable');
   assert.equal((await q(db, 'authenticated', B, `select public.kil_update_own_event('mine-review', '{"venue":"Z"}'::jsonb) as r`))[0].r.error, 'forbidden');
 });
-test('BEFORE/AFTER: fulfill_ticket_order issues a ticket for a draft/review event today; after the change it refuses those, still records cancelled, and moves no tier count when refusing', { skip }, async () => {
-  const items = JSON.stringify([{ t: 3, q: 2, u: 2500 }]);
+test('fulfill_ticket_order never drops a paid order: every existing event records it and reports event_status; only a missing event row is refused', { skip }, async () => {
   const call = (db, ev, sess, tier) => q(db, 'service_role', '', 'select public.fulfill_ticket_order($1, $2, $3, $4::jsonb, $5) as r', ['cs_' + sess, 'pi_' + sess, ev, JSON.stringify([{ t: tier, q: 2, u: 2500 }]), 'b@x.com']);
-  const before = await fresh();
-  assert.equal((await call(before, 4, 'd', 4))[0].r.inserted, 1, 'draft event: a ticket is issued (the defect)');
   const db = await fresh(FWD);
-  for (const [ev, tier] of [[4, 4], [2, 2]]) {
-    const r = (await call(db, ev, 'x' + ev, tier))[0].r;
-    assert.equal(r.ok, false); assert.equal(r.error, 'event_not_sellable');
+  const want = { 1: 'published', 2: 'review', 3: 'cancelled', 4: 'draft' };
+  for (const [ev, st] of Object.entries(want)) {
+    const r = (await call(db, +ev, 's' + ev, +ev))[0].r;
+    assert.equal(r.ok, true, st); assert.equal(r.inserted, 1, st); assert.equal(r.event_status, st, 'the webhook can alert on a status that is not published');
   }
-  assert.equal((await call(db, 999, 'nx', 1))[0].r.error, 'event_not_sellable');
-  assert.equal((await q(db, null, '', 'select count(*)::int n from public.event_orders'))[0].n, 0);
-  assert.equal((await q(db, null, '', 'select sum(qty_sold)::int n from public.ticket_tiers'))[0].n, 0);
-  const ok = (await call(db, 3, 'c', 3))[0].r;   // cancelled after the buyer paid: still recorded so the organizer can refund
-  assert.equal(ok.ok, true); assert.equal(ok.inserted, 1);
-  const pub = (await call(db, 1, 'p', 1))[0].r; assert.equal(pub.ok, true); assert.equal(pub.inserted, 1);
-  assert.equal((await call(db, 1, 'p', 1))[0].r.skipped_duplicate, 1, 'a webhook retry stays idempotent');
+  await db.exec(`update public.events set status = 'archived' where id = 1`);
+  assert.equal((await call(db, 1, 'arch', 1))[0].r.event_status, 'archived');
+  const nx = (await call(db, 999, 'nx', 1))[0].r; assert.equal(nx.ok, false); assert.equal(nx.error, 'event_not_found');
+  assert.equal((await q(db, null, '', 'select count(*)::int n from public.event_orders'))[0].n, 5);
+  assert.equal((await call(db, 3, 's3', 3))[0].r.skipped_duplicate, 1, 'a webhook retry stays idempotent');
+  const before = await fresh(); assert.equal((await call(before, 4, 'd', 4))[0].r.event_status, undefined, 'control: the old function reports no status');
+});
+test('the md5 guard: refuses to run unless every function it replaces is byte-for-byte the prod version; lists the seven hashes Grok gave', { skip }, async () => {
+  const sql = rd(FWD);
+  for (const h of ['64e1633bb72b14f34175c3a7fff64892', '0288cbdeb6b55d7fb523e4665af2a233', '2fd14662e3219e3a1fdea34ad266c508', 'bf1926543c21f1f5f303ca1745748047', '9c85cfd39cc9b709e4bea0a318fdaf04', 'd90d8f00d7d0c54c131073fd35c574ad', '3a0856cb4085eeb18053526473ab5fd6']) assert.ok(sql.includes(h), h);
+  assert.ok(sql.indexOf('$guard$') < sql.indexOf('create or replace function'), 'the guard is the first statement');
+  const db = await fresh();   // stand-ins are not the prod bodies: the full file must refuse
+  await assert.rejects(db.exec(sql), /is not the version this migration was written against/);
+});
+test('duplicate_event is rate-limited like publishing; claim_profile is no longer callable by anon and has an empty search_path', { skip }, async () => {
+  const db = await fresh(FWD);
+  for (let i = 0; i < 2; i++) assert.ok((await q(db, 'authenticated', A, 'select public.duplicate_event(1) as r'))[0].r.event_id);
+  let r; for (let i = 0; i < 6; i++) r = (await q(db, 'authenticated', A, 'select public.duplicate_event(1) as r'))[0].r;
+  assert.deepEqual(r, { error: 'publish_limit' });
+  const can = async (role) => (await q(db, null, '', `select has_function_privilege('${role}', 'public.claim_profile(text,text)', 'execute') b`))[0].b;
+  assert.equal(await can('anon'), false); assert.equal(await can('authenticated'), true);
+  assert.ok(!/search_path=public/.test((await q(db, null, '', `select proconfig::text c from pg_proc where proname = 'claim_profile'`))[0].c));
 });
 test('ROLLBACK puts the old behaviour back (review not editable, anon can call duplicate_event, search_path public)', { skip }, async () => {
   const db = await fresh(FWD); await db.exec(rd(BACK));

@@ -217,3 +217,4 @@ begin
   return v_slug;
 end;
 $function$;
+grant execute on function public.claim_profile(text, text) to public, anon;

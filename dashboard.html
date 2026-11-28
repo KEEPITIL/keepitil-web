@@ -336,12 +336,14 @@ function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'
 function money(c){return '$'+((c||0)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
 function fmtDate(iso,tz){ try{ if(!iso)return 'Date TBD'; return new Date(iso).toLocaleDateString('en-US',{timeZone:tz||'America/Los_Angeles',weekday:'short',month:'short',day:'numeric',year:'numeric'}); }catch(e){return '';} }
 
+var CARD_STATUS={ published:'Live', review:'In review', draft:'Draft', cancelled:'Cancelled', archived:'Archived', sold_out:'Sold out', past:'Past', rejected:'Not approved' };
 function card(d){
   var st=(d.status||'draft').toLowerCase();
   var cov=d.cover?'<img class="ev-cov" src="'+esc(d.cover)+'" alt="" data-fb="hide">':'<div class="ev-cov"></div>';
   return '<div class="ev">'+cov+
     '<div class="ev-main">'+
-      '<div class="ev-top"><span class="ev-title">'+esc(d.title||'Untitled')+'</span><span class="ev-badge '+st+'">'+esc(st)+'</span></div>'+
+      '<div class="ev-top"><span class="ev-title">'+esc(d.title||'Untitled')+'</span><span class="ev-badge '+st+'">'+esc(CARD_STATUS[st]||st)+'</span></div>'+
+      (st==='review'?'<div class="org-reason">Not public yet. Held for review'+(d.review_reason?': '+esc(d.review_reason):'')+'. Edit the event to fix it; it goes live by itself once nothing is holding it.</div>':'')+
       '<div class="ev-meta">'+fmtDate(d.starts_at,d.tz)+(d.venue?' · '+esc(d.venue):(d.city?' · '+esc(d.city):''))+'</div>'+
       '<div class="ev-stats">'+
         '<div class="s"><div class="n">'+(d.sold||0)+'</div><div class="l">Sold</div></div>'+

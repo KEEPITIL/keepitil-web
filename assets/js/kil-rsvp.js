@@ -5,6 +5,9 @@
    email once, a bare tap once per device, and a tap that later adds an email (same device id) as ONE person. Until #129 is applied the number still counts emails only, so the page
    also bumps the badge by one locally after your own tap (a server value that arrives later is shown as server + 1 for that tap).
    "UPCOMING": the button is shown until max(starts_at + 3 h, ends_at), so a multi-day event keeps it.
+   SIGNED IN: when the person has a session the row also carries buyer_email (their confirmed account email) and buyer_name, so the host's attendee list shows who is coming and the member's own
+   data download finds the RSVP (it matches on the confirmed email). Signed out stays a bare tap. A line under the confirmation says the host sees the name and email.
+   EVENT PAGE EXTRAS (KilEventExtras, same file because it is already on every event page): the start time + zone, the RSVP-only ticket card, and the save heart. Hooked from event-page.js by three guarded calls.
    COPY: every user-facing string is in COPY below so Muse's copy replaces it without touching logic (the strings now in it are Muse's approved copy, 2026-11-25). */
 (function (root) {
   'use strict';
@@ -19,6 +22,7 @@
     emailOk: 'Reminder set.',
     emailBad: 'Please enter a valid email.',
     emailFail: "Couldn't save that just now. Try again.",
+    shared: 'The host sees your name and email.',   /* only shown when this RSVP carried them (signed in) */
     save: '',                         /* the account link is OFF: Muse's list has none (set a label here to bring it back) */
     saveHref: '/join'
   };
@@ -54,6 +58,7 @@
     if (extra && extra.device) rec.answers.device = String(extra.device);
     if (ev.id) rec.event_id = ev.id;
     if (extra && extra.email) rec.buyer_email = String(extra.email).trim();
+    if (extra && extra.name) rec.buyer_name = String(extra.name).trim().slice(0, 120);
     return rec;
   }
 
@@ -65,6 +70,17 @@
     return now.getTime() > cutoff;
   }
 
+  /* Who is tapping, if anyone is signed in: the account email and a display name (profile metadata, else the part of the email before the @). Resolves null for a visitor, and never rejects. */
+  function identity(sb) {
+    try {
+      if (!sb || !sb.auth || typeof sb.auth.getSession !== 'function') return Promise.resolve(null);
+      return Promise.resolve(sb.auth.getSession()).then(function (r) {
+        var u = r && r.data && r.data.session && r.data.session.user; if (!u || !u.email) return null;
+        var m = u.user_metadata || {}, nm = String(m.full_name || m.name || m.display_name || '').trim() || String(u.email).split('@')[0];
+        return { email: String(u.email), name: nm };
+      }, function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
   function send(sb, rec) {
     try { return Promise.resolve(sb.from('event_registrations').insert(rec)).then(function (r) { return !(r && r.error); }, function () { return false; }); }
     catch (e) { return Promise.resolve(false); }
@@ -97,7 +113,7 @@
     var store = safeStore(opts.store);
     var saved = read(store, ev.slug);
     var device = deviceId(store);
-    var state = { going: !!(saved && saved.going), sent: !!(saved && saved.sent), email: !!(saved && saved.email) };
+    var state = { going: !!(saved && saved.going), sent: !!(saved && saved.sent), email: !!(saved && saved.email), shared: !!(saved && saved.shared) };
 
     function render() {
       host.textContent = '';
@@ -112,6 +128,7 @@
       var done = el(doc, 'div', 'rsvp-done'); done.setAttribute('role', 'status');
       done.appendChild(el(doc, 'strong', '', copy.done)); if (copy.doneSub) done.appendChild(el(doc, 'span', 'rsvp-sub', copy.doneSub));
       host.appendChild(done);
+      if (state.shared && copy.shared) { host.appendChild(el(doc, 'p', 'rsvp-ok', copy.shared)); }
       if (state.email) { host.appendChild(el(doc, 'p', 'rsvp-ok', copy.emailOk)); }
       else {
         var f = doc.createElement('form'); f.className = 'rsvp-mail'; f.noValidate = true;
@@ -148,7 +165,12 @@
       state.going = true; render(); bump();                    /* the confirmation does not wait for the network */
       write(store, ev.slug, { going: 1, sent: 0, email: 0 });
       if (typeof opts.track === 'function') { try { opts.track('rsvp_tap', ev.slug); } catch (e) { /* analytics never blocks */ } }
-      send(sb, buildRecord(ev, { device: device })).then(function (okk) { if (okk) { state.sent = true; recordTraffic(sb, ev.slug, 'conversion'); write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } });
+      sendTap();
+    }
+    function sendTap() {
+      identity(sb).then(function (id) {
+        return send(sb, buildRecord(ev, { device: device, email: id && id.email, name: id && id.name })).then(function (okk) { return { ok: okk, id: id }; });
+      }).then(function (o) { if (o.ok) { state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
     }
 
     /* PHONES (<= 700 px): the flyer is taller than the first screen, so the button and the badge sit in one row right under the back button, above the flyer and the fixed bottom nav.
@@ -171,12 +193,74 @@
 
     render();
     recordTraffic(sb, ev.slug);
-    if (state.going && !state.sent) {                  /* a tap whose insert failed last time: one quiet retry */
-      send(sb, buildRecord(ev, { device: device })).then(function (okk) { if (okk) { state.sent = true; recordTraffic(sb, ev.slug, 'conversion'); write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } });
-    }
+    if (state.going && !state.sent) { sendTap(); }       /* a tap whose insert failed last time: one quiet retry */
     return { state: state, tap: tap };
   }
 
-  var api = { COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, buildRecord: buildRecord, isPast: isPast, mount: mount };
+
+  /* ───────────────────────── EVENT PAGE EXTRAS (hooked from event-page.js) ─────────────────────────
+     Grok's signed-in run (2026-11-28): the page showed only the date; an RSVP-only event still showed "Service fee 5% + $0.50" and a BUY button; there was no way to save an event. */
+  var ZONE_FALLBACK = 'America/Los_Angeles';
+  /* "9:00 PM PST" in the EVENT's zone (never the viewer's). '' when the start has no usable time: midnight sharp in the event's zone means "the date only" (imports carry no time), so no time is claimed. */
+  function timeLabel(iso, tz) {
+    try {
+      var d = new Date(iso); if (!iso || isNaN(d.getTime())) return '';
+      var f = new Intl.DateTimeFormat('en-US', { timeZone: tz || ZONE_FALLBACK, hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short' }).formatToParts(d);
+      var g = function (t) { for (var i = 0; i < f.length; i++) if (f[i].type === t) return f[i].value; return ''; };
+      var h = g('hour'), m = g('minute'), ap = g('dayPeriod'), z = g('timeZoneName');
+      if (/^12$/.test(h) && m === '00' && /^AM$/i.test(ap)) return '';
+      return h + ':' + m + ' ' + ap.toUpperCase() + (z ? ' ' + z : '');
+    } catch (e) { return ''; }
+  }
+  function extrasTime(ev, doc) {
+    doc = doc || root.document; var el = doc && doc.getElementById('ev-date'); if (!el || !ev || !ev.startsAt) return;
+    var t = timeLabel(ev.startsAt, ev.tz); if (!t) return;
+    var base = String(el.textContent || '').replace(/\s·\s.*$/, ''); if (!base) return;
+    el.textContent = base + ' · ' + t;
+  }
+  /* An event whose tiers are all free is an RSVP, not a sale: no fee, no total, no "Buy". With no registration questions the one-tap "I'm going" button IS the RSVP, so the empty ticket card goes away;
+     with questions the card stays (it is how they are asked) and its button says RSVP. */
+  function extrasTiers(ev, parts) {
+    if (!parts || parts.anyPaid) return 'paid';
+    var sec = parts.sec, foot = parts.foot, buy = parts.buy, doc = (sec && sec.ownerDocument) || root.document;
+    var hasQs = !!(ev && Array.isArray(ev.reg) && ev.reg.length), rsvpOn = !!(doc && doc.querySelector && doc.querySelector('#ev-rsvp .rsvp-tap, #ev-rsvp .rsvp-done'));
+    if (!hasQs && rsvpOn && !(ev && ev.cancelled)) { if (sec) sec.style.display = 'none'; return 'hidden'; }
+    ['tf-sub', 'tf-tax'].forEach(function (id) { var n = doc.getElementById(id); if (n) n.style.display = 'none'; });
+    if (buy) { buy.textContent = 'RSVP'; buy.setAttribute('aria-label', 'RSVP'); }
+    if (foot) foot.setAttribute('data-rsvp-only', '1');
+    return 'rsvp';
+  }
+  /* The save heart. Signed in: saved_events (RLS: your own rows only) so it shows in the member's data and the Saved tab. Signed out: the click goes to sign in and comes straight back. */
+  function extrasHeart(sb, ev, doc) {
+    doc = doc || root.document;
+    if (!sb || !ev || !ev.slug || !doc || doc.getElementById('ev-save')) return null;
+    var anchor = doc.getElementById('ev-going') || doc.getElementById('ev-rsvp'); if (!anchor || !anchor.parentNode) return null;
+    var b = doc.createElement('button'); b.type = 'button'; b.id = 'ev-save'; b.className = 'ev-save';
+    b.style.cssText = 'display:inline-flex;align-items:center;gap:7px;margin:12px 0 0 8px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer';
+    var live = doc.createElement('span'); live.className = 'ev-save-note'; live.setAttribute('role', 'status'); live.style.cssText = 'font-size:.78rem;margin-left:8px;opacity:.85';
+    var saved = false, busy = false, uid = null;
+    function paint() { b.textContent = saved ? '♥ Saved' : '♡ Save'; b.setAttribute('aria-pressed', saved ? 'true' : 'false'); b.setAttribute('aria-label', (saved ? 'Saved: ' : 'Save: ') + (ev.title || 'this event')); b.style.borderColor = saved ? 'var(--green,#22e39b)' : 'rgba(255,255,255,.3)'; b.style.color = saved ? 'var(--green,#22e39b)' : 'inherit'; }
+    paint();
+    anchor.parentNode.insertBefore(b, anchor.nextSibling); b.parentNode.insertBefore(live, b.nextSibling);
+    var table = function () { return sb.from('saved_events'); };
+    try {
+      Promise.resolve(sb.auth.getSession()).then(function (r) {
+        var u = r && r.data && r.data.session && r.data.session.user; if (!u) return; uid = u.id;
+        return Promise.resolve(table().select('event_slug').eq('user_id', uid).eq('event_slug', ev.slug).limit(1)).then(function (q) { if (q && !q.error && q.data && q.data.length) { saved = true; paint(); } });
+      }).catch(function () {});
+    } catch (e) {}
+    b.addEventListener('click', function () {
+      if (busy) return;
+      if (!uid) { var loc = root.location; try { loc.href = '/apply?next=' + encodeURIComponent(loc.pathname + loc.search); } catch (e) {} return; }
+      busy = true; live.textContent = ''; var was = saved; saved = !was; paint();
+      var op = was ? table().delete().eq('user_id', uid).eq('event_slug', ev.slug) : table().insert({ user_id: uid, event_slug: ev.slug, event_title: String(ev.title || '').slice(0, 200) });
+      Promise.resolve(op).then(function (r) { if (r && r.error) throw r.error; live.textContent = saved ? 'Saved to your profile.' : 'Removed from your saved events.'; }).catch(function () { saved = was; paint(); live.textContent = "Couldn't save that just now. Try again."; }).then(function () { busy = false; });
+    });
+    return b;
+  }
+  var extras = { timeLabel: timeLabel, time: extrasTime, tiers: extrasTiers, heart: extrasHeart };
+  root.KilEventExtras = extras;
+
+  var api = { extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, buildRecord: buildRecord, isPast: isPast, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilRsvp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -396,6 +396,7 @@
           if(x.slug){ ev.slug=x.slug; }  /* canonicalize slug so lineup/social/tickets resolve even when the URL slug differs */
           ev.title=x.title||ev.title; ev.venue=x.venue||ev.venue; ev.city=x.city||ev.city;
           ev.date=localDate(x.starts_at,x.tz)||ev.date; ev.genre=x.genres||ev.genre;
+          ev.tz=x.tz||ev.tz;   /* event-extras (2026-11-28): the zone the start time is shown in */
           ev.startsAt=x.starts_at||ev.startsAt; ev.endsAt=x.ends_at||ev.endsAt;  /* real timestamps for JSON-LD */
           ev.img=KH(x.cover_url||ev.img); ev.description=x.description||ev.description;
           ev.id=x.id; ev.reg=Array.isArray(x.reg_questions)?x.reg_questions:[];
@@ -406,8 +407,10 @@
           /* social proof — "N going" */
           sb.rpc('get_event_social',{p_slug:ev.slug}).then(function(gr){ var n=(gr&&typeof gr.data==='number')?gr.data:0; var g=$('ev-going'); if(g && g.getAttribute('data-bumped')==='1') n+=1; if(g && n>0){ g.setAttribute('data-n',String(n)); g.textContent=n+' going'; g.style.display='inline-flex'; } }).catch(function(){});
           paint(); loadExtras(sb);
+          try{ if(window.KilEventExtras) KilEventExtras.time(ev); }catch(_kt){}   /* event-extras: start time + zone next to the date */
           try{ if(window.KilRsvp && !ev.cancelled) window.KilRsvp.mount(document.getElementById('ev-rsvp'),{ev:ev,sb:sb,going:document.getElementById('ev-going'),track:function(k,slug){ try{ Promise.resolve(sb.rpc('kil_track',{p_kind:'event',p_target_slug:slug,p_event_type:'rsvp'})).catch(function(){}); }catch(_t){} }}); }catch(_rs){}   /* one-tap RSVP: never blocks the page */
           try{ evLanding(sb, x); }catch(_el){}   /* about + share + venue + more-like-this */
+          try{ if(window.KilEventExtras) KilEventExtras.heart(sb, ev); }catch(_kh){}   /* event-extras: save heart */
           /* organizer on-site announcements (public read) */
           sb.from('event_announcements').select('title,body,active,created_at').eq('event_slug',ev.slug).eq('active',true).order('created_at',{ascending:false}).then(function(ar){
             if(ar&&ar.data&&ar.data.length){ var box=document.getElementById('ev-ann'); if(box){ box.innerHTML=ar.data.map(function(a){ return '<div class="ann">'+(a.title?'<div class="t">'+esc(a.title)+'</div>':'')+'<div class="b">'+esc(a.body)+'</div></div>'; }).join(''); } }
@@ -472,6 +475,7 @@
               if(minus) minus.addEventListener('click',function(){ var n=parseInt(numEl.textContent,10)||0; if(n<=0) return; numEl.textContent=(n-1); sync(); });
             });
             recalc();
+            try{ if(window.KilEventExtras) KilEventExtras.tiers(ev,{sec:sec,foot:$('ev-tixfoot'),buy:$('tf-buy'),anyPaid:anyPaid}); }catch(_kx){}   /* event-extras: RSVP-only events show no fee and no Buy */
             /* SINGLE Buy button — bundles every selected tier into ONE order */
             $('tf-buy').addEventListener('click', async function(){
               var buy=this, paid=[], free=[], count=0;

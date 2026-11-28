@@ -43,6 +43,8 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   const CANCEL_LD = '"eventStatus":(ev.cancelled?"https://schema.org/EventCancelled":"https://schema.org/EventScheduled")';
   assert.ok(main.includes(CANCEL_LD)); main = main.replace(CANCEL_LD, '"eventStatus":"https://schema.org/EventScheduled"');
   assert.ok(main.includes('KilRsvp && !ev.cancelled')); main = main.replace('KilRsvp && !ev.cancelled', 'KilRsvp');
+  // documented later change (event extras, 2026-11-28): four one-line hooks into KilEventExtras (assets/js/kil-rsvp.js): the zone, the start time, the save heart and the RSVP-only ticket card. Removed here so the rest is still proven byte-identical.
+  for (const HOOK of [/          ev\.tz=x\.tz\|\|ev\.tz;[^\n]*\n/, /          try\{ if\(window\.KilEventExtras\) KilEventExtras\.time\(ev\); \}catch\(_kt\)\{\}[^\n]*\n/, /          try\{ if\(window\.KilEventExtras\) KilEventExtras\.heart\(sb, ev\); \}catch\(_kh\)\{\}[^\n]*\n/, /            try\{ if\(window\.KilEventExtras\) KilEventExtras\.tiers\(ev,[^\n]*\n/]) { assert.match(main, HOOK, String(HOOK)); main = main.replace(HOOK, ""); }
   assert.equal(sha(main.trim()), OLD.main);
 });
 test("the three files parse, and none can close its own <script> tag", () => {

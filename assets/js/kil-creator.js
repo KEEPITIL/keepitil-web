@@ -9,8 +9,8 @@
   function codeOk(v) { return /^[A-Z0-9_-]{2,24}$/.test(String(v || '')); }
   function csvCell(v) {
     var s = String(v == null ? '' : v);
-    if (/^[=+\-@]/.test(s)) s = "'" + s;
-    if (/[",\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   // spreadsheet formulas: = + - @ and a leading tab or CR (a cell like =HYPERLINK(...) would run when the host opens the CSV)
+    if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
   /* "Dec 12, 2026, 9:04 PM PST" in the EVENT's zone (the viewer's own zone made a Los Angeles show's RSVPs look hours off); '' when there is no usable time. */
@@ -257,6 +257,6 @@
     }).catch(function () { return false; });
   }
 
-  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel };
+  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel, csvCell: csvCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilCreator = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -38,3 +38,11 @@ test('the export button writes the same zone times', async () => {
   const n = C.render(doc, [{ event_id: 1, slug: 'my-show', title: 'My Show', tz: 'America/Los_Angeles' }], { loadCustomers: () => Promise.resolve(ROWS), exportCsv: (slug, text) => { out = [slug, text]; } }); await tick();
   n.querySelector('.cr-people .cr-btn').click(); assert.equal(out[0], 'my-show'); assert.match(out[1], /"Dec 12, 2026, 9:04 PM PST"/);
 });
+test('CSV neutralises spreadsheet formulas: a cell starting with = + - @, a tab or a CR gets a leading single quote (name AND email columns)', () => {
+  const evil = ['=HYPERLINK("http://evil.example","click")', '+1+1', '-2+3', '@SUM(A1)', '\tcmd', '\rcmd'];
+  for (const v of evil) { const c = C.csvCell(v); assert.ok(c.replace(/^"/, '').startsWith("'"), JSON.stringify(v) + ' -> ' + c); }
+  const csv = C.toCsv([{ name: '=HYPERLINK("http://evil.example","click")', email: '+a@b.co', tier: 'RSVP', quantity: 1, checked_in: false, at: '2026-12-13T05:04:00Z' }], 'America/Los_Angeles');
+  assert.match(csv, /\n"'=HYPERLINK\(""http:\/\/evil\.example"",""click""\)",'\+a@b\.co,RSVP/);
+  assert.equal(C.csvCell('plain'), 'plain'); assert.equal(C.csvCell('a-b'), 'a-b', 'control: only a LEADING trigger is quoted');
+  assert.equal(C.csvCell('=1').startsWith('='), false, 'control: the unprotected value would start with =');
+});

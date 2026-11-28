@@ -41,6 +41,7 @@ test('ONE tap confirms at once (before the insert settles) and sends exactly one
   click(s.host, '.rsvp-tap');
   assert.match(s.host.querySelector('.rsvp-done').textContent, /you're in/i, 'confirmation is immediate, it does not wait for the network');
   assert.equal(s.host.querySelector('.rsvp-tap'), null);
+  await tick();   // the row is sent one microtask later (the session is looked up first); the confirmation above did not wait for it
   assert.equal(s.calls.length, 1);
   const [table, rec] = s.calls[0];
   assert.equal(table, 'event_registrations');

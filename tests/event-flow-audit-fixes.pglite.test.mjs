@@ -37,6 +37,9 @@ const STANDIN = `
   create function public.kil_row_owned(p_id bigint) returns boolean language sql stable security definer set search_path to '' as $$
     select coalesce((select e.submitted_by = auth.uid() or (e.submitted_by is null and e.owner_handle is not null and e.owner_handle = public.kil_caller_handle())
                      from public.events e where e.id = p_id), false) and auth.uid() is not null $$;
+  create table public.profile_meta (slug text primary key, display_name text, handle text);
+  create table public.profile_owners (profile_slug text primary key, owner_id uuid);
+  create function public.is_reserved(h text) returns boolean language sql as $$ select lower(h) in ('admin','keepitil') $$;
   create function public.is_admin() returns boolean language sql stable as $$ select false $$;
   create function public.kil_err(c text, m text) returns jsonb language sql as $$ select jsonb_build_object('error', c, 'message', m) $$;
   create function public.kil_bad_link(u text) returns boolean language sql as $$ select u is not null and u <> '' and u !~ '^https://' $$;
@@ -153,4 +156,19 @@ test('ROLLBACK puts the old behaviour back (review not editable, anon can call d
   const can = (await q(db, null, '', `select has_function_privilege('anon', 'public.duplicate_event(bigint)', 'execute') b`))[0].b;
   assert.equal(can, true);
   assert.match((await q(db, null, '', `select proconfig::text c from pg_proc where proname = 'organizer_dashboard'`))[0].c, /search_path=public/);
+});
+
+test('claim_profile: a second call by the same person returns the first slug (no 409, no second profile); the per-user advisory lock is in the function; ROLLBACK removes it', { skip }, async () => {
+  const db = await fresh(FWD);
+  const claim = async (uid, h) => (await q(db, 'authenticated', uid, 'select public.claim_profile($1, $2) as r', [h, ''])).map((r) => r.r)[0];
+  assert.equal(await claim(A, 'alice rave'), 'alice-rave');
+  assert.equal(await claim(A, 'alice-rave'), 'alice-rave', 'the racing second call (same handle) gets the existing slug');
+  assert.equal(await claim(A, 'alice-rave-1'), 'alice-rave', 'and a suffix retry can never mint a second profile');
+  assert.equal((await q(db, null, '', 'select count(*)::int n from public.profile_owners where owner_id = $1', [A]))[0].n, 1);
+  await assert.rejects(claim(B, 'alice-rave'), /handle taken/);
+  await assert.rejects(claim(B, 'admin'), /handle taken/);
+  const src = (await q(db, null, '', `select pg_get_functiondef(p.oid) d from pg_proc p where proname = 'claim_profile'`))[0].d;
+  assert.match(src, /pg_advisory_xact_lock\(hashtextextended\('claim_profile:'/);
+  await db.exec(rd(BACK));
+  assert.doesNotMatch((await q(db, null, '', `select pg_get_functiondef(p.oid) d from pg_proc p where proname = 'claim_profile'`))[0].d, /advisory/);
 });

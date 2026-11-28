@@ -189,3 +189,31 @@ begin
   return jsonb_build_object('ok', true, 'inserted', v_inserted, 'skipped_duplicate', v_skipped,
                             'event_id', p_event_id, 'session', p_session_id, 'qr_tokens', v_tokens);
 end $function$;
+
+create or replace function public.claim_profile(p_handle text, p_display text)
+ returns text
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare
+  v_slug text := trim(both '-' from lower(regexp_replace(coalesce(p_handle,''), '[^a-z0-9]+', '-', 'g')));
+  v_uid  uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not authenticated'; end if;
+  if v_slug is null or length(v_slug) < 2 then raise exception 'handle too short'; end if;
+  if exists (select 1 from public.profile_owners where owner_id = v_uid) then
+    return (select profile_slug from public.profile_owners where owner_id = v_uid limit 1);
+  end if;
+  if exists (select 1 from public.profile_owners where profile_slug = v_slug)
+     or exists (select 1 from public.profile_meta   where slug        = v_slug)
+     or public.is_reserved(v_slug) then                                            -- CHANGED
+    raise exception 'handle taken';
+  end if;
+  insert into public.profile_meta (slug, display_name, handle)
+    values (v_slug, coalesce(nullif(p_display,''), initcap(replace(v_slug,'-',' '))), v_slug);
+  insert into public.profile_owners (profile_slug, owner_id)
+    values (v_slug, v_uid);
+  return v_slug;
+end;
+$function$;

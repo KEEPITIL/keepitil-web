@@ -15,6 +15,7 @@
 --    The same function now re-checks a held event after the owner saves it (status review -> published, so events_integrity_guard decides again: it publishes the event if the reasons are fixed, or
 --    keeps it in review with the NEW reason). DECISION FOR GROK: this lets an owner clear a mechanical hold (missing venue, past date, duplicate) without staff. If staff also use status 'review' for a manual hold
 --    (feat/event-review-queue, review_event), an owner edit would re-run only the mechanical guard and could release it; tell me and I will limit this to rows whose review_reason came from the guard.
+-- 5. claim_profile: concurrent first-sign-in claims no longer 409 (advisory lock; the second call returns the first call's slug). See the section at the end.
 -- 4. fulfill_ticket_order had no event-status check. Checkout (create-checkout v59) only creates a session for status = 'published', so a paid order can only legitimately arrive for an event
 --    that was published when the buyer paid. A webhook for an event that was cancelled / sold out / went past AFTER that is still recorded (the money was taken: the organizer must see the order to refund it,
 --    and the buyer must see their ticket). A webhook for a draft / review / archived (or missing) event cannot come from our checkout, so it is REFUSED: nothing is inserted, no tier count moves, and the function
@@ -233,3 +234,36 @@ begin
   return jsonb_build_object('ok', true, 'inserted', v_inserted, 'skipped_duplicate', v_skipped,
                             'event_id', p_event_id, 'session', p_session_id, 'qr_tokens', v_tokens);
 end $function$;
+
+-- ── 5: claim_profile 409 at first sign-in ───────────────────────────────────────────────────────
+-- The shell claims a profile for a new account on every page, and its auth listener fires twice at first sign-in (INITIAL_SESSION + SIGNED_IN), so two claim_profile calls with the SAME handle
+-- race: both pass the "already has an owner" check, the second INSERT hits profile_meta's primary key (23505 -> HTTP 409) and the client then tried "<handle>-1", which could give one person TWO profiles.
+-- A per-user transaction advisory lock makes the second call wait, see the first call's row and return the existing slug (the function's own documented behaviour). Nothing else in the function changed.
+create or replace function public.claim_profile(p_handle text, p_display text)
+ returns text
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare
+  v_slug text := trim(both '-' from lower(regexp_replace(coalesce(p_handle,''), '[^a-z0-9]+', '-', 'g')));
+  v_uid  uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not authenticated'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('claim_profile:' || v_uid::text, 0));   -- one claim per person at a time
+  if v_slug is null or length(v_slug) < 2 then raise exception 'handle too short'; end if;
+  if exists (select 1 from public.profile_owners where owner_id = v_uid) then
+    return (select profile_slug from public.profile_owners where owner_id = v_uid limit 1);
+  end if;
+  if exists (select 1 from public.profile_owners where profile_slug = v_slug)
+     or exists (select 1 from public.profile_meta   where slug        = v_slug)
+     or public.is_reserved(v_slug) then
+    raise exception 'handle taken';
+  end if;
+  insert into public.profile_meta (slug, display_name, handle)
+    values (v_slug, coalesce(nullif(p_display,''), initcap(replace(v_slug,'-',' '))), v_slug);
+  insert into public.profile_owners (profile_slug, owner_id)
+    values (v_slug, v_uid);
+  return v_slug;
+end;
+$function$;

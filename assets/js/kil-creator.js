@@ -9,15 +9,25 @@
   function codeOk(v) { return /^[A-Z0-9_-]{2,24}$/.test(String(v || '')); }
   function csvCell(v) {
     var s = String(v == null ? '' : v);
-    if (/^[=+\-@]/.test(s)) s = "'" + s;
-    if (/[",\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   // spreadsheet formulas: = + - @ and a leading tab or CR (a cell like =HYPERLINK(...) would run when the host opens the CSV)
+    if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
-  function toCsv(rows) {
+  /* "Dec 12, 2026, 9:04 PM PST" in the EVENT's zone (the viewer's own zone made a Los Angeles show's RSVPs look hours off); '' when there is no usable time. */
+  function atLabel(iso, tz) {
+    try {
+      var d = new Date(iso); if (!iso || isNaN(d.getTime())) return '';
+      return new Intl.DateTimeFormat('en-US', { timeZone: tz || 'America/Los_Angeles', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(d);
+    } catch (e) { return String(iso || ''); }
+  }
+  /* A one-tap RSVP from a visitor who was not signed in has no name and no email: say so instead of printing blanks. */
+  var NO_NAME = 'Guest (RSVP, not signed in)';
+  function whoName(r) { return r.name || (r.email ? '' : NO_NAME); }
+  function toCsv(rows, tz) {
     var head = ['name', 'email', 'tier', 'quantity', 'checked_in', 'at'];
     var lines = [head.join(',')];
     (rows || []).forEach(function (r) {
-      lines.push([r.name, r.email, r.tier, r.quantity == null ? 1 : r.quantity, r.checked_in ? 'yes' : 'no', r.at].map(csvCell).join(','));
+      lines.push([whoName(r), r.email, r.tier, r.quantity == null ? 1 : r.quantity, r.checked_in ? 'yes' : 'no', tz ? atLabel(r.at, tz) : r.at].map(csvCell).join(','));
     });
     return lines.join('\n');
   }
@@ -30,7 +40,7 @@
       setTimeout(function () { URL.revokeObjectURL(u); }, 500);
     } catch (e) {}
   }
-  function attendeesBlock(doc, slug, hnd) {
+  function attendeesBlock(doc, slug, hnd, tz) {
     var box = el(doc, 'div', 'cr-people');
     box.appendChild(el(doc, 'p', 'cr-k', 'Attendees'));
     var search = el(doc, 'input'); search.type = 'search'; search.className = 'cr-find'; search.placeholder = 'Search name or email'; search.setAttribute('aria-label', 'Search attendees');
@@ -52,13 +62,13 @@
       table.textContent = '';
       if (!shown.length) { table.appendChild(el(doc, 'p', 'cr-note', all.length ? 'No matches.' : 'No attendees yet.')); return; }
       shown.forEach(function (r) {
-        table.appendChild(el(doc, 'p', 'cr-att-row', [r.name || '—', r.email || '—', r.tier || '—', String(r.quantity == null ? 1 : r.quantity), r.checked_in ? 'Checked in' : 'Not checked in', r.at || ''].join(' · ')));
+        table.appendChild(el(doc, 'p', 'cr-att-row', [whoName(r) || '—', r.email || '—', r.tier || '—', String(r.quantity == null ? 1 : r.quantity), r.checked_in ? 'Checked in' : 'Not checked in', (tz ? atLabel(r.at, tz) : r.at) || ''].join(' · ')));
       });
     }
     search.addEventListener('input', draw);
     filter.addEventListener('change', draw);
     exp.addEventListener('click', function () {
-      var text = toCsv(all);
+      var text = toCsv(all, tz);
       if (hnd && hnd.exportCsv) hnd.exportCsv(slug, text); else downloadCsv(doc, slug + '-attendees.csv', text);
     });
     box.appendChild(search); box.appendChild(filter); box.appendChild(exp); box.appendChild(table);
@@ -162,7 +172,7 @@
       var stats = el(doc, 'p', 'cr-stats', 'Traffic: loading…');
       card.appendChild(stats);
       if (hnd.loadTraffic) Promise.resolve(hnd.loadTraffic(slug)).then(function (t) { paintTraffic(stats, t); }, function () { stats.textContent = 'Traffic: unavailable.'; });
-      card.appendChild(attendeesBlock(doc, slug, hnd));
+      card.appendChild(attendeesBlock(doc, slug, hnd, ev.tz || 'America/Los_Angeles'));
       wrap.appendChild(card);
     });
     return wrap;
@@ -247,6 +257,6 @@
     }).catch(function () { return false; });
   }
 
-  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv };
+  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel, csvCell: csvCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilCreator = api;
 })(typeof window !== 'undefined' ? window : globalThis);

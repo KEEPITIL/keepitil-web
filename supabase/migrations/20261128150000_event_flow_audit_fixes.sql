@@ -9,7 +9,7 @@
 -- 2. Grok's audit: SET search_path = '' on duplicate_event, organizer_dashboard, get_event_for_edit, get_event_view (their bodies already qualify every public.* object and auth.uid()).
 --    REVOKE EXECUTE ... FROM PUBLIC, anon on duplicate_event, organizer_dashboard and get_event_for_edit (all three need a signed-in caller; the first two return 'unauth' / [] for anon anyway);
 --    organizer_dashboard also gains one additive key, review_reason, so the dashboard card can say why an event is held (the list view already does).
---    GRANT EXECUTE to authenticated and service_role. get_event_view stays anon-callable: it is the public event page.
+--    GRANT EXECUTE to authenticated (the platform's service key keeps its own direct grant, which a REVOKE FROM PUBLIC does not touch: the ACLs read from keepitil-prod show it). get_event_view stays anon-callable: it is the public event page.
 -- 3. An owner can now edit an event that is IN REVIEW (kil_update_own_event allowed only draft / published / sold_out, so the host could not add the missing venue that was
 --    holding the event in review). Only that one list changed; cancelled / past / archived stay locked. Nothing else in the function changed.
 --    The same function now re-checks a held event after the owner saves it (status review -> published, so events_integrity_guard decides again: it publishes the event if the reasons are fixed, or
@@ -53,7 +53,7 @@ end;
 $function$;
 
 revoke all on function public.duplicate_event(bigint) from public, anon;
-grant execute on function public.duplicate_event(bigint) to authenticated, service_role;
+grant execute on function public.duplicate_event(bigint) to authenticated;
 
 -- ── 2: search_path + grants on the other three ──────────────────────────────────────────────────
 -- the dashboard card needs the hold reason too (additive key 'review_reason'): the same words the organizer list already shows
@@ -91,11 +91,11 @@ as $function$
   ) q;
 $function$;
 revoke all on function public.organizer_dashboard() from public, anon;
-grant execute on function public.organizer_dashboard() to authenticated, service_role;
+grant execute on function public.organizer_dashboard() to authenticated;
 
 alter function public.get_event_for_edit(text) set search_path = '';
 revoke all on function public.get_event_for_edit(text) from public, anon;
-grant execute on function public.get_event_for_edit(text) to authenticated, service_role;
+grant execute on function public.get_event_for_edit(text) to authenticated;
 
 alter function public.get_event_view(text) set search_path = '';
 

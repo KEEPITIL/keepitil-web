@@ -72,6 +72,7 @@ async function fresh(file) {
   // the prod functions as they are today (the rollback file restores exactly those), so BEFORE tests reproduce the defects
   await db.exec(rd(BACK));
   if (file) await db.exec(rd(file));
+  await db.exec('grant execute on all functions in schema public to service_role');   // prod: the service key holds its own direct grant on every function (ACLs read 2026-11-28)
   return db;
 }
 const q = async (db, role, uid, sql, args) => { await as(db, role, uid); try { return (await db.query(sql, args)).rows; } finally { await db.exec('reset role'); } };

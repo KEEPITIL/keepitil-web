@@ -40,7 +40,7 @@ const dup = async (db, uid, id) => { await as(db, uid); const r = await db.query
 async function fresh(file) {
   const db = new PGlite(); await db.exec(STANDIN);
   // the prod function before this change, so the BEFORE test reproduces the defect
-  await db.exec(rd('20261128120000_duplicate_event_full_copy.rollback.sql'));
+  await db.exec(rd('20261128090933_duplicate_event_full_copy.rollback.sql'));
   if (file) await db.exec(rd(file));
   return db;
 }
@@ -51,7 +51,7 @@ test('BEFORE: the thin copy loses the time zone, end time, county and page setti
   assert.equal(e.ends_at, null); assert.equal(e.county, null); assert.equal(e.show_lineup, true);
 });
 test('AFTER: the copy keeps zone, times, place, page settings and tier text; a private review row owned by the caller; no sales window, no payment link, no sold count', { skip }, async () => {
-  const db = await fresh('20261128120000_duplicate_event_full_copy.sql'); const r = await dup(db, A, 1);
+  const db = await fresh('20261128090933_duplicate_event_full_copy.sql'); const r = await dup(db, A, 1);
   assert.ok(r.slug && r.event_id);
   const e = (await db.query('select * from public.events where id = $1', [r.event_id])).rows[0], s = (await db.query('select * from public.events where id = 1')).rows[0];
   assert.equal(e.status, 'review'); assert.equal(e.owner_handle, 'alice'); assert.equal(e.title, 'NY Night (copy)'); assert.notEqual(e.slug, s.slug);
@@ -64,12 +64,12 @@ test('AFTER: the copy keeps zone, times, place, page settings and tier text; a p
   assert.equal((await db.query('select count(*)::int n from public.ticket_tiers where event_id = 1')).rows[0].n, 2, 'the original keeps its tiers');
 });
 test('AFTER: other people and signed-out callers cannot copy someone else\'s event; a 160-character title still fits', { skip }, async () => {
-  const db = await fresh('20261128120000_duplicate_event_full_copy.sql');
+  const db = await fresh('20261128090933_duplicate_event_full_copy.sql');
   assert.deepEqual(await dup(db, B, 1), { error: 'notyours' }); assert.deepEqual(await dup(db, '', 1), { error: 'unauth' }); assert.deepEqual(await dup(db, A, 999), { error: 'notyours' });
   await db.exec(`update public.events set title = repeat('x', 160) where id = 1`);
   const r = await dup(db, A, 1); assert.equal((await db.query('select char_length(title) n from public.events where id = $1', [r.event_id])).rows[0].n, 160);
 });
 test('ROLLBACK restores the thin copy exactly', { skip }, async () => {
-  const db = await fresh('20261128120000_duplicate_event_full_copy.sql'); await db.exec(rd('20261128120000_duplicate_event_full_copy.rollback.sql'));
+  const db = await fresh('20261128090933_duplicate_event_full_copy.sql'); await db.exec(rd('20261128090933_duplicate_event_full_copy.rollback.sql'));
   const r = await dup(db, A, 1); assert.equal((await db.query('select tz from public.events where id = $1', [r.event_id])).rows[0].tz, 'America/Los_Angeles');
 });

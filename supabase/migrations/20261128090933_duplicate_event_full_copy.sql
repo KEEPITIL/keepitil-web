@@ -1,10 +1,11 @@
+-- Renamed from 20261128120000 to 20261128090933 (2026-11-28): keepitil-prod already records this migration under version 20261128090933 and its live duplicate_event body is byte-identical to this file (md5 64e1633bb72b14f34175c3a7fff64892), so a `supabase db push` no longer sees it as pending. It still has the generated-column defect (428C9); that is fixed by 20261128150000_event_flow_audit_fixes.sql.
 -- Duplicate event: copy the whole event, not a thin slice.
 -- Before: public.duplicate_event copied title, tagline, description, venue, city, starts_at, cover_url, genres and (name, price, qty, sort) of each tier.
 -- It dropped the time zone (the column default put every copy on America/Los_Angeles, so a New York show showed 3 hours early),
 -- the end time, state and county, the page features (lineup, gallery, feed, registration questions, links, fonts, colours, password) and each
 -- tier's description and show-remaining flag. Sales windows and the legacy payment link are deliberately NOT copied: the copy is for a new date,
 -- and an old window would make it unsellable; the organizer sets them when editing. The copy is still a private 'review' row owned by the caller.
--- Apply: Grok GO + backup (keepitil-prod). Rollback: 20261128120000_duplicate_event_full_copy.rollback.sql.
+-- Apply: Grok GO + backup (keepitil-prod). Rollback: 20261128090933_duplicate_event_full_copy.rollback.sql.
 create or replace function public.duplicate_event(p_event_id bigint)
  returns jsonb
  language plpgsql

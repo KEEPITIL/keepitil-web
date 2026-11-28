@@ -20,7 +20,7 @@ test('a published event says it is live; the held states never do', () => {
 test('a review event says it is NOT public, why, and what to do', () => {
   const c = copy('review', 'missing venue', false);
   assert.equal(c.h, 'Saved, held for review');
-  assert.match(c.p, /NOT public yet/); assert.match(c.p, /held for review: missing venue\./); assert.match(c.p, /Edit it from your dashboard/);
+  assert.match(c.p, /NOT public yet/); assert.match(c.p, /held for review: missing venue\./); assert.match(c.p, /Edit the event and save it again to re-check it\. If nothing is holding it, it goes live right then\./); assert.doesNotMatch(c.p, /by itself/);
   assert.match(copy('review', 'missing venue', true).h, /still held/);
   assert.match(copy('review', null, false).p, /It is held for review\./, 'no reason given: still honest');
 });
@@ -51,7 +51,7 @@ test('the dashboard card shows "In review" with the reason, not the raw word', (
   assert.match(dash, /st==='review'\?'<div class="org-reason">Not public yet\. Held for review'\+\(d\.review_reason\?': '\+esc\(d\.review_reason\):''\)/);
   const html = new Function('esc', fn(dash, 'fmtDate').replace(/^function fmtDate/, 'function fmtDate') + '; var money=function(c){return "$"+(c||0)};' + dash.slice(dash.indexOf('var CARD_STATUS'), dash.indexOf('function card(d)')) + fn(dash, 'card') + '; return card;')((s) => String(s == null ? '' : s))
     ({ status: 'review', review_reason: 'missing venue', title: 'T', slug: 't', starts_at: null, event_id: 1 });
-  assert.match(html, /In review/); assert.match(html, /Not public yet\. Held for review: missing venue\./); assert.doesNotMatch(html, />review</);
+  assert.match(html, /In review/); assert.match(html, /Not public yet\. Held for review: missing venue\./); assert.match(html, /save it again to re-check it\. If nothing is holding it, it goes live right then\./); assert.doesNotMatch(html, /by itself/); assert.doesNotMatch(html, />review</);
   const live = new Function('esc', fn(dash, 'fmtDate') + '; var money=function(c){return "$"+(c||0)};' + dash.slice(dash.indexOf('var CARD_STATUS'), dash.indexOf('function card(d)')) + fn(dash, 'card') + '; return card;')((s) => String(s == null ? '' : s))({ status: 'published', title: 'T', slug: 't', event_id: 1 });
   assert.match(live, />Live</); assert.doesNotMatch(live, /Not public yet/);
 });

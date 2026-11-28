@@ -767,7 +767,7 @@ function doneCopy(status, reason, edited){
   var st=String(status||'').toLowerCase();
   if(st==='published') return { icon:'🎉', h:edited?'Saved. Your event is live':"You're live", p:'Your event is published. It shows on your page and in the Scene. You can edit it from the dashboard. Report and takedown still apply if something breaks or is abused.', held:false };
   if(st==='review') return { icon:'⏳', h:edited?'Saved, but still held for review':'Saved, held for review', held:true,
-    p:'Your event is saved but NOT public yet. '+(reason?('It is held for review: '+reason+'. '):'It is held for review. ')+'Edit it from your dashboard and fix that; once nothing is holding it, it goes live by itself. Report and takedown still apply if something breaks or is abused.' };
+    p:'Your event is saved but NOT public yet. '+(reason?('It is held for review: '+reason+'. '):'It is held for review. ')+'Fix that from your dashboard. Edit the event and save it again to re-check it. If nothing is holding it, it goes live right then. Report and takedown still apply if something breaks or is abused.' };
   if(st==='draft') return { icon:'📝', h:'Saved as a draft', p:'Your event is saved but not public. Open it from your dashboard to publish it.', held:true };
   return { icon:'✅', h:'Saved', p:'Your event is saved. Check its status on your dashboard: it shows whether it is live or held for review.', held:true };
 }

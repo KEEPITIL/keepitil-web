@@ -12,7 +12,7 @@ const gate = html.slice(html.indexOf('<div class="gate" id="gate"'), html.indexO
 test("the gate lists what you will fill in and still has the login button with ?next=", () => {
   assert.match(gate, /id="gate-peek"/);
   for (const w of ["event name", "start date and time", "description", "cover image", "lineup", "ticket tiers"]) assert.ok(gate.includes(w), w);
-  // only the name and start are required in the real form; everything else must sit under "Optional:" (negative control below)
+  // only the name, the start and the venue name are required in the real form; everything else must sit under "Optional:" (negative control below)
   const req = gate.match(/<b>Required:<\/b>([^<]*)</)[1], opt = gate.slice(gate.indexOf("<b>Optional:</b>"));
   assert.doesNotMatch(req, /where|description|cover|lineup|ticket/i);
   for (const w of ["where it is", "a description", "a cover image"]) assert.ok(opt.includes(w), w + " is listed as optional");

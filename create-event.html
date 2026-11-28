@@ -124,14 +124,14 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
   <!-- not-logged-in gate -->
   <div class="gate" id="gate" style="display:none">
     <h1>Log in to create an event</h1>
-    <p>You'll need a KEEPITIL account. Your event goes live as soon as you submit it. You can edit it any time.</p>
+    <p>You'll need a KEEPITIL account. Your event goes live as soon as you submit it. You can edit it any time. If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why.</p>
     <div class="gate-peek" id="gate-peek">
       <h2>What you'll fill in</h2>
       <ul>
-        <li><b>Required:</b> an event name and a start date and time.</li>
-        <li><b>Optional:</b> where it is, a description, a cover image, lineup, a Spotify song link, a password for a private event, and ticket tiers.</li>
+        <li><b>Required:</b> an event name, a start date and time, and a venue name.</li>
+        <li><b>Optional:</b> where it is (city, area), a description, a cover image, lineup, a Spotify song link, a password for a private event, and ticket tiers.</li>
       </ul>
-      <p>It goes live as soon as you submit it. You can come back and edit it any time. Name, date, and links are checked first. Report and takedown still apply if something breaks or is abused.</p>
+      <p>It goes live as soon as you submit it. If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why. You can come back and edit it any time. Name, date, venue and links are checked first. Report and takedown still apply if something breaks or is abused.</p>
       <p class="cannabis-notice">KEEPITIL does not host or sell tickets to cannabis events. Cannabis events and businesses belong on <a href="https://findmyweedapp.com" rel="noopener">Find My Weed</a>.</p>
     </div>
     <a class="btn primary" href="/apply?next=%2Fcreate-event">Log in to create your event</a>
@@ -201,8 +201,8 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
             <div class="ad-body"><textarea id="description" placeholder="Lineup, vibe, what to expect…"></textarea></div></div>
           <div class="addon" id="ad-loc"><button type="button" class="ad-btn">＋ Add Location</button>
             <div class="ad-body"><input id="city" placeholder="Los Angeles" value="Los Angeles"/></div></div>
-          <div class="addon" id="ad-venue"><button type="button" class="ad-btn">＋ Add Venue Name</button>
-            <div class="ad-body"><input id="venue" placeholder="Venue name / area (kept private until you choose to reveal)"/></div></div>
+          <div class="addon" id="ad-venue"><button type="button" class="ad-btn">＋ Add Venue Name (required to go live)</button>
+            <div class="ad-body"><input id="venue" placeholder="Venue name / area (required: an event without one is held for review)" aria-required="true"/></div></div>
           <div class="addon" id="ad-genres"><button type="button" class="ad-btn">＋ Add Genres</button>
             <div class="ad-body"><input id="genres" placeholder="Techno, Melodic, House…"/></div></div>
         </div>
@@ -294,7 +294,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
         <div class="railcard">
           <button type="submit" class="submit" id="submitBtn">Create Event</button>
           <div class="msg" id="msg"></div>
-          <div class="hint">By submitting you agree to the <a href="/terms">Terms</a>. It goes live right away. You can edit it any time.</div>
+          <div class="hint">By submitting you agree to the <a href="/terms">Terms</a>. It goes live right away if it passes the checks (name, date, venue, not a duplicate); otherwise it is held for review and this page says why. You can edit it any time.</div>
         </div>
         <div class="card" id="delCard" style="display:none">
           <h3>Cancel or delete this event</h3>
@@ -313,11 +313,12 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 
   <!-- success -->
   <div class="done" id="done" style="display:none">
-    <div class="big">🎉</div>
-    <h2 style="font-size:1.4rem;font-weight:900;margin:8px 0">You're live</h2>
-    <p style="color:var(--muted);margin-bottom:20px">Your event is published. It shows on your page and in the Scene. You can edit it from the dashboard. Report and takedown still apply if something breaks or is abused.</p>
+    <div class="big" id="doneIcon">🎉</div>
+    <h2 id="doneH" style="font-size:1.4rem;font-weight:900;margin:8px 0">You're live</h2>
+    <p id="doneP" style="color:var(--muted);margin-bottom:20px">Your event is published. It shows on your page and in the Scene. You can edit it from the dashboard. Report and takedown still apply if something breaks or is abused.</p>
     <a class="btn primary" id="mktg-link" href="/dashboard" style="margin-bottom:10px">📣 Set up marketing</a>
     <br/>
+    <a class="btn ghost" id="doneDash" href="/dashboard" style="display:none;margin-bottom:10px">Go to my dashboard</a>
     <a class="btn ghost" href="/connect/">Back to the Scene</a>
   </div>
 </main>
@@ -518,6 +519,8 @@ async function init(){
   var uid=s.user&&s.user.id, payok=false;
   try{ if(uid){ var q=await supa.from('app_users').select('handle,payouts_enabled').eq('id',uid).maybeSingle(); if(q&&q.data){ if(q.data.handle) MY_HANDLE=q.data.handle; payok=!!q.data.payouts_enabled; } } }catch(e){}
   var os=$('orgSel'); os.innerHTML='<option value="'+(MY_HANDLE||'')+'">@'+(MY_HANDLE||'me')+'</option>';
+  /* An account with no claimed profile has the auto handle user_<id>; show the profile name they chose when there is one (the value stays the account handle: it is the owner key). */
+  if(/^user_[0-9a-f]{12}$/.test(MY_HANDLE||'')){ try{ var _ps=await supa.rpc('my_profile_slug'); if(_ps&&!_ps.error&&_ps.data){ os.options[0].textContent='@'+_ps.data; } }catch(e){} }
   $('form').style.display='block'; addTier();
   payoutsPanel(payok);
   if(EDIT_SLUG){ await prefillEdit(); }
@@ -656,6 +659,7 @@ $('form').addEventListener('submit',async function(e){
   var msg=$('msg'); msg.className='msg'; msg.textContent='';
   var title=$('title').value.trim();
   if(!title){ msg.className='msg err'; msg.textContent='Name your event (click the big title at the top).'; return; }
+  if(!$('venue').value.trim()){ msg.className='msg err'; msg.textContent='Add a venue name (it is required to go live; an event without one is held for review).'; try{ openAddon('ad-venue'); }catch(_o){} $('venue').focus(); return; }
   var _bl=firstBadLink();
   if(_bl){ msg.className='msg err'; msg.textContent=_bl[1]+' must start with http:// or https://'; var _el=document.getElementById(_bl[0]); if(_el && _el.focus) _el.focus(); return; }
   var b=$('submitBtn'); b.disabled=true; b.textContent='Submitting…';
@@ -709,11 +713,11 @@ $('form').addEventListener('submit',async function(e){
     if(tierErr){ b.disabled=false; b.textContent=EDIT_SLUG?'Save changes':'Create Event'; msg.className='msg err'; msg.textContent=tierErr; return; }
     // Owner RPCs (supabase/migrations/20261127170000_self_serve_publish.sql) write status
     // published. Until that migration is applied on prod, fall back to the existing RPCs.
-    var newSlug, newEventId=null;
+    var newSlug, newEventId=null, outStatus=null, outReason=null;
     if(EDIT_SLUG){
       var scope=(SERIES.length>1 && $('editScope'))?$('editScope').value:'one';
       var ru=await rpcOr('kil_update_own_event',{ p_slug:EDIT_SLUG, ev:ev, tiers:tiers }, 'update_event');
-      if(ru.error) throw ru.error; var du=ru.data||{}; if(du.error) throw new Error(du.message||du.error); newEventId=du.event_id||null;
+      if(ru.error) throw ru.error; var du=ru.data||{}; if(du.error) throw new Error(du.message||du.error); newEventId=du.event_id||null; outStatus=du.status||null; outReason=du.review_reason||null;
       if(scope!=='one' && SERIES_ID){
         var evS=Object.assign({},ev); delete evS.starts_at; delete evS.slug; delete evS.ends_at;   // shared fields only — never overwrite each date's time
         var picks=null;
@@ -728,11 +732,11 @@ $('form').addEventListener('submit',async function(e){
       if(dates.length<2){ b.disabled=false; b.textContent='Create Event'; msg.className='msg err'; msg.textContent='A series needs at least two dates — add another date, or turn off the series toggle.'; return; }
       var rc2=await rpcOr('kil_publish_own_series',{ ev:ev, tiers:tiers, dates:dates }, 'create_event_series');
       if(rc2.error) throw rc2.error; var res2=rc2.data||{}; if(res2.error) throw new Error(res2.message||res2.error);
-      newSlug=(res2.slugs&&res2.slugs[0])||ev.slug;
+      newSlug=(res2.slugs&&res2.slugs[0])||ev.slug; outStatus=res2.status||null; outReason=(res2.in_review>0)?(res2.in_review+' of '+(res2.count||res2.in_review)+' dates need a check; open each date on your dashboard to see why'):null;
     } else {
       var rc=await rpcOr('kil_publish_own_event',{ ev:ev, tiers:tiers }, 'create_event_with_tiers');
       if(rc.error) throw rc.error;
-      var res=rc.data||{}; if(res.error) throw new Error(res.message||res.error); newSlug=res.slug||ev.slug; newEventId=res.id||null;
+      var res=rc.data||{}; if(res.error) throw new Error(res.message||res.error); newSlug=res.slug||ev.slug; newEventId=res.id||null; outStatus=res.status||null; outReason=res.review_reason||null;
     }
     // time zone: the typed times were read in the chosen zone above; store the same zone on the event(s) (owner-only RPC; a failure here never blocks the save)
     try{
@@ -751,13 +755,28 @@ $('form').addEventListener('submit',async function(e){
     }catch(e){}
     /* Marketing link removed 2026-08-26: /campaigns.html does not exist. */
     var mk=$('mktg-link'); if(mk) mk.remove();
-    $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
+    showDone(outStatus,outReason,!!EDIT_SLUG); $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){
     b.disabled=false; b.textContent=EDIT_SLUG?'Save changes':'Create Event';
-    msg.className='msg err'; msg.textContent='Could not submit: '+(err.message||err)+'. Make sure you are signed in, then try again.';
+    msg.className='msg err'; msg.textContent='Could not submit: '+errText(err)+'. Make sure you are signed in, then try again.';
   }
 });
 
+/* What the server actually stored. kil_publish_own_event / kil_update_own_event / the series RPC report status + review_reason; the done screen, the dashboard and this form all say the same thing. */
+function doneCopy(status, reason, edited){
+  var st=String(status||'').toLowerCase();
+  if(st==='published') return { icon:'🎉', h:edited?'Saved. Your event is live':"You're live", p:'Your event is published. It shows on your page and in the Scene. You can edit it from the dashboard. Report and takedown still apply if something breaks or is abused.', held:false };
+  if(st==='review') return { icon:'⏳', h:edited?'Saved, but still held for review':'Saved, held for review', held:true,
+    p:'Your event is saved but NOT public yet. '+(reason?('It is held for review: '+reason+'. '):'It is held for review. ')+'Fix that from your dashboard. Edit the event and save it again to re-check it. If nothing is holding it, it goes live right then. Report and takedown still apply if something breaks or is abused.' };
+  if(st==='draft') return { icon:'📝', h:'Saved as a draft', p:'Your event is saved but not public. Open it from your dashboard to publish it.', held:true };
+  return { icon:'✅', h:'Saved', p:'Your event is saved. Check its status on your dashboard: it shows whether it is live or held for review.', held:true };
+}
+function showDone(status, reason, edited){
+  var c=doneCopy(status,reason,edited);
+  if($('doneIcon')) $('doneIcon').textContent=c.icon; if($('doneH')) $('doneH').textContent=c.h; if($('doneP')) $('doneP').textContent=c.p;
+  if($('doneDash')) $('doneDash').style.display=c.held?'inline-block':'none';
+}
+function errText(err){ var m=String((err&&err.message)||err||'').trim().replace(/[.\s]+$/,''); return m; }
 init();
 </script>
 <script src="/assets/js/keepitil-ai.js?v=20261127c" defer></script>

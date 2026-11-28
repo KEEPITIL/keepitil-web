@@ -22,7 +22,7 @@
     emailOk: 'Reminder set.',
     emailBad: 'Please enter a valid email.',
     emailFail: "Couldn't save that just now. Try again.",
-    shared: 'The host sees your name and email.',   /* only shown when this RSVP carried them (signed in) */
+    shared: 'The host sees your name and email.',   /* shown under the button when signed in, and kept after the tap. Plain wording on purpose: these are the account's details, never labelled "verified" */
     save: '',                         /* the account link is OFF: Muse's list has none (set a label here to bring it back) */
     saveHref: '/join'
   };
@@ -113,6 +113,7 @@
     var store = safeStore(opts.store);
     var saved = read(store, ev.slug);
     var device = deviceId(store);
+    var who = identity(sb);   /* one session lookup per mount: the note under the button and the row sent on the tap use the same answer */
     var state = { going: !!(saved && saved.going), sent: !!(saved && saved.sent), email: !!(saved && saved.email), shared: !!(saved && saved.shared) };
 
     function render() {
@@ -123,6 +124,11 @@
         if (ev.title) b.setAttribute('aria-label', copy.tap + ' to ' + ev.title);   /* starts with the visible words; names the event now that the button can sit above its title */
         b.addEventListener('click', tap);
         host.appendChild(b);
+        /* signed in: say BEFORE the tap that the host will see the name and email (the account's own; the host list never calls them verified: a signed-out visitor can type any address) */
+        if (copy.shared) {
+          var pre = el(doc, 'p', 'rsvp-ok rsvp-pre', ''); host.appendChild(pre);
+          who.then(function (id) { if (id && !state.going) pre.textContent = copy.shared; });
+        }
         return;
       }
       var done = el(doc, 'div', 'rsvp-done'); done.setAttribute('role', 'status');
@@ -168,7 +174,7 @@
       sendTap();
     }
     function sendTap() {
-      identity(sb).then(function (id) {
+      who.then(function (id) {
         return send(sb, buildRecord(ev, { device: device, email: id && id.email, name: id && id.name })).then(function (okk) { return { ok: okk, id: id }; });
       }).then(function (o) { if (o.ok) { state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
     }

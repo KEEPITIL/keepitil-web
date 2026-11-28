@@ -11,6 +11,9 @@
 --    GRANT EXECUTE to authenticated and service_role. get_event_view stays anon-callable: it is the public event page.
 -- 3. An owner can now edit an event that is IN REVIEW (kil_update_own_event allowed only draft / published / sold_out, so the host could not add the missing venue that was
 --    holding the event in review). Only that one list changed; cancelled / past / archived stay locked. Nothing else in the function changed.
+--    The same function now re-checks a held event after the owner saves it (status review -> published, so events_integrity_guard decides again: it publishes the event if the reasons are fixed, or
+--    keeps it in review with the NEW reason). DECISION FOR GROK: this lets an owner clear a mechanical hold (missing venue, past date, duplicate) without staff. If staff also use status 'review' for a manual hold
+--    (feat/event-review-queue, review_event), an owner edit would re-run only the mechanical guard and could release it; tell me and I will limit this to rows whose review_reason came from the guard.
 -- 4. fulfill_ticket_order had no event-status check. Checkout (create-checkout v59) only creates a session for status = 'published', so a paid order can only legitimately arrive for an event
 --    that was published when the buyer paid. A webhook for an event that was cancelled / sold out / went past AFTER that is still recorded (the money was taken: the organizer must see the order to refund it,
 --    and the buyer must see their ticket). A webhook for a draft / review / archived (or missing) event cannot come from our checkout, so it is REFUSED: nothing is inserted, no tier count moves, and the function
@@ -121,6 +124,9 @@ begin
       idx := idx + 1;
     end loop;
   end if;
+  -- A held (review) event is re-submitted through events_integrity_guard when its owner edits it: the guard only judges rows whose status is 'published', so without this the owner
+  -- could add the missing venue and the event would stay in review for ever. If a reason still applies the guard puts it straight back to 'review' with the new reason.
+  if st = 'review' and not admin then update public.events set status = 'published' where id = eid and status = 'review'; end if;
   select e.status, e.review_reason into st, rr from public.events e where e.id = eid;   -- the guard can demote an edit to review
   return jsonb_build_object('slug', p_slug, 'event_id', eid, 'status', st, 'review_reason', rr, 'tiers_updated', (tiers is not null and not sales));
 end;

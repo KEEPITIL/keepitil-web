@@ -45,6 +45,11 @@ const STANDIN = `
   create function public.organizer_dashboard() returns jsonb language sql security definer set search_path to 'public' as $$ select '[]'::jsonb $$;
   create function public.get_event_for_edit(p_slug text) returns jsonb language sql stable security definer set search_path to 'public' as $$ select '{}'::jsonb $$;
   create function public.get_event_view(p_slug text) returns jsonb language sql stable security definer set search_path to 'public' as $$ select '{}'::jsonb $$;
+  create function public.events_integrity_guard() returns trigger language plpgsql set search_path to '' as $$ begin
+    if NEW.status = 'published' then
+      if coalesce(btrim(NEW.venue), '') = '' then NEW.status := 'review'; NEW.review_reason := 'missing venue'; else NEW.review_reason := null; end if;
+    end if; return NEW; end $$;
+  create trigger events_integrity before insert or update on public.events for each row execute function public.events_integrity_guard();
   grant execute on all functions in schema public to public;
   create role authenticated nologin; create role anon nologin; create role service_role nologin;
   grant usage on schema public to authenticated, anon, service_role; grant all on all tables in schema public to authenticated, service_role; grant usage on schema auth to authenticated, anon, service_role;
@@ -105,8 +110,11 @@ test('BEFORE/AFTER: an owner cannot edit an event in review today; after the cha
   assert.equal((await q(before, 'authenticated', A, `select public.kil_update_own_event('mine-review', '{"venue":"The Roxy"}'::jsonb) as r`))[0].r.error, 'not_editable');
   const db = await fresh(FWD);
   const r = (await q(db, 'authenticated', A, `select public.kil_update_own_event('mine-review', '{"venue":"The Roxy"}'::jsonb) as r`))[0].r;
-  assert.equal(r.error, undefined, JSON.stringify(r)); assert.equal(r.status, 'review');
+  assert.equal(r.error, undefined, JSON.stringify(r)); assert.equal(r.status, 'published', 'the missing venue was the only reason: the event is released'); assert.equal(r.review_reason, null);
   assert.equal((await q(db, null, '', `select venue from public.events where slug = 'mine-review'`))[0].venue, 'The Roxy');
+  await db.exec(`update public.events set status = 'review', venue = null where slug = 'mine-review'`);
+  const still = (await q(db, 'authenticated', A, `select public.kil_update_own_event('mine-review', '{"tagline":"x"}'::jsonb) as r`))[0].r;
+  assert.equal(still.status, 'review'); assert.equal(still.review_reason, 'missing venue', 'edited but still no venue: it stays held, with the reason');
   assert.equal((await q(db, 'authenticated', A, `select public.kil_update_own_event('mine-cancelled', '{"venue":"Y"}'::jsonb) as r`))[0].r.error, 'not_editable');
   assert.equal((await q(db, 'authenticated', B, `select public.kil_update_own_event('mine-review', '{"venue":"Z"}'::jsonb) as r`))[0].r.error, 'forbidden');
 });

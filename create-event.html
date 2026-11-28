@@ -732,7 +732,7 @@ $('form').addEventListener('submit',async function(e){
       if(dates.length<2){ b.disabled=false; b.textContent='Create Event'; msg.className='msg err'; msg.textContent='A series needs at least two dates — add another date, or turn off the series toggle.'; return; }
       var rc2=await rpcOr('kil_publish_own_series',{ ev:ev, tiers:tiers, dates:dates }, 'create_event_series');
       if(rc2.error) throw rc2.error; var res2=rc2.data||{}; if(res2.error) throw new Error(res2.message||res2.error);
-      newSlug=(res2.slugs&&res2.slugs[0])||ev.slug; outStatus=res2.status||null; outReason=res2.review_reason||null;
+      newSlug=(res2.slugs&&res2.slugs[0])||ev.slug; outStatus=res2.status||null; outReason=(res2.in_review>0)?(res2.in_review+' of '+(res2.count||res2.in_review)+' dates need a check; open each date on your dashboard to see why'):null;
     } else {
       var rc=await rpcOr('kil_publish_own_event',{ ev:ev, tiers:tiers }, 'create_event_with_tiers');
       if(rc.error) throw rc.error;

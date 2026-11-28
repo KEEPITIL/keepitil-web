@@ -22,15 +22,15 @@ const STANDIN = `
     reg_questions jsonb, show_lineup boolean not null default true, show_gallery boolean not null default true, show_feed boolean not null default true,
     tz text not null default 'America/Los_Angeles', source text not null default 'organizer', end_time_public boolean not null default true,
     waitlist_enabled boolean not null default false, hide_guest_count boolean not null default false, show_on_explore boolean not null default true,
-    event_password_hash text, password_protected boolean, spotify_url text, youtube_url text, title_font text, accent_color text, features jsonb, gallery jsonb, extra_links jsonb,
+    event_password_hash text, password_protected boolean generated always as (event_password_hash is not null) stored, spotify_url text, youtube_url text, title_font text, accent_color text, features jsonb, gallery jsonb, extra_links jsonb,
     constraint events_title_chk check (char_length(title) between 1 and 160));
   create table public.ticket_tiers (id bigint generated always as identity primary key, event_id bigint references public.events(id), name text, price_cents int, currency text default 'usd',
     qty_total int, qty_sold int default 0, sales_start timestamptz, sales_end timestamptz, stripe_payment_link text, sort int, description text, show_qty boolean default false);
   insert into public.app_users values ('${A}', 'alice'), ('${B}', 'bob');
   insert into public.events (slug, owner_handle, title, tagline, description, venue, city, state, county, tz, starts_at, ends_at, status, reg_questions, show_lineup, show_gallery, show_feed,
-    end_time_public, waitlist_enabled, hide_guest_count, show_on_explore, event_password_hash, password_protected, spotify_url, youtube_url, title_font, accent_color, features, gallery, extra_links)
+    end_time_public, waitlist_enabled, hide_guest_count, show_on_explore, event_password_hash, spotify_url, youtube_url, title_font, accent_color, features, gallery, extra_links)
   values ('src-ny', 'alice', 'NY Night', 'tag', 'desc', 'Terminal 5', 'New York', 'NY', 'New York', 'America/New_York', '2027-03-05T03:00:00Z', '2027-03-05T09:00:00Z', 'published',
-    '[{"q":"Diet"}]', false, false, false, false, true, true, false, 'hash', true, 'https://open.spotify.com/x', 'https://youtu.be/x', 'Bebas', '#ff00aa', '{"vip":true}', '[{"u":"i"}]', '[{"l":"a"}]');
+    '[{"q":"Diet"}]', false, false, false, false, true, true, false, 'hash', 'https://open.spotify.com/x', 'https://youtu.be/x', 'Bebas', '#ff00aa', '{"vip":true}', '[{"u":"i"}]', '[{"l":"a"}]');
   insert into public.ticket_tiers (event_id, name, price_cents, qty_total, qty_sold, sales_start, sales_end, stripe_payment_link, sort, description, show_qty)
   values (1, 'GA', 2500, 100, 40, '2026-01-01', '2026-02-01', 'https://buy.stripe.com/old', 0, 'Door at 9', true), (1, 'VIP', 9000, 10, 3, null, null, null, 1, null, false);
   create role authenticated nologin; grant usage on schema public to authenticated; grant all on all tables in schema public to authenticated; grant usage on schema auth to authenticated;

@@ -1,0 +1,195 @@
+-- Event flow audit fixes (Grok's signed-in E2E run, 2026-11-28 12:04 PT). DRAFT FOR GROK'S PASS. NOT APPLIED. Do not apply without Grok GO + a fresh backup of keepitil-prod.
+-- Rollback: 20261128150000_event_flow_audit_fixes.rollback.sql. Proof: tests/event-flow-audit-fixes.pglite.test.mjs (KIL_PGLITE=/path/@electric-sql/pglite).
+--
+-- 1. duplicate_event 400 "428C9: cannot insert a non-DEFAULT value into column password_protected".
+--    events.password_protected is GENERATED ALWAYS AS (event_password_hash IS NOT NULL), so it cannot be in the INSERT column list; the copy gets the same value
+--    from the copied hash. (This supersedes 20261128120000_duplicate_event_full_copy.sql, which had the same bug; that file is fixed too so either order is safe.)
+--    The owner check is now public.kil_row_owned(p_event_id), the same rule every other owner RPC uses (submitted_by = caller, or no submitter and the caller's handle owns it).
+--    The copy is a private 'review' row owned by the caller (submitted_by = caller, owner_handle = caller's handle).
+-- 2. Grok's audit: SET search_path = '' on duplicate_event, organizer_dashboard, get_event_for_edit, get_event_view (their bodies already qualify every public.* object and auth.uid()).
+--    REVOKE EXECUTE ... FROM PUBLIC, anon on duplicate_event, organizer_dashboard and get_event_for_edit (all three need a signed-in caller; the first two return 'unauth' / [] for anon anyway);
+--    GRANT EXECUTE to authenticated and service_role. get_event_view stays anon-callable: it is the public event page.
+-- 3. An owner can now edit an event that is IN REVIEW (kil_update_own_event allowed only draft / published / sold_out, so the host could not add the missing venue that was
+--    holding the event in review). Only that one list changed; cancelled / past / archived stay locked. Nothing else in the function changed.
+-- 4. fulfill_ticket_order had no event-status check. Checkout (create-checkout v59) only creates a session for status = 'published', so a paid order can only legitimately arrive for an event
+--    that was published when the buyer paid. A webhook for an event that was cancelled / sold out / went past AFTER that is still recorded (the money was taken: the organizer must see the order to refund it,
+--    and the buyer must see their ticket). A webhook for a draft / review / archived (or missing) event cannot come from our checkout, so it is REFUSED: nothing is inserted, no tier count moves, and the function
+--    returns {"ok": false, "error": "event_not_sellable", "status": <status>} so the webhook can alert / refund instead of silently issuing a ticket. The webhook (not changed here) must treat ok=false as
+--    "do not retry, flag for a manual refund".
+
+-- ── 1 + 2: duplicate_event ───────────────────────────────────────────────────────────────────────
+create or replace function public.duplicate_event(p_event_id bigint)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare
+  h text; src public.events%rowtype; new_id bigint; new_slug text;
+begin
+  if auth.uid() is null then return jsonb_build_object('error','unauth'); end if;
+  if p_event_id is null or not public.kil_row_owned(p_event_id) then return jsonb_build_object('error','notyours'); end if;
+  select * into src from public.events where id = p_event_id;
+  if not found then return jsonb_build_object('error','notyours'); end if;
+  h := coalesce(public.kil_caller_handle(), src.owner_handle);
+  new_slug := 'event-'||substr(md5(random()::text),1,8);
+  -- password_protected is GENERATED (event_password_hash is not null): it is left out of the column list on purpose.
+  insert into public.events(slug, owner_handle, submitted_by, title, tagline, description, venue, city, state, county, tz, starts_at, ends_at, cover_url, genres, status,
+      reg_questions, show_lineup, show_gallery, show_feed, end_time_public, waitlist_enabled, hide_guest_count, show_on_explore,
+      event_password_hash, spotify_url, youtube_url, title_font, accent_color, features, gallery, extra_links)
+    values (new_slug, h, auth.uid(), left(src.title, 153)||' (copy)', src.tagline, src.description, src.venue, src.city, src.state, src.county, src.tz, src.starts_at, src.ends_at, src.cover_url, src.genres, 'review',
+      src.reg_questions, src.show_lineup, src.show_gallery, src.show_feed, src.end_time_public, src.waitlist_enabled, src.hide_guest_count, src.show_on_explore,
+      src.event_password_hash, src.spotify_url, src.youtube_url, src.title_font, src.accent_color, src.features, src.gallery, src.extra_links)
+    returning id into new_id;
+  insert into public.ticket_tiers(event_id, name, description, price_cents, currency, qty_total, show_qty, sort)
+    select new_id, name, description, price_cents, currency, qty_total, show_qty, sort from public.ticket_tiers where event_id = p_event_id;
+  return jsonb_build_object('event_id', new_id, 'slug', new_slug);
+end;
+$function$;
+
+revoke all on function public.duplicate_event(bigint) from public, anon;
+grant execute on function public.duplicate_event(bigint) to authenticated, service_role;
+
+-- ── 2: search_path + grants on the other three ──────────────────────────────────────────────────
+alter function public.organizer_dashboard() set search_path = '';
+revoke all on function public.organizer_dashboard() from public, anon;
+grant execute on function public.organizer_dashboard() to authenticated, service_role;
+
+alter function public.get_event_for_edit(text) set search_path = '';
+revoke all on function public.get_event_for_edit(text) from public, anon;
+grant execute on function public.get_event_for_edit(text) to authenticated, service_role;
+
+alter function public.get_event_view(text) set search_path = '';
+
+-- ── 3: owners can edit an event that is in review ───────────────────────────────────────────────
+create or replace function public.kil_update_own_event(p_slug text, ev jsonb, tiers jsonb DEFAULT NULL::jsonb)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare
+  uid uuid := auth.uid();
+  eid bigint;
+  st text;
+  problem text;
+  sales boolean;
+  rr text;
+  t jsonb;
+  idx int := 0;
+  admin boolean := public.is_admin();
+begin
+  if uid is null then return public.kil_err('not_authenticated', 'Sign in to edit an event.'); end if;
+  if p_slug is null or p_slug = '' then return public.kil_err('slug_required', 'Missing event.'); end if;
+  select id, status into eid, st from public.events where slug = p_slug;
+  if eid is null then return public.kil_err('not_found', 'Event not found.'); end if;
+  if not (public.kil_row_owned(eid) or admin) then return public.kil_err('forbidden', 'This is not your event.'); end if;
+  if st not in ('draft', 'review', 'published', 'sold_out') and not admin then   -- 'review' added: a held event must be editable so the host can fix what is holding it
+    return public.kil_err('not_editable', 'This event is not open for editing here. Email info@keepitil.com.');
+  end if;
+  ev := coalesce(ev, '{}'::jsonb);
+  if public.kil_bad_link(ev->>'cover_url') or public.kil_bad_link(ev->>'spotify_url') or public.kil_bad_link(ev->>'youtube_url') then
+    return public.kil_err('bad_link', 'Links must start with https://.');
+  end if;
+  if ev ? 'title' and (btrim(coalesce(ev->>'title', '')) = '' or char_length(ev->>'title') > 160) then return public.kil_err('title_required', 'Add an event name (up to 160 characters).'); end if;
+  problem := public.kil_tiers_problem(tiers);
+  if problem = 'payouts_required' then return public.kil_err(problem, 'Set up payouts before you sell paid tickets. Free tickets need no setup.'); end if;
+  if problem is not null then return public.kil_err(problem, 'Check the ticket tiers and try again.'); end if;
+  update public.events set
+    title       = coalesce(nullif(btrim(ev->>'title'), ''), title),
+    tagline     = case when ev ? 'tagline' then nullif(btrim(coalesce(ev->>'tagline', '')), '') else tagline end,
+    description = case when ev ? 'description' then nullif(btrim(coalesce(ev->>'description', '')), '') else description end,
+    venue       = case when ev ? 'venue' then nullif(btrim(coalesce(ev->>'venue', '')), '') else venue end,
+    city        = coalesce(nullif(btrim(coalesce(ev->>'city', '')), ''), city),
+    starts_at   = case when nullif(btrim(coalesce(ev->>'starts_at', '')), '') is not null then (ev->>'starts_at')::timestamptz else starts_at end,
+    cover_url   = case when ev ? 'cover_url' then nullif(btrim(coalesce(ev->>'cover_url', '')), '') else cover_url end,
+    genres      = case when ev ? 'genres' then nullif(btrim(coalesce(ev->>'genres', '')), '') else genres end,
+    show_lineup = case when ev ? 'show_lineup' then coalesce((ev->>'show_lineup')::boolean, show_lineup) else show_lineup end,
+    show_gallery= case when ev ? 'show_gallery' then coalesce((ev->>'show_gallery')::boolean, show_gallery) else show_gallery end,
+    show_feed   = case when ev ? 'show_feed' then coalesce((ev->>'show_feed')::boolean, show_feed) else show_feed end,
+    reg_questions = case when ev ? 'reg_questions' and jsonb_typeof(ev->'reg_questions') = 'array' then ev->'reg_questions' else reg_questions end
+  where id = eid;
+  perform public.events_apply_extras(eid, ev);
+  sales := public.kil_event_has_sales(eid);   -- plain SQL: an error here aborts the write (fails closed)
+  if tiers is not null and jsonb_typeof(tiers) = 'array' and not sales then
+    delete from public.ticket_tiers where event_id = eid;
+    for t in select * from jsonb_array_elements(tiers) loop
+      insert into public.ticket_tiers (event_id, name, description, price_cents, qty_total, sales_start, sales_end, show_qty, sort)
+      values (eid, left(coalesce(nullif(btrim(t->>'name'), ''), 'General Admission'), 120), nullif(btrim(coalesce(t->>'description', '')), ''),
+              coalesce(nullif(t->>'price_cents', '')::int, 0), nullif(t->>'qty_total', '')::int,
+              nullif(t->>'sales_start', '')::timestamptz, nullif(t->>'sales_end', '')::timestamptz, coalesce((t->>'show_qty')::boolean, false), idx);
+      idx := idx + 1;
+    end loop;
+  end if;
+  select e.status, e.review_reason into st, rr from public.events e where e.id = eid;   -- the guard can demote an edit to review
+  return jsonb_build_object('slug', p_slug, 'event_id', eid, 'status', st, 'review_reason', rr, 'tiers_updated', (tiers is not null and not sales));
+end;
+$function$;
+
+-- ── 4: fulfill_ticket_order refuses an event that checkout could never have sold ─────────────────
+create or replace function public.fulfill_ticket_order(p_session_id text, p_payment_intent text, p_event_id bigint, p_items jsonb, p_buyer_email text, p_app_fee_cents integer DEFAULT NULL::integer, p_organizer_acct text DEFAULT NULL::text)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare
+  it jsonb;
+  v_tier_id bigint; v_qty int; v_unit int;
+  v_handle text;
+  v_inserted int := 0; v_skipped int := 0;
+  v_tokens jsonb := '[]'::jsonb;
+  v_token text;
+  v_status text;
+begin
+  if p_session_id is null or p_event_id is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'fulfill_ticket_order: session, event_id and items[] are required';
+  end if;
+
+  -- Checkout only sells 'published' events. cancelled / sold_out / past can legitimately arrive here (the buyer paid while it was on sale), so those are recorded;
+  -- anything else (draft, review, archived, missing) cannot come from our checkout: refuse, insert nothing, and tell the webhook to flag it for a manual refund.
+  select e.status into v_status from public.events e where e.id = p_event_id;
+  if v_status is null or v_status not in ('published', 'sold_out', 'cancelled', 'past') then
+    return jsonb_build_object('ok', false, 'error', 'event_not_sellable', 'status', v_status, 'event_id', p_event_id, 'session', p_session_id);
+  end if;
+
+  if p_buyer_email is not null then
+    select au.handle into v_handle
+      from auth.users u join public.app_users au on au.id = u.id
+     where lower(u.email) = lower(p_buyer_email)
+     limit 1;
+  end if;
+
+  for it in select * from jsonb_array_elements(p_items) loop
+    v_tier_id := nullif(it->>'t','')::bigint;
+    v_qty     := greatest(1, coalesce(nullif(it->>'q','')::int, 1));
+    v_unit    := coalesce(nullif(it->>'u','')::int, 0);
+    if v_tier_id is null then continue; end if;
+
+    insert into public.event_orders (
+      event_id, tier_id, buyer_email, buyer_handle, qty, status,
+      amount_cents, stripe_session_id, stripe_payment_intent,
+      application_fee_cents, organizer_acct
+    ) values (
+      p_event_id, v_tier_id, p_buyer_email, v_handle, v_qty, 'paid',
+      v_unit * v_qty, p_session_id, p_payment_intent,
+      p_app_fee_cents, p_organizer_acct
+    )
+    on conflict (stripe_session_id, tier_id) where stripe_session_id is not null do nothing
+    returning qr_token into v_token;
+
+    if v_token is not null then
+      v_inserted := v_inserted + 1;
+      v_tokens := v_tokens || to_jsonb(v_token);
+      update public.ticket_tiers
+         set qty_sold = coalesce(qty_sold,0) + v_qty
+       where id = v_tier_id;
+    else
+      v_skipped := v_skipped + 1;
+    end if;
+    v_token := null;
+  end loop;
+
+  return jsonb_build_object('ok', true, 'inserted', v_inserted, 'skipped_duplicate', v_skipped,
+                            'event_id', p_event_id, 'session', p_session_id, 'qr_tokens', v_tokens);
+end $function$;

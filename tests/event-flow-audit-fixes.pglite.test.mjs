@@ -1,0 +1,137 @@
+// Event flow audit fixes (20261128150000), run for real in PGlite against stand-ins of the prod tables/functions read 2026-11-28.
+//   KIL_PGLITE=/path/node_modules/@electric-sql/pglite node --test tests/event-flow-audit-fixes.pglite.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const rd = (f) => fs.readFileSync(path.join(here, '..', 'supabase', 'migrations', f), 'utf8');
+const FWD = '20261128150000_event_flow_audit_fixes.sql', BACK = '20261128150000_event_flow_audit_fixes.rollback.sql';
+const dir = process.env.KIL_PGLITE;
+let PGlite = null;
+if (dir) { PGlite = (await import(pathToFileURL(path.join(dir, 'dist', 'index.js')).href)).PGlite; }
+const skip = PGlite ? false : 'set KIL_PGLITE to the @electric-sql/pglite package directory';
+const A = '11111111-1111-1111-1111-111111111111', B = '22222222-2222-2222-2222-222222222222';
+const STANDIN = `
+  create schema auth;
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create table public.app_users (id uuid primary key, handle text);
+  create table public.events (
+    id bigint generated always as identity primary key, slug text not null unique, owner_handle text, submitted_by uuid, title text not null, tagline text, description text, venue text,
+    city text, state text, county text, starts_at timestamptz, ends_at timestamptz, cover_url text, genres text, status text not null default 'draft', review_reason text,
+    reg_questions jsonb, show_lineup boolean not null default true, show_gallery boolean not null default true, show_feed boolean not null default true,
+    tz text not null default 'America/Los_Angeles', source text not null default 'organizer', end_time_public boolean not null default true,
+    waitlist_enabled boolean not null default false, hide_guest_count boolean not null default false, show_on_explore boolean not null default true,
+    event_password_hash text, password_protected boolean generated always as (event_password_hash is not null) stored,
+    spotify_url text, youtube_url text, title_font text, accent_color text, features jsonb, gallery jsonb, extra_links jsonb);
+  create table public.ticket_tiers (id bigint generated always as identity primary key, event_id bigint references public.events(id), name text, price_cents int, currency text default 'usd',
+    qty_total int, qty_sold int default 0, sales_start timestamptz, sales_end timestamptz, sort int, description text, show_qty boolean default false);
+  create table public.event_orders (id bigint generated always as identity primary key, event_id bigint, tier_id bigint, buyer_email text, buyer_handle text, qty int, status text,
+    amount_cents int, stripe_session_id text, stripe_payment_intent text, application_fee_cents int, organizer_acct text, qr_token text default md5(random()::text), checked_in_at timestamptz);
+  create unique index on public.event_orders (stripe_session_id, tier_id) where stripe_session_id is not null;
+  create table auth.users (id uuid primary key, email text);
+  -- the prod helpers these functions call, same bodies / behaviour as read from keepitil-prod
+  create function public.kil_caller_handle() returns text language sql stable security definer set search_path to '' as $$ select a.handle from public.app_users a where a.id = auth.uid() limit 1 $$;
+  create function public.kil_row_owned(p_id bigint) returns boolean language sql stable security definer set search_path to '' as $$
+    select coalesce((select e.submitted_by = auth.uid() or (e.submitted_by is null and e.owner_handle is not null and e.owner_handle = public.kil_caller_handle())
+                     from public.events e where e.id = p_id), false) and auth.uid() is not null $$;
+  create function public.is_admin() returns boolean language sql stable as $$ select false $$;
+  create function public.kil_err(c text, m text) returns jsonb language sql as $$ select jsonb_build_object('error', c, 'message', m) $$;
+  create function public.kil_bad_link(u text) returns boolean language sql as $$ select u is not null and u <> '' and u !~ '^https://' $$;
+  create function public.kil_tiers_problem(t jsonb) returns text language sql as $$ select null::text $$;
+  create function public.events_apply_extras(i bigint, e jsonb) returns void language sql as $$ select 1 $$;
+  create function public.kil_event_has_sales(i bigint) returns boolean language sql as $$ select false $$;
+  create function public.organizer_dashboard() returns jsonb language sql security definer set search_path to 'public' as $$ select '[]'::jsonb $$;
+  create function public.get_event_for_edit(p_slug text) returns jsonb language sql stable security definer set search_path to 'public' as $$ select '{}'::jsonb $$;
+  create function public.get_event_view(p_slug text) returns jsonb language sql stable security definer set search_path to 'public' as $$ select '{}'::jsonb $$;
+  grant execute on all functions in schema public to public;
+  create role authenticated nologin; create role anon nologin; create role service_role nologin;
+  grant usage on schema public to authenticated, anon, service_role; grant all on all tables in schema public to authenticated, service_role; grant usage on schema auth to authenticated, anon, service_role;
+  grant all on all sequences in schema public to authenticated, service_role;
+  insert into public.app_users values ('${A}', 'alice'), ('${B}', 'bob');
+  insert into public.events (slug, owner_handle, submitted_by, title, venue, city, tz, starts_at, status, event_password_hash, reg_questions)
+  values ('mine-pub', 'alice', '${A}', 'Mine', 'Terminal 5', 'New York', 'America/New_York', '2027-03-05T03:00:00Z', 'published', 'hash', '[]'),
+         ('mine-review', 'alice', '${A}', 'Held', null, 'New York', 'America/New_York', '2027-03-05T03:00:00Z', 'review', null, '[]'),
+         ('mine-cancelled', 'alice', '${A}', 'Gone', 'X', 'LA', 'America/Los_Angeles', '2027-03-05T03:00:00Z', 'cancelled', null, '[]'),
+         ('mine-draft', 'alice', '${A}', 'Draft', 'X', 'LA', 'America/Los_Angeles', '2027-03-05T03:00:00Z', 'draft', null, '[]'),
+         ('theirs', 'bob', '${B}', 'Theirs', 'X', 'LA', 'America/Los_Angeles', '2027-03-05T03:00:00Z', 'published', null, '[]');
+  insert into public.ticket_tiers (event_id, name, price_cents, qty_total) values (1, 'GA', 2500, 100), (2, 'GA', 0, 10), (3, 'GA', 2500, 10), (4, 'GA', 2500, 10);
+`;
+const as = async (db, role, uid) => { await db.exec('reset role'); await db.exec(`select set_config('request.jwt.claim.sub', '${uid || ''}', false)`); if (role) await db.exec(`set role ${role}`); };
+async function fresh(file) {
+  const db = new PGlite(); await db.exec(STANDIN);
+  // the prod functions as they are today (the rollback file restores exactly those), so BEFORE tests reproduce the defects
+  await db.exec(rd(BACK));
+  if (file) await db.exec(rd(file));
+  return db;
+}
+const q = async (db, role, uid, sql, args) => { await as(db, role, uid); try { return (await db.query(sql, args)).rows; } finally { await db.exec('reset role'); } };
+
+test('BEFORE: duplicate_event fails with 428C9 on the generated password_protected column (the defect Grok saw)', { skip }, async () => {
+  const db = await fresh();
+  await assert.rejects(q(db, 'authenticated', A, 'select public.duplicate_event(1)'), (e) => /password_protected|generated|non-DEFAULT/i.test(String(e && e.message)) );
+});
+test('AFTER: duplicate_event copies the event (hash and generated flag included) as a private review row owned by the caller, tiers copied', { skip }, async () => {
+  const db = await fresh(FWD);
+  const [{ r }] = await q(db, 'authenticated', A, 'select public.duplicate_event(1) as r');
+  assert.ok(r.event_id && r.slug, JSON.stringify(r));
+  const [e] = await q(db, null, '', 'select * from public.events where id = $1', [r.event_id]);
+  assert.equal(e.status, 'review'); assert.equal(e.owner_handle, 'alice'); assert.equal(e.submitted_by, A); assert.equal(e.title, 'Mine (copy)');
+  assert.equal(e.event_password_hash, 'hash'); assert.equal(e.password_protected, true); assert.equal(e.tz, 'America/New_York');
+  const t = await q(db, null, '', 'select name, price_cents from public.ticket_tiers where event_id = $1', [r.event_id]);
+  assert.deepEqual(t, [{ name: 'GA', price_cents: 2500 }]);
+});
+test('AFTER: someone else, a missing id and a signed-out caller get an error object, never a copy; anon cannot even call it', { skip }, async () => {
+  const db = await fresh(FWD);
+  assert.deepEqual((await q(db, 'authenticated', B, 'select public.duplicate_event(1) as r'))[0].r, { error: 'notyours' });
+  assert.deepEqual((await q(db, 'authenticated', A, 'select public.duplicate_event(999) as r'))[0].r, { error: 'notyours' });
+  assert.deepEqual((await q(db, 'authenticated', '', 'select public.duplicate_event(1) as r'))[0].r, { error: 'unauth' });
+  await assert.rejects(q(db, 'anon', '', 'select public.duplicate_event(1)'), /permission denied/i);
+  assert.equal((await q(db, null, '', 'select count(*)::int n from public.events'))[0].n, 5);
+});
+test('AFTER: search_path is empty on the four functions; anon lost EXECUTE on three, keeps get_event_view; authenticated + service_role keep it', { skip }, async () => {
+  const db = await fresh(FWD);
+  const cfg = await q(db, null, '', `select proname, proconfig::text c from pg_proc where proname in ('duplicate_event','organizer_dashboard','get_event_for_edit','get_event_view') order by 1`);
+  for (const r of cfg) assert.ok(/search_path=/.test(r.c) && !/search_path=public/.test(r.c), r.proname + ' ' + r.c);
+  const can = async (role, fn) => (await q(db, null, '', `select has_function_privilege('${role}', '${fn}', 'execute') b`))[0].b;
+  for (const fn of ['public.duplicate_event(bigint)', 'public.organizer_dashboard()', 'public.get_event_for_edit(text)']) {
+    assert.equal(await can('anon', fn), false, 'anon ' + fn); assert.equal(await can('authenticated', fn), true, 'auth ' + fn); assert.equal(await can('service_role', fn), true, 'svc ' + fn);
+  }
+  assert.equal(await can('anon', 'public.get_event_view(text)'), true);
+});
+test('BEFORE/AFTER: an owner cannot edit an event in review today; after the change they can, and cancelled stays locked, strangers stay out', { skip }, async () => {
+  const before = await fresh();
+  assert.equal((await q(before, 'authenticated', A, `select public.kil_update_own_event('mine-review', '{"venue":"The Roxy"}'::jsonb) as r`))[0].r.error, 'not_editable');
+  const db = await fresh(FWD);
+  const r = (await q(db, 'authenticated', A, `select public.kil_update_own_event('mine-review', '{"venue":"The Roxy"}'::jsonb) as r`))[0].r;
+  assert.equal(r.error, undefined, JSON.stringify(r)); assert.equal(r.status, 'review');
+  assert.equal((await q(db, null, '', `select venue from public.events where slug = 'mine-review'`))[0].venue, 'The Roxy');
+  assert.equal((await q(db, 'authenticated', A, `select public.kil_update_own_event('mine-cancelled', '{"venue":"Y"}'::jsonb) as r`))[0].r.error, 'not_editable');
+  assert.equal((await q(db, 'authenticated', B, `select public.kil_update_own_event('mine-review', '{"venue":"Z"}'::jsonb) as r`))[0].r.error, 'forbidden');
+});
+test('BEFORE/AFTER: fulfill_ticket_order issues a ticket for a draft/review event today; after the change it refuses those, still records cancelled, and moves no tier count when refusing', { skip }, async () => {
+  const items = JSON.stringify([{ t: 3, q: 2, u: 2500 }]);
+  const call = (db, ev, sess, tier) => q(db, 'service_role', '', 'select public.fulfill_ticket_order($1, $2, $3, $4::jsonb, $5) as r', ['cs_' + sess, 'pi_' + sess, ev, JSON.stringify([{ t: tier, q: 2, u: 2500 }]), 'b@x.com']);
+  const before = await fresh();
+  assert.equal((await call(before, 4, 'd', 4))[0].r.inserted, 1, 'draft event: a ticket is issued (the defect)');
+  const db = await fresh(FWD);
+  for (const [ev, tier] of [[4, 4], [2, 2]]) {
+    const r = (await call(db, ev, 'x' + ev, tier))[0].r;
+    assert.equal(r.ok, false); assert.equal(r.error, 'event_not_sellable');
+  }
+  assert.equal((await call(db, 999, 'nx', 1))[0].r.error, 'event_not_sellable');
+  assert.equal((await q(db, null, '', 'select count(*)::int n from public.event_orders'))[0].n, 0);
+  assert.equal((await q(db, null, '', 'select sum(qty_sold)::int n from public.ticket_tiers'))[0].n, 0);
+  const ok = (await call(db, 3, 'c', 3))[0].r;   // cancelled after the buyer paid: still recorded so the organizer can refund
+  assert.equal(ok.ok, true); assert.equal(ok.inserted, 1);
+  const pub = (await call(db, 1, 'p', 1))[0].r; assert.equal(pub.ok, true); assert.equal(pub.inserted, 1);
+  assert.equal((await call(db, 1, 'p', 1))[0].r.skipped_duplicate, 1, 'a webhook retry stays idempotent');
+});
+test('ROLLBACK puts the old behaviour back (review not editable, anon can call duplicate_event, search_path public)', { skip }, async () => {
+  const db = await fresh(FWD); await db.exec(rd(BACK));
+  assert.equal((await q(db, 'authenticated', A, `select public.kil_update_own_event('mine-review', '{}'::jsonb) as r`))[0].r.error, 'not_editable');
+  const can = (await q(db, null, '', `select has_function_privilege('anon', 'public.duplicate_event(bigint)', 'execute') b`))[0].b;
+  assert.equal(can, true);
+  assert.match((await q(db, null, '', `select proconfig::text c from pg_proc where proname = 'organizer_dashboard'`))[0].c, /search_path=public/);
+});

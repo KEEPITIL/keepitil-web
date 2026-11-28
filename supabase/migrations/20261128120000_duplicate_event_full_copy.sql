@@ -4,6 +4,7 @@
 -- the end time, state and county, the page features (lineup, gallery, feed, registration questions, links, fonts, colours, password) and each
 -- tier's description and show-remaining flag. Sales windows and the legacy payment link are deliberately NOT copied: the copy is for a new date,
 -- and an old window would make it unsellable; the organizer sets them when editing. The copy is still a private 'review' row owned by the caller.
+-- FIXED 2026-11-28: password_protected is a GENERATED column (event_password_hash is not null) and was in the INSERT list (error 428C9); it is now left out. Superseded by 20261128150000_event_flow_audit_fixes.sql.
 -- Apply: Grok GO + backup (keepitil-prod). Rollback: 20261128120000_duplicate_event_full_copy.rollback.sql.
 create or replace function public.duplicate_event(p_event_id bigint)
  returns jsonb
@@ -21,10 +22,10 @@ begin
   new_slug := 'event-'||substr(md5(random()::text),1,8);
   insert into public.events(slug, owner_handle, title, tagline, description, venue, city, state, county, tz, starts_at, ends_at, cover_url, genres, status,
       reg_questions, show_lineup, show_gallery, show_feed, end_time_public, waitlist_enabled, hide_guest_count, show_on_explore,
-      event_password_hash, password_protected, spotify_url, youtube_url, title_font, accent_color, features, gallery, extra_links)
+      event_password_hash, spotify_url, youtube_url, title_font, accent_color, features, gallery, extra_links)
     values (new_slug, h, left(src.title, 153)||' (copy)', src.tagline, src.description, src.venue, src.city, src.state, src.county, src.tz, src.starts_at, src.ends_at, src.cover_url, src.genres, 'review',
       src.reg_questions, src.show_lineup, src.show_gallery, src.show_feed, src.end_time_public, src.waitlist_enabled, src.hide_guest_count, src.show_on_explore,
-      src.event_password_hash, src.password_protected, src.spotify_url, src.youtube_url, src.title_font, src.accent_color, src.features, src.gallery, src.extra_links)
+      src.event_password_hash, src.spotify_url, src.youtube_url, src.title_font, src.accent_color, src.features, src.gallery, src.extra_links)
     returning id into new_id;
   insert into public.ticket_tiers(event_id, name, description, price_cents, currency, qty_total, show_qty, sort)
     select new_id, name, description, price_cents, currency, qty_total, show_qty, sort from public.ticket_tiers where event_id = p_event_id;

@@ -24,3 +24,11 @@ test("the Find My Weed branch carries only the product name in its header (no 'B
   const fmw = body.slice(body.indexOf('{{- if eq $app "findmyweed" -}}'), body.indexOf('{{- else if eq $app "tuitea" -}}'));
   assert.match(fmw, /Find My <span style="color:#3ddc74">Weed<\/span>/); assert.doesNotMatch(fmw, /BY KEEPITIL/i);
 });
+test("Confirm signup draft: same guarded branches, confirm wording, no TUITEA product line (a KEEPITIL sign-up got \"Your family, health and meals in one place\")", () => {
+  const c = fs.readFileSync(path.join(D, "confirmation.shared.html"), "utf8"), cs = fs.readFileSync(path.join(D, "confirmation-subject.tmpl"), "utf8");
+  for (const [name, t] of [["body", c], ["subject", cs]]) { for (const m of t.matchAll(/slice \$r 0 (\d+)/g)) assert.ok(new RegExp("ge \\(len \\$r\\) " + m[1]).test(t), name + ": slice 0 " + m[1] + " has no len guard"); assert.ok(/\$r := print \.RedirectTo/.test(t), name + ": uses print"); }
+  assert.equal((c.match(/\{\{ \.ConfirmationURL \}\}/g) || []).length, 6);
+  assert.doesNotMatch(c, /family, health|meals in one place|sign-in link|Sign in to/);
+  assert.match(c, /Welcome to KEEPITIL\. Tap the button to confirm your email/); assert.match(cs, /Confirm your KEEPITIL email/);
+  assert.match("Your family, health and meals in one place", /family, health/, "control: the old wording would be caught");
+});

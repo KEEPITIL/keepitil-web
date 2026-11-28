@@ -57,7 +57,7 @@ func isTuitea(redirect string) bool { return strings.HasPrefix(redirect, "https:
 
 func TestBody(t *testing.T) {
 	for _, c := range cases {
-		for _, file := range []string{"magic-link.shared.html", "recovery.shared.html"} {
+		for _, file := range []string{"magic-link.shared.html", "recovery.shared.html", "confirmation.shared.html"} {
 			out := render(t, file, data(c.redirect))
 			if !strings.Contains(out, c.brand) { t.Errorf("%s %s: missing %q", file, c.name, c.brand) }
 			for _, o := range c.other { if strings.Contains(out, o) { t.Errorf("%s %s: contains %q", file, c.name, o) } }
@@ -69,7 +69,7 @@ func TestBody(t *testing.T) {
 
 // The TUITEA branch: the TUITEA gold-tree icon (absolute https URL to a public file, never the green T placeholder app/tuitea/icon-192.png), the TUITEA teal palette from the join page, NOT purple, and the KEEPITIL / Find My Weed look absent.
 func TestTuiteaLook(t *testing.T) {
-	for _, file := range []string{"magic-link.shared.html", "recovery.shared.html"} {
+	for _, file := range []string{"magic-link.shared.html", "recovery.shared.html", "confirmation.shared.html"} {
 		for _, c := range cases {
 			out := render(t, file, data(c.redirect))
 			has := strings.Contains(out, ICON)
@@ -86,22 +86,23 @@ func TestTuiteaLook(t *testing.T) {
 }
 
 func TestSubject(t *testing.T) {
-	want := func(redirect string) (magic, reset string) {
+	want := func(redirect string) (magic, reset, confirm string) {
 		switch {
-		case strings.HasPrefix(redirect, "https://keepitil.com/app/findmyweed/"): return "Your Find My Weed sign-in link", "Reset your Find My Weed password"
-		case isTuitea(redirect): return "Your TUITEA sign-in link", "Reset your TUITEA password"
+		case strings.HasPrefix(redirect, "https://keepitil.com/app/findmyweed/"): return "Your Find My Weed sign-in link", "Reset your Find My Weed password", "Confirm your Find My Weed email"
+		case isTuitea(redirect): return "Your TUITEA sign-in link", "Reset your TUITEA password", "Confirm your TUITEA email"
 		}
-		return "Your KEEPITIL sign-in link", "Reset your KEEPITIL password"
+		return "Your KEEPITIL sign-in link", "Reset your KEEPITIL password", "Confirm your KEEPITIL email"
 	}
 	for _, c := range cases {
-		m, r := want(c.redirect)
+		m, r, cf := want(c.redirect)
 		if got := strings.TrimSpace(render(t, "subject.tmpl", data(c.redirect))); got != m { t.Errorf("%s: magic-link subject %q want %q", c.name, got, m) }
 		if got := strings.TrimSpace(render(t, "recovery-subject.tmpl", data(c.redirect))); got != r { t.Errorf("%s: reset subject %q want %q", c.name, got, r) }
+		if got := strings.TrimSpace(render(t, "confirmation-subject.tmpl", data(c.redirect))); got != cf { t.Errorf("%s: confirm subject %q want %q", c.name, got, cf) }
 	}
 }
 
 func TestMissingRedirectKey(t *testing.T) {   // a data map with no RedirectTo key at all must still render the KEEPITIL default (len of nil is 0)
-	for _, file := range []string{"magic-link.shared.html", "recovery.shared.html", "subject.tmpl", "recovery-subject.tmpl"} {
+	for _, file := range []string{"magic-link.shared.html", "recovery.shared.html", "confirmation.shared.html", "subject.tmpl", "recovery-subject.tmpl", "confirmation-subject.tmpl"} {
 		d := data(""); delete(d, "RedirectTo")
 		b, _ := ioutil.ReadFile(file)
 		tpl, err := template.New("t").Parse(string(b)); if err != nil { t.Fatal(err) }
@@ -109,4 +110,15 @@ func TestMissingRedirectKey(t *testing.T) {   // a data map with no RedirectTo k
 		if err := tpl.Execute(&sb, d); err != nil { t.Fatalf("%s: absent RedirectTo key must not error: %v", file, err) }
 		if !strings.Contains(sb.String(), "KEEPITIL") { t.Errorf("%s: default branch expected", file) }
 	}
+}
+
+// The Confirm signup email: "confirm your email" wording on every branch, and the TUITEA product line ("Your family, health and meals in one place") that a KEEPITIL sign-up received must not appear anywhere but... nowhere.
+func TestConfirmationWording(t *testing.T) {
+	for _, c := range cases {
+		out := render(t, "confirmation.shared.html", data(c.redirect))
+		if !strings.Contains(out, "Confirm my email") { t.Errorf("%s: no confirm button", c.name) }
+		for _, bad := range []string{"sign-in link", "Sign in to", "family, health", "meals in one place", "Did not ask for this"} { if strings.Contains(out, bad) { t.Errorf("%s: confirmation email contains %q", c.name, bad) } }
+		if !isTuitea(c.redirect) { for _, bad := range []string{"meals", "family, health", "Tupu", "TUITEA"} { if strings.Contains(out, bad) { t.Errorf("%s: NEGATIVE CONTROL: TUITEA wording %q leaked into a non-TUITEA confirmation", c.name, bad) } } }
+	}
+	if !strings.Contains(render(t, "confirmation.shared.html", data("https://keepitil.com/apply")), "Welcome to KEEPITIL") { t.Errorf("the KEEPITIL confirmation must welcome to KEEPITIL") }
 }

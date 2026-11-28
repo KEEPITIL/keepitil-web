@@ -6,6 +6,7 @@ Draft for Muse/Echo review. **Nothing here was pasted anywhere.** The project's 
 - `magic-link.shared.html`: the body, three branches (Find My Weed, TUITEA, default KEEPITIL).
 - `subject.tmpl`: the subject, same branching.
 - `recovery.shared.html` + `recovery-subject.tmpl`: the **Reset Password** email, same three branches and the same prefix rules (TUITEA password recovery lands on `https://keepitil.com/app/tuitea/password/`). Paste into Supabase Auth > Email Templates > Reset Password.
+- `confirmation.shared.html` + `confirmation-subject.tmpl`: the **Confirm signup** email (written 2026-11-28), same three branches, "confirm your email" wording, button "Confirm my email". Paste into Supabase Auth > Email Templates > Confirm signup. Written because a KEEPITIL sign-up got a confirmation email with TUITEA wording ("Your family, health and meals in one place"); the render tests fail if that wording (or any TUITEA wording) shows up in a non-TUITEA branch.
 - `render_test.go` + `go.mod`: renders both with Go's `html/template` against 10 cases (FMW account/root pages, TUITEA, KEEPITIL pages, empty, short, near-prefix, other-host, unicode, absent key). `cd docs/auth-email && go test ./... -v`. Run here with Go 1.14; all pass.
 
 ## What a Find My Weed customer would see
@@ -31,7 +32,7 @@ So the branch key is a **prefix of `.RedirectTo`**, built from the only prefix t
 ## Open notes for Grok / Joe (NOT changed here)
 - **Help address:** the TUITEA footer says `info@keepitil.com`. It is a KEEPITIL address inside a TUITEA email; a TUITEA address would need to exist first.
 - **Sender:** name and address are global for the whole Supabase project (one SMTP config), so every email is sent as KEEPITIL. A TUITEA sender needs a TUITEA sender domain (SPF/DKIM) and a separate project or a mail relay.
-- **Confirm signup:** paste the magic-link body there too (point 1 below), but its wording says "sign-in link"; Muse may want a "confirm your email" variant. Not written yet.
+- **Confirm signup:** written (`confirmation.shared.html`, `confirmation-subject.tmpl`); NOT APPLIED. Muse should read the wording before it is pasted.
 - Nothing here is applied to Supabase. Rollback = paste the saved originals back.
 
 ## Things that must hold (the "without breaking the others" list)

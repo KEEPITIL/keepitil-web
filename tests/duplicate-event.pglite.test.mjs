@@ -22,15 +22,15 @@ const STANDIN = `
     reg_questions jsonb, show_lineup boolean not null default true, show_gallery boolean not null default true, show_feed boolean not null default true,
     tz text not null default 'America/Los_Angeles', source text not null default 'organizer', end_time_public boolean not null default true,
     waitlist_enabled boolean not null default false, hide_guest_count boolean not null default false, show_on_explore boolean not null default true,
-    event_password_hash text, password_protected boolean generated always as (event_password_hash is not null) stored, spotify_url text, youtube_url text, title_font text, accent_color text, features jsonb, gallery jsonb, extra_links jsonb,
+    event_password_hash text, password_protected boolean, spotify_url text, youtube_url text, title_font text, accent_color text, features jsonb, gallery jsonb, extra_links jsonb,
     constraint events_title_chk check (char_length(title) between 1 and 160));
   create table public.ticket_tiers (id bigint generated always as identity primary key, event_id bigint references public.events(id), name text, price_cents int, currency text default 'usd',
     qty_total int, qty_sold int default 0, sales_start timestamptz, sales_end timestamptz, stripe_payment_link text, sort int, description text, show_qty boolean default false);
   insert into public.app_users values ('${A}', 'alice'), ('${B}', 'bob');
   insert into public.events (slug, owner_handle, title, tagline, description, venue, city, state, county, tz, starts_at, ends_at, status, reg_questions, show_lineup, show_gallery, show_feed,
-    end_time_public, waitlist_enabled, hide_guest_count, show_on_explore, event_password_hash, spotify_url, youtube_url, title_font, accent_color, features, gallery, extra_links)
+    end_time_public, waitlist_enabled, hide_guest_count, show_on_explore, event_password_hash, password_protected, spotify_url, youtube_url, title_font, accent_color, features, gallery, extra_links)
   values ('src-ny', 'alice', 'NY Night', 'tag', 'desc', 'Terminal 5', 'New York', 'NY', 'New York', 'America/New_York', '2027-03-05T03:00:00Z', '2027-03-05T09:00:00Z', 'published',
-    '[{"q":"Diet"}]', false, false, false, false, true, true, false, 'hash', 'https://open.spotify.com/x', 'https://youtu.be/x', 'Bebas', '#ff00aa', '{"vip":true}', '[{"u":"i"}]', '[{"l":"a"}]');
+    '[{"q":"Diet"}]', false, false, false, false, true, true, false, 'hash', true, 'https://open.spotify.com/x', 'https://youtu.be/x', 'Bebas', '#ff00aa', '{"vip":true}', '[{"u":"i"}]', '[{"l":"a"}]');
   insert into public.ticket_tiers (event_id, name, price_cents, qty_total, qty_sold, sales_start, sales_end, stripe_payment_link, sort, description, show_qty)
   values (1, 'GA', 2500, 100, 40, '2026-01-01', '2026-02-01', 'https://buy.stripe.com/old', 0, 'Door at 9', true), (1, 'VIP', 9000, 10, 3, null, null, null, 1, null, false);
   create role authenticated nologin; grant usage on schema public to authenticated; grant all on all tables in schema public to authenticated; grant usage on schema auth to authenticated;
@@ -40,7 +40,7 @@ const dup = async (db, uid, id) => { await as(db, uid); const r = await db.query
 async function fresh(file) {
   const db = new PGlite(); await db.exec(STANDIN);
   // the prod function before this change, so the BEFORE test reproduces the defect
-  await db.exec(rd('20261128120000_duplicate_event_full_copy.rollback.sql'));
+  await db.exec(rd('20261128090933_duplicate_event_full_copy.rollback.sql'));
   if (file) await db.exec(rd(file));
   return db;
 }
@@ -51,7 +51,7 @@ test('BEFORE: the thin copy loses the time zone, end time, county and page setti
   assert.equal(e.ends_at, null); assert.equal(e.county, null); assert.equal(e.show_lineup, true);
 });
 test('AFTER: the copy keeps zone, times, place, page settings and tier text; a private review row owned by the caller; no sales window, no payment link, no sold count', { skip }, async () => {
-  const db = await fresh('20261128120000_duplicate_event_full_copy.sql'); const r = await dup(db, A, 1);
+  const db = await fresh('20261128090933_duplicate_event_full_copy.sql'); const r = await dup(db, A, 1);
   assert.ok(r.slug && r.event_id);
   const e = (await db.query('select * from public.events where id = $1', [r.event_id])).rows[0], s = (await db.query('select * from public.events where id = 1')).rows[0];
   assert.equal(e.status, 'review'); assert.equal(e.owner_handle, 'alice'); assert.equal(e.title, 'NY Night (copy)'); assert.notEqual(e.slug, s.slug);
@@ -64,12 +64,12 @@ test('AFTER: the copy keeps zone, times, place, page settings and tier text; a p
   assert.equal((await db.query('select count(*)::int n from public.ticket_tiers where event_id = 1')).rows[0].n, 2, 'the original keeps its tiers');
 });
 test('AFTER: other people and signed-out callers cannot copy someone else\'s event; a 160-character title still fits', { skip }, async () => {
-  const db = await fresh('20261128120000_duplicate_event_full_copy.sql');
+  const db = await fresh('20261128090933_duplicate_event_full_copy.sql');
   assert.deepEqual(await dup(db, B, 1), { error: 'notyours' }); assert.deepEqual(await dup(db, '', 1), { error: 'unauth' }); assert.deepEqual(await dup(db, A, 999), { error: 'notyours' });
   await db.exec(`update public.events set title = repeat('x', 160) where id = 1`);
   const r = await dup(db, A, 1); assert.equal((await db.query('select char_length(title) n from public.events where id = $1', [r.event_id])).rows[0].n, 160);
 });
 test('ROLLBACK restores the thin copy exactly', { skip }, async () => {
-  const db = await fresh('20261128120000_duplicate_event_full_copy.sql'); await db.exec(rd('20261128120000_duplicate_event_full_copy.rollback.sql'));
+  const db = await fresh('20261128090933_duplicate_event_full_copy.sql'); await db.exec(rd('20261128090933_duplicate_event_full_copy.rollback.sql'));
   const r = await dup(db, A, 1); assert.equal((await db.query('select tz from public.events where id = $1', [r.event_id])).rows[0].tz, 'America/Los_Angeles');
 });

@@ -1,9 +1,13 @@
 -- Event flow audit fixes (Grok's signed-in E2E run, 2026-11-28 12:04 PT). DRAFT FOR GROK'S PASS. NOT APPLIED. Do not apply without Grok GO + a fresh backup of keepitil-prod.
 -- Rollback: 20261128150000_event_flow_audit_fixes.rollback.sql. Proof: tests/event-flow-audit-fixes.pglite.test.mjs (KIL_PGLITE=/path/@electric-sql/pglite).
 --
+-- MIGRATION HISTORY (read before applying): apply THIS file alone, through the SQL path, inside the transaction it already carries. Never `supabase db push` it together with other files.
+--   keepitil-prod records duplicate_event_full_copy as 20261128090933; the repo file was renamed to match (its body is byte-identical to the live function, md5 64e1633b...), so it is no longer pending.
+--   The other three Nov 28 files are recorded as organizer_dashboard_stats 20261128090937, event_tz 20261128092540 and cancel_event 20261128092548; their repo file names (121000, 130000, 140000) still differ,
+--   so if anyone ever runs `db push`, mark those three applied first (supabase migration repair --status applied <version>) and add 20261128150000 to the list only after this file has been applied by hand.
 -- 1. duplicate_event 400 "428C9: cannot insert a non-DEFAULT value into column password_protected".
 --    events.password_protected is GENERATED ALWAYS AS (event_password_hash IS NOT NULL), so it cannot be in the INSERT column list; the copy gets the same value
---    from the copied hash. (This supersedes 20261128120000_duplicate_event_full_copy.sql, which had the same bug; that file is fixed too so either order is safe.)
+--    from the copied hash. (This supersedes 20261128090933_duplicate_event_full_copy.sql, which is what is live today and has the same bug; that file is left untouched as the record of what was applied.)
 --    The owner check is now public.kil_row_owned(p_event_id), the same rule every other owner RPC uses (submitted_by = caller, or no submitter and the caller's handle owns it).
 --    The copy is a private 'review' row owned by the caller (submitted_by = caller, owner_handle = caller's handle).
 -- 2. Grok's audit: SET search_path = '' on duplicate_event, organizer_dashboard, get_event_for_edit, get_event_view (their bodies already qualify every public.* object and auth.uid()).
@@ -18,6 +22,8 @@
 -- 5. claim_profile: concurrent first-sign-in claims no longer 409 (advisory lock; the second call returns the first call's slug). See the section at the end.
 -- 4. fulfill_ticket_order had no event-status awareness. Stripe-webhook v52 logs the RPC result and returns 200, so a refusal would silently lose a PAID order. It now refuses ONLY an event row that does not exist
 --    ({"ok":false,"error":"event_not_found"}); every other order is recorded and the result carries "event_status" so the webhook can alert when it is not 'published'. Checkout (create-checkout v59) only sells 'published' events.
+
+begin;
 
 -- ── 0: md5 guard (Grok's rule): refuse to run if any function this file replaces or alters is not byte-for-byte what was read from keepitil-prod on 2026-11-28 ─────
 do $guard$
@@ -176,7 +182,7 @@ begin
 end;
 $function$;
 
--- ── 4: fulfill_ticket_order refuses an event that checkout could never have sold ─────────────────
+-- ── 4: fulfill_ticket_order refuses only a missing event (never drops a paid order) ─────────────────
 create or replace function public.fulfill_ticket_order(p_session_id text, p_payment_intent text, p_event_id bigint, p_items jsonb, p_buyer_email text, p_app_fee_cents integer DEFAULT NULL::integer, p_organizer_acct text DEFAULT NULL::text)
  returns jsonb
  language plpgsql
@@ -280,3 +286,5 @@ $function$;
 
 revoke all on function public.claim_profile(text, text) from public, anon;
 grant execute on function public.claim_profile(text, text) to authenticated;   -- it raises 'not authenticated' for anon anyway; every object in the body is public.- or auth.-qualified
+
+commit;

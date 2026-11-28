@@ -1,5 +1,20 @@
 -- Rollback of 20261128150000_event_flow_audit_fixes.sql: every function and grant back to exactly what was read from keepitil-prod on 2026-11-28.
 -- NOTE: the restored duplicate_event is the BROKEN one (it names the generated column password_protected, so it fails with 428C9). Roll back only if the new one is worse.
+
+begin;
+
+-- md5 guard: refuse to roll back unless the live bodies are exactly the ones 20261128150000 installs (a later change must not be silently overwritten).
+-- get_event_for_edit and get_event_view only changed search_path, so their md5 is the original one.
+do $guard$
+declare want constant jsonb := '{"duplicate_event":"5f523524a3b323f7c7bf78c65248f5aa","organizer_dashboard":"42e203faf14f447a2666d86d389032ff","kil_update_own_event":"e7252729a23a6863a21a4cfa912c95e4","fulfill_ticket_order":"04f093fb5744ed050ea7f18b78e97785","claim_profile":"03de93c366a2bc4cc28edb3d2e84edea","get_event_for_edit":"d90d8f00d7d0c54c131073fd35c574ad","get_event_view":"3a0856cb4085eeb18053526473ab5fd6"}'; k text; got text;
+begin
+  for k in select jsonb_object_keys(want) loop
+    select md5(p.prosrc) into got from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = k;
+    if got is distinct from want->>k then raise exception 'rollback of event_flow_audit_fixes: public.% is not the version that migration installed (md5 %, expected %): someone changed it since; re-review before rolling back', k, coalesce(got, 'missing'), want->>k; end if;
+  end loop;
+end
+$guard$;
+
 create or replace function public.duplicate_event(p_event_id bigint)
  returns jsonb
  language plpgsql
@@ -218,3 +233,5 @@ begin
 end;
 $function$;
 grant execute on function public.claim_profile(text, text) to public, anon;
+
+commit;

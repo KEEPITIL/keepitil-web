@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rd = (f) => fs.readFileSync(path.join(here, '..', 'supabase', 'migrations', f), 'utf8');
+const noGuard = (f) => rd(f).replace(/do \$guard\$[\s\S]*?\$guard\$;/, '');
 const FWD = '20261128150000_event_flow_audit_fixes.sql', BACK = '20261128150000_event_flow_audit_fixes.rollback.sql';
 const dir = process.env.KIL_PGLITE;
 let PGlite = null;
@@ -71,7 +72,7 @@ const as = async (db, role, uid) => { await db.exec('reset role'); await db.exec
 async function fresh(file) {
   const db = new PGlite(); await db.exec(STANDIN);
   // the prod functions as they are today (the rollback file restores exactly those), so BEFORE tests reproduce the defects
-  await db.exec(rd(BACK));
+  await db.exec(noGuard(BACK));
   if (file) await db.exec(file === FWD ? rd(file).replace(/do \$guard\$[\s\S]*?\$guard\$;/, '') : rd(file));   // the md5 guard only fits the real prod functions: tested on its own below
   await db.exec('grant execute on all functions in schema public to service_role');   // prod: the service key holds its own direct grant on every function (ACLs read 2026-11-28)
   return db;
@@ -166,7 +167,7 @@ test('duplicate_event is rate-limited like publishing; claim_profile is no longe
   assert.ok(!/search_path=public/.test((await q(db, null, '', `select proconfig::text c from pg_proc where proname = 'claim_profile'`))[0].c));
 });
 test('ROLLBACK puts the old behaviour back (review not editable, anon can call duplicate_event, search_path public)', { skip }, async () => {
-  const db = await fresh(FWD); await db.exec(rd(BACK));
+  const db = await fresh(FWD); await db.exec(noGuard(BACK));
   assert.equal((await q(db, 'authenticated', A, `select public.kil_update_own_event('mine-review', '{}'::jsonb) as r`))[0].r.error, 'not_editable');
   const can = (await q(db, null, '', `select has_function_privilege('anon', 'public.duplicate_event(bigint)', 'execute') b`))[0].b;
   assert.equal(can, true);
@@ -184,6 +185,21 @@ test('claim_profile: a second call by the same person returns the first slug (no
   await assert.rejects(claim(B, 'admin'), /handle taken/);
   const src = (await q(db, null, '', `select pg_get_functiondef(p.oid) d from pg_proc p where proname = 'claim_profile'`))[0].d;
   assert.match(src, /pg_advisory_xact_lock\(hashtextextended\('claim_profile:'/);
-  await db.exec(rd(BACK));
+  await db.exec(noGuard(BACK));
   assert.doesNotMatch((await q(db, null, '', `select pg_get_functiondef(p.oid) d from pg_proc p where proname = 'claim_profile'`))[0].d, /advisory/);
+});
+
+test('installed bodies hash to exactly the md5s the rollback guard expects (Grok computed the same in PGlite); the two alter-only functions keep their old md5', { skip }, async () => {
+  const db = await fresh(FWD);
+  const got = Object.fromEntries((await q(db, null, '', `select proname, md5(prosrc) m from pg_proc where proname in ('duplicate_event','organizer_dashboard','kil_update_own_event','fulfill_ticket_order','claim_profile')`)).map((r) => [r.proname, r.m]));
+  const want = { duplicate_event: '5f523524a3b323f7c7bf78c65248f5aa', organizer_dashboard: '42e203faf14f447a2666d86d389032ff', kil_update_own_event: 'e7252729a23a6863a21a4cfa912c95e4', fulfill_ticket_order: '04f093fb5744ed050ea7f18b78e97785', claim_profile: '03de93c366a2bc4cc28edb3d2e84edea' };
+  assert.deepEqual(got, want);
+  const back = rd(BACK); for (const h of Object.values(want)) assert.ok(back.includes(h), h);
+  for (const h of ['d90d8f00d7d0c54c131073fd35c574ad', '3a0856cb4085eeb18053526473ab5fd6']) assert.ok(back.includes(h), 'unchanged-body hash ' + h);
+});
+test('the rollback guard refuses when a body was changed after the migration; both files are one transaction', { skip }, async () => {
+  const db = await fresh(FWD);
+  await db.exec(`create or replace function public.claim_profile(p_handle text, p_display text) returns text language sql as $$ select 'x'::text $$`);
+  await assert.rejects(db.exec(rd(BACK)), /someone changed it since/);
+  for (const f of [FWD, BACK]) { const s = rd(f); assert.match(s, /^begin;$/m); assert.match(s.trimEnd(), /commit;$/); assert.ok(s.indexOf('begin;') < s.indexOf('$guard$')); }
 });

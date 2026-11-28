@@ -29,6 +29,7 @@ const STANDIN = `
     qty_total int, qty_sold int default 0, sales_start timestamptz, sales_end timestamptz, sort int, description text, show_qty boolean default false);
   create table public.event_orders (id bigint generated always as identity primary key, event_id bigint, tier_id bigint, buyer_email text, buyer_handle text, qty int, status text,
     amount_cents int, stripe_session_id text, stripe_payment_intent text, application_fee_cents int, organizer_acct text, qr_token text default md5(random()::text), checked_in_at timestamptz);
+  create table public.event_registrations (id bigint generated always as identity primary key, event_id bigint, event_slug text, buyer_email text, buyer_name text, answers jsonb, created_at timestamptz default now());
   create unique index on public.event_orders (stripe_session_id, tier_id) where stripe_session_id is not null;
   create table auth.users (id uuid primary key, email text);
   -- the prod helpers these functions call, same bodies / behaviour as read from keepitil-prod
@@ -42,7 +43,6 @@ const STANDIN = `
   create function public.kil_tiers_problem(t jsonb) returns text language sql as $$ select null::text $$;
   create function public.events_apply_extras(i bigint, e jsonb) returns void language sql as $$ select 1 $$;
   create function public.kil_event_has_sales(i bigint) returns boolean language sql as $$ select false $$;
-  create function public.organizer_dashboard() returns jsonb language sql security definer set search_path to 'public' as $$ select '[]'::jsonb $$;
   create function public.get_event_for_edit(p_slug text) returns jsonb language sql stable security definer set search_path to 'public' as $$ select '{}'::jsonb $$;
   create function public.get_event_view(p_slug text) returns jsonb language sql stable security definer set search_path to 'public' as $$ select '{}'::jsonb $$;
   create function public.events_integrity_guard() returns trigger language plpgsql set search_path to '' as $$ begin
@@ -104,6 +104,17 @@ test('AFTER: search_path is empty on the four functions; anon lost EXECUTE on th
     assert.equal(await can('anon', fn), false, 'anon ' + fn); assert.equal(await can('authenticated', fn), true, 'auth ' + fn); assert.equal(await can('service_role', fn), true, 'svc ' + fn);
   }
   assert.equal(await can('anon', 'public.get_event_view(text)'), true);
+});
+test('AFTER: organizer_dashboard also returns review_reason (so the dashboard card can say why an event is held); BEFORE it did not', { skip }, async () => {
+  const before = await fresh();
+  await before.exec(`update public.events set review_reason = 'missing venue' where slug = 'mine-review'`);
+  const rows0 = (await q(before, 'authenticated', A, 'select public.organizer_dashboard() as r'))[0].r;
+  assert.ok(!('review_reason' in rows0.find((e) => e.slug === 'mine-review')));
+  const db = await fresh(FWD);
+  await db.exec(`update public.events set review_reason = 'missing venue' where slug = 'mine-review'`);
+  const rows = (await q(db, 'authenticated', A, 'select public.organizer_dashboard() as r'))[0].r;
+  assert.equal(rows.length, 4); assert.equal(rows.find((e) => e.slug === 'mine-review').review_reason, 'missing venue'); assert.equal(rows.find((e) => e.slug === 'mine-pub').review_reason, null);
+  assert.deepEqual((await q(db, 'authenticated', B, 'select public.organizer_dashboard() as r'))[0].r.map((e) => e.slug), ['theirs']);
 });
 test('BEFORE/AFTER: an owner cannot edit an event in review today; after the change they can, and cancelled stays locked, strangers stay out', { skip }, async () => {
   const before = await fresh();

@@ -298,7 +298,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
         </div>
         <div class="card" id="delCard" style="display:none">
           <h3>Cancel or delete this event</h3>
-          <div class="note" id="cancelNote">Cancelling keeps the event page up with a "cancelled" banner, turns off RSVPs and ticket buying, and removes it from search and the calendar. We do not email attendees for you: after cancelling you get the list and a message to send. Refunds for paid tickets are handled by KEEPITIL by hand (email info@keepitil.com).</div>
+          <div class="note" id="cancelNote">Cancelling keeps the event page up with a "cancelled" banner, turns off RSVPs and ticket buying, and removes it from search and the calendar. We do not email attendees for you: after cancelling you get the list and a message to send. Cancelling does NOT refund anyone: refunds for paid tickets are done by hand by KEEPITIL (email info@keepitil.com).</div>
           <button type="button" class="sact" id="cancelEventBtn" style="margin:12px 0 18px;background:transparent;border:1px solid var(--gold,#e0b021);color:var(--gold,#e0b021);border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">Cancel this event</button>
           <div class="msg" id="cancelMsg" role="status" aria-live="polite"></div>
           <div id="cancelOut" style="display:none;margin-bottom:18px"></div>
@@ -601,7 +601,7 @@ async function cancelThisEvent(){
   try{
     var r=await supa.rpc('kil_cancel_my_event',{p_slug:EDIT_SLUG}); if(r.error) throw r.error; var d=(r&&r.data)||{};
     if(d.error){ m.className='msg err'; m.textContent=d.error==='not_cancellable'?'This event is hidden or finished and cannot be cancelled.':'Could not cancel: '+d.error; btn.disabled=false; return; }
-    m.className='msg ok'; m.textContent='Event cancelled. Its page now says so.'; btn.style.display='none'; EV_STATUS='cancelled';
+    m.className='msg ok'; m.textContent='Event cancelled. Its page now says so.'+((d.paid_orders|0)>0?' Refunds are NOT automatic: '+(d.paid_orders|0)+' paid order(s) must be refunded by hand (see below).':''); btn.style.display='none'; EV_STATUS='cancelled';
     var rows=[]; try{ var cr=await supa.rpc('kil_event_customers',{p_slug:EDIT_SLUG}); rows=(cr&&Array.isArray(cr.data))?cr.data:[]; }catch(e2){}
     var mails=[], seen={}; rows.forEach(function(x){ var e=String(x.email||'').trim(); if(e && !seen[e.toLowerCase()]){ seen[e.toLowerCase()]=1; mails.push(e); } });
     var title=($('title-inline')&&$('title-inline').textContent)||'our event';

@@ -831,7 +831,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
         +'<a href="/community-guidelines"><span class="lg-f">Community Guidelines</span><span class="lg-s">Rules</span></a>'
         /* The ONLY way the install prompt/steps open (see the Install block above). Absent when
            the app is already installed, because window.KIL.install is only set when it is not. */
-        +(window.KIL&&window.KIL.install?'<a href="#" class="kil-install-link" data-kil-install><span class="lg-f">Install app</span><span class="lg-s">Install</span></a>':'')
+        +(window.KIL&&window.KIL.install?'<button type="button" class="kil-install-link" data-kil-install><span class="lg-f">Install app</span><span class="lg-s">Install</span></button>':'')
         +'<span style="margin-left:auto">© '+(new Date().getFullYear())+' KEEPITIL</span></div>'
         +'<p class="v3-foot-entity">KEEPITIL LLC · Garden Grove, CA</p>';
       if(RULES.nav!==false) document.body.appendChild(f);
@@ -1616,7 +1616,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'}'
     +'#v3-footer .v3-foot-inner{max-width:var(--maxw,1400px);margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}'
     +'#v3-footer .v3-foot-brand{font-weight:900;letter-spacing:.14em;font-size:1.05rem;background:linear-gradient(90deg,var(--brand,#00b4ff),var(--brand-2,#5cc8ff));-webkit-background-clip:text;background-clip:text;color:transparent;text-decoration:none}'
-    +'#v3-footer .v3-foot-links{display:flex;gap:16px;font-weight:600;flex-wrap:wrap}#v3-footer a{color:inherit;text-decoration:none}#v3-footer .v3-foot-links a:hover{color:var(--brand,#00b4ff)}'
+    +'#v3-footer .v3-foot-links{display:flex;gap:16px;font-weight:600;flex-wrap:wrap}#v3-footer a{color:inherit;text-decoration:none}#v3-footer .v3-foot-links a:hover{color:var(--brand,#00b4ff)}#v3-footer button.kil-install-link{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:inherit;color:inherit;text-decoration:none;cursor:pointer}#v3-footer .v3-foot-links button.kil-install-link:hover{color:var(--brand,#00b4ff)}'
     +'#v3-footer .v3-foot-social{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#v3-footer .v3-foot-social a{color:var(--muted,#888);display:inline-flex;transition:color .2s,transform .2s}#v3-footer .v3-foot-social a:hover{color:var(--brand,#00b4ff);transform:translateY(-2px)}'
     +'#v3-footer .v3-foot-inner{align-items:flex-start}#v3-footer .v3-foot-about{max-width:420px;flex:1 1 300px;text-align:left}#v3-footer .v3-foot-brand,#v3-footer .v3-foot-addr{text-align:left;display:block}'
     +'#v3-footer .v3-foot-desc{margin:10px 0 0;font-size:.82rem;line-height:1.55;color:var(--muted,#9a94b4);opacity:.9}'

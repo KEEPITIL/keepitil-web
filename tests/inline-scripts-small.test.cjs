@@ -84,18 +84,19 @@ async function runGate(code, scriptAttrs, env) {
   const ctx = { location: loc, navigator: nav, window: win, document: { currentScript: { getAttribute: (k) => (k in scriptAttrs ? scriptAttrs[k] : null) } }, Promise, caches: win.caches };
   vm.runInNewContext(code, ctx); await new Promise((r) => setTimeout(r, 20)); return log;
 }
-test("the six game gates: unregisters / deletes exactly what the old inline block did and then goes to /games/#coming-soon, in every environment", async () => {
+const norm = (calls) => calls.map((c) => (c[0] === "replace" ? ["replace", String(c[1]).replace("#coming-soon", "")] : c));   // the OLD inline block went to /games/#coming-soon; the shared gate now goes to /games/
+test("the six game gates: unregisters / deletes exactly what the old inline block did and then goes to /games/ (the gate target moved off #coming-soon 2026-11-29), in every environment", async () => {
   const shared = read("assets/js/kil-game-gate.js");
   const envs = [
     { regs: ["https://k.test/games/13/", "https://k.test/games/kwars/", "https://k.test/games/kwars1/", "https://k.test/games/pokasnap/play/", "https://k.test/"], keys: ["thirteen-v1", "13-x", "kwars-v9", "kwars1-v2", "pokasnap-v3", "other", "kil-pages-v49", "x13-"] },
     { regs: [], keys: [] }, { noSW: true, regs: [], keys: [] }, { regs: ["https://k.test/games/kwars/"], keys: ["kwars-a"], noCaches: true }, { regsFail: true, regs: [], keys: [] },
   ];
-  for (const p of GATES) for (const env of envs) assert.deepEqual(await runGate(shared, attrs(tagOf(p, "kil-game-gate\\.js")), env), await runGate(ORIG[p], {}, env), p + " " + JSON.stringify(env).slice(0, 60));
+  for (const p of GATES) for (const env of envs) assert.deepEqual(await runGate(shared, attrs(tagOf(p, "kil-game-gate\\.js")), env), norm(await runGate(ORIG[p], {}, env)), p + " " + JSON.stringify(env).slice(0, 60));
 });
 test("kil-game-gate.js without its parameters removes nothing and just sends the visitor on (control: an empty scope would otherwise match every registration)", async () => {
   const shared = read("assets/js/kil-game-gate.js"), env = { regs: ["https://k.test/games/13/", "https://k.test/"], keys: ["thirteen-a", "kwars-b"] };
-  assert.deepEqual(await runGate(shared, {}, env), [["replace", "/games/#coming-soon"]]);
-  assert.deepEqual(await runGate(shared, { "data-scope": "/games/13/" }, env), [["replace", "/games/#coming-soon"]]);
+  assert.deepEqual(await runGate(shared, {}, env), [["replace", "/games/"]]);
+  assert.deepEqual(await runGate(shared, { "data-scope": "/games/13/" }, env), [["replace", "/games/"]]);
 });
 
 // ---- KBeats redirects ----

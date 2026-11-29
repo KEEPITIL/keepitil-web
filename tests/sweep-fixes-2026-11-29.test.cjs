@@ -1,5 +1,5 @@
 'use strict';
-// Found by the live keepitil.com sweep (2026-11-29): an <img src=""> made the profile page request ITSELF (a failed resource on every profile view), and four inputs had no accessible name.
+// Found by the live keepitil.com sweep (2026-11-29): an <img src=""> made the profile page request ITSELF (a failed resource on every profile view), and three inputs had no accessible name (venue ask box, Culture search, reset-password email).
 //   node --test tests/sweep-fixes-2026-11-29.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');

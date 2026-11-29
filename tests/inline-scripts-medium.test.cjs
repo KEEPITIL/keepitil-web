@@ -17,7 +17,7 @@ const BLOCKS = [
 {
 "page": "apply.html",
 "file": "assets/js/pages/apply-main.js",
-"hash": "62e3e18e6659f9c4b59da2803e6dd2bfb1a6c1ba1088e8229e675131c55025ee"
+"hash": "78aa5ece509b51ce5dc3563147a7a74242a3a45c9c1a5cb8e1733f9c2ad9a38b"
 },
 {
 "page": "tickets.html",
@@ -37,7 +37,7 @@ const BLOCKS = [
 {
 "page": "signup.html",
 "file": "assets/js/pages/signup-main.js",
-"hash": "0f8864d076a86b758364fb8561646ae41006d2c66f7df1ee5d452a533f051c2c"
+"hash": "034d1381be52c196313c8309f2f5849dc626711023722d8e57ea8ab6e74033df"
 },
 {
 "page": "kode/app.html",

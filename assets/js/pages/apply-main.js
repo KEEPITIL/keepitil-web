@@ -111,3 +111,6 @@ $('reset-btn').addEventListener('click',function(){
     else { msg.style.color='var(--blue)'; msg.textContent='Check your email (and spam) for the reset link.'; }
   }).catch(function(){ msg.style.color='#ff5c5c'; msg.textContent='Could not send — try again.'; });
 });
+
+/* /apply → /signup: carry a safe ?next= so the intent survives the sign-up journey. */
+(function(){ try{ var l=document.getElementById('signup-link'), n=kilNext(); if(l&&n) l.setAttribute('href','/signup?next='+encodeURIComponent(n)); }catch(e){} })();

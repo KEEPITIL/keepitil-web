@@ -21,7 +21,7 @@ function oauth(provider){
 
 /* ⚠ WAS /u.html (route cleanup 2026-08-31) — a page that does not exist. An already
    signed-in visitor who opened the signup page was thrown straight to a 404. */
-if(supa){ supa.auth.getSession().then(function(r){ if(r&&r.data&&r.data.session) location.replace('/dashboard'); }).catch(function(){}); }
+if(supa){ supa.auth.getSession().then(function(r){ if(r&&r.data&&r.data.session) location.replace('/profile'); }).catch(function(){}); }
 
 function signUp(){
   if(!supa){ say('Loading — try again in a moment.'); return; }
@@ -49,7 +49,7 @@ function signUp(){
        session here is still covered at first sign-in. */
     if(r&&r.data&&r.data.session){
       var h=(email.split('@')[0]||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
-      var go=function(){ location.replace('/dashboard'); };
+      var go=function(){ location.replace('/profile'); };
       if(h.length<2){ go(); return; }
       supa.rpc('claim_profile',{p_handle:h,p_display:''}).then(function(c){
         if(c&&!c.error&&c.data){ location.replace('/profile?slug='+encodeURIComponent(c.data)); return; }

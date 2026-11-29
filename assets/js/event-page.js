@@ -123,7 +123,7 @@
         if(vsec) vsec.style.display='';
       }
       sb.from('events').select('slug,title,cover_url,starts_at,tz')
-        .eq('venue',row.venue).eq('status','published').gt('starts_at',new Date().toISOString())
+        .eq('venue',row.venue).eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gt('starts_at',new Date().toISOString())
         .neq('slug',ev.slug).order('starts_at',{ascending:true}).limit(8)
         .then(function(vr){
           var rows=(vr&&vr.data)||[], box=$('ev-venue-more');
@@ -137,7 +137,7 @@
     /* ---- MORE LIKE THIS — same city, soonest first ---- */
     if(row.city){
       sb.from('events').select('slug,title,cover_url,starts_at,tz')
-        .eq('city',row.city).eq('status','published').gt('starts_at',new Date().toISOString())
+        .eq('city',row.city).eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gt('starts_at',new Date().toISOString())
         .neq('slug',ev.slug).order('starts_at',{ascending:true}).limit(8)
         .then(function(sr){
           var rows=(sr&&sr.data)||[], box=$('ev-similar'), ssec=$('sec-similar');

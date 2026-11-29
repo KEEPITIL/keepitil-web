@@ -32,13 +32,13 @@ test('an RPC message that already ends in a period no longer produces ".."', () 
   assert.match('Could not submit: Email info@keepitil.com.' + '. Make', /\.\./, 'control: the old string had the double period');
 });
 test('the form records what each RPC returned and shows it on the done screen', () => {
-  for (const rx of [/outStatus=du\.status/, /outStatus=res2\.status/, /res2\.in_review>0/, /outStatus=res\.status/, /showDone\(outStatus,outReason,!!EDIT_SLUG\)/]) assert.match(create, rx);
+  for (const rx of [/outStatus=du\.status/, /outStatus=res2\.status/, /res2\.in_review>0/, /outStatus=res\.status/, /showDone\(outStatus,outReason,!!EDIT_SLUG,\$\('show_on_explore'\)\.checked\)/]) assert.match(create, rx);
   assert.match(create, /id="doneH"/); assert.match(create, /id="doneP"/); assert.match(create, /id="doneDash"/);
 });
 test('venue is required to go live: labelled, and checked before anything is sent', () => {
   assert.match(create, /Add Venue Name \(required to go live\)/); assert.match(create, /aria-required="true"/);
   assert.ok(create.indexOf("if(!$('venue').value.trim())") > 0 && create.indexOf("if(!$('venue').value.trim())") < create.indexOf("rpcOr('kil_publish_own_event'"), 'checked before the RPC');
-  assert.match(create, /Required:<\/b> an event name, a start date and time, and a venue name/);
+  assert.match(create, /Required:<\/b> an event name, a start date and time, a venue name, and a cover image or video/);
 });
 test('every place that promises "live" also says what holds an event back', () => {
   const held = /held for review/g;

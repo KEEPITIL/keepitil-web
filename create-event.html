@@ -128,8 +128,8 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
     <div class="gate-peek" id="gate-peek">
       <h2>What you'll fill in</h2>
       <ul>
-        <li><b>Required:</b> an event name, a start date and time, and a venue name.</li>
-        <li><b>Optional:</b> where it is (city, area), a description, a cover image, lineup, a Spotify song link, a password for a private event, and ticket tiers.</li>
+        <li><b>Required:</b> an event name, a start date and time, a venue name, and a cover image or video.</li>
+        <li><b>Optional:</b> where it is (city, area), a description, lineup, a Spotify song link, a password for a private event, and ticket tiers.</li>
       </ul>
       <p>It goes live as soon as you submit it. If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why. You can come back and edit it any time. Name, date, venue and links are checked first. Report and takedown still apply if something breaks or is abused.</p>
       <p class="cannabis-notice">KEEPITIL does not host or sell tickets to cannabis events. Cannabis events and businesses belong on <a href="https://findmyweedapp.com" rel="noopener">Find My Weed</a>.</p>
@@ -247,7 +247,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 
         <div class="card">
           <h3>⚙️ Page settings</h3>
-          <label class="tgl"><input type="checkbox" id="show_on_explore" checked/> Show on Explore <span class="sub">Listed across Scene &amp; the homepage calendar. Off = unlisted (link-only).</span></label>
+          <label class="tgl"><input type="checkbox" id="show_on_explore" checked/> Show on Explore <span class="sub">Listed in Explore, the Scene &amp; the homepage calendar. Off = unlisted (only people with the link can find it).</span></label>
           <label class="tgl"><input type="checkbox" id="pw_enable"/> Password protected event</label>
           <div id="pw_box" style="display:none"><label>Event password</label><input id="ev_password" autocomplete="new-password" placeholder="Guests must enter this to view the page"/><div class="hint" id="pw_hint"></div></div>
           <label class="tgl" style="margin-top:16px"><input type="checkbox" id="show_lineup" checked/> Artist Lineup section</label>
@@ -266,11 +266,13 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
       <!-- ══ RIGHT: sticky rail — flyer · branding · CTA ══ -->
       <div class="rail">
         <div class="railcard">
-          <h4>Flyer</h4>
-          <div class="flyer" id="flyerBox" title="Upload your flyer"><span class="fi">🖼</span><b>Upload your flyer</b><span style="font-size:.74rem">1080×1350 (4:5) works best · JPG/PNG</span></div>
+          <h4 id="coverH">Cover image or video (required)</h4>
+          <div class="flyer" id="flyerBox" tabindex="0" role="button" aria-describedby="coverHelp coverErr" title="Upload your flyer"><span class="fi">🖼</span><b>Upload your flyer</b><span style="font-size:.74rem">1080×1350 (4:5) works best · JPG/PNG</span></div>
           <input type="file" id="flyerFile" accept="image/*" style="display:none"/>
           <label>…or paste an image URL</label>
-          <input id="cover_url" placeholder="https://…"/>
+          <input id="cover_url" placeholder="https://…" aria-describedby="coverHelp coverErr"/>
+          <div class="hint" id="coverHelp">Required: add a flyer image above or paste an image link, or add a YouTube link under Music. An event cannot go live without one.</div>
+          <div class="msg err" id="coverErr" role="alert"></div>
           <div class="hint"><a href="/dashboard" target="_blank" rel="noopener noreferrer" style="color:var(--brand)">🖼 Auto-format your image →</a></div>
         </div>
         <div class="railcard">
@@ -389,7 +391,7 @@ $('flyerFile').addEventListener('change',function(){
   rd.readAsDataURL(file);
 });
 $('cover_url').addEventListener('change',function(){ paintFlyer(this.value.trim()); });
-function paintFlyer(url){ var b=$('flyerBox'); if(url){ b.classList.add('has'); b.style.backgroundImage='url("'+url.replace(/"/g,'%22')+'")'; } else { b.classList.remove('has'); b.style.backgroundImage='none'; } }
+function paintFlyer(url){ if(url) showCoverErr(''); var b=$('flyerBox'); if(url){ b.classList.add('has'); b.style.backgroundImage='url("'+url.replace(/"/g,'%22')+'")'; } else { b.classList.remove('has'); b.style.backgroundImage='none'; } }
 
 /* ── ticket tiers (EXISTING model preserved: multi-tier, desc, limit, sales window, show-remaining) ── */
 function tierHtml(i){
@@ -646,6 +648,9 @@ async function rpcOr(name, args, fallback){
   if(r&&r.error&&rpcMissing(r.error)&&fallback) return supa.rpc(fallback, args);
   return r;
 }
+/* The server rule (trg_events_require_media) wants a cover image or a YouTube link on a published event. Say so here, at the field, before any round-trip. */
+function hasCover(){ return !!(($('cover_url').value||'').trim() || (($('youtube_url')||{}).value||'').trim()); }
+function showCoverErr(t){ var e=$('coverErr'); if(e){ e.textContent=t||''; } var b=$('flyerBox'); if(b){ b.style.borderColor=t?'#ff6b6b':''; } }
 function badLink(v){ v=(v||'').trim(); return !!v && !/^https?:\/\/[^\s]+$/i.test(v); }
 function firstBadLink(){
   var f=[['cover_url','Cover image link'],['spotify_url','Spotify link'],['youtube_url','YouTube link']];
@@ -660,6 +665,7 @@ $('form').addEventListener('submit',async function(e){
   var title=$('title').value.trim();
   if(!title){ msg.className='msg err'; msg.textContent='Name your event (click the big title at the top).'; return; }
   if(!$('venue').value.trim()){ msg.className='msg err'; msg.textContent='Add a venue name (it is required to go live; an event without one is held for review).'; try{ openAddon('ad-venue'); }catch(_o){} $('venue').focus(); return; }
+  if(!hasCover()){ showCoverErr('Add a cover image or video to publish: upload a flyer, paste an image link, or add a YouTube link.'); try{ $('flyerBox').scrollIntoView({block:'center',behavior:'smooth'}); $('flyerBox').focus(); }catch(_c){} return; }
   var _bl=firstBadLink();
   if(_bl){ msg.className='msg err'; msg.textContent=_bl[1]+' must start with http:// or https://'; var _el=document.getElementById(_bl[0]); if(_el && _el.focus) _el.focus(); return; }
   var b=$('submitBtn'); b.disabled=true; b.textContent='Submitting…';
@@ -755,7 +761,7 @@ $('form').addEventListener('submit',async function(e){
     }catch(e){}
     /* Marketing link removed 2026-08-26: /campaigns.html does not exist. */
     var mk=$('mktg-link'); if(mk) mk.remove();
-    showDone(outStatus,outReason,!!EDIT_SLUG); $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
+    showDone(outStatus,outReason,!!EDIT_SLUG,$('show_on_explore').checked); $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){
     b.disabled=false; b.textContent=EDIT_SLUG?'Save changes':'Create Event';
     msg.className='msg err'; msg.textContent='Could not submit: '+errText(err)+'. Make sure you are signed in, then try again.';
@@ -763,16 +769,16 @@ $('form').addEventListener('submit',async function(e){
 });
 
 /* What the server actually stored. kil_publish_own_event / kil_update_own_event / the series RPC report status + review_reason; the done screen, the dashboard and this form all say the same thing. */
-function doneCopy(status, reason, edited){
+function doneCopy(status, reason, edited, listed){
   var st=String(status||'').toLowerCase();
-  if(st==='published') return { icon:'🎉', h:edited?'Saved. Your event is live':"You're live", p:'Your event is published. It shows on your page and in the Scene. You can edit it from the dashboard. Report and takedown still apply if something breaks or is abused.', held:false };
+  if(st==='published') return { icon:'🎉', h:edited?'Saved. Your event is live':"You're live", p:(listed===false?'Your event is published but unlisted. Only people who have its link can find it: it is not in Explore, the Scene or the homepage calendar. ':'Your event is published. It shows on your page, in Explore and the Scene, and on the homepage calendar. ')+'You can edit it from the dashboard. Report and takedown still apply if something breaks or is abused.', held:false };
   if(st==='review') return { icon:'⏳', h:edited?'Saved, but still held for review':'Saved, held for review', held:true,
     p:'Your event is saved but NOT public yet. '+(reason?('It is held for review: '+reason+'. '):'It is held for review. ')+'Fix that from your dashboard. Edit the event and save it again to re-check it. If nothing is holding it, it goes live right then. Report and takedown still apply if something breaks or is abused.' };
   if(st==='draft') return { icon:'📝', h:'Saved as a draft', p:'Your event is saved but not public. Open it from your dashboard to publish it.', held:true };
   return { icon:'✅', h:'Saved', p:'Your event is saved. Check its status on your dashboard: it shows whether it is live or held for review.', held:true };
 }
-function showDone(status, reason, edited){
-  var c=doneCopy(status,reason,edited);
+function showDone(status, reason, edited, listed){
+  var c=doneCopy(status,reason,edited,listed);
   if($('doneIcon')) $('doneIcon').textContent=c.icon; if($('doneH')) $('doneH').textContent=c.h; if($('doneP')) $('doneP').textContent=c.p;
   if($('doneDash')) $('doneDash').style.display=c.held?'inline-block':'none';
 }

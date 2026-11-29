@@ -45,6 +45,9 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   assert.ok(main.includes('KilRsvp && !ev.cancelled')); main = main.replace('KilRsvp && !ev.cancelled', 'KilRsvp');
   // documented later change (event extras, 2026-11-28): four one-line hooks into KilEventExtras (assets/js/kil-rsvp.js): the zone, the start time, the save heart and the RSVP-only ticket card. Removed here so the rest is still proven byte-identical.
   for (const HOOK of [/          ev\.tz=x\.tz\|\|ev\.tz;[^\n]*\n/, /          try\{ if\(window\.KilEventExtras\) KilEventExtras\.time\(ev\); \}catch\(_kt\)\{\}[^\n]*\n/, /          try\{ if\(window\.KilEventExtras\) KilEventExtras\.heart\(sb, ev\); \}catch\(_kh\)\{\}[^\n]*\n/, /            try\{ if\(window\.KilEventExtras\) KilEventExtras\.tiers\(ev,[^\n]*\n/]) { assert.match(main, HOOK, String(HOOK)); main = main.replace(HOOK, ""); }
+  // documented later change (unlisted events, 2026-11-29): the venue and city "more" lists skip events with show_on_explore = false; put the old queries back so the rest is still proven byte-identical.
+  const UNL = ".or('show_on_explore.is.null,show_on_explore.eq.true')";
+  assert.equal(main.split(UNL).length - 1, 2); main = main.split(UNL).join("");
   assert.equal(sha(main.trim()), OLD.main);
 });
 test("the three files parse, and none can close its own <script> tag", () => {

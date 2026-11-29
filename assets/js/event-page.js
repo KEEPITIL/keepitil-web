@@ -363,8 +363,9 @@
   try{
     var _eid=g('id');
     if(!ev.slug && _eid && /^\d+$/.test(_eid) && window.supabase){
-      window.supabase.createClient(URL,KEY).from('events').select('slug').eq('id',+_eid).eq('status','published').maybeSingle().then(function(r){
-        if(r&&r.data&&r.data.slug) location.replace(location.pathname+'?e='+encodeURIComponent(r.data.slug));
+      window.supabase.createClient(URL,KEY).rpc('get_public_event',{p_id:+_eid}).then(function(r){   /* single exact-id read: unlisted events are link-only, so the table is not readable for them */
+        var row=r&&r.data&&r.data[0];
+        if(row&&row.slug) location.replace(location.pathname+'?e='+encodeURIComponent(row.slug));
       }).catch(function(){});
     }
   }catch(e){}

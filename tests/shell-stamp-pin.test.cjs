@@ -30,3 +30,12 @@ test('negative control: a changed file would not match the pin', () => {
   const h = hash();
   assert.notEqual(crypto.createHash('sha1').update('x' + fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8')).digest('hex'), h);
 });
+test('the event generator emits the pinned stamp (it reads event.html, nothing hard-coded), so the next prerender push cannot write an old stamp back', async () => {
+  const { renderEventPage } = await import(path.join(ROOT, 'scripts/build-event-pages.mjs'));
+  const tpl = fs.readFileSync(path.join(ROOT, 'event.html'), 'utf8');
+  const out = renderEventPage(tpl, { slug: 'sample-show-20270101', title: 'Sample Show', venue: 'The Venue', city: 'Long Beach', starts_at: '2027-01-02T04:00:00+00:00', tz: 'America/Los_Angeles' });
+  const want = 'keepitil-shell.js?v=' + PINS[PINS.length - 1][0];
+  assert.ok(out.includes(want), 'generated event page carries ' + want);
+  const gen = fs.readFileSync(path.join(ROOT, 'scripts/build-event-pages.mjs'), 'utf8');
+  assert.doesNotMatch(gen, /keepitil-shell\.js\?v=/, 'the generator hard-codes no stamp');
+});

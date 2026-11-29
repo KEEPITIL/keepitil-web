@@ -1293,7 +1293,7 @@
         }));
     }
     if (!wantsArticle) {
-      lookups.push(choRest('events?select=slug,title&status=eq.published&title=ilike.*' + enc + '*&limit=1')
+      lookups.push(choRest('events?select=slug,title&status=eq.published&or=(show_on_explore.is.null,show_on_explore.eq.true)&title=ilike.*' + enc + '*&limit=1')   /* an unlisted event is link-only: chat never offers it by name */
         .then(function (r) { return (r && r[0]) ? { kind: 'event', href: '/event?e=' + encodeURIComponent(r[0].slug), label: r[0].title } : null; }));
     }
     lookups.push(choRest('profile_meta?select=slug,display_name&slug=ilike.*' + enc.replace(/%20/g, '-') + '*&limit=1')

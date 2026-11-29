@@ -47,7 +47,7 @@ const BLOCKS = [
 },
 {
 "file": "assets/js/pages/culture-discovery.js",
-"hash": "97df7c0aa40b1df746691112bd2c94cb2eb185b3007ed0081293f8b50a4053d6"
+"hash": "d01f9f978780f1cf5d680d696871ec2771702d488922df2a3eec5470020237e4"
 },
 {
 "file": "assets/js/pages/culture-article.js",

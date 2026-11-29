@@ -48,6 +48,9 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   // documented later change (unlisted events, 2026-11-29): the venue and city "more" lists skip events with show_on_explore = false; put the old queries back so the rest is still proven byte-identical.
   const UNL = ".or('show_on_explore.is.null,show_on_explore.eq.true')";
   assert.equal(main.split(UNL).length - 1, 2); main = main.split(UNL).join("");
+  // documented later change (unlisted events link-only, 2026-11-29): the legacy ?id=NN lookup reads get_public_event (one exact row) instead of the events table, which no longer returns unlisted rows; old text put back.
+  const IDRPC = /\.rpc\('get_public_event',\{p_id:\+_eid\}\)\.then\(function\(r\)\{[^\n]*\n        var row=r&&r\.data&&r\.data\[0\];\n        if\(row&&row\.slug\) location\.replace\(location\.pathname\+'\?e='\+encodeURIComponent\(row\.slug\)\);/;
+  assert.match(main, IDRPC); main = main.replace(IDRPC, ".from('events').select('slug').eq('id',+_eid).eq('status','published').maybeSingle().then(function(r){\n        if(r&&r.data&&r.data.slug) location.replace(location.pathname+'?e='+encodeURIComponent(r.data.slug));");
   assert.equal(sha(main.trim()), OLD.main);
 });
 test("the three files parse, and none can close its own <script> tag", () => {

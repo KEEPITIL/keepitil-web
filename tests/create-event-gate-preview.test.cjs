@@ -11,12 +11,13 @@ const gate = html.slice(html.indexOf('<div class="gate" id="gate"'), html.indexO
 
 test("the gate lists what you will fill in and still has the login button with ?next=", () => {
   assert.match(gate, /id="gate-peek"/);
-  for (const w of ["event name", "start date and time", "description", "cover image", "lineup", "ticket tiers"]) assert.ok(gate.includes(w), w);
+  for (const w of ["event name", "start date and time", "description", "cover image or video", "lineup", "ticket tiers"]) assert.ok(gate.includes(w), w);
   // only the name, the start and the venue name are required in the real form; everything else must sit under "Optional:" (negative control below)
   const req = gate.match(/<b>Required:<\/b>([^<]*)</)[1], opt = gate.slice(gate.indexOf("<b>Optional:</b>"));
-  assert.doesNotMatch(req, /where|description|cover|lineup|ticket/i);
-  for (const w of ["where it is", "a description", "a cover image"]) assert.ok(opt.includes(w), w + " is listed as optional");
-  assert.match("<b>Required:</b> name, where it is, a cover image<", /<b>Required:<\/b>[^<]*where/i, "control: the old wording put them under the basics");
+  assert.doesNotMatch(req, /where|description|lineup|ticket/i);
+  assert.match(req, /cover image or video/, "the cover is required (server rule trg_events_require_media)");
+  for (const w of ["where it is", "a description"]) assert.ok(opt.includes(w), w + " is listed as optional");
+  assert.match("<b>Required:</b> name, where it is<", /<b>Required:<\/b>[^<]*where/i, "control: the old wording put them under the basics");
   assert.match(gate, /<a class="btn primary" href="\/apply\?next=%2Fcreate-event">Log in to create your event<\/a>/);
   assert.match(gate, /It goes live as soon as you submit it\./);
   assert.match(gate, /Your event goes live as soon as you submit it\./);

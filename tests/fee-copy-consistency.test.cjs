@@ -34,8 +34,12 @@ const BANNED = [
   [/5\s?%\s?\+\s?\$0\.99|2\.5\s?%\s?\+\s?\$0\.49|\$0\.49\s?\/\s?\$0\.99/i, 'old organizer-paid model'],
   [/service fee[^<\n]{0,40}per ticket/i, 'fee per ticket (it is per order)'],
   [/(organizer|you)[^<\n]{0,30}(pays?|absorbs?) the (service|ticket) fee/i, 'organizer-paid wording'],
+  [/\bper[- ]ticket\b/i, '"per ticket" (Grok: the fee is per order; the phrase is banned)'],
+  [/deducted from the sale/i, '"deducted from the sale" (organizers receive the full ticket price)'],
 ];
-const bannedHits = (file, text) => BANNED.filter(([re]) => re.test(text)).map(([, why]) => file + ': ' + why);
+// editorial about OTHER platforms' pricing, not KEEPITIL's fee (reviewed 2026-11-29): exempt from the "per ticket" rule only
+const PER_TICKET_EXEMPT = new Set(['article/underground-money-stack/index.html']); // "Flat per-ticket pricing has become standard" (Posh)
+const bannedHits = (file, text) => BANNED.filter(([re, why]) => re.test(text) && !(PER_TICKET_EXEMPT.has(file) && /per ticket/.test(why))).map(([, why]) => file + ': ' + why);
 
 test('the exact sentence is on every fee surface: create-event, Ticket Terms, Refund Policy, Organizer fees, support FAQ, event-page fee line', () => {
   for (const f of ['create-event.html', 'ticket-terms.html', 'refund.html', 'organizer-fees.html', 'support/index.html']) assert.ok(rendered(raw(f)).includes(SENT), f);
@@ -62,6 +66,24 @@ test('the event-page fee math is the checkout formula (5% half-up + 50c, once pe
   assert.equal(fee(3 * 1000), 200); assert.equal(fee(2 * 2500 + 3 * 1000), 450); assert.equal(fee(1230), 112);
 });
 
+test('order summary (Grok 2026-11-29): empty/free orders show NO fee line; a failed fee calculation shows nothing, never a made-up fee', () => {
+  const js = raw('assets/js/event-page.js');
+  const mk = (svc) => new Function('kilServiceFee', js.match(/function kilFeeSummary\(sub\)\{[^\n]*\}/)[0] + '; return kilFeeSummary;')(svc);
+  const real = new Function(js.match(/function kilServiceFee\(sub\)\{[^\n]*\}/)[0] + '; return kilServiceFee;')();
+  const sum = mk(real);
+  assert.equal(sum(0), ''); assert.equal(sum(-100), ''); assert.equal(sum(NaN), ''); assert.equal(sum(undefined), '');
+  assert.equal(sum(1000), 'Service fee $1.00 · Total $11.00');
+  assert.equal(sum(100), 'Service fee $0.55 · Total $1.55');
+  assert.equal(sum(8000), 'Service fee $4.50 · Total $84.50');
+  assert.equal(mk(() => { throw new Error('boom'); })(1000), '', 'fee function throws: no line');
+  assert.equal(mk(() => NaN)(1000), '', 'fee is NaN: no line');
+  assert.equal(mk(() => 0)(1000), '', 'fee is below the $0.50 floor: no line');
+  assert.match(js, /taxEl\.hidden=!feeLine;/, 'the element is hidden when there is no line');
+  assert.match(raw('event.html'), /<span class="tf-tax" id="tf-tax" hidden><\/span>/, 'no placeholder text before the script runs');
+  assert.doesNotMatch(raw('event.html'), /Tax \$0\.00/);
+  assert.doesNotMatch(js, /'Service fee 5% \+ \$0\.50 per order'/, 'an empty order no longer shows a fee label');
+});
+
 test('NEGATIVE CONTROLS: each detector catches the old strings', () => {
   const samples = [
     'Buyers pay 5% + $0.50 per order (+1% for manual entry, +2% for international cards).',
@@ -70,11 +92,14 @@ test('NEGATIVE CONTROLS: each detector catches the old strings', () => {
     'a fee of 2.5% + $0.49 per ticket',
     'A service fee of $0.50 per ticket is added.',
     'The organizer pays the service fee.',
+    'The $0.50 is charged once per order, not per ticket.',
+    'The fee is deducted from the sale.',
   ];
   for (const s of samples) assert.ok(bannedHits('x.html', s).length > 0, s);
   assert.deepEqual(rateViolations('x.html', 'Buyers pay a 3% + $0.30 fee'), ['x.html: 3% + $0.30']);
   assert.deepEqual(rateViolations('x.html', 'service fee 7% plus $0.50'), ['x.html: 7% plus $0.50']);
   assert.deepEqual(rateViolations('create-event.html', 'Stripe takes 2.9% + 30&cent;'), ['create-event.html: 2.9% + 30&cent;'], 'split numbers only where explained');
+  assert.ok(bannedHits('organizer-fees.html', 'once per order, not per ticket').length > 0, 'the exemption is per file, not global');
   assert.deepEqual(rateViolations('x.css', 'width:calc(100% + 6px)'), [], 'CSS is not a fee');
   assert.ok(!rendered('<p>Buyers pay a 5% + $0.50 service fee per order.</p>').includes(SENT), 'a partial sentence does not pass');
 });

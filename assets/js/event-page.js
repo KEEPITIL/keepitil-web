@@ -10,6 +10,8 @@
   function $(id){return document.getElementById(id);}
   /* TICKET SERVICE FEE (buyer-paid, Joe): 5% + $0.50 per ORDER on the paid ticket subtotal, shown before payment. Mirrors create-checkout v60 (fee.mjs): cents, Math.round on a positive sum. */
   function kilServiceFee(sub){ sub=Math.trunc(Number(sub)); if(!(sub>0)) return 0; return Math.round(sub*500/10000)+50; }
+  /* Order-summary fee line (Grok 2026-11-29): an empty or free order shows NO fee line; if the fee cannot be computed, show nothing rather than a made-up fee. Returns '' or 'Service fee $X.XX · Total $Y.YY'. */
+  function kilFeeSummary(sub){ try{ sub=Math.trunc(Number(sub)); if(!(sub>0)) return ''; var f=kilServiceFee(sub); if(!(f>=50)||!Number.isFinite(f)) return ''; var m=function(c){ return '$'+(c/100).toFixed(2); }; return 'Service fee '+m(f)+' · Total '+m(sub+f); }catch(e){ return ''; } }
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -463,7 +465,7 @@
               });
               $('tf-count').textContent=count+' ticket'+(count===1?'':'s');
               $('tf-sub').textContent=money(sub);
-              var fee=kilServiceFee(sub); $('tf-tax').textContent=sub>0?('Service fee '+money(fee)+' · Total '+money(sub+fee)):'Service fee 5% + $0.50 per order';
+              var feeLine=kilFeeSummary(sub), taxEl=$('tf-tax'); taxEl.textContent=feeLine; taxEl.hidden=!feeLine;
               $('tf-buy').disabled=(count<=0);
             }
             /* − 0 + steppers update each line total + the order summary */

@@ -27,7 +27,7 @@ test('NEGATIVE CONTROLS: the old organizer-paid 2.5% + $0.49/$0.99 model, a 2.5%
 });
 test('page states the buyer-paid model, the two lines (Stripe processing fee / KEEPITIL operational fee), the totals and surcharges, and per-order', () => {
   const t = rendered(page);
-  for (const m of [/the buyer pays your ticket price plus a service fee of 5% \+ \$0\.50 per order/i, /You receive the full ticket price you set/, /Stripe processing fee/, /KEEPITIL operational fee/, /2\.9% \+ 30¢/, /2\.1% \+ 20¢/, /5% \+ 50¢/, /\+1\.5%/, /No extra fees/, /once per order ?, not per ticket/, /does not add|extra international fee is not added/, /you pay no processing fee on ticket sales/, /7 to 14 days/, /daily rolling basis/]) assert.match(t, m);
+  for (const m of [/the buyer pays your ticket price plus a service fee of 5% \+ \$0\.50 per order/i, /You receive the full ticket price you set/, /Stripe processing fee/, /KEEPITIL operational fee/, /2\.9% \+ 30¢/, /2\.1% \+ 20¢/, /5% \+ 50¢/, /\+1\.5%/, /No extra fees/, /once for each order , however many tickets are in it/, /does not add|extra international fee is not added/, /you pay no processing fee on ticket sales/, /7 to 14 days/, /daily rolling basis/]) assert.match(t, m);
   assert.doesNotMatch(t, /5% \+ \$0\.99/); assert.doesNotMatch(t, /You pay it/);
   assert.doesNotMatch(t, /(KEEPITIL|our) (platform|service|processing) fee/i, 'our share is only ever called the operational fee');
 });
@@ -80,7 +80,7 @@ test('event page fee line: 5% + $0.50 per ORDER (checkout formula), shown before
   assert.equal(kilServiceFee(1000), 100); assert.equal(kilServiceFee(2500), 175); assert.equal(kilServiceFee(5000), 300);
   assert.equal(kilServiceFee(2 * 2500), 300, 'flat $0.50 once per order'); assert.equal(kilServiceFee(0), 0); assert.equal(kilServiceFee(NaN), 0);
   assert.match(js, /fl\.textContent='Buyers pay a 5% \+ \$0\.50 service fee per order\. Organizers receive the full ticket price\. The fee is non-refundable\. You see the fee and the total here before you pay\.'/);
-  assert.match(js, /\$\('tf-tax'\)\.textContent=sub>0\?\('Service fee '\+money\(fee\)\+' · Total '\+money\(sub\+fee\)\)/);
+  assert.match(js, /var feeLine=kilFeeSummary\(sub\), taxEl=\$\('tf-tax'\); taxEl\.textContent=feeLine; taxEl\.hidden=!feeLine;/);
   assert.doesNotMatch(js, /fees included/, 'the old "fees included" claim is gone');
 });
 test('NEGATIVE CONTROL: the old per-ticket / 2.5% variants would not match the checkout formula examples', () => {

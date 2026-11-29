@@ -546,8 +546,10 @@ var ICON_GEOMETRY = {
      the rename but they are NOT dead config - each is referenced by a live NAV row below, and
      KIL_ICONS.set(name, geometry) is a public extension point whose documented example is
      set('radio', ...). Renaming the keys would break that contract for zero user-visible gain,
-     so the mapping is documented here instead. The 'profile' and 'settings' glyphs were
-     removed in 2026-09-09 because nothing referenced them. 'shop' is the Shop tab. */
+     so the mapping is documented here instead. The 'settings' glyph was removed in 2026-09-09 because nothing
+     referenced it; 'profile' was removed with it and put back 2026-11-29: the header icon row still asks for it (every page logged
+     "no icon named profile"). tests/shell-icons.test.cjs fails when any icon() call names a glyph that is not defined. 'shop' is the Shop tab. */
+  profile: '<circle cx="12" cy="8.2" r="3.6"/><path d="M4.6 20c.9-4.1 3.9-6.2 7.4-6.2s6.5 2.1 7.4 6.2"/>',   /* the Profile link in the header icon row (id v3s-iconprof) asks for it */
   shop: '<path d="M6.2 8h11.6l-1 12.2H7.2L6.2 8z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/>',
   culture: '<path d="M6.5 4.8h11"/><path d="M4.6 7.6h14.8"/>'
          + '<rect x="3" y="10.4" width="18" height="9.8" rx="2.2"/>'

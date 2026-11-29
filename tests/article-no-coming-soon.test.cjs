@@ -13,7 +13,7 @@ test('the AOW2 article no longer shows a "coming soon" call to action, and still
   assert.match(visible('<p>Kingdom Wars II — coming soon →</p>'), /coming soon/i);   // NEGATIVE CONTROL: the scan sees the old text
 });
 test('no article call-to-action (links and buttons) says "coming soon" (prose that merely quotes the phrase is not a call to action)', () => {
-  const files = execSync('git ls-files "article/*.html"', { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean).filter((f) => !/\.play\./.test(f));
+  const files = execSync('git ls-files "article/**/*.html"', { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean).filter((f) => !/\.play\./.test(f));
   const cta = (h) => [...h.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => m[2].replace(/<[^>]+>/g, ' ')).filter((t) => /coming soon/i.test(t));
   const bad = files.filter((f) => cta(fs.readFileSync(path.join(ROOT, f), 'utf8')).length);
   assert.deepEqual(bad, []);

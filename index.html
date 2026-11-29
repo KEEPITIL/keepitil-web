@@ -2125,7 +2125,7 @@
     if (!el) return;
     const dotsEl = el.querySelector('.spot-widget-dots');
     const trackEl = el.querySelector('.spot-widget-track');
-    if (!items.length) { trackEl.innerHTML = '<div class="spot-slide active"><div class="spot-slide-name" style="color:'+color+'">Coming Soon</div></div>'; return; }
+    if (!items.length) { el.hidden = true; return; }   // no items: nothing is shown (never a placeholder slide)
     items.forEach((item, i) => {
       const slide = document.createElement('div');
       slide.className = 'spot-slide' + (i===0?' active':'');
@@ -2744,7 +2744,7 @@ function buildDays(){
   MONTHS.forEach(function(mk){
     var md=daysOf(mk);
     html+='<div class="evx-mhead" id="evx-mh-'+mk+'"><span class="evx-mhead-t">'+mFull(mk)+'</span><span class="evx-mhead-c">'+md.length+' day'+(md.length!==1?'s':'')+'</span><span class="evx-mhead-div"></span></div>';
-    if(!md.length){html+='<div class="evx-empty">More events coming soon.</div>';return;}
+    if(!md.length){return;}
     var exp=!!expanded[mk];var shown=exp?md:md.slice(0,PAGE);
     shown.forEach(function(day,i){html+=dayRow(day,mk,i);});
     if(md.length>PAGE){html+='<button class="evx-more" data-m="'+mk+'">'+(exp?'– Show fewer days':'+ Show all '+md.length+' days in '+MONF[(+mk.slice(5,7))-1])+'</button>';}
@@ -3384,7 +3384,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
   if(magic) magic.onclick=function(){
     var email=($('kil-li-email')||{}).value||'';
     if(!email){ setMsg('Enter your email above first.'); return; }
-    if(!sb){ setMsg('Coming soon.'); return; }
+    if(!sb){ setMsg('Email sign-in is not available right now. Use your password instead.'); return; }
     setMsg('Sending…');
     captureLead(email,null,'magic_link');
     sb.auth.signInWithOtp({email:email,options:{emailRedirectTo:location.href}}).then(function(r){
@@ -3442,7 +3442,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
   else setTimeout(run,500);
 })();
 </script>
-<script src="/keepitil-shell.js?v=20261128a" defer></script>
+<script src="/keepitil-shell.js?v=20261129a" defer></script>
   <!-- Create FAB removed (Founder 2026-07-17): linked to a retired v3 create page (wrong page). Same fix as V3 home. -->
   <!-- Founder fixes 2026-07-12: (the old "force chat FAB above the Create FAB" rule is REMOVED — the Create FAB
        no longer exists, and its bottom:132px was overriding the chat-FAB placement below) + bulletproof hero typewriter -->

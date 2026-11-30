@@ -8,7 +8,7 @@
 (function (root) {
   var MAX_BYTES = 5 * 1024 * 1024;
   var COPY = {
-    tab: 'Capabilities', title: 'What your business does',
+    tab: 'Capabilities', title: 'Capabilities',
     note: 'Tick what applies to your license. These are facts about your business, not claims about any product.',
     none: 'There are no options for your license type.', save: 'Save', saved: 'Saved.', saveFail: 'Could not save. Try again.', readOnly: 'Only an owner or manager can change this.',
     loading: 'Loading…', loadFail: 'Could not load this right now. Try again in a moment.',
@@ -79,7 +79,7 @@
   }
   function drawCaps(doc, box, say, ctx, c, canEdit) {
     if (!c.allowed.length) { box.appendChild(el(doc, 'p', 'muted', COPY.none)); return; }
-    var fs = el(doc, 'fieldset'), boxes = [];
+    var fs = el(doc, 'fieldset', 'dash-flat'), boxes = [];
     c.allowed.forEach(function (s) {
       var lab = el(doc, 'label', 'check'), cb = el(doc, 'input'); cb.type = 'checkbox'; cb.setAttribute('data-slug', s); cb.checked = c.selected.indexOf(s) >= 0; if (!canEdit) cb.setAttribute('disabled', 'disabled');
       lab.appendChild(cb); lab.appendChild(el(doc, 'span', null, ' ' + label(s))); fs.appendChild(lab); boxes.push(cb);

@@ -9,12 +9,6 @@
       "srcHalf": "img/fmw/ads/fmw-ad-01-prime-placement-1220x340.webp"
     },
     {
-      "id": "fmw-ad-02-list-free",
-      "alt": "List your licensed business free",
-      "src": "img/fmw/ads/fmw-ad-02-list-free-2440x680.webp",
-      "srcHalf": "img/fmw/ads/fmw-ad-02-list-free-1220x340.webp"
-    },
-    {
       "id": "fmw-ad-03-find-dispensaries",
       "alt": "Find licensed dispensaries near you",
       "src": "img/fmw/ads/fmw-ad-03-find-dispensaries-2440x680.webp",
@@ -31,12 +25,6 @@
       "alt": "Browse 5,000+ licensed cannabis businesses",
       "src": "img/fmw/ads/fmw-ad-05-browse-5000-2440x680.webp",
       "srcHalf": "img/fmw/ads/fmw-ad-05-browse-5000-1220x340.webp"
-    },
-    {
-      "id": "fmw-ad-06-claim-listing",
-      "alt": "Claim your listing",
-      "src": "img/fmw/ads/fmw-ad-06-claim-listing-2440x680.webp",
-      "srcHalf": "img/fmw/ads/fmw-ad-06-claim-listing-1220x340.webp"
     }
   ]
 }

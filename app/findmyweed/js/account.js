@@ -5,9 +5,9 @@
 (function (root) {
   var KEY = 'fmw_token';
   var T = {
-    title: 'Your account', signedOutTitle: 'You are signed out', signedOutBody: 'Sign in with an emailed link to see your account.',
+    title: 'Your account', signedOutTitle: 'You are signed out', signedOutBody: 'Sign in to see your account.',
     signIn: 'Sign in', search: 'Back to search', signOut: 'Sign out', confirmSignOut: 'Sign out of Find My Weed on this device?', cancel: 'Cancel', signingOut: 'Signing out…', done: 'You are signed out on this device.',
-    email: 'Email', kind: 'Account type', customer: 'Customer', business: 'Business', expires: 'This session ends when you close the tab.', staySignedIn: 'You stay signed in on this device until you sign out.', refreshing: 'Signing you in…'
+    email: 'Email', kind: 'Account type', customer: 'Customer', services: 'Services', business: 'Business', expires: 'This session ends when you close the tab.', staySignedIn: 'You stay signed in on this device until you sign out.', refreshing: 'Signing you in…'
   };
   // the claims of a JWT, or null (never throws). Not a verification: the server verifies every call; this only decides what to draw.
   function claims(token) {
@@ -49,7 +49,9 @@
       title.textContent = T.title; box.setAttribute('data-state', 'signed-in');
       var card = el('div', 'card');
       var dl = el('dl', 'account-facts');
-      var kind = c.user_metadata && c.user_metadata.kind === 'business' ? T.business : T.customer;
+      var mdKind = c.user_metadata && c.user_metadata.kind;
+      // a Services account (no license, no cannabis business) says so; only exists while site.json "services" is on
+      var kind = mdKind === 'business' ? T.business : (mdKind === 'services' && win.FMW_CONFIG && win.FMW_CONFIG.services === true ? T.services : T.customer);
       var kindDd = null;
       [[T.email, typeof c.email === 'string' ? c.email : ''], [T.kind, kind]].forEach(function (x) { dl.appendChild(el('dt', null, x[0])); var d = el('dd', null, x[1]); dl.appendChild(d); if (x[0] === T.kind) kindDd = d; });
       card.appendChild(dl); card.appendChild(el('p', 'muted', SS ? T.staySignedIn : T.expires)); 
@@ -62,6 +64,8 @@
       });
       var row = el('div', 'actions'); row.appendChild(out); row.appendChild(link(T.search, './', 'btn ghost'));
       card.appendChild(row); box.appendChild(card);
+      // "Set or change password" (Joe 2026-11-27): for a link-only account to add a password, or to change it (js/password-ui.js; auth.updateUser)
+      if (win.FMW_PASSWORD_UI && win.FMW_PASSWORD_UI.mountChange) win.FMW_PASSWORD_UI.mountChange(doc, box, { win: win, token: token, prompt: !!(c.user_metadata && c.user_metadata.kind === 'business' && c.user_metadata.has_password !== true) });   // a business account with no password yet (made by staff, or link-only) gets "Set your password"
       // The menu's Sign out opens this page with ?signout=1. A bare link must not end a session by itself, so the page asks first (a same-page confirm button);
       // only that click runs the same sign-out as the button above.
       if (win.FMW_SESSION && win.FMW_SESSION.signOutRequested && win.FMW_SESSION.signOutRequested()) {
@@ -74,11 +78,15 @@
       var cardsDone = win.FMW_ACCOUNT_CARDS && win.FMW_ACCOUNT_CARDS.mount ? win.FMW_ACCOUNT_CARDS.mount(doc, box, { win: win, token: token, claims: c, onKind: function (label) { if (kindDd) kindDd.textContent = label; }, onDeleted: function (m) { signedOut(m); } }) : null;
       // the order inbox (behind FMW_CONFIG.ordering, off today) is business-only content: only when the SERVER says this account is a business
       // what the server said, kept as the menu's "My business" hint (approved only; anything else, including no answer, removes it)
-      if (cardsDone && cardsDone.then) cardsDone.then(function (r) { if (ST && ST.businessHint) ST.businessHint(c && c.sub, !!(r && r.kind === 'business')); });
+      if (cardsDone && cardsDone.then) cardsDone.then(function (r) { if (ST && ST.businessHint) ST.businessHint(c && c.sub, !!(r && r.kind === 'business')); if (r && r.kind === 'business' && win.FMW_VIEW && typeof win.FMW_VIEW.rewire === 'function') win.FMW_VIEW.rewire(); });
       if (cardsDone && cardsDone.then) cardsDone.then(function (r) { if (r && r.kind === 'business' && win.FMW_INBOX && win.FMW_INBOX.mount) win.FMW_INBOX.mount(doc, box, { win: win }); });
       else if (kind === T.business && win.FMW_INBOX && win.FMW_INBOX.mount) win.FMW_INBOX.mount(doc, box, { win: win });   // no cards module: the old behaviour
+      // the account's own orders (order ahead, behind FMW_CONFIG.orderAhead): the card appears only when there is at least one
+      if (win.FMW_ACCOUNT_ORDERS && win.FMW_ACCOUNT_ORDERS.mount) win.FMW_ACCOUNT_ORDERS.mount(doc, box, { win: win, token: token });
+      // a Services account (site.json "services", default false): its listing's status and edit form (js/services-account.js); nothing for any other account
+      if (win.FMW_SERVICES_ACCOUNT && win.FMW_SERVICES_ACCOUNT.mount) win.FMW_SERVICES_ACCOUNT.mount(doc, box, { win: win, token: token, claims: c });
       // a customer account also gets its saved listings (behind FMW_CONFIG.favorites, on since 2026-11-26)
-      if (kind === T.customer && !win.FMW_ACCOUNT_CARDS && win.FMW_FAVORITES && win.FMW_FAVORITES.mountList) win.FMW_FAVORITES.mountList(doc, box, { win: win });
+      if ((kind === T.customer || kind === T.services) && !win.FMW_ACCOUNT_CARDS && win.FMW_FAVORITES && win.FMW_FAVORITES.mountList) win.FMW_FAVORITES.mountList(doc, box, { win: win });
 
     }
     if (token && live(c, nowSec)) { showIn(token, c); return { state: 'signed-in' }; }

@@ -42,10 +42,16 @@ test('NEGATIVE CONTROL: the price matcher catches every old price wording and le
   for (const s of ['wholesale menu and pricing sit behind the license gate', 'List your business on Find My Weed', 'Santa Ana \u00b7 1.2 mi away', 'about 45 min', 'open from 9am to 10pm']) assert.doesNotMatch(s, PRICE, s);
 });
 
-// app/findmyweed/ is the byte-identical drop-in of the find-my-weed repo (docs/fmw-dropin.md). Its claim wording is removed upstream in find-my-weed #559;
-// this guard turns on with the drop-in PR that follows #559's merge.
-test('app/findmyweed/ drop-in carries no claim prompt (turns on after the #559 drop-in)', { todo: 'find-my-weed #559 drop-in' }, () => {
+// app/findmyweed/ is the byte-identical drop-in of the find-my-weed repo (docs/fmw-dropin.md); its claim wording was removed upstream in find-my-weed #559.
+// Only what a visitor can read counts: comments are stripped, and the old CSS class name "claim-band" (a selector, not text) is allowed.
+const VISIBLE_CLAIM = new RegExp(CLAIM.source.replace('|\\bclaim[\\s-]band', ''), 'i');
+function stripComments(name, t) { return /\.html$/.test(name) ? t.replace(/<!--[\s\S]*?-->/g, '') : t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1'); }
+test('app/findmyweed/ drop-in carries no claim prompt (visible text, comments ignored)', () => {
   const bad = [];
-  (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(html|js)$/.test(e.name) && CLAIM.test(fs.readFileSync(p, 'utf8'))) bad.push(path.relative(ROOT, p)); } })(path.join(ROOT, 'app/findmyweed'));
+  (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(html|js)$/.test(e.name) && VISIBLE_CLAIM.test(stripComments(e.name, fs.readFileSync(p, 'utf8')))) bad.push(path.relative(ROOT, p)); } })(path.join(ROOT, 'app/findmyweed'));
   assert.deepEqual(bad, []);
+});
+test('NEGATIVE CONTROL (drop-in matcher): a claim in a string or in markup is caught; the same words in a comment, and the class name claim-band, are not', () => {
+  for (const [n, t] of [['a.js', "copy = { acctClaim: 'Own this business? Claim it' }"], ['a.js', "var x = 'Claim this listing';"], ['a.html', '<a>Claim your free listing</a>'], ['a.html', '<p>Unclaimed listing</p>']]) assert.match(stripComments(n, t), VISIBLE_CLAIM, t);
+  for (const [n, t] of [['a.js', "// the listing page's \"Claim this listing\"\nvar a = 1;"], ['a.js', '/* Claim it */ var a = 1;'], ['a.html', '<!-- Claim your listing --><p>List your business</p>'], ['a.html', '<section class="claim-band"><h2>List your business</h2></section>'], ['a.js', 'self.clients.claim()']]) assert.doesNotMatch(stripComments(n, t), VISIBLE_CLAIM, t);
 });

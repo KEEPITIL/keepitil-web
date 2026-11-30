@@ -10,15 +10,21 @@
       return { id: k.id, name: String(k.name == null ? '' : k.name).slice(0, 60), prefix: k.prefix, scopes: (Array.isArray(k.scopes) ? k.scopes : []).filter(function (s) { return SCOPES.indexOf(s) >= 0; }), created: String(k.created || '').slice(0, 10), last_used: k.last_used ? String(k.last_used).slice(0, 10) : '', revoked: k.revoked === true };
     });
   }
+  // a key can only be given a scope its license can use: the menu scopes need a menu or a wholesale catalog, hours:write needs the hours capability
+  function scopesFor(caps) {
+    var c = caps || {}, menu = !!(c.consumer_menu || c.wholesale);
+    return SCOPES.filter(function (s) { return s === 'hours:write' ? !!c.hours : menu; });
+  }
   function whyCreate(copy, r) { var m = String(r && r.message || '').toLowerCase(); return m.indexOf('at most 3') >= 0 ? copy.max : copy.fail; }
   function mount(doc, panel, ctx) {
     var C = (ctx.win && ctx.win.FMW_COPY) || root.FMW_COPY || {}, copy = C.bizDash && C.bizDash.keys;
     if (!copy) return;
-    panel.appendChild(el(doc, 'h2', null, copy.title)); panel.appendChild(el(doc, 'p', 'muted', copy.note));
+    panel.appendChild(el(doc, 'h2', null, copy.title)); var kc = (ctx.biz && ctx.biz.caps) || {}; panel.appendChild(el(doc, 'p', 'muted', (kc.wholesale && !kc.consumer_menu ? copy.noteWholesale : kc.consumer_menu ? copy.noteRetail : copy.note) || copy.note));
     var form = el(doc, 'form'); form.noValidate = true;
     var nl = el(doc, 'label', null, copy.nameLabel), name = el(doc, 'input'); name.type = 'text'; name.maxLength = 60; nl.appendChild(name); form.appendChild(nl);
     var fs = el(doc, 'fieldset'); fs.appendChild(el(doc, 'legend', null, copy.scopesLegend)); var boxes = [];
-    SCOPES.forEach(function (s) { var l = el(doc, 'label', 'key-scope'), b = el(doc, 'input'); b.type = 'checkbox'; b.value = s; l.appendChild(b); l.appendChild(el(doc, 'span', null, copy.scopeLabel[s])); fs.appendChild(l); boxes.push(b); });
+    var kcaps = (ctx.biz && ctx.biz.caps) || {};
+    scopesFor(kcaps).forEach(function (s) { var l = el(doc, 'label', 'key-scope'), b = el(doc, 'input'); b.type = 'checkbox'; b.value = s; l.appendChild(b); l.appendChild(el(doc, 'span', null, copy.scopeLabel[s])); fs.appendChild(l); boxes.push(b); });
     form.appendChild(fs);
     var make = el(doc, 'button', 'btn', copy.create); make.type = 'submit'; var msg = el(doc, 'p', 'muted'); msg.setAttribute('role', 'status'); form.appendChild(make); form.appendChild(msg); panel.appendChild(form);
     var secretBox = el(doc, 'div', 'key-secret'), listBox = el(doc, 'div', 'key-list'); listBox.setAttribute('aria-live', 'polite'); panel.appendChild(secretBox); panel.appendChild(listBox);
@@ -75,6 +81,6 @@
   }
   var list = root.FMW_DASHBOARD_TABS = root.FMW_DASHBOARD_TABS || [];
   list.push({ key: 'api-keys', label: function (C) { return C && C.bizDash && C.bizDash.keys ? C.bizDash.keys.tab : 'API keys'; }, roles: ['owner'], mount: mount });
-  var api = { clean: clean, mount: mount, SCOPES: SCOPES };
+  var api = { scopesFor: scopesFor, clean: clean, mount: mount, SCOPES: SCOPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMW_BIZ_KEYS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

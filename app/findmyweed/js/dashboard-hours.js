@@ -22,23 +22,39 @@
     ni.type = 'text'; ni.setAttribute('maxlength', '140'); ni.setAttribute('data-act', 'hours-note'); nl.appendChild(ni);
     save.type = 'button'; save.setAttribute('data-act', 'hours-save'); save.disabled = true;
     panel.appendChild(nl); panel.appendChild(save); panel.appendChild(msg);
+    // LOCKED until my_hours has answered: the answer fills every row, so anything typed before it lands (a fast script, a quick tap) would be overwritten, Monday first of all
+    function lock(on) { U.DAYS.forEach(function (d) { rows[d].on.disabled = on; rows[d].a.disabled = on; rows[d].z.disabled = on; }); ni.disabled = on; panel.setAttribute('aria-busy', on ? 'true' : 'false'); }
+    var loaded = false, confirmed = false, retry = el(doc, 'button', 'btn ghost', 'Retry loading'); retry.type = 'button'; retry.hidden = true; retry.setAttribute('data-act', 'hours-retry'); panel.appendChild(retry);
     function fill(data) {
       var wk = data && U.cleanWeek(data.hours);
       U.DAYS.forEach(function (d) { var r = wk && wk[d] && wk[d][0]; rows[d].on.checked = !!r; rows[d].a.value = r ? r[0] : ''; rows[d].z.value = r ? r[1] : ''; });
       ni.value = (data && U.cleanNote(data.note)) || '';
     }
-    ctx.rpc('my_hours', {}).then(function (r) { if (r.ok && r.data) { fill(r.data); msg.textContent = ''; } else msg.textContent = 'Could not load your hours. You can still set them.'; save.disabled = false; });
+    // the editor is locked (and aria-busy) while the saved hours load; whatever happens it is unlocked again. A FAILED load never lets a save overwrite hours that exist but could not be read: Retry loading, or Save twice to replace them on purpose.
+    function load() {
+      lock(true); save.disabled = true; retry.hidden = true; msg.textContent = 'Loading…'; confirmed = false;
+      var done = function (r) {
+        if (r && r.ok && r.data) { fill(r.data); loaded = true; msg.textContent = ''; }
+        else { loaded = false; retry.hidden = false; msg.textContent = 'Could not load your saved hours. Use Retry loading. Saving now would replace them.'; }
+        lock(false); save.disabled = false;
+      };
+      var p; try { p = Promise.resolve(ctx.rpc('my_hours', {})); } catch (e) { p = Promise.reject(e); }
+      p.then(done).catch(function () { done(null); });
+    }
+    retry.addEventListener('click', load);
     save.addEventListener('click', function () {
       var week = {};
       U.DAYS.forEach(function (d) { var r = rows[d]; week[d] = r.on.checked ? [[r.a.value, r.z.value]] : []; });
       if (U.cleanWeek(week) === false) { msg.textContent = 'Set an opening and a closing time for each open day. They must be different.'; return; }
       if (U.cleanNote(ni.value) === null) { msg.textContent = 'The note is at most 140 characters.'; return; }
+      if (!loaded && !confirmed) { confirmed = true; msg.textContent = 'Your saved hours could not be loaded, so saving will replace them. Press Save hours again to replace them, or Retry loading.'; return; }
       save.disabled = true; msg.textContent = 'Saving…';
       ctx.rpc('set_my_hours', { p_hours: week, p_note: U.cleanNote(ni.value) || null }).then(function (r) {
         save.disabled = false;
-        if (r.ok && r.data) { fill(r.data); msg.textContent = 'Saved.'; } else msg.textContent = ctx.why(r, 'Could not save. Try again.');
-      });
+        if (r.ok && r.data) { fill(r.data); loaded = true; retry.hidden = true; msg.textContent = 'Saved.'; } else msg.textContent = ctx.why(r, 'Could not save. Try again.');
+      }).catch(function () { save.disabled = false; msg.textContent = 'Could not save. Try again.'; });
     });
+    load();
   }
   function register() {
     var D = root.FMW_DASHBOARD;

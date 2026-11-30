@@ -16,7 +16,7 @@
   function houseAds(list) {
     return (Array.isArray(list) ? list : []).filter(function (x) { return x && typeof x.alt === 'string' && x.alt && typeof x.src === 'string' && CREATIVE.test(x.src) && typeof x.srcHalf === 'string' && CREATIVE.test(x.srcHalf); });
   }
-  function loadImages() { return state.images ? Promise.resolve(state.images) : once('img/fmw/images.json', function (d) { return d && d.slots; }).then(function (d) { return (state.images = (d && d.slots) || {}); }); }
+  function loadImages() { return state.images ? Promise.resolve(state.images) : once(((doc.body && (doc.body.getAttribute('data-deep') || doc.body.getAttribute('data-county'))) ? base() + '/' : '') + 'img/fmw/images.json', function (d) { return d && d.slots; }).then(function (d) { return (state.images = (d && d.slots) || {}); }); }
 
   /** The ads that are really running for this county today: a Prime or non-retail entry in data/ads.json with a same-site creative, alt text, a license number and a live date range. Anything else is ignored. */
   function activeAds(ads, slot, county, today) {
@@ -29,8 +29,9 @@
 
   /** The Weedmaps-style carousel: a row of large rounded 16:9 slides that scroll-snap, each about 3/4 of the width so the NEXT slide peeks in on the right. "Ad" top-right on a real ad (our own house
    *  graphics say "Find My Weed" and never "Ad"), the license number bottom-left. Swipe / scroll, previous / next buttons, a 6 s auto-advance that pauses on hover and focus and never runs under reduced motion. */
-  function carousel(ctx, box, id, label, slides) {
+  function carousel(ctx, box, id, label, slides, adopt) {
     var el = ctx.el;
+    if (adopt && adopt.parentNode) adopt.parentNode.removeChild(adopt);   // the pre-rendered first slide (tools/prime-banner.js) is kept as the first slide: same image element, so nothing repaints or shifts
     if (state.timers[id]) { clearInterval(state.timers[id]); state.timers[id] = null; }
     ctx.clear(box);
     var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -39,7 +40,8 @@
     track.setAttribute('tabindex', '0'); track.setAttribute('aria-label', label);
     // only the first Prime banner is on the first screen: it is eager and high priority; every other carousel image is lazy (it waits until it is near)
     slides.forEach(function (s, i) {
-      var a = el(s.href ? 'a' : 'div', 'ad-slide'); if (s.href) a.href = s.href; a.setAttribute('aria-label', (i + 1) + ' / ' + slides.length + ': ' + s.alt);
+      var pre = (i === 0 && adopt) ? adopt : null, a = pre || el(s.href ? 'a' : 'div', 'ad-slide'); if (s.href) a.href = s.href; a.setAttribute('aria-label', (i + 1) + ' / ' + slides.length + ': ' + s.alt);
+      if (pre) { pre.removeAttribute('data-pre'); track.appendChild(a); nodes.push(a); return; }
       var im = el('img'); im.src = s.src; if (s.srcset) { im.setAttribute('srcset', s.srcset); im.setAttribute('sizes', '(min-width: 768px) 76vw, 86vw'); } im.alt = s.alt; im.width = 1220; im.height = 340; if (i || id !== 'home-ad-prime') im.loading = 'lazy'; else im.setAttribute('fetchpriority', 'high'); a.appendChild(im);
       a.appendChild(el('span', 'ad-tag' + (s.sponsored ? ' sponsored' : ''), s.tag));
       if (s.license) a.appendChild(el('span', 'ad-lic', C.license + ' ' + s.license));
@@ -63,7 +65,9 @@
   function bizHref(ctx) { return ctx.claims ? ctx.HERE('signup.html?as=business') : base() + '/for-business/'; }
 
   /** Sections 2 and 7: real running ads for the county, else OUR house ads (labelled as ours, with a call to advertise). */
-  function houseSlides(ctx, house) { return house.map(function (x) { return { src: x.srcHalf, srcset: x.srcHalf + ' 1220w, ' + x.src + ' 2440w', alt: x.alt, href: bizHref(ctx), tag: C.adHouse, sponsored: false }; }); }
+  // an image path in the data is relative to the site root: on a page one folder down (a category page) it is resolved through the page's own HERE() so it still loads
+  function at(ctx, p) { return ctx && typeof ctx.HERE === 'function' && typeof p === 'string' && !/^(?:https?:|\/)/.test(p) ? ctx.HERE(p) : p; }
+  function houseSlides(ctx, house) { return house.map(function (x) { return { src: at(ctx, x.srcHalf), srcset: at(ctx, x.srcHalf) + ' 1220w, ' + at(ctx, x.src) + ' 2440w', alt: x.alt, href: bizHref(ctx), tag: C.adHouse, sponsored: false }; }); }
   /** LCP: the Prime banner is the page's largest paint, and it only needs data/ads.json, not the listings. So it is drawn as soon as the page script runs, without waiting for the listings index and the county
    *  file (which took the carousel from about 1 s to about 2.5 s on a slow phone). Only when it cannot differ from what draw() would draw: no Prime entry exists in data/ads.json at all (a real ad depends on
    *  the county, so then draw() decides) and there is at least one house banner. draw() then leaves the Prime carousel alone. */
@@ -73,7 +77,7 @@
       var house = houseAds(state.house), anyPrime = (ads || []).some(function (a) { return a && a.slot === 'prime'; });
       if (anyPrime || !house.length || state.primeEarly) return false;
       var box = sec.querySelector('.ad-box'); if (!box) return false;
-      carousel(ctx, box, 'home-ad-prime', C.adPrimeLabel(C.locDefault), houseSlides(ctx, house));
+      carousel(ctx, box, 'home-ad-prime', C.adPrimeLabel(C.locDefault), houseSlides(ctx, house), box.querySelector('.ad-slide[data-pre]'));
       sec.hidden = false; state.primeEarly = true; return true;
     }).then(null, function () { return false; });
   }
@@ -85,48 +89,38 @@
     return Promise.all([loadAds(), loadImages()]).then(function (r) {
       var now = new Date(), today = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
       var real = activeAds(r[0], slot, county, today), slides, house = slot === 'prime' ? houseAds(state.house) : [];
-      if (real.length) slides = real.map(function (a) { return { src: a.creative, alt: a.alt, href: /^https:\/\//.test(a.href || '') ? a.href : '', tag: C.adTag, sponsored: true, license: a.license }; });
+      if (real.length) slides = real.map(function (a) { return { src: at(ctx, a.creative), alt: a.alt, href: /^https:\/\//.test(a.href || '') ? a.href : '', tag: C.adTag, sponsored: true, license: a.license }; });
       else if (house.length) slides = houseSlides(ctx, house);
-      else slides = (r[1][imagesKey] || []).filter(function (x) { return CREATIVE.test(x.file); }).map(function (x) { return { src: x.file, alt: x.alt, href: bizHref(ctx), tag: C.adHouse, sponsored: false }; });
+      else slides = (r[1][imagesKey] || []).filter(function (x) { return CREATIVE.test(x.file); }).map(function (x) { return { src: at(ctx, x.file), alt: x.alt, href: bizHref(ctx), tag: C.adHouse, sponsored: false }; });
       if (!slides.length) { sec.hidden = true; return; }
-      carousel(ctx, box, secId, slot === 'prime' ? C.adPrimeLabel(name) : C.adNonretailLabel, slides);
+      carousel(ctx, box, secId, slot === 'prime' ? C.adPrimeLabel(name) : C.adNonretailLabel, slides, slot === 'prime' && !real.length ? box.querySelector('.ad-slide[data-pre]') : null);   // the pre-rendered house slide (tools/prime-banner.js) is kept as the first slide
       if (cta) ctx.clear(cta);   // no "Prime spot for <County>" / "Advertise" buttons under the carousel (owner 2026-11-26)
       sec.hidden = false;
     }).then(function () {}, function () {});
   }
 
-  /** Section 4: the brands carousel. SQUARE (1:1) slides, five visible, rotating. No real brand exists yet, so every slot is the honest house tile "Your brand here / Claim a brand page" (a link to the business sign-up);
-   *  never a made-up brand name. When claimed brands exist they will fill these slots. Auto-rotates every 5 s (pauses on hover / focus / touch, never under reduced motion); previous / next sit below. */
-  function brandCarousel(ctx, box, brands) {
-    var el = ctx.el, N = 6, reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (state.timers.brands) { clearInterval(state.timers.brands); state.timers.brands = null; }
-    var car = el('div', 'brand-car'), track = el('ul', 'brand-track'), cur = 0, items = [];
+  /** Section 4: the Brands row, the real brands as cards.
+  function brandCards(ctx, box, brands) {
+    // Joe 2026-11-27: the REAL brands from data/brands.json (public facts only) as the same text tiles as /brands/ (initials, name, category), each linking to its brand page. No placeholder tiles.
+    var el = ctx.el, track = el('ul', 'brand-cards home-brand-cards');
     track.setAttribute('tabindex', '0'); track.setAttribute('aria-label', C.brandsTitle);
-    // real approved brands first (up to five; behind site.json brandsPublic), then the house tile "Your brand here / Claim a brand page" for the rest, so there is always one
-    var real = (brands || []).slice(0, N - 1);
-    for (var i = 0; i < N; i++) {
-      var li = el('li', 'brand-slide'), a;
-      if (i < real.length && window.FMW_BRANDS) { a = window.FMW_BRANDS.tile(doc, window, real[i], 'brand-tile brand-real', function (s) { return ctx.HERE ? ctx.HERE(window.FMW_BRANDS.href(s)) : window.FMW_BRANDS.href(s); }); }
-      else {
-        a = el('a', 'brand-tile'); a.href = bizHref(ctx);
-        var plus = el('span', 'brand-plus', '+'); plus.setAttribute('aria-hidden', 'true');
-        a.appendChild(plus); a.appendChild(el('span', 'brand-here', C.brandHere)); a.appendChild(el('span', 'brand-claim', C.brandsCtaLink));
-      }
-      li.appendChild(a); track.appendChild(li); items.push(li);
-    }
-    function show(i) { cur = (i + N) % N; var n = items[cur]; if (track.scrollTo) track.scrollTo({ left: n.offsetLeft - track.offsetLeft, behavior: reduced ? 'auto' : 'smooth' }); else track.scrollLeft = n.offsetLeft - track.offsetLeft; }
-    car.appendChild(track);
-    var paused = false;
-    if (!reduced) state.timers.brands = setInterval(function () { if (!paused) show(cur + 1 > N - 5 ? 0 : cur + 1); }, 5000);
-    ['mouseenter', 'focusin', 'touchstart'].forEach(function (e) { car.addEventListener(e, function () { paused = true; }); });
-    ['mouseleave', 'focusout'].forEach(function (e) { car.addEventListener(e, function () { paused = false; }); });
-    box.appendChild(car);
+    brands.forEach(function (b) {
+      var li = el('li', 'brand-card'), a = el('a');
+      a.href = ctx.HERE ? ctx.HERE('listing.html?id=brand-' + b.slug) : 'listing.html?id=brand-' + b.slug;
+      var ini = String(b.name).replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w, k, arr) { return arr.length > 1 ? w.charAt(0) : w.slice(0, 2); }).join('').toUpperCase();
+      var init = el('span', 'brand-init', ini); init.setAttribute('aria-hidden', 'true');
+      a.appendChild(init); a.appendChild(el('span', 'brand-nm', b.name)); if (b.category) a.appendChild(el('span', 'brand-ct', b.category));
+      li.appendChild(a); track.appendChild(li);
+    });
+    box.appendChild(track);
   }
 
   /** Section 3 (product categories, our own tiles) and 4 (brands: one honest call to action, nothing made up). */
   function drawTiles(ctx) {
     var cats = doc.getElementById('home-products'), brands = doc.getElementById('home-brands');
-    var brandsP = window.FMW_BRANDS ? window.FMW_BRANDS.list(window, 5).then(function (b) { return b; }, function () { return []; }) : Promise.resolve([]);
+    var brandsP = F.loadPart(F.fetchOf(window), 'data/brands.json', function (d) { return d && Array.isArray(d.brands); }).then(function (d) {
+      return d.brands.filter(function (b) { return b && /^[a-z0-9][a-z0-9-]{1,39}$/.test(b.slug) && typeof b.name === 'string' && b.name; });
+    }, function () { return []; });
     return Promise.all([loadImages(), brandsP]).then(function (both) {
       var img = both[0], realBrands = both[1];
       if (cats) {
@@ -137,8 +131,8 @@
         cats.hidden = !ul.children.length;
       }
       if (brands) {
-        var box = brands.querySelector('.brand-cta'); ctx.clear(box); brandCarousel(ctx, box, realBrands);
-        brands.hidden = false;
+        var box = brands.querySelector('.brand-cta'); ctx.clear(box); brandCards(ctx, box, realBrands);
+        brands.hidden = !realBrands.length;
       }
     }).then(function () {}, function () {});
   }
@@ -147,9 +141,10 @@
   function drawRow(ctx, secId, kind, county, name, rows) {
     var sec = doc.getElementById(secId); if (!sec) return;
     var ul = sec.querySelector('ul'), head = sec.querySelector('h2'), va = sec.querySelector('a.seeall'), none = sec.querySelector('.row-none'), key = F.countyFileKey(county), folder = kind === 'delivery' ? 'delivery' : 'dispensaries';
-    ctx.clear(ul); head.textContent = kind === 'delivery' ? C.homeDeliveryTitle(name) : C.homeStorefrontTitle(name);
+    ctx.clear(ul); (function (t) { var sh = F.abbreviate ? F.abbreviate(t) : t; ctx.clear(head); if (sh === t) { head.textContent = t; head.className = String(head.className || '').replace(/\s*\bab\b/g, ''); head.removeAttribute && head.removeAttribute('data-short'); } else { head.className = String(head.className || '').replace(/\s*\bab\b/g, '') + ' ab'; head.setAttribute('data-short', sh); head.appendChild(ctx.el('span', 'ab-full', t)); } })(kind === 'delivery' ? C.homeDeliveryTitle(name) : C.homeStorefrontTitle(name));
+    rows = F.mergeByBusiness ? F.mergeByBusiness(rows) : rows;   // one card per business
     var shown = rows.slice(0, 12);
-    shown.forEach(function (r, i) { ul.appendChild(ctx.card(r, i + 1)); });
+    shown.forEach(function (r, i) { ul.appendChild(ctx.card(r, 0)); });
     ul.setAttribute('tabindex', '0'); ul.setAttribute('aria-label', head.textContent);
     none.hidden = !!rows.length; none.textContent = rows.length ? '' : (kind === 'delivery' ? C.homeDeliveryNone(name) : C.homeStorefrontNone(name));
     ul.hidden = !rows.length;
@@ -167,5 +162,5 @@
     waits.push(drawAds(ctx, 'home-ad-nonretail', 'nonretail', 'section7', ctx.county, name));
     return Promise.all(waits);   // resolves when every section has decided (drawn or hidden); js/pages.js reveals the home then
   }
-  window.FMW_HOME = { draw: draw, drawPrimeEarly: drawPrimeEarly, activeAds: activeAds, houseAds: houseAds };
+  window.FMW_HOME = { draw: draw, drawAds: drawAds, drawPrimeEarly: drawPrimeEarly, activeAds: activeAds, houseAds: houseAds };
 })();

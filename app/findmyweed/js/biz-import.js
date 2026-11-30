@@ -36,13 +36,28 @@
     var rows = grid.slice(1).map(function (r) { var o = {}; map.forEach(function (col, i) { if (col && r[i] != null && String(r[i]).trim() !== '') o[col] = String(r[i]); }); return o; });
     return { rows: rows, used: used, ignored: ignored };
   }
+  // the column list that matches the license's capabilities (retail menu, wholesale catalog, or both)
+  function noteFor(copy, caps) {
+    var retail = !!(caps && caps.consumer_menu), wholesale = !!(caps && caps.wholesale);
+    if (retail && wholesale && copy.noteBoth) return copy.noteBoth;
+    if (wholesale && !retail && copy.noteWholesale) return copy.noteWholesale;
+    if (retail && !wholesale && copy.noteRetail) return copy.noteRetail;
+    return copy.note;
+  }
+  function titleFor(copy, caps) {
+    var retail = !!(caps && caps.consumer_menu), wholesale = !!(caps && caps.wholesale);
+    if (retail && wholesale && copy.titleBoth) return copy.titleBoth;
+    if (wholesale && !retail && copy.titleWholesale) return copy.titleWholesale;
+    if (retail && !wholesale && copy.titleRetail) return copy.titleRetail;
+    return copy.title;
+  }
   function mount(doc, panel, ctx) {
     var C = (ctx.win && ctx.win.FMW_COPY) || root.FMW_COPY || {}, copy = C.bizDash && C.bizDash.csv;
     if (!copy) return;
     var caps = (ctx.biz && ctx.biz.caps) || {};
-    panel.appendChild(el(doc, 'h2', null, copy.title));
+    panel.appendChild(el(doc, 'h2', null, titleFor(copy, caps)));
     if (!caps.consumer_menu && !caps.wholesale) { panel.appendChild(el(doc, 'p', 'muted', copy.unavailable)); return; }
-    panel.appendChild(el(doc, 'p', 'muted', copy.note)); panel.appendChild(el(doc, 'p', 'muted', copy.limits));
+    panel.appendChild(el(doc, 'p', 'muted', noteFor(copy, caps))); panel.appendChild(el(doc, 'p', 'muted', copy.limits));
     var lab = el(doc, 'label', null, copy.choose), input = el(doc, 'input'); input.type = 'file'; input.accept = '.csv,text/csv'; lab.appendChild(input); panel.appendChild(lab);
     var info = el(doc, 'p'); info.setAttribute('role', 'status'); var out = el(doc, 'div', 'csv-out'); out.setAttribute('aria-live', 'polite');
     var check = el(doc, 'button', 'btn ghost', copy.checkBtn); check.type = 'button'; check.hidden = true;
@@ -84,6 +99,6 @@
   }
   var list = root.FMW_DASHBOARD_TABS = root.FMW_DASHBOARD_TABS || [];
   list.push({ key: 'csv-import', label: function (C) { return C && C.bizDash && C.bizDash.csv ? C.bizDash.csv.tab : 'CSV import'; }, roles: ['owner', 'manager', 'editor'], mount: mount });
-  var api = { parseCsv: parseCsv, read: read, mount: mount, MAX_BYTES: MAX_BYTES, MAX_ROWS: MAX_ROWS, ALIAS: ALIAS };
+  var api = { titleFor: titleFor, noteFor: noteFor, parseCsv: parseCsv, read: read, mount: mount, MAX_BYTES: MAX_BYTES, MAX_ROWS: MAX_ROWS, ALIAS: ALIAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMW_BIZ_IMPORT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

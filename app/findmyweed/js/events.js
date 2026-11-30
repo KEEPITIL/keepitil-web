@@ -57,7 +57,7 @@
       return new Intl.DateTimeFormat('en-US', { timeZone: e.tz, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(e.starts_at));
     } catch (x) { return e.starts_at; }
   }
-  var COPY = { title: 'Events', none: 'Events are coming soon.', more: 'Event details', note: 'Cannabis is for adults 21+. Listings are general information; check the age rule on each event.' };
+  var COPY = { title: 'Events', none: 'No upcoming events are listed right now.', more: 'Event details', note: 'Cannabis is for adults 21+. Listings are general information; check the age rule on each event.' };
   function render(doc, data, nowMs) {
     var title = doc.getElementById('events-title'), box = doc.getElementById('events');
     if (!title || !box) return;
@@ -82,6 +82,8 @@
   root.FMW_EVENTS = api;
   var doc = root.document;
   if (!doc || doc.body.getAttribute('data-page') !== 'events') return;
+  // Once the public events (js/events-public.js, flag "events") are live they ARE the list: this older curated v0 fetch of data/events.json would only add a second "no events" line.
+  if (root.FMW_CONFIG && root.FMW_CONFIG.events === true) { var t0 = doc.getElementById('events-title'); if (t0) t0.textContent = COPY.title; return; }
   root.fetch('data/events.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { events: [] }; })
     .then(function (data) { render(doc, data); });
 })(typeof self !== 'undefined' ? self : this);

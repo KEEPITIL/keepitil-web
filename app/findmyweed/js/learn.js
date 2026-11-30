@@ -73,7 +73,7 @@
     return { featured: featured, feed: items.filter(function (e) { return featured.indexOf(e) < 0; }) };
   }
   var COPY = {
-    title: 'Learn', lead: 'Plain-language guides and videos for adults 21+. General information, not medical or legal advice.', none: 'Learning pages are coming soon.',
+    title: 'Learn', lead: 'Plain-language guides and videos for adults 21+. General information, not medical or legal advice.', none: 'No guides are published right now.',
     chips: 'Topics', all: 'All', featured: 'Featured', feed: 'Feed', feedNote: 'Guides and videos in one list.', back: 'All guides', search: 'Search licensed businesses',
     play: 'Play video', ytNote: 'A video loads from YouTube or Vimeo only when you press Play, and never starts by itself. Those sites may set cookies; Find My Weed does not.',
     watchOn: 'Open on ', placeholder: 'Placeholder', soon: 'Coming soon', missing: 'We do not have that guide.', emptyTopic: 'Nothing in this topic yet.',
@@ -146,12 +146,10 @@
       var sp = split(items), feat = sp.featured.filter(inTopic), feed = sp.feed.filter(inTopic);
       var fs = section('learn-featured', COPY.featured), fg = el('div', null, 'learn-grid'); fs.appendChild(fg);
       if (feat.length) feat.forEach(function (e) { fg.appendChild(card(e)); });
-      else if (!items.length) PH_FEATURED.filter(inTopic).forEach(function (p) { fg.appendChild(placeholder(p)); });
       if (!fg.firstChild) fs.appendChild(el('p', COPY.emptyTopic, 'muted'));
       host.appendChild(fs);
       var ds = section('learn-feed', COPY.feed, COPY.feedNote), dg = el('div', null, 'learn-grid'); ds.appendChild(dg);
       if (feed.length) feed.forEach(function (e) { dg.appendChild(card(e)); });
-      else if (!items.length) PH_FEED.filter(inTopic).forEach(function (p) { dg.appendChild(placeholder(p)); });
       if (!dg.firstChild) ds.appendChild(el('p', COPY.emptyTopic, 'muted'));
       ds.appendChild(el('p', COPY.ytNote, 'muted learn-fine'));
       host.appendChild(ds);
@@ -165,6 +163,14 @@
   root.FMW_LEARN = api;
   var doc = root.document;
   if (!doc || doc.body.getAttribute('data-page') !== 'learn') return;
+  // No guide is published yet (site.json "learn" false): the page shows nothing but a link home, no topics, no empty sections, no fetch (the menu link is hidden the same way; the page stays noindex).
+  // A plain link, not a script redirect: nothing here navigates by itself.
+  if (!(root.FMW_CONFIG && root.FMW_CONFIG.learn === true)) {
+    var h1 = doc.getElementById ? doc.getElementById('learn-title') : null, lbox = doc.getElementById ? doc.getElementById('learn') : null;
+    if (h1) h1.textContent = 'Find My Weed';
+    if (lbox && lbox.appendChild) { var home = doc.createElement('a'); home.className = 'btn'; home.href = ((root.FMW_CONFIG && root.FMW_CONFIG.basePath) || '') + '/'; home.textContent = 'Go to the home page'; lbox.appendChild(home); }
+    return;
+  }
   var q = new URLSearchParams(root.location.search), a = q.get('a') || '', t = q.get('t') || 'all';
   // /learn/ is a subfolder page and this script is not deferred, so it runs BEFORE pages.js (which prefixes data/ URLs on deep pages): build the absolute URL here, from the site's own base path, the same rule as pages.js (DB)
   var cfg = root.FMW_CONFIG || {}, deep = !!(doc.body.getAttribute('data-deep') || doc.body.getAttribute('data-county')), dataUrl = function (rel) { return (deep ? (cfg.basePath || '') + '/' : '') + rel; };

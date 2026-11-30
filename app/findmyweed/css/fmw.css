@@ -9,8 +9,8 @@
      --logo-bg --logo-text --logo-accent  Style A logo: "Find My" white, "Weed" neon green, on black
      --section --on-section --section-edge  color-blocked section headers: OUR GREEN (= --green), never purple / magenta
      --btn-bg --btn-text --btn-edge  primary buttons | --off-bg --off-text disabled | --closed --closed-bg | --warn*  draft banner */
-:root{--chip-bg:#f2f5f3;--chip-text:#111111;--chip-line:#d3d9d5;--chip-on-bg:#111111;--chip-on-text:#ffffff;--bg:#fafbfa;--card:#ffffff;--line:#d9dfdb;--ctl:#5f7366;--off-bg:#e9edea;--off-text:#46524a;--green:#0a7a33;--green-dim:#085f28;--tint:#e0f6e6;--text:#111111;--muted:#4a554e;--closed:#b3261e;--closed-bg:#fdecea;--warn-bg:#fff8e1;--warn-line:#8a6d00;--warn:#4d3b00;--band:#000000;--on-band:#ffffff;--on-band-muted:#d0d0d0;--band-accent:#39ff14;--band-pattern:#1c1c1c;--logo-bg:#000000;--logo-text:#ffffff;--logo-accent:#39ff14;--section:#0a7a33;--on-section:#ffffff;--section-edge:#064d20;--btn-bg:#39ff14;--btn-text:#000000;--btn-edge:#111111;--btn-hover:#2fd60f;--neon:#39ff14;--neon-soft:#b5ff9e;--focus:#111111;--focus-gap:#39ff14;--glass:rgba(255,255,255,.72);--glass-solid:#ffffff;--glass-line:rgba(17,17,17,.14);--glow:rgba(57,255,20,.16);--scrim:rgba(0,0,0,.55);--surface:#f2f5f3;--surface-2:#e8ece9;--mint:#e0f6e6;--deep:#0a7a33;--deep-hover:#085f28;--pearl:rgba(255,255,255,.72);--accent:#39ff14;--amber:#8a6d00;--amber-bg:#fff8e1;--red:#b3261e;--red-bg:#fdecea;--g50:#f8f9f8;--g100:#f1f3f2;--g200:#e3e6e4;--g300:#cdd2cf;--g400:#9aa29d;--g500:#6b736e;--g600:#4f5752;--g700:#3a413d;--g800:#252a27;--g900:#151816;--shadow:0 1px 2px rgba(17,24,20,.06),0 6px 18px rgba(17,24,20,.08);--r-sm:8px;--r-md:12px;--r-lg:16px;--s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;color-scheme:light}
-:root[data-theme="dark"]{--chip-bg:#1d2620;--chip-text:#eef5ef;--chip-line:#2e3d33;--chip-on-bg:#eef5ef;--chip-on-text:#0b0f0c;--bg:#0d110e;--card:#171e19;--line:#2c3a31;--ctl:#7fa487;--off-bg:#232c25;--off-text:#b4c1b6;--green:#3ddc74;--green-dim:#27ae55;--tint:#143221;--text:#eef5ef;--muted:#a9bcae;--closed:#ff8a80;--closed-bg:#331a19;--warn-bg:#2a2410;--warn-line:#6b5a1a;--warn:#ffe08a;--band:#000000;--on-band:#ffffff;--on-band-muted:#c8c8c8;--band-accent:#39ff14;--band-pattern:#161616;--logo-bg:#000000;--logo-text:#ffffff;--logo-accent:#39ff14;--section:#3ddc74;--on-section:#06130a;--section-edge:#1f8a46;--btn-bg:#39ff14;--btn-text:#000000;--btn-edge:#b5ff9e;--btn-hover:#2fd60f;--neon:#39ff14;--neon-soft:#b5ff9e;--focus:#39ff14;--focus-gap:#000000;--glass:rgba(19,26,21,.72);--glass-solid:#131a15;--glass-line:rgba(238,245,239,.18);--glow:rgba(57,255,20,.10);--scrim:rgba(0,0,0,.7);--surface:#1b241e;--surface-2:#233028;--mint:#143221;--deep:#3ddc74;--deep-hover:#27ae55;--pearl:rgba(23,30,25,.72);--accent:#39ff14;--amber:#ffe08a;--amber-bg:#2a2410;--red:#ff8a80;--red-bg:#331a19;--g50:#101510;--g100:#171e19;--g200:#232c25;--g300:#33423a;--g400:#5d7064;--g500:#8da093;--g600:#a9bcae;--g700:#c9d6cc;--g800:#e2ebe4;--g900:#f3f8f4;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.45);--r-sm:8px;--r-md:12px;--r-lg:16px;--s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;color-scheme:dark}
+:root{--chip-bg:#f2f5f3;--chip-text:#111111;--chip-line:#d3d9d5;--chip-on-bg:#111111;--chip-on-text:#ffffff;--bg:#fafbfa;--card:#ffffff;--line:#d9dfdb;--ctl:#5f7366;--off-bg:#e9edea;--off-text:#46524a;--green:#0a7a33;--green-dim:#085f28;--tint:#e0f6e6;--text:#111111;--muted:#4a554e;--closed:#b3261e;--closed-bg:#fdecea;--warn-bg:#fff8e1;--warn-line:#8a6d00;--warn:#4d3b00;--band:#000000;--on-band:#ffffff;--on-band-muted:#d0d0d0;--band-accent:#39ff14;--band-pattern:#1c1c1c;--logo-bg:#000000;--logo-text:#ffffff;--logo-accent:#39ff14;--section:#0a7a33;--on-section:#ffffff;--section-edge:#064d20;--btn-bg:#39ff14;--btn-text:#000000;--btn-edge:#111111;--btn-hover:#2fd60f;--neon:#39ff14;--neon-soft:#b5ff9e;--focus:#111111;--focus-gap:#39ff14;--glass:rgba(255,255,255,.72);--glass-solid:#ffffff;--glass-line:rgba(17,17,17,.14);--glow:rgba(57,255,20,.16);--scrim:rgba(0,0,0,.55);--surface:#f2f5f3;--surface-2:#e8ece9;--mint:#e0f6e6;--deep:#0a7a33;--deep-hover:#085f28;--pearl:rgba(255,255,255,.72);--accent:#39ff14;--amber:#8a6d00;--amber-bg:#fff8e1;--red:#b3261e;--red-bg:#fdecea;--g50:#f8f9f8;--g100:#f1f3f2;--g200:#e3e6e4;--g300:#cdd2cf;--g400:#9aa29d;--g500:#6b736e;--g600:#4f5752;--g700:#3a413d;--g800:#252a27;--g900:#151816;--shadow:0 1px 2px rgba(17,24,20,.06),0 6px 18px rgba(17,24,20,.08);--r-sm:8px;--r-md:12px;--r-lg:16px;--s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--fmw-brand:var(--green);--fmw-brand-hover:var(--green-dim);--fmw-on-brand:var(--on-section);--fmw-brand-wash:var(--mint);--fmw-neon:var(--neon);--fmw-bg:var(--bg);--fmw-card:var(--card);--fmw-card-alt:var(--surface);--fmw-line:var(--line);--fmw-text:var(--text);--fmw-muted:var(--muted);--fmw-focus:var(--focus);--fmw-danger:var(--red);--fmw-radius:12px;--fmw-radius-lg:16px;--fmw-btn-h:44px;--fmw-btn-pad:10px 18px;--fmw-gap-1:4px;--fmw-gap-2:8px;--fmw-gap-3:16px;--fmw-gap-4:24px;--fmw-fs-sm:13px;--fmw-fs-md:15px;--fmw-fs-lg:22px;--fmw-ico:20px;color-scheme:light}
+:root[data-theme="dark"]{--chip-bg:#1d2620;--chip-text:#eef5ef;--chip-line:#2e3d33;--chip-on-bg:#eef5ef;--chip-on-text:#0b0f0c;--bg:#0d110e;--card:#171e19;--line:#2c3a31;--ctl:#7fa487;--off-bg:#232c25;--off-text:#b4c1b6;--green:#3ddc74;--green-dim:#27ae55;--tint:#143221;--text:#eef5ef;--muted:#a9bcae;--closed:#ff8a80;--closed-bg:#331a19;--warn-bg:#2a2410;--warn-line:#6b5a1a;--warn:#ffe08a;--band:#000000;--on-band:#ffffff;--on-band-muted:#c8c8c8;--band-accent:#39ff14;--band-pattern:#161616;--logo-bg:#000000;--logo-text:#ffffff;--logo-accent:#39ff14;--section:#3ddc74;--on-section:#06130a;--section-edge:#1f8a46;--btn-bg:#39ff14;--btn-text:#000000;--btn-edge:#b5ff9e;--btn-hover:#2fd60f;--neon:#39ff14;--neon-soft:#b5ff9e;--focus:#39ff14;--focus-gap:#000000;--glass:rgba(19,26,21,.72);--glass-solid:#131a15;--glass-line:rgba(238,245,239,.18);--glow:rgba(57,255,20,.10);--scrim:rgba(0,0,0,.7);--surface:#1b241e;--surface-2:#233028;--mint:#143221;--deep:#3ddc74;--deep-hover:#27ae55;--pearl:rgba(23,30,25,.72);--accent:#39ff14;--amber:#ffe08a;--amber-bg:#2a2410;--red:#ff8a80;--red-bg:#331a19;--g50:#101510;--g100:#171e19;--g200:#232c25;--g300:#33423a;--g400:#5d7064;--g500:#8da093;--g600:#a9bcae;--g700:#c9d6cc;--g800:#e2ebe4;--g900:#f3f8f4;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.45);--r-sm:8px;--r-md:12px;--r-lg:16px;--s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--fmw-brand:var(--green);--fmw-brand-hover:var(--green-dim);--fmw-on-brand:var(--on-section);--fmw-brand-wash:var(--mint);--fmw-neon:var(--neon);--fmw-bg:var(--bg);--fmw-card:var(--card);--fmw-card-alt:var(--surface);--fmw-line:var(--line);--fmw-text:var(--text);--fmw-muted:var(--muted);--fmw-focus:var(--focus);--fmw-danger:var(--red);--fmw-radius:12px;--fmw-radius-lg:16px;--fmw-btn-h:44px;--fmw-btn-pad:10px 18px;--fmw-gap-1:4px;--fmw-gap-2:8px;--fmw-gap-3:16px;--fmw-gap-4:24px;--fmw-fs-sm:13px;--fmw-fs-md:15px;--fmw-fs-lg:22px;--fmw-ico:20px;color-scheme:dark}
 /* Inter, self-hosted (OFL; CSP font-src 'self'): one variable file, Latin only. The system stack follows as the fallback. */
 @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(../fonts/inter-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -149,6 +149,41 @@ select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--
 .card.prose p{max-width:65ch}
 .card.prose p + p{margin-top:10px}
 .detail > .btn{margin-top:16px}
+/* BUSINESS DOOR (/business/): hero + pitch + feature tiles + how it works + who it is for + questions + closing action. Static markup from tools/county-pages.js, words from js/copy.js topPage.business.door. Our tokens only. */
+.bd-hero{display:grid;gap:20px;align-items:center;padding:8px 0 8px}
+.bd-eyebrow{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--green);margin:0 0 6px}
+.bd-hero h1.name{font-size:clamp(2rem,6vw,3.4rem);line-height:1.05;margin:0 0 12px}
+.bd-lead{font-size:clamp(1.05rem,2.4vw,1.3rem);max-width:52ch;margin:0 0 6px}
+.bd-cta{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.bd-note{margin:0;font-size:14px}
+.bd-art{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:16px;background:var(--off-bg)}
+.bd-intro,.bd-tiles,.bd-how,.bd-who,.bd-faq,.bd-close{margin-top:40px}
+.bd-intro h2,.bd-tiles h2,.bd-how h2,.bd-who h2,.bd-faq h2,.bd-close h2{font-size:clamp(1.4rem,3.4vw,2rem);line-height:1.15;margin:0 0 6px}
+.bd-intro p{max-width:70ch;font-size:1.05rem;margin:0}
+.bd-grid,.bd-steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:12px}
+.bd-grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.bd-steps{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));counter-reset:bdstep}
+.bd-tile,.bd-steps li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.bd-tile{border-top:3px solid var(--green)}
+.bd-tile h3,.bd-steps h3,.bd-split h3{margin:0 0 6px;font-size:1.05rem}
+.bd-tile p,.bd-steps p{margin:0;color:var(--muted)}
+.bd-steps li{counter-increment:bdstep;position:relative;padding-top:52px}
+.bd-steps li::before{content:counter(bdstep);position:absolute;top:14px;left:16px;width:28px;height:28px;border-radius:50%;background:var(--btn-bg);color:var(--btn-text);font-weight:800;display:flex;align-items:center;justify-content:center}
+.bd-split{display:grid;gap:16px;align-items:center;margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.bd-split-text ul{margin:8px 0 14px;padding-left:20px}.bd-split-text li{margin:4px 0}
+.bd-faq .bd-q{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:10px}
+.bd-q summary{cursor:pointer;font-weight:700;padding:12px 16px;min-height:44px;display:flex;align-items:center}
+.bd-q summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
+.bd-q p{margin:0;padding:0 16px 14px;color:var(--muted);max-width:70ch}
+.bd-close{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 16px}
+.bd-close p{margin:0 auto}.bd-close .bd-cta{justify-content:center}
+.bd-foot{margin-top:24px}
+.bd-foot a{display:inline-flex;align-items:center;min-height:24px}
+@media (min-width: 768px){
+  .bd-hero{grid-template-columns:1.1fr .9fr;gap:40px;min-height:400px}   /* taller than the text column in either font, so the web-font swap cannot change the hero's height */
+  .bd-split{grid-template-columns:1fr 1fr;gap:32px;padding:20px}
+  .bd-split:nth-of-type(even) .bd-art{order:2}
+}
 
 .report fieldset{border:0;margin:8px 0 0;padding:0}.report legend{font-weight:600;margin-bottom:4px}.report label.check{display:block;padding:6px 0}.report label.check input{margin:0 .5em 0 0}.report-details{display:block;font-weight:600;margin-top:10px}.report textarea{display:block;width:100%;box-sizing:border-box;font:inherit;margin-top:4px}.report .btn{margin-top:10px}.report-msg{margin-top:8px;min-height:1.2em}.report-msg.error{font-weight:600}
 
@@ -233,6 +268,8 @@ select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--
 .lines{display:block;min-width:0}
 .ln{display:block;line-height:20px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 .listing h3.ln-name{font-size:17px;font-weight:800;color:var(--text);padding-right:76px;height:auto;line-height:22px}
+/* a card's name wraps to TWO lines and is clamped (an ellipsis) only after that: it used to be one nowrap line cut after a few characters ("pH Solut…", "1858 TANEN…") */
+.listing h3.ln-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere}
 .ln-meta{display:flex;align-items:center;gap:8px;margin:2px 0}
 .kind-pill{display:inline-flex;align-items:center;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:800;line-height:18px;background:var(--btn-bg);color:var(--btn-text);border:1px solid var(--btn-edge)}
 .kind-pill.kind-none{background:var(--off-bg);color:var(--off-text);border-color:var(--line)}
@@ -297,7 +334,8 @@ select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--
 .bar .menu-btn{min-height:44px;padding:8px 14px;font-size:15px}
 .burger{display:inline-block;position:relative;width:18px;height:14px;border-top:2px solid currentColor;border-bottom:2px solid currentColor}
 .burger::after{content:"";position:absolute;left:0;right:0;top:4px;border-top:2px solid currentColor}
-.menu-panel{position:relative;z-index:1;width:min(86vw,360px);height:100%;overflow-y:auto;background:var(--glass-solid);color:var(--text);border-right:1px solid var(--line);padding:14px;animation:fmw-slide .2s ease-out}
+:root{--menu-w:300px}   /* ONE width for the menu: the drawer AND the desktop rail use it (tests/menu-universal.test.js), wide enough that no option wraps */
+.menu-panel{position:relative;z-index:1;width:min(86vw,var(--menu-w));height:100%;overflow-y:auto;background:var(--glass-solid);color:var(--text);border-right:1px solid var(--line);padding:14px;animation:fmw-slide .2s ease-out}
 .menu-panel[hidden]{display:none}
 /* the LEFT drawer (homepage layout v2): a modal dialog over the page, 86vw / max 360px, on phone AND desktop; the scrim behind it closes it */
 .drawer{position:fixed;inset:0;z-index:100}
@@ -308,21 +346,23 @@ select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--
 /* Joe 2026-11-27: in LIGHT mode the menu drawer and the sticky search/category row that floats over the page are SOLID white: no translucency, no backdrop blur (the page must not show through). Dark mode keeps its glass. */
 :root:not([data-theme="dark"]) .menu-panel,:root:not([data-theme="dark"]) .lockrows{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
 body.menu-open{overflow:hidden}
-.menu-h{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 4px 0}
+.menu-h,.rail-h{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 4px 0}
 @keyframes fmw-slide{from{transform:translateX(-28px);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.menu-panel{animation:none}}
-.menu-acct{display:flex;gap:10px}
 .pill{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 14px;border-radius:999px;font:inherit;font-size:16px;font-weight:800;text-decoration:none;cursor:pointer}
 .pill.outline{background:var(--card);color:var(--green);border:2px solid var(--green)}
 .pill.fill{background:var(--btn-bg);color:var(--btn-text);border:2px solid var(--btn-edge)}
 .pill[aria-disabled=true]{cursor:not-allowed}
 .menu-note{font-size:13px;padding:6px 4px 2px}
-.menu-group{list-style:none;margin:10px 0 0;padding:8px 0 0;border-top:1px solid var(--line);display:grid;gap:2px}
-.menu-link{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 10px;border-radius:10px;color:var(--text);text-decoration:none;font-size:16px;font-weight:700;background:none;border:0;font-family:inherit;text-align:left;cursor:pointer}
-a.menu-link:hover{background:var(--tint);color:var(--text)}
-.menu-link .ico{color:var(--green)}
-.menu-link[aria-disabled=true]{color:var(--off-text);cursor:not-allowed}
-.menu-link[aria-disabled=true] .ico{color:var(--off-text)}
+.menu-group,.rail-group{list-style:none;margin:10px 0 0;padding:8px 0 0;border-top:1px solid var(--line);display:grid;gap:2px}
+.menu-group:first-child,.rail-group:first-child{margin-top:0;padding-top:0;border-top:0}
+.menu-link,.rail-link{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 10px;border-radius:10px;color:var(--text);text-decoration:none;font-size:16px;font-weight:700;background:none;border:0;font-family:inherit;text-align:left;cursor:pointer}
+a.menu-link:hover,a.rail-link:hover{background:var(--tint);color:var(--text)}
+.menu-link span:not(.soon-tag):not(.sr),.rail-link span:not(.soon-tag):not(.sr){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* an option never wraps (ellipsis at worst) */
+.menu-link .soon-tag,.rail-link .soon-tag{flex:none;white-space:nowrap}
+.menu-link .ico,.rail-link .ico{color:var(--green);stroke:var(--green)}
+.menu-link[aria-disabled=true],.rail-link[aria-disabled=true]{color:var(--off-text);cursor:not-allowed}
+.menu-link[aria-disabled=true] .ico,.rail-link[aria-disabled=true] .ico{color:var(--off-text);stroke:var(--off-text)}
 .soon-tag{margin-left:auto;font-size:12px;font-weight:700;color:var(--off-text);background:var(--off-bg);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
 .theme-pill{display:flex;gap:4px;margin-top:14px;padding:4px;border:1px solid var(--ctl);border-radius:999px;background:var(--bg)}
 .theme-opt{flex:1;min-height:44px;border:0;border-radius:999px;background:none;color:var(--text);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
@@ -459,6 +499,8 @@ a.menu-link:hover{background:var(--tint);color:var(--text)}
 .row-head .seeall[hidden]{display:none}
 .industry-row .row-head{margin-bottom:2px}
 .home-sec .row-head{margin-bottom:8px}
+/* a section title and its button stay on ONE line on a phone: the title truncates with an ellipsis, the button never wraps (2026-11-27) */
+.row-head{flex-wrap:nowrap}.row-head>h2:not(.sr){min-width:0;flex:0 1 auto;overflow-wrap:anywhere;line-height:1.25}   /* a long title ("Delivery in Los Angeles") wraps to 2 lines on a phone instead of being cut with an ellipsis (Grok 2026-11-29) */.row-head .seeall,.row-head .seeall-btn{flex:none;white-space:nowrap}
 .ad-car{position:relative}
 .ad-stage{position:relative;max-width:900px;margin:0 auto;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--band)}
 .ad-slide{display:block;position:relative;aspect-ratio:1220/340;color:inherit}
@@ -566,9 +608,38 @@ body[data-page="account"] .wrap{max-width:1120px}
 .stat-days{list-style:none;padding:0;display:grid;gap:4px}
 .stat-days li{display:grid;grid-template-columns:48px 1fr 44px;align-items:center;gap:8px;font-size:13px;color:var(--text)}
 .stat-days progress{width:100%;height:10px;accent-color:var(--green)}
+.stat-trend{font-size:13px;color:var(--muted)}
+.stat-trend[data-trend=up]{color:var(--text);font-weight:700}
+.stat-trend[data-trend=up]::before{content:"\25B2\00a0"}
+.stat-trend[data-trend=down]::before{content:"\25BC\00a0";color:var(--muted)}
+.stat-pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.stat-pick .btn{min-height:44px;padding:8px 14px;font-size:15px}
+.stat-pick .btn[aria-pressed=true]{background:var(--btn-bg);color:var(--btn-text);border-color:var(--btn-edge)}
+.stat-chart{display:grid;gap:8px}
+.stat-bars{display:flex;align-items:flex-end;gap:2px;height:180px;padding:8px 8px 0;border:1px solid var(--line);border-bottom:2px solid var(--line);border-radius:12px 12px 0 0;background:var(--bg)}
+.stat-bar{flex:1 1 0;min-width:2px;background:var(--green);border-radius:3px 3px 0 0}
+.stat-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.stat-daily summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .stat-count{text-align:right;font-weight:700}
 /* P3 REVIEWS tab (js/biz-reviews.js) */
 .rev-list{list-style:none;padding:0;display:grid;gap:12px}
+.rev-summary{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.rev-big{display:grid;gap:2px;justify-items:center;min-width:110px}
+.rev-avg-n{font-size:44px;line-height:1;font-weight:800;color:var(--text)}
+.rev-stars{letter-spacing:2px;color:var(--text);font-size:18px}
+.rev-avg-l{font-size:13px;color:var(--muted)}
+.rev-dist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.rev-dist li{display:grid;grid-template-columns:56px 1fr 28px;align-items:center;gap:8px;font-size:13px;color:var(--text)}
+.rev-dist-track{display:block;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.rev-dist-fill{display:block;height:100%;background:var(--green);border-radius:5px}
+.rev-dist-n{text-align:right;font-weight:700}
+.rev-filters{display:flex;flex-wrap:wrap;gap:8px}
+.rev-filters .btn{min-height:44px;padding:8px 14px;font-size:15px}
+.rev-filters .btn[aria-pressed=true]{background:var(--btn-bg);color:var(--btn-text);border-color:var(--btn-edge)}
+.rev-tag{justify-self:start;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--text)}
+.rev-form{display:grid;gap:8px}
+.rev-form .btn{justify-self:start}
+@media(max-width:520px){.rev-summary{grid-template-columns:1fr}}
 .rev{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .rev-rating{margin:0;font-size:13px;color:var(--muted)}
 .rev-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -588,15 +659,64 @@ body[data-page="account"] .wrap{max-width:1120px}
 .dash [data-done=true]{color:var(--text)}
 .dash .dash-panel p[role=status] .btn{margin-left:8px}
 .dash-media{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
-.biz-counts{font-weight:700;margin:2px 0}.biz-menu .btn{margin-top:8px}.biz-menu-list p{margin:4px 0}
+.biz-counts{font-weight:700;margin:2px 0}.biz-menu .btn{margin-top:8px}.biz-menu-list p{margin:4px 0}.biz-menu-row{display:flex;gap:12px;align-items:flex-start;margin:8px 0}.biz-menu-txt{min-width:0;flex:1}.biz-menu-pic{width:64px;height:64px;object-fit:cover;border-radius:var(--r-md);flex:0 0 64px;background:var(--surface)}.biz-menu-pic.stock{opacity:.9}
 .dash-media img,.biz-photo{width:100%;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
 .dash-item{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px}
+/* dashboard shell (owner direction 2026-11-27): with the business dashboard on screen the account page shows the chosen tab's workspace only; the account cards are the "Account settings" tab */
+#account[data-dash=on]>.card,#account[data-dash=on] .card:not(.dash *){display:none}
+#account[data-dash=on][data-dash-view=account] .card:not(.dash *){display:block}
+#account[data-dash=on][data-dash-view=account] .dash-panel{display:none}
+#account[data-dash=on] .dash-join{display:block}
+.dash-rail-nav{display:grid;gap:4px}
+.dash-rail-h{margin:0;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dash-rail-name{margin:0 0 8px;font-weight:800;color:var(--text);overflow-wrap:anywhere}
+.dash-rail-list{display:grid;gap:2px}
+.dash-rail-link[aria-current=true]{background:var(--mint);border-left:3px solid var(--green);padding-left:7px}
+.dash-rail-link:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.dash-lead{margin:0;font-size:16px;line-height:1.5;color:var(--text)}
+.dash-count{margin:0;font-weight:800;color:var(--text)}
+.dash-list{display:grid;gap:10px}
+.dash-empty{display:grid;gap:8px;padding:16px;border:1px dashed var(--line);border-radius:14px;background:var(--bg)}
+.dash-empty-h{margin:0;font-size:18px;font-weight:800;color:var(--text)}
+.dash-sample{background:var(--card);border-style:dashed;opacity:.9}
+.dash-sample-tag{margin:0;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dash-item[data-new=true]{border-left:4px solid var(--green)}
 .biz-overlay{display:grid;gap:8px}
 @media (min-width:900px){
   .dash{grid-template-columns:220px minmax(0,1fr);align-items:start}
   .dash-nav{flex-direction:column;overflow:visible;position:sticky;top:12px}
   .dash-nav button{width:100%;text-align:left;border-radius:12px}
 }
+@media (min-width:1024px){body[data-dash-rail] .dash{grid-template-columns:minmax(0,1fr)}body[data-dash-rail] .dash-nav{display:none}}   /* the left rail carries the tabs: the page is one column */
+/* dashboard polish (owner direction 2026-11-27: "great, but it needs a cosmetic improvement"): one card, one rhythm, one section header, one button */
+.dash-panel{padding:22px;border-radius:16px;gap:14px}
+.dash-panel>h2{font-size:22px;line-height:1.2;font-weight:800;margin:0;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.dash-panel h3{margin:10px 0 0;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dash-panel p{margin:0}
+.dash-panel p[role=status]:empty{display:none}
+.dash label{font-size:14px;gap:6px}
+.dash input,.dash textarea,.dash select{border-radius:12px}
+.dash-panel .btn{justify-self:start;min-height:44px;padding:10px 18px;border-radius:12px;font-weight:800}
+.dash-row{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);justify-content:space-between}
+.dash-item{background:var(--bg);border-radius:14px;padding:14px}
+.dash-group{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.dash-nav button{border-radius:12px;font-weight:800}
+.dash-nav button:hover{background:var(--tint)}
+.dash-hero{display:grid;gap:8px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.dash-biz-name{font-size:22px;line-height:1.2;font-weight:800;color:var(--text);overflow-wrap:anywhere}
+.dash-biz-lic{font-size:14px;color:var(--muted)}
+.dash-chips{display:flex;flex-wrap:wrap;gap:8px}
+.dash-chip{padding:4px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--text);background:var(--card)}
+.dash-chip-status[data-status=active]{background:var(--mint)}
+.dash-alert{padding:12px 14px;border-left:4px solid var(--green);border-radius:8px;background:var(--tint);color:var(--text)}
+.dash-check{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.dash-check li{display:flex;gap:10px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text)}
+.dash-check li::before{content:"\25CB";flex:none;font-size:18px;color:var(--muted)}
+.dash-check li[data-done=true]{background:var(--mint)}
+.dash-check li[data-done=true]::before{content:"\2713";font-weight:800;color:var(--text)}
+.stat-tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat-tile{padding:14px;border-radius:14px}
+.stat-n{font-size:28px;line-height:1.1}
 .hours-row label:first-of-type{min-width:9.5em}
 .hours-note{margin-top:8px}
 
@@ -632,13 +752,13 @@ li.shop.sel>a.listing{outline:2px solid var(--btn-bg);outline-offset:-2px}
 }
 @media(min-width:768px){
   body[data-map]{--bar-h:80px}
-  body[data-map] .mapshell{flex:none;display:flex;flex-direction:column;height:calc(100dvh - 68px - var(--bar-h));min-height:440px}   /* the list + map row, under the sticky full-width bar */
-  body[data-map] main#home{flex:1;min-height:0;display:grid;grid-template-columns:minmax(340px,34%) minmax(0,1fr);overflow:hidden}
-  body[data-map] .lockrows{position:sticky;top:68px;z-index:30;background:var(--bg);padding:10px 12px 4px}   /* the filter bar stays locked under the header */
-  body[data-map] .mp-left{display:flex;flex-direction:column;min-height:0;overflow:hidden}
-  body[data-map] .mp-left .discover{flex:1;min-height:0;display:flex;flex-direction:column}
-  body[data-map] .mp-left .rails{position:relative;flex:1;min-height:0;overflow:auto;padding-bottom:16px}   /* position:relative keeps the list's absolutely-placed sr-only nodes inside the scroll pane (they stretched the page by ~2400px: the blank space after the footer) */
-  body[data-map] #map{height:100%;min-height:0}
+  body[data-map] .mapshell{display:block;height:auto;min-height:0}   /* the list + map row: its height is the list's own (the page scrolls), the map is sticky beside it */
+  body[data-map] main#home{display:grid;grid-template-columns:minmax(340px,34%) minmax(0,1fr);align-items:start;overflow:visible}
+  body[data-map] .lockrows{position:sticky;top:68px;z-index:30;background:var(--bg);padding:10px 12px 4px}   /* the filter bar sticks under the header once it scrolls up to it */
+  body[data-map] .mp-left{display:block;min-width:0;overflow:visible}
+  body[data-map] .mp-left .discover{display:block}
+  body[data-map] .mp-left .rails{position:relative;padding-bottom:16px}   /* position:relative keeps the list's absolutely-placed sr-only nodes inside the list (they stretched the page by ~2400px: the blank space after the footer) */
+  body[data-map] #map{position:sticky;top:calc(68px + var(--bar-h));height:calc(100dvh - 68px - var(--bar-h));min-height:440px;align-self:start}   /* fixed in its column while the list scrolls; it leaves with the row when the list ends */
 }
 
 /* the 2-row search bar: row 1 = Location button (State > County > City) + the search bar with its magnifier; row 2 = the multi-select chips */
@@ -716,25 +836,18 @@ li.shop.sel>a.listing{outline:2px solid var(--btn-bg);outline-offset:-2px}
 /* The persistent left rail (Weedmaps style) from 1280px up; the phone and narrower screens keep the drawer */
 .side-rail{display:none}
 @media(min-width:1024px){
-  body.has-rail .side-rail{display:block;position:fixed;left:0;top:68px;bottom:0;width:208px;padding:16px 12px;border-right:1px solid var(--line);background:var(--bg);overflow:auto;z-index:20}
-  body.has-rail main,body.has-rail footer.foot{margin-left:208px;width:calc(100% - 208px)}
+  body.has-rail .side-rail{display:block;position:fixed;left:0;top:68px;bottom:0;width:var(--menu-w);box-sizing:border-box;padding:14px;border-right:1px solid var(--line);background:var(--bg);overflow:auto;z-index:20}
+  body.has-rail main,body.has-rail footer.foot{margin-left:var(--menu-w);width:calc(100% - var(--menu-w))}
   body.has-rail main.wrap{max-width:none}
-  /* FIRST PAINT: the rail is drawn by script, so the page used to jump 208px right (and the header re-flowed) when the has-rail class arrived (live CLS 0.39 on /services/). The room for the rail is now reserved by CSS from the first paint on every page that draws it (all but the map pages, which have none). */
-  body:not([data-map]) main,body:not([data-map]) footer.foot{margin-left:208px;width:calc(100% - 208px)}
+  /* FIRST PAINT: the rail is drawn by script, so the page used to jump the rail's width right (and the header re-flowed) when the has-rail class arrived (live CLS 0.39 on /services/). The room for the rail is now reserved by CSS from the first paint on every page that draws it (all but the map pages, which have none). */
+  body:not([data-map]) main,body:not([data-map]) footer.foot{margin-left:var(--menu-w);width:calc(100% - var(--menu-w))}
   body:not([data-map]) main.wrap{max-width:none}
-  .rail-group{list-style:none;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--line)}
-  .rail-group:last-child{border-bottom:0}
-  .rail-link{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:12px;color:var(--text);text-decoration:none;font-weight:700}
-  .rail-link:hover{background:var(--off-bg)}
   .rail-link[aria-current=page]{background:var(--tint)}
-  .rail-link:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-  .rail-link .ico{stroke:var(--green)}
+  .rail-link:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
   .rail-item{list-style:none}
   button.rail-link{width:100%;background:none;border:0;font:inherit;font-weight:700;text-align:left}
-  .rail-link[aria-disabled=true]{color:var(--off-text);cursor:not-allowed}
-  .rail-link[aria-disabled=true] .ico{stroke:var(--off-text)}
   .rail-link[aria-disabled=true]:hover{background:none}
-  .rail-h{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 12px 6px}
+  .side-rail .theme-pill{margin-top:14px}
 }
 
 /* ================= THEME v3 (owner request 2026-11-26): clean, airy, Weedmaps-style in OUR colours. Tokens at the top; this layer only maps them onto the components. =================
@@ -774,20 +887,20 @@ body[data-map] #map .map-empty{position:absolute;left:50%;top:16px;transform:tra
 .hdr-panel .hdr-panel-h{font-weight:800;margin-bottom:6px}
 .top .hdr-icon .ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:480px){.hdr-tools{gap:6px}.top .hdr-icon{width:38px;min-height:38px;height:38px}.top .logo.small{font-size:18px}.top-in{gap:6px}.top .signin{padding:6px 10px;font-size:14px;min-height:40px}.hdr-panel{position:fixed;left:12px;right:12px;top:104px;width:auto}}   /* a phone: menu | logo | bell | cart | Sign in stay on ONE line */
-/* App-shell map pages (owner direction 2026-11-26): the header, the bar and the map stay fixed; ONLY the card list scrolls (inside its pane). A phone gets the same: the shell fills the screen under the header and the list pane scrolls. */
+/* Phone map pages: the same one-document scroll (the list flows under the sticky header + filter bar; the top sections scroll away first). The List / Map toggle stays: Map view hides the top sections and the list and shows a full-height map under the bar. */
 @media(max-width:767px){
   body[data-map]{--bar-h:128px}
-  body[data-map] .mapshell{display:flex;flex-direction:column;height:calc(100dvh - var(--lock-top,104px) - var(--bar-h));min-height:360px;overflow:hidden}
-  body[data-map] main#home{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-  body[data-map] .mp-left{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-  body[data-map] #map{flex:1;height:auto;min-height:0}
-  body.view-map[data-map] .mp-left{display:none}
+  body[data-map] .mapshell{display:block;height:auto;min-height:0;overflow:visible}
+  body[data-map] main#home{display:block;overflow:visible}
+  body[data-map] .mp-left{position:relative;overflow:visible}
+  body[data-map] #map{height:calc(100dvh - var(--lock-top,104px) - var(--bar-h));min-height:320px}
+  body.view-map[data-map] .mp-left,body.view-map[data-map] .cat-top{display:none}
 }
 /* owner changes 2026-11-26: the ad carousel's previous / next sit BELOW the slides (never over the image); the Find My Weed Business heading is capital letters; a category with no data yet is a quiet tile */
 .ad-car{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2)}
 .ad-car .ad-track{flex:1 0 100%}
 .ad-cta:empty{display:none}
-#industry>h2{text-transform:uppercase;letter-spacing:.02em}
+#industry>h2{letter-spacing:0}   /* the same heading style as the other home sections (it used to be ALL CAPS) */
 .cat-tile-off{color:var(--muted);background:var(--surface)}
 
 /* Cards, square image on the whole LEFT side (owner 2026-11-26): the 1:1 tile (our monogram until an owner uploads a photo) fills the left edge top to bottom; the rows sit on the right */
@@ -820,6 +933,7 @@ body[data-map] #map .map-empty{position:absolute;left:50%;top:16px;transform:tra
   .ad-track .ad-slide{flex:0 0 96%;aspect-ratio:16/9}
   .ad-track{gap:6px}
   .ad-track .ad-slide img{object-fit:cover;object-position:left center}
+  .ad-track .ad-slide:has(img[src$=".svg"]){aspect-ratio:1220/340}   /* our house SVG ads carry their whole headline: show the full banner on a phone instead of cropping it to 16:9 ("Cultivators, makers and distri") */
   .ad-slide .ad-tag{top:8px;right:8px;font-size:11px}
   .ad-slide .ad-lic{left:8px;bottom:8px;font-size:11px}
   .prod-card{flex:0 0 calc((100% - 10px)/2.15)}
@@ -862,27 +976,39 @@ body[data-map] #map .map-empty{position:absolute;left:50%;top:16px;transform:tra
 
 
 /* HOME: the left rail is always open from 1024px, so the menu button is hidden there (narrower screens keep it: they have no rail) */
-@media(min-width:1024px){body[data-page=search] #menu-btn{display:none}}   /* from the first paint: the home's rail is always open there, so the button is never shown (no has-rail wait) */
+@media(min-width:1024px){body:not([data-map]) #menu-btn{display:none}}   /* from the first paint, on EVERY page that draws the always-open rail (all but the map pages): the home and the inner pages behave the same (2026-11-27), no has-rail wait */
 /* HOME, no layout shift (live CLS 1.28 at 390 / 0.94 at 1280). The rail's room and the hidden menu button are reserved in CSS from the first paint by the rail PR (#333); here: every home section
    (the claim band included) stays out of the page until ALL of them are drawn (js/pages.js removes home-pending once the rows, ads, tiles, regions and categories are in, or after 4 s), so nothing
    visible is pushed down by a section that arrives later and the claim band is no longer shown at the top and then moved */
 body[data-page=search] main#home.home-pending>section:not(#home-ad-prime){display:none}   /* the Prime banner is the first thing on the page and nothing is above it, so it may appear as soon as it is drawn (LCP); everything below waits */
-/* FEATURED strip on a category page: house slots (or the category's paid cards) in one scrolling row; not shown in the phone's Map view */
-.featured{margin:var(--s2) 0}
-/* CLS (live, throttled 390px: 0.16-0.19 on the map pages): pages.js drew the featured strip into a `hidden` box, pushing the whole bar + list down 135px. Reserve its room while it is hidden
-   (127px = the drawn strip's 143px minus the 16px its margins add in the drawn state) and give the track one fixed height (the drawn strip was 130px on most pages, 143px where a title wraps),
-   so drawing it moves nothing. body.view-map (phone Map view) still hides it (that rule is more specific). */
-.featured[hidden]{display:block;visibility:hidden;height:127px}
-.feat-track{min-height:115px}
-.feat-h{margin:0 0 var(--s2);font-size:17px;font-weight:800}
-.feat-track{display:flex;gap:var(--s2);overflow-x:auto;scrollbar-width:none;list-style:none;padding:2px 0 4px;scroll-snap-type:x proximity}
+/* FEATURED strip on a category page (owner direction 2026-11-27, Weedmaps pattern, our colours): one scrolling row of LARGE SQUARE cards. The card width is one variable; the drawn strip is 16px padding + heading 34px + track (card width + 58px) = card width + 108px and the reserved box is the same, so drawing it moves nothing (CLS): heading 26px + 8px margin; track = 2px + card (square + 52px name / rating block) + 4px. Phone: about 3/4 of the
+   screen (the next card peeks); desktop: 24vw between 220px and 340px. Not shown in the phone's Map view. */
+.featured{margin:0;padding:var(--s2) 0;--feat-w:min(280px,72vw)}   /* padding, not margin: margins collapse differently on the category and the delivery pages, padding is inside the reserved height on both */
+@media(min-width:768px){.featured{--feat-w:clamp(220px,24vw,340px)}}
+.featured[hidden]{display:none}   /* hidden = no real paid placement: it takes no room (it used to hold an empty box of the strip's height, which is a blank gap now that no filler tile fills it) */
+.feat-h{margin:0 0 var(--s2);font-size:17px;font-weight:800;line-height:26px;height:26px}
+.feat-track{display:flex;gap:var(--s3);overflow-x:auto;scrollbar-width:none;list-style:none;padding:2px 0 4px;height:calc(var(--feat-w) + 58px);scroll-snap-type:x proximity}
 .feat-track::-webkit-scrollbar{display:none}
-.feat-slot,.feat-card{flex:0 0 min(260px,78%);scroll-snap-align:start}
-.feat-in{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:96px;padding:var(--s2) var(--s3);border-radius:var(--r-lg);background:var(--band);color:var(--on-band);text-decoration:none;border:1px solid var(--line)}
-.feat-t{font-weight:800;font-size:15px}
-.feat-claim{font-size:13px;font-weight:700;color:var(--band-accent)}
-.feat-in:focus-visible,.feat-track:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.feat-card{position:relative;flex:0 0 var(--feat-w);width:var(--feat-w);scroll-snap-align:start}
+.feat-link{display:block;color:inherit;text-decoration:none}
+.feat-sq{position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;width:var(--feat-w);height:var(--feat-w);border-radius:var(--r-lg);overflow:hidden;background:var(--band);color:var(--on-band);text-decoration:none;border:1px solid var(--line)}
+.feat-img{width:100%;height:100%;object-fit:cover}
+.feat-mono{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:clamp(48px,9vw,96px);letter-spacing:-.03em;color:var(--on-band)}
+.feat-chip{position:absolute;top:10px;left:10px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;background:var(--surface);color:var(--text)}
+.feat-chip .ico{width:18px;height:18px}
+.feat-heart{position:absolute;top:10px;right:10px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-6px -6px 0 0;color:var(--on-band)}
+.feat-heart .ico{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
+.feat-lic{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);padding:2px 8px;border-radius:999px;background:var(--surface);color:var(--text);font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feat-info{display:block;height:52px;padding-top:6px}
+.feat-name{display:block;font-weight:800;font-size:15px;line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feat-rate{display:block;font-size:13px;line-height:20px;color:var(--muted)}
+.feat-in{padding:var(--s3)}
+.feat-t{font-weight:800;font-size:18px;line-height:1.25}
+.feat-claim{font-size:14px;font-weight:700;color:var(--band-accent)}
+.feat-in:focus-visible,.feat-link:focus-visible,.feat-heart:focus-visible,.feat-track:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 body.view-map[data-map] .featured{display:none}
+/* CLS on the map pages: the empty results heading (#resultsTitle) kept 16px of margin until the first answer hid it, which moved everything below it up by 16px; empty, it takes no room */
+body[data-map] .rtitle:empty{margin:0}
 
 /* HEADER TOUCH TARGETS: the menu, bell, cart, magnifier and Sign in are 44x44 at EVERY width (the repo's rule); below 375px the Location pill shrinks to the pin alone (44x44; the place name is in its aria-label and tooltip) so the header still fits one line at 360 */
 .top .menu-btn,.top .hdr-icon,.top .hdr-search .search-go{width:44px;height:44px;min-width:44px;min-height:44px}
@@ -914,6 +1040,32 @@ body.view-map[data-map] .featured{display:none}
 .reviews .rev-write form{display:grid;gap:10px;margin-top:10px}
 .reviews .rev-opt{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:10px}
 .reviews textarea{width:100%;min-height:96px;font:inherit}
+/* CATEGORY PAGES (owner 2026-11-27): the top of the page holds the home's two feature sections (the ad carousel and the Featured strip), then the sticky filter bar, then the list + map row. The page scrolls as ONE document (no scroll area inside it): the filter bar sticks under the header, the map is sticky beside the list, and when the list ends the whole row scrolls up and the footer appears. Sticky only works while no ancestor has overflow set: body, main and the shell keep overflow visible. */
+.cat-top{max-width:1280px;margin:0 auto;width:100%;padding:var(--s2) 12px 0}
+.cat-top .home-ad{margin:0 0 var(--s2)}
+/* GAP under the Featured cards, down to the filter-chip bar (owner 2026-11-28): --cat-section-gap (+ the 4px track padding) is the space from the cards to the bar; the bar adds its own 10px above the chips. Same at every width. While the strip holds only the house tiles (no name / rating line under them) the 52px reserved for that line is not kept either; real cards keep it. */
+.cat-top{--cat-section-gap:8px}
+.cat-top .featured{--feat-w:min(280px,72vw);padding-bottom:var(--cat-section-gap)}
+.cat-top .featured:not(:has(.feat-name)) .feat-track{height:calc(var(--feat-w) + 6px)}
+@media(min-width:768px){.cat-top .featured{--feat-w:clamp(190px,16vw,230px)}}
+/* The category name spelled UPRIGHT down the empty left side of the ad + Featured block (owner 2026-11-27): one letter per line, decorative (aria-hidden; the Featured heading already names the category). Tablet and desktop only; on a phone there is no side room, so it is not drawn and the cards keep their width. */
+.cat-side{display:none}
+@media(min-width:768px){
+.cat-top{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:var(--s2)}
+.cat-top>.home-ad,.cat-top>.featured{grid-column:2}
+.cat-side{grid-column:1;grid-row:1 / span 2;display:flex;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:14px 0;border-radius:var(--r-lg);background:var(--band);color:var(--band-accent);overflow:hidden;user-select:none}
+.cat-vert{writing-mode:vertical-rl;text-orientation:upright;font-weight:900;font-size:20px;line-height:1;letter-spacing:.14em;white-space:nowrap}
+.cat-vert i{font-style:normal}
+}
+/* FULL-HEIGHT rail on wide screens (owner 2026-11-28): one column that runs from the top of the ad row to the bottom of the Featured cards, letters spread evenly down it (justified, so short and long words both fill it) at a size that grows with the screen. Letter width + 10px a side, the same 20px gap on its left and beside the content, and the content uses the full width. Retune with the three properties. 1024px and below keep the rule above. */
+@media(min-width:1025px){
+.cat-top{--cat-rail-pad:0px;--cat-rail-gap:20px;--cat-rail-letter:clamp(24px,1.9vw,38px);max-width:none;padding-left:var(--cat-rail-gap);grid-template-columns:max-content minmax(0,1fr);column-gap:var(--cat-rail-gap)}
+.cat-side{grid-row:1 / span 2;align-self:stretch;margin-bottom:var(--cat-section-gap);padding:var(--cat-rail-pad) 10px}
+.cat-vert{writing-mode:horizontal-tb;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;align-self:stretch;font-family:inherit;font-weight:800;letter-spacing:0;line-height:1;font-size:var(--cat-rail-letter)}
+.cat-vert i{display:grid;justify-items:center;align-items:center;width:1.1em;text-align:center;font-style:normal;line-height:1}
+.cat-vert i.dash{font-size:0;height:.2em}
+.cat-vert i.dash::before{content:"";width:.5em;height:.14em;background:currentColor;border-radius:1px}
+}
 /* Business sign-up: one page, three sections (Contact, Business, License), one button */
 .biz-form-card{max-width:640px}
 .biz-sec{border:0;padding:0;margin:0 0 var(--s3)}
@@ -971,6 +1123,13 @@ body.view-map[data-map] .featured{display:none}
 .collab textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--ctl);border-radius:10px;padding:12px 14px;font-size:17px;font-family:inherit;min-height:120px}
 .collab select{width:100%;min-height:48px;font-size:17px;border-radius:10px;border:1px solid var(--ctl);background:var(--bg);color:var(--text);padding:8px 10px}
 
+/* HOME Brands row: the real brand cards (same tiles as /brands/) in one scrolling row; View all pill after the title */
+.home-brand-cards{display:flex;gap:var(--s2);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0;padding:2px 0 4px}
+.home-brand-cards::-webkit-scrollbar{display:none}
+.home-brand-cards .brand-card{flex:0 0 42%;scroll-snap-align:start}
+@media(min-width:768px){.home-brand-cards .brand-card{flex-basis:calc((100% - 4*var(--s3))/5)}}
+.home-brand-cards:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
 /* Learn page (2026-11-27): header, topic chips, featured guides, feed of posts and video cards. Tokens only, no inline style. */
 main.wrap.learn-wrap{max-width:1180px}
 .learn-lead{font-size:18px;color:var(--muted);max-width:60ch;margin:6px 0 18px}
@@ -1003,3 +1162,517 @@ main.wrap.learn-wrap{max-width:1180px}
 .learn-play:focus-visible{outline:3px solid var(--focus);outline-offset:-6px}
 .learn-frame{position:absolute;inset:0;width:100%;height:100%;border:0}
 .learn-fine{font-size:13px;margin-top:14px;max-width:70ch}
+
+/* Business switcher (W13): a login with several licensed businesses. Tokens only. */
+.dash-switch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;font-weight:700}
+.dash-switch select{font:inherit;min-height:44px;max-width:100%;padding:8px 12px;border:1px solid var(--ctl);border-radius:10px;background:var(--card);color:var(--text)}
+
+
+/* BRANDED SIGN-IN (signup.html?mode=signin): the Find My Weed logo on the brand band above the email form, then "Don't have an account? Sign up" (and the same pattern the other way on the account chooser) */
+.signin-brand{display:flex;align-items:center;justify-content:center;padding:var(--s3) var(--s3);margin:0 0 var(--s3);border-radius:var(--r-lg);background:var(--band);border-bottom:4px solid var(--band-accent)}
+.signin-brand .logo{font-size:36px;line-height:1.1;color:var(--on-band);background:transparent}
+.signin-brand .logo span{color:var(--band-accent)}
+.signin-alt{margin:var(--s3) 0 0;text-align:center;color:var(--muted)}
+.signin-alt a{font-weight:700}
+/* PASSWORD fields (js/password-ui.js): the input with its Show / Hide button, the strength line, and the sign-in links */
+.pw-row{display:flex;gap:8px;align-items:stretch}
+.pw-row input{flex:1;min-width:0}
+.pw-toggle{flex:none;min-height:48px}
+.signup input[type=password],.signup input[type=text],.pw-card input[type=password],.pw-card input[type=text]{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--ctl);border-radius:10px;padding:12px 14px;font-size:17px;font-family:inherit;min-height:48px}
+.pw-strength[data-level="0"]{color:var(--muted)}
+.pw-strength[data-level="2"]{font-weight:700;color:var(--text)}
+.signin-links{margin:var(--s2) 0 0;text-align:center;color:var(--muted)}
+.signin-links a{font-weight:700}
+.pw-card form{display:grid;gap:var(--s2);max-width:420px}
+.pw-prompt{border-color:var(--band-accent);border-width:2px}
+
+/* Photos manager (js/biz-photos.js, js/biz-crop.js): logo and banner cards, a drop zone, a reorderable gallery, the crop frame */
+.ph-count{font-weight:700;margin:2px 0}
+.ph-top{display:grid;gap:16px;grid-template-columns:1fr}
+.ph-card{border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;display:grid;gap:8px;background:var(--card);box-shadow:var(--shadow)}
+.ph-card h3{margin:0}
+.ph-frame{position:relative;overflow:hidden;border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+.ph-frame img{width:100%;height:100%;object-fit:cover;display:block;border:0;border-radius:0}
+.ph-hero{aspect-ratio:3/2}.ph-logo{aspect-ratio:1/1;max-width:160px}.ph-thumb{aspect-ratio:3/2}
+label.btn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;min-height:44px}
+label.btn input[type=file],label.ph-act input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+label.btn:focus-within,label.ph-act:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.ph-zone{display:grid;gap:6px;justify-items:center;text-align:center;padding:24px 16px;border:2px dashed var(--ctl);border-radius:var(--r-lg);background:var(--surface)}
+.ph-zone[data-over=true]{border-color:var(--green);background:var(--tint)}.ph-zone[data-full=true]{opacity:.7}
+.ph-progress{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}.ph-progress li[data-state=failed]{color:var(--closed)}.ph-progress li[data-state=done]{color:var(--green-dim)}
+.ph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.ph-tile{position:relative;border-radius:var(--r-md);overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:grab}
+.ph-tile[data-dragging=true]{opacity:.45}.ph-tile[data-over=true]{outline:3px solid var(--green);outline-offset:-3px}
+.ph-tile .ph-frame{border:0;border-radius:0}
+.ph-badge{position:absolute;top:8px;left:8px;background:var(--btn-bg);color:var(--btn-text);font-weight:800;font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--btn-edge)}
+.ph-actions{display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:var(--card)}
+.ph-act{position:relative;min-height:36px;min-width:36px;padding:4px 8px;font-size:13px;font-weight:700;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.ph-act:disabled{opacity:.4;cursor:default}
+@media (hover:hover) and (min-width:700px){.ph-tile .ph-actions{position:absolute;left:0;right:0;bottom:0;transform:translateY(100%);transition:transform .15s}.ph-tile:hover .ph-actions,.ph-tile:focus-within .ph-actions{transform:none}}
+.crop{border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;display:grid;gap:10px;background:var(--card);box-shadow:var(--shadow);max-width:680px}
+.crop h3{margin:0}.crop-frame{width:100%;max-width:520px;height:auto;border-radius:var(--r-md);border:2px solid var(--green);background:var(--surface);touch-action:none;cursor:grab}
+.crop-slide{display:grid;gap:2px;font-size:14px}.crop-slide input{width:100%}
+@media (min-width:700px){.ph-top{grid-template-columns:minmax(0,220px) minmax(0,1fr)}}
+
+/* Menu builder (js/biz-menu.js): toolbar, template chips, product cards with a picture (own photo or the category stock picture), editor */
+.mn-counts{font-weight:700;margin:2px 0}.mn-bar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.mn-hint{margin:0 0 8px}
+.mn-panel,.mn-card{border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;display:grid;gap:10px;background:var(--card);box-shadow:var(--shadow);margin:8px 0}
+.mn-panel[hidden]{display:none}.mn-tg h4,.mn-card h3,.mn-photos h4{margin:0 0 6px}
+.mn-chips{display:flex;flex-wrap:wrap;gap:6px}
+.mn-chip{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:700;font-size:14px;cursor:pointer}
+.mn-chip[aria-pressed=true]{background:var(--btn-bg);color:var(--btn-text);border-color:var(--btn-edge)}
+.mn-group h3{margin:16px 0 8px}
+.mn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.mn-item{border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--card);display:grid;gap:4px;padding-bottom:10px;box-shadow:var(--shadow)}
+.mn-item[data-out=true] .mn-pic img{filter:grayscale(.8);opacity:.7}
+.mn-item h4{margin:6px 12px 0;font-size:16px}.mn-item p{margin:0 12px}
+.mn-pic{position:relative;aspect-ratio:3/2;background:var(--surface);overflow:hidden}.mn-pic img{width:100%;height:100%;object-fit:cover;display:block;border:0}
+.mn-tag{position:absolute;left:8px;bottom:8px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--glass-solid);color:var(--text);border:1px solid var(--line)}
+.mn-tag.mn-out{left:auto;right:8px;background:var(--closed-bg);color:var(--closed)}.mn-tag.mn-feat{bottom:auto;top:8px;background:var(--btn-bg);color:var(--btn-text);border-color:var(--btn-edge)}
+.mn-acts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 12px 0}.mn-acts .btn{min-height:40px;padding:4px 10px;font-size:13px}
+.mn-strip{display:flex;flex-wrap:wrap;gap:8px}.mn-photo,.mn-strip>img{width:140px}.mn-photo img,.mn-strip>img{width:140px;aspect-ratio:3/2;object-fit:cover;border-radius:var(--r-md);border:1px solid var(--line);display:block}.mn-photo .ph-act{margin-top:4px;width:100%}
+
+/* Deals builder (js/biz-deals.js): a card per deal with four picture slots at their own ratios */
+.dl-card{gap:10px}.dl-card h4{margin:6px 0 0}
+.dl-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-items:start}
+.dl-slot{margin:0;display:grid;gap:6px}
+.dl-frame{display:grid;place-items:center;overflow:hidden;border:2px dashed var(--ctl);border-radius:var(--r-md);background:var(--surface);width:100%}
+.dl-frame img{width:100%;height:100%;object-fit:cover;display:block}
+.dl-r-card{aspect-ratio:3/2}.dl-r-square{aspect-ratio:1/1}.dl-r-banner{aspect-ratio:16/9}.dl-r-portrait{aspect-ratio:4/5}
+.dl-slot figcaption{display:grid;gap:2px;font-size:13px}.dl-hint{color:var(--green-dim);font-weight:800}
+.dl-unplaced{border-top:1px solid var(--line);padding-top:8px}
+.deal-pic{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:var(--r-md);display:block;margin-bottom:8px}
+.crop-frame[data-ratio="4:5"]{max-width:380px}.crop-frame[data-ratio="1:1"]{max-width:420px}
+
+/* HEADER over the menu column (owner 2026-11-27), wherever the left menu column shows (1024px and wider, every page but the map pages): the logo fills that column's width with the column's own 14px padding, vertically centred, and the search starts exactly where the column ends, so its left edge is the main content column's. The header keeps its height (the rail starts under it). A phone and the map pages keep the current header. */
+@media(min-width:1024px){
+  body:not([data-map]) .top-in{padding-left:0;gap:0}
+  body:not([data-map]) .top .logo.small{flex:0 0 var(--menu-w);width:var(--menu-w);box-sizing:border-box;padding:0 14px;margin:0;display:block;font-size:41px;line-height:42px;letter-spacing:-.04em;white-space:nowrap;overflow:hidden}
+  body:not([data-map]) .top .searchbar{margin-right:12px}
+  body:not([data-map]) .top .hdr-tools{gap:12px}
+  body:not([data-map]) .top .signin{margin-left:12px}   /* the row's own gap is 0 here (the logo box + search must touch), so every right-hand control carries its own 12px */
+}
+/* Map pages (category + county, no menu column) at 1025px+ (owner 2026-11-28): the wordmark is drawn at the same size as the home page's (41px, same tracking, same 42px line), so the header reads the same; the search bar is the flexible item and simply starts later / is narrower. 1024px and below keep the rule above. */
+@media(min-width:1025px){
+  body[data-map] .top .logo.small{flex:0 0 auto;margin:0 12px 0 0;padding:0 14px 0 6px;font-size:41px;line-height:42px;letter-spacing:-.04em;white-space:nowrap}
+  body[data-map] .top .searchbar{min-width:0;margin-right:0}   /* the row's 12px gap is the only space */
+  body[data-map] .top .hdr-tools{gap:12px}
+}
+/* Dashboard design tokens (--fmw-*) live in the two token lines at the top of this file: one palette + scale for every account dashboard, light and dark. */
+/* one card: same radius, border, padding and spacing in every panel */
+.dash-panel,.dash-hero,.dash-item,.dash-group,.dash-row,.dash-check li{background:var(--fmw-card);border:1px solid var(--fmw-line);color:var(--fmw-text)}
+.dash-panel{border-radius:var(--fmw-radius-lg);padding:var(--fmw-gap-4);gap:var(--fmw-gap-3)}
+.dash-hero,.dash-item,.dash-group,.dash-row,.dash-check li{border-radius:var(--fmw-radius);background:var(--fmw-card-alt)}
+.dash-panel>h2{font-size:var(--fmw-fs-lg);border-bottom-color:var(--fmw-line);color:var(--fmw-text)}
+.dash-panel h3,.dash-rail-h{font-size:var(--fmw-fs-sm);color:var(--fmw-muted)}
+.dash-alert{border-left-color:var(--fmw-brand);background:var(--fmw-brand-wash);color:var(--fmw-text)}
+/* one button: same height, radius and padding. primary (default) / secondary (.ghost) / quiet (.dash-nav and rail links). Buttons in a group share the row equally */
+.dash .btn,.dash-panel .btn,.dash-row .btn,.stat-range .btn{min-height:var(--fmw-btn-h);padding:var(--fmw-btn-pad);border-radius:var(--fmw-radius);font-size:var(--fmw-fs-md);font-weight:800;line-height:1.2}
+.dash .btn.ghost{background:var(--fmw-card);color:var(--fmw-text);border-color:var(--fmw-line)}
+.dash .btn.ghost:hover{border-color:var(--fmw-brand);color:var(--fmw-brand)}
+.stat-range,.stat-pick,.rev-filters{display:flex;flex-wrap:wrap;gap:var(--fmw-gap-2)}
+.stat-range .btn,.stat-pick .btn,.rev-filters .btn{flex:1 1 0;min-width:84px;justify-content:center;text-align:center}
+.dash-row .btn{flex:0 0 120px;justify-content:center}
+/* one icon set (stroke 2, round, 20px, currentColor); brand green on the active tab */
+.dash-ico{width:var(--fmw-ico);height:var(--fmw-ico);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:var(--fmw-gap-2);vertical-align:-4px}
+.dash-nav button,.dash-rail-link{display:flex;align-items:center;min-height:var(--fmw-btn-h);border-radius:var(--fmw-radius);color:var(--fmw-text)}
+.dash-nav button .dash-ico,.dash-rail-link .dash-ico{color:var(--fmw-muted)}
+.dash-nav button[aria-current="true"],.dash-rail-link[aria-current=true]{background:var(--fmw-brand-wash);color:var(--fmw-brand);border-color:var(--fmw-brand);font-weight:800}
+.dash-nav button[aria-current="true"] .dash-ico,.dash-rail-link[aria-current=true] .dash-ico{color:var(--fmw-brand)}
+/* branding: the same green accent on the dashboard heading in the sidebar and above the workspace */
+.dash-rail-h{display:flex;align-items:center;gap:var(--fmw-gap-2)}
+.dash-rail-h::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--fmw-brand);flex:none}
+.dash-rail-name{color:var(--fmw-text)}
+.dash-chip{border-color:var(--fmw-line);background:var(--fmw-card)}
+.dash-chip-status[data-status=active]{background:var(--fmw-brand-wash);border-color:var(--fmw-brand)}
+/* the dashboard nav on top of the menu drawer (below 1024px, signed-in business): same links as the rail, a rule under it, then the public menu */
+.dash-drawer-nav{display:grid;gap:var(--fmw-gap-1);padding-bottom:var(--fmw-gap-3);margin-bottom:var(--fmw-gap-3);border-bottom:1px solid var(--fmw-line)}
+.dash-drawer-nav .dash-rail-list{display:grid;gap:2px}
+.dash-drawer-nav .dash-rail-link{width:100%}
+@media (min-width:1024px){.dash-drawer-nav{display:none}}   /* the rail carries it there */
+
+/* Business catalog tab with several sections (microbusiness / multi-activity): a Jump row and labelled sections (js/dashboard.js catalog()) */
+.dash-jump{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px}.dash-jump .btn{min-height:40px;padding:4px 12px;font-size:14px}
+.dash-sec{border-top:1px solid var(--line);margin-top:20px;padding-top:12px;display:grid;gap:8px}.dash-sec:first-of-type{border-top:0;margin-top:8px;padding-top:0}
+.dash-sec-h{margin:0;font-size:20px}.dash-sec-h:focus{outline:2px solid var(--green);outline-offset:3px}
+
+
+/* Orders tab (order ahead / reserve for pickup): switch, filters, order cards, the count badge on the tab. Tokens only. */
+.ord-switch{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fmw-gap-2) var(--fmw-gap-3)}
+.ord-switch .btn[aria-pressed=true]{background:var(--fmw-brand-wash);border-color:var(--fmw-brand);color:var(--fmw-brand)}
+.ord-filters{display:flex;flex-wrap:wrap;gap:var(--fmw-gap-2)}
+.ord-filters .btn{flex:1 1 0;min-width:96px}
+.ord-filters .btn[aria-pressed=true]{background:var(--fmw-brand-wash);border-color:var(--fmw-brand);color:var(--fmw-brand)}
+.ord-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--fmw-gap-3)}
+.ord{display:grid;gap:var(--fmw-gap-2);padding:var(--fmw-gap-3);border:1px solid var(--fmw-line);border-radius:var(--fmw-radius);background:var(--fmw-card-alt)}
+.ord[data-status=placed]{border-left:4px solid var(--fmw-brand)}
+.ord p{margin:0}
+.ord-head{display:flex;justify-content:space-between;align-items:center;gap:var(--fmw-gap-2);overflow-wrap:anywhere}
+.ord-tag{padding:2px 10px;border:1px solid var(--fmw-line);border-radius:999px;font-size:var(--fmw-fs-sm);font-weight:700;background:var(--fmw-card);color:var(--fmw-text);white-space:nowrap}
+.ord[data-status=placed] .ord-tag,.ord[data-status=ready] .ord-tag{background:var(--fmw-brand-wash);border-color:var(--fmw-brand)}
+.ord-call{font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+.ord-items{margin:0;padding-left:var(--fmw-gap-3);display:grid;gap:var(--fmw-gap-1)}
+.ord-actions{display:flex;flex-wrap:wrap;gap:var(--fmw-gap-2)}
+.ord-actions .btn{flex:1 1 0;min-width:120px}
+.dash-badge{margin-left:auto;min-width:22px;padding:0 6px;border-radius:999px;background:var(--fmw-brand);color:var(--fmw-on-brand);font-size:var(--fmw-fs-sm);font-weight:800;line-height:22px;text-align:center}
+/* Order ahead: Add buttons on a menu, the cart panel (list, checkout form) and the count on the header cart button. Tokens only. */
+.biz-add{flex:none;min-width:84px}
+.biz-menu-row{align-items:center}
+#cart-panel{width:min(380px,calc(100vw - 24px));max-height:80vh;overflow:auto}
+#cart-panel .cart-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--fmw-gap-2)}
+#cart-panel .cart-line{display:grid;gap:var(--fmw-gap-1);padding:var(--fmw-gap-2);border:1px solid var(--fmw-line);border-radius:var(--fmw-radius)}
+#cart-panel .cart-qty{display:flex;gap:var(--fmw-gap-1)}
+#cart-panel .cart-qty .btn{flex:1 1 0;min-width:0;padding:var(--fmw-gap-1) var(--fmw-gap-2)}
+#cart-panel .btn{width:100%;margin-top:var(--fmw-gap-2);justify-content:center}
+#cart-panel .cart-form{display:grid;gap:var(--fmw-gap-2)}
+#cart-panel .cart-fulfil{border:0;margin:0;padding:0;display:grid;gap:var(--fmw-gap-1)}
+#cart-btn{position:relative}
+.cart-count{position:absolute;top:-6px;right:-6px;min-width:20px;padding:0 5px;border-radius:999px;background:var(--fmw-brand);color:var(--fmw-on-brand);font-size:var(--fmw-fs-sm);font-weight:800;line-height:20px;text-align:center}
+/* Your orders (account page): same order cards as the dashboard Orders tab */
+.card.orders .ord-view{font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+/* PHONE HEADER (owner 2026-11-28, below 768px only; tablet and desktop are not touched). Row 1: the wordmark as large as fits, far left | ONE Alerts button | ONE Account button (replaces the hamburger, the bell, the cart and Sign in).
+   Row 2: the search bar + the Location icon button. Alerts, Account and Location are the same size (--m-btn), 12px apart. */
+.hdr-alerts,.acct-btn,.loc-sheet-h,.loc-sheet-f,.menu-acct{display:none}
+@media(max-width:767px){
+  :root{--m-btn:46px}
+  body[data-page=search],body[data-page=results]{--lock-top:120px}   /* the phone header is now two 46px rows: the sticky filter bar sticks exactly under it */
+  body .top-in{gap:12px;flex-wrap:wrap;padding-left:16px;padding-right:16px}
+  body .top .menu-btn,body .top .signin,body .top .hdr-tools>.hdr-pop:not(.hdr-alerts){display:none}
+  body .top .logo.small{order:1;flex:1 1 0;min-width:0;margin:0;padding:0;border:0;display:block;font-size:min(36px,calc((100vw - 152px) / 6.6));line-height:var(--m-btn);letter-spacing:-.04em;white-space:nowrap;overflow:hidden}
+  body .top .hdr-tools{order:2;display:flex;gap:12px;flex:none}
+  body .top .hdr-alerts{display:block}
+  body .top .hdr-tools .hdr-icon,body .top .hdr-search .loc-btn{width:var(--m-btn);height:var(--m-btn);min-width:var(--m-btn);min-height:var(--m-btn);padding:0;border-radius:12px;border:1px solid var(--on-band-muted);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+  body .top .acct-btn{display:inline-flex;order:2}
+  body .top .hdr-alerts{order:1}
+  body .top .hdr-search{order:10;flex:1 1 100%;gap:12px;display:flex;align-items:center;-webkit-backdrop-filter:none;backdrop-filter:none}   /* no backdrop filter here: it would make the fixed Location sheet position itself inside the form instead of the screen */
+  body .top .hdr-search .field-q{flex:1 1 auto;min-width:0}
+  body .top .hdr-search .field-loc{flex:none;position:static}
+  body .top .hdr-search .loc-btn{position:relative;background:var(--band);color:var(--on-band);gap:0}
+  body .top .hdr-search .loc-btn .loc-now,body .top .hdr-search .loc-btn .chev{display:none}
+  body .top .hdr-search .loc-btn .ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+  body .top .hdr-search .loc-btn[data-filtered="1"]::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--band-accent);border:2px solid var(--band)}
+  .alerts-count{position:absolute;top:-6px;right:-6px;min-width:20px;padding:0 5px;border-radius:999px;background:var(--fmw-brand,var(--band-accent));color:var(--fmw-on-brand,var(--band));font-size:12px;font-weight:800;line-height:20px;text-align:center}
+  body .top .hdr-alerts{position:relative}
+  body .top .alerts-panel{position:fixed;left:12px;right:12px;top:calc(var(--m-btn) * 2 + 36px);width:auto;max-height:calc(100vh - 140px);overflow:auto;z-index:70}
+  .alerts-tabs{display:flex;gap:8px;margin-bottom:10px}
+  .alerts-tab{flex:1 1 0;min-height:44px;border:1px solid var(--ctl);border-radius:10px;background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+  .alerts-tab[aria-selected=true]{background:var(--band);color:var(--on-band);border-color:var(--band)}
+  .alerts-pane[hidden]{display:none}
+  .alerts-pane .hdr-panel.in-alerts{position:static;width:auto;padding:0;border:0;background:none;max-width:none}
+  /* the drawer starts with Sign in / Account */
+  .menu-acct{display:block;padding:8px 12px 4px}
+  .menu-acct-link{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:1px solid var(--ctl);border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-weight:800;text-decoration:none}
+  .menu-acct-ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+  /* the Location sheet: the same #loc-panel, full screen */
+  body.sheet-open{overflow:hidden}
+  body .top .hdr-search .loc-panel{position:fixed;inset:0;left:0;right:0;top:0;bottom:0;width:100%;max-width:none;height:100dvh;min-width:0;margin:0;border:0;border-radius:0;background:var(--bg);color:var(--text);z-index:100;display:flex;flex-direction:column;gap:14px;padding:0 16px 96px;overflow:auto}
+  body .top .hdr-search .loc-panel[hidden]{display:none}
+  .loc-sheet-h{display:flex;align-items:center;justify-content:space-between;min-height:64px;margin:0 -16px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:1}
+  .loc-sheet-t{margin:0;font-size:20px;font-weight:800}
+  .loc-close{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border:1px solid var(--ctl);border-radius:12px;background:var(--card);color:var(--text);cursor:pointer}
+  .loc-close .ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+  .loc-panel label{font-size:15px}
+  .loc-panel select{min-height:52px;width:100%;font-size:17px}
+  .loc-panel .near-me{min-height:52px;font-size:17px;justify-content:center}
+  .loc-sheet-f{display:flex;gap:12px;position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg);z-index:2}
+  .loc-sheet-f .btn{flex:1 1 0;min-height:52px;font-size:17px}
+  .loc-sheet-f .loc-show{flex:2 1 0}
+}
+/* the header search is type="search" (so iOS shows a Search key and no AutoFill): the same look as the text boxes it replaces; the browser's own x is hidden, the page draws its own */
+input[type=search]{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--ctl);border-radius:10px;padding:13px 14px;font-size:17px;font-family:inherit;-webkit-appearance:none;appearance:none}
+.searchbar input[type=search]{min-height:44px;padding:8px 10px;font-size:16px;border-radius:10px}
+.top .hdr-search input[type=search]{width:100%;min-height:44px;padding:8px 16px 8px 48px;border-radius:999px;border:1px solid var(--chip-line);background:var(--card);color:var(--text);font-size:16px}
+.top .hdr-search input[type=search]::-webkit-search-cancel-button,.top .hdr-search input[type=search]::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+/* PHONE SEARCH (owner 2026-11-28, below 768px): the search expands in place across row 2 while focused; the suggestions are an inline block right under the header (never fixed over the page). */
+.q-cap,.q-clear,.q-cancel,.field-cancel{display:none}
+.suggest{display:none}
+@media(max-width:767px){
+  body .top .hdr-search input{color-scheme:dark}
+  body .top .hdr-search .q-cap{display:none;position:absolute;left:14px;top:-19px;font-size:12px;font-weight:700;line-height:16px;color:var(--on-band);white-space:nowrap;max-width:calc(100vw - 100px);overflow:hidden;text-overflow:ellipsis}
+  body.searching .top .hdr-search{margin-top:20px}
+  body.searching .top .hdr-search .q-cap{display:block}
+  body.searching .top .hdr-search .field-loc{display:none}
+  body.searching .top .hdr-search .field-q>input{outline:3px solid var(--band-accent);outline-offset:0}
+  body .top .hdr-search .field-cancel{display:none}
+  body.searching .top .hdr-search .field-cancel{display:block;flex:none}
+  body.searching .top .hdr-search .q-cancel{display:inline-flex;align-items:center;min-height:var(--m-btn);padding:0 4px;border:0;background:none;color:var(--on-band);font:inherit;font-weight:800;cursor:pointer}
+  body.searching .top .hdr-search .q-clear:not([hidden]){display:inline-flex;position:absolute;right:6px;top:50%;transform:translateY(-50%);align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--text);cursor:pointer}
+  .q-clear .ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+  .suggest:not([hidden]){display:block;position:static;padding:4px 16px 24px;background:var(--bg);color:var(--text)}
+  .sg-h{margin:16px 0 4px;font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  .sg-list{list-style:none;margin:0;padding:0}
+  .sg-link{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:6px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+  .sg-ico{flex:none;width:24px;height:24px;fill:none;stroke:var(--green);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .sg-tx{display:flex;flex-direction:column;min-width:0}
+  .sg-t{font-size:17px;overflow:hidden;text-overflow:ellipsis}
+  .sg-t b{font-weight:900}
+  .sg-s{font-size:13px;color:var(--muted)}
+  .sg-none{margin:16px 4px;color:var(--muted)}
+}
+/* Alerts > Cart tab: the cart panel fills the tab pane and its text wraps inside it (its own id rule gives it a 380px width and a scroll box, which clipped the text on the right) */
+@media(max-width:767px){
+  #cart-panel.in-alerts{width:100%;max-width:100%;max-height:none;overflow:visible;box-sizing:border-box}
+  body .top .alerts-panel{box-sizing:border-box;width:min(calc(100vw - 32px),420px);left:16px;right:auto}
+  .alerts-pane,.alerts-pane p,.alerts-pane li,.alerts-pane .cart-name{overflow-wrap:anywhere;min-width:0}
+  .alerts-pane .btn{box-sizing:border-box;max-width:100%}
+}
+
+/* dashboard look pass 1: a heading we focus after a tab switch is not a control, so it gets no box; stats stay two across on a phone; every dashboard button shares one height */
+.dash-panel h2:focus,.dash-panel h2:focus-visible,.dash-sec-h:focus,.dash-sec-h:focus-visible{outline:none}
+.dash .stat-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:700px){.dash .stat-tiles{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+.dash button.btn,.dash a.btn,.dash-panel button,.dash-panel a.btn{min-height:var(--fmw-btn-h)}
+/* one place to edit the public phone and website: the Profile tab; the Account page's own Contact card is not drawn beside the dashboard */
+body[data-dash-rail] [data-card="contact"]{display:none}
+.cc-field{display:grid;gap:var(--fmw-gap-1);margin:var(--fmw-gap-2) 0}
+/* License tab: the document picker is one card-like control, and the two-step release shows a clearly different, warning confirm */
+.dash input[type=file]{width:100%;min-height:var(--fmw-btn-h);padding:var(--fmw-gap-2);border:1px dashed var(--fmw-line);border-radius:var(--fmw-radius);background:var(--fmw-card-alt);color:var(--fmw-text);font-size:var(--fmw-fs-md)}
+.dash input[type=file]::file-selector-button{min-height:36px;margin-right:var(--fmw-gap-3);padding:var(--fmw-gap-1) var(--fmw-gap-3);border:1px solid var(--fmw-line);border-radius:var(--fmw-radius);background:var(--fmw-card);color:var(--fmw-text);font-weight:800;font-family:inherit;cursor:pointer}
+.dash .btn.danger,.dash .btn.ghost.danger{background:var(--fmw-danger);border-color:var(--fmw-danger);color:var(--fmw-card)}
+.dash [data-armed="true"]{border:1px solid var(--fmw-danger);border-radius:var(--fmw-radius);padding:var(--fmw-gap-3);color:var(--fmw-text)}
+/* Capabilities: the checkbox list sits straight on the panel card, not in a second box */
+fieldset.dash-flat{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--fmw-gap-2)}
+
+/* customer view of a business account: a slim bar with the way back */
+.view-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fmw-gap-2,8px);padding:8px 16px;background:var(--fmw-brand-wash,var(--mint));color:var(--fmw-text,var(--text));border-bottom:1px solid var(--fmw-line,var(--line));font-weight:700}
+.view-bar .btn{min-height:44px;padding:6px 14px}
+
+/* the business dashboard on a phone: no wide strip of pills. The tabs are in the menu drawer (and the rail from 1024px); one button opens the drawer */
+body[data-dash-rail] .dash-nav{display:none}
+.dash-open-menu{display:none}
+body[data-dash-rail] .dash-open-menu{display:inline-flex;width:100%;justify-content:center}
+@media (min-width:1024px){body[data-dash-rail] .dash-open-menu{display:none}}
+
+/* Account settings cards (password, data, contact, sign-in): the SAME button as the dashboard: one height, radius and weight; secondary = white card with a thin line, never a black drop edge; a form's button is not stretched full width */
+#account .btn{min-height:var(--fmw-btn-h);padding:var(--fmw-btn-pad);border-radius:var(--fmw-radius);font-size:var(--fmw-fs-md);font-weight:800;line-height:1.2;border-bottom-width:1px}
+#account .btn.ghost{background:var(--fmw-card);color:var(--fmw-text);border-color:var(--fmw-line)}
+#account .btn.ghost:hover{border-color:var(--fmw-brand);color:var(--fmw-brand)}
+#account form .btn,.pw-card form .btn{justify-self:start;width:auto}
+.dash .btn,.dash-panel .btn{border-bottom-width:1px}
+.dash .btn:active,#account .btn:active{margin-top:0}
+
+a.choice{text-decoration:none;box-sizing:border-box}
+
+/* a hidden header icon / pop wrapper must really disappear: .icon-btn sets display, which would override the hidden attribute (the store wrapper and the no-ordering cart hide these) */
+.icon-btn[hidden],.hdr-pop[hidden]{display:none}
+.alerts-tab[hidden]{display:none}
+
+.order-confirm{position:fixed;left:16px;right:16px;bottom:16px;z-index:60;max-width:480px;margin:0 auto;padding:14px 16px;background:var(--fmw-brand-wash,var(--mint));color:var(--fmw-text,var(--text));border:1px solid var(--fmw-line,var(--line));border-radius:12px;display:flex;flex-direction:column;gap:8px}
+.order-confirm p{margin:0}.order-confirm-h{font-weight:700}
+.order-confirm .btn{min-height:44px}
+
+/* /brands/ tabs (js/brands-tabs.js): Product brands | Businesses. The Businesses panel is drawn by the script only when it has rows; the tab bar only when both tabs have rows. */
+.btabs{display:flex;gap:var(--s2);margin:var(--s3) 0;border-bottom:1px solid var(--line)}
+.btab{appearance:none;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:inherit;font-weight:800;min-height:44px;padding:8px 14px;cursor:pointer}
+.btab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--band-accent)}
+.btab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#info.show-biz>*:not(h1):not(.btabs):not(#brands-biz){display:none}
+#info:not(.show-biz)>#brands-biz{display:none}
+.biz-q{width:100%;box-sizing:border-box;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 18px;font:inherit;font-size:16px;margin:var(--s2) 0}
+.biz-chips{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s2) 0}
+.biz-chip{appearance:none;font:inherit;font-weight:800;min-height:40px;padding:6px 14px;border-radius:20px;border:1px solid var(--chip-line);background:var(--chip-bg);color:var(--chip-text);cursor:pointer}
+.biz-chip[aria-pressed="true"]{background:var(--chip-on-bg);color:var(--chip-on-text)}
+.biz-list{list-style:none;margin:var(--s2) 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2)}
+@media(min-width:768px){.biz-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1024px){.biz-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.biz-link{display:flex;flex-direction:column;gap:2px;min-height:56px;justify-content:center;padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);color:var(--text);text-decoration:none;overflow-wrap:anywhere}
+.biz-link:hover,.biz-link:focus-visible{border-color:var(--band-accent)}
+.biz-nm{font-weight:800}
+.biz-sub{font-size:.8rem;color:var(--muted)}
+.biz-more{margin:var(--s2) 0 var(--s4)}
+.biz-more[hidden]{display:none}
+/* RETAIL STORE PAGE (site.json retailPage; js/retail-page.js): hero, chips, actions, deals carousel, menu, cart bar, details. Phone first; wider from 768px. The legacy cards it replaces are hidden only once it has drawn. */
+.retail-on > .lp-head,.retail-on > .card.address,.retail-on > .card.contact,.retail-on > .card[data-card="hours"],.retail-on > .card[data-card="hours-missing"],.retail-on > .card[data-card="menu-link"],.retail-on > .card[data-card="license"]{display:none}
+.retail-page{display:flex;flex-direction:column;gap:14px;margin:0 0 16px;min-width:0}
+.retail-page.has-cartbar{padding-bottom:104px}
+.rp-hero{position:relative;border-radius:16px;overflow:visible;margin-bottom:34px;background:var(--card);border:1px solid var(--line)}
+.rp-hero-plain{min-height:96px}
+.rp-banner{display:block;width:100%;height:auto;max-height:260px;object-fit:cover;border-radius:16px 16px 0 0;aspect-ratio:16/7}
+.rp-hero-tools{position:absolute;top:10px;right:10px;display:flex;gap:8px;align-items:center}
+.rp-hero-tools .btn{min-height:44px;background:var(--card)}
+.rp-heart .fav{min-height:44px;background:var(--card)}
+.rp-logo{position:absolute;left:16px;bottom:-34px;width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--card);border:3px solid var(--card)}
+.rp-head{display:flex;flex-direction:column;gap:6px;padding:0 4px}
+.rp-name{margin:0;font-size:1.6rem;line-height:1.2;overflow-wrap:anywhere}
+.rp-rating{margin:0}
+.rp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.rp-chips:empty{display:none}
+.rp-chip{display:inline-block;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface,var(--card));font-size:.8rem;font-weight:700}
+.rp-chip-order{background:var(--fmw-brand,var(--green));color:var(--btn-text)}
+.rp-status{margin:0;font-weight:700}
+.rp-status.open{color:var(--fmw-brand,var(--green))}
+.rp-actions{display:flex;flex-wrap:wrap;gap:8px}
+.rp-act{min-height:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;margin:0;box-sizing:border-box;line-height:1.2;font-family:inherit;white-space:nowrap}   /* anchors and the Share button are the same 48px at every width */
+.rp-say{margin:0}
+.rp-sec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-width:0}
+.rp-sec h2{margin:0 0 10px}
+.rp-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rp-more{font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+.rp-carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.rp-deal{flex:0 0 78%;max-width:300px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface,var(--card));min-width:0}
+.rp-deal.featured{border-color:var(--fmw-brand,var(--green))}
+.rp-deal-img{display:block;width:100%;height:auto;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:6px}
+.rp-deals-all{display:flex;flex-direction:column;gap:10px}
+.rp-deals-all[hidden],.rp-carousel[hidden],.rp-filter-panel[hidden]{display:none}
+.rp-menu-bar{display:flex;gap:8px;align-items:center}
+.rp-search{flex:1 1 auto;min-width:0}
+.rp-search input{width:100%;min-height:44px;box-sizing:border-box}
+.rp-filter{min-height:44px}
+.rp-filter-panel{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.rp-cats{display:flex;gap:8px;overflow-x:auto;margin:10px 0 4px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.rp-cat{flex:0 0 auto;min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.rp-cat[aria-pressed="true"]{background:var(--btn-bg);color:var(--btn-text);border-color:var(--btn-bg)}
+.rp-count{margin:6px 0}
+.rp-group-h{margin:14px 0 6px;font-size:1.1rem}
+.rp-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);min-width:0}
+.rp-row-txt{flex:1 1 auto;min-width:0}
+.rp-row-txt p{margin:0}
+.rp-brand{font-size:.75rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.rp-title{font-weight:700;overflow-wrap:anywhere}
+.rp-price{font-weight:700}
+.rp-item-pic{flex:0 0 auto;width:72px;height:72px;border-radius:10px;object-fit:cover}
+.rp-add{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:0;background:var(--btn-bg);color:var(--btn-text);font:inherit;font-size:1.4rem;font-weight:800;line-height:1;cursor:pointer}
+.rp-detail{margin:0 0 10px}
+.rp-detail p{margin:0}
+.rp-details table.hours{width:100%}
+.rp-cartbar{position:fixed;left:0;right:0;bottom:calc(var(--mnav-h,env(safe-area-inset-bottom,0px)) + 1px);z-index:69;display:flex;justify-content:center;padding:10px 16px 18px;background:var(--glass-solid,var(--card));border-top:1px solid var(--line)}
+.rp-cartbar[hidden]{display:none}
+.rp-cartbar .btn{min-height:48px;width:100%;max-width:520px}
+.rp-gallery{position:fixed;inset:0;z-index:90;background:var(--bg);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.rp-gal-img{display:block;width:100%;height:auto;border-radius:12px}
+@media(min-width:768px){
+  .rp-banner{max-height:340px}
+  .rp-deal{flex-basis:260px}
+  .rp-cartbar{left:auto;right:16px;bottom:16px;width:320px;border:1px solid var(--line);border-radius:14px}
+}
+
+/* MODERN POLISH v1 (2026-11-29; FLAT: depth comes from borders, spacing and radius, no shadows and no gradients; the header, logo and search sizes are NOT changed).
+   One type scale and one 8px spacing scale as tokens; content capped at 1440px and centred so a 4K / 2560px screen is never stretched; 16px cards, 12px controls, 48px buttons; light motion only for visitors who allow it. */
+:root{--page-max:1440px;--fs-small:.875rem;--fs-body:1rem;--fs-h3:1.25rem;--fs-h2:1.5rem;--fs-h1:clamp(1.75rem,1.35rem + 1.6vw,2.5rem);--sp-1:8px;--sp-2:16px;--sp-3:24px;--sp-4:32px;--sp-5:48px;--r-card:16px;--r-ctl:12px}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+main{line-height:1.55}   /* the header and footer keep their line-height (the header stays 68px) */
+.top-in{max-width:var(--page-max);margin-left:auto;margin-right:auto}   /* the header content lines up with the page content and is centred, never stretched (its sizes are not changed) */
+body:not([data-map]) .wrap.wide{max-width:var(--page-max)}   /* map pages stay edge to edge: the map is the page (body[data-map] .wrap.wide sets none) */
+main h1{font-size:var(--fs-h1);line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
+main > h2,.rail > h2{font-size:var(--fs-h2);line-height:1.25;letter-spacing:-.01em}
+.card{border-radius:var(--r-card);padding:var(--sp-3) var(--sp-3);margin-top:var(--sp-2)}
+.state{border-radius:var(--r-card);padding:var(--sp-3)}
+.btn{border-radius:var(--r-ctl)}
+main .btn{min-height:48px;padding:12px 20px}   /* page buttons only: the header's Sign in button keeps its own size */
+main .btn.small{min-height:44px;padding:8px 16px}
+input[type=text],input[type=search],input[type=email],input[type=tel],select,textarea{border-radius:var(--r-ctl)}
+@media(max-width:480px){.card{padding:var(--sp-2)}}
+/* 4K / 2560: the side rail and the page content are ONE block capped at --page-max and centred (map pages stay edge to edge: the map is the page) */
+@media(min-width:1441px){
+  body.has-rail .side-rail{left:calc((100vw - var(--page-max))/2)}
+  body.has-rail main{margin-left:calc((100vw - var(--page-max))/2 + var(--menu-w));width:calc(var(--page-max) - var(--menu-w))}
+}
+@media(prefers-reduced-motion:no-preference){
+  .btn,.pill,.chip,.fchip,.vbtn,.icon-btn,.listing,.card,a{transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s ease}
+  .listing:hover,.card a.btn:hover{transform:translateY(-1px)}
+  .btn:active{transform:translateY(1px)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ===== Maps page, phone: the MAP fills the screen under the header + filter bar; the LIST is a slide-up bottom sheet (owner direction 2026-11-29; the pattern only, our own look). No List / Map buttons.
+   The sheet is .mp-left itself (fixed above the bottom bar) with three snap states set by js/maps-sheet.js: peek (handle + count + the first card's edge), half, full. Without the script it stays at peek and still scrolls.
+   Desktop (768px and up) is unchanged: list and map side by side. */
+@media(max-width:767px){
+  body[data-map]{overflow:hidden;--peek-h:148px;--avail:calc(100dvh - var(--maps-top,248px) - var(--mnav-h,0px))}
+  body[data-map] .cat-top,body[data-map] footer.foot{display:none}   /* they move INTO the sheet (js/maps-sheet.js, class .in-sheet); never above the map */
+  body[data-map] .cat-top.in-sheet,body[data-map] footer.foot.in-sheet{display:block}
+  body[data-map] .lockrows{position:relative;top:auto}
+  body[data-map] .mapshell{position:fixed;left:0;right:0;top:var(--maps-top,248px);bottom:var(--mnav-h,0px);display:block;height:auto;min-height:0}
+  body[data-map] main#home{display:block;height:100%;padding:0;margin:0;overflow:visible}
+  body[data-map][data-page] #map{display:block!important;position:absolute!important;top:0;right:0;bottom:0;left:0;height:auto!important;min-height:0!important;z-index:0}
+  body[data-map] .maplibregl-ctrl-bottom-right,body[data-map] .maplibregl-ctrl-bottom-left{bottom:var(--peek-h)}   /* the attribution stays readable above the sheet's peek */
+  body[data-map] .mp-left{position:fixed;left:0;right:0;bottom:var(--mnav-h,0px);z-index:35;display:flex;flex-direction:column;height:var(--sheet-h,var(--peek-h));--sheet-h:var(--peek-h);max-height:var(--avail);min-width:0;padding:0;overflow:hidden;
+    background:var(--bg);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow);transition:height .22s ease}
+  body[data-map] .mp-left[data-snap=half]{--sheet-h:calc(var(--avail) * .5)}
+  body[data-map] .mp-left[data-snap=full]{--sheet-h:var(--avail)}
+  body[data-map] .mp-left.dragging{transition:none}
+  body[data-map] .mp-title{display:none}
+  .sheet-head{flex:none;padding:6px 12px 8px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;border-bottom:1px solid var(--line)}
+  .sheet-handle{display:block;width:100%;min-height:44px;margin:0;padding:10px 0 2px;border:0;background:none;color:var(--text);font:inherit;text-align:center;cursor:inherit}
+  .sheet-handle:focus-visible{outline:3px solid var(--focus);outline-offset:-3px;border-radius:12px}
+  .sheet-grip{display:block;width:44px;height:5px;margin:0 auto 8px;border-radius:3px;background:var(--ctl)}
+  .sheet-count{display:block;font-size:15px;font-weight:800}
+  .sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 12px;-webkit-overflow-scrolling:touch}
+  body[data-map] .mp-left[data-snap=peek] .sheet-body{overflow:hidden}
+  body[data-map] .sheet-body .cat-top{padding-left:0;padding-right:0}
+}
+@media(max-width:767px) and (max-height:620px){body[data-map]{--peek-h:132px}}
+@media(max-width:767px) and (prefers-reduced-motion:reduce){body[data-map] .mp-left{transition:none}}
+@media(min-width:768px){.sheet-head{display:none}}
+/* RETAIL HERO FALLBACK (flat): without a banner photo the hero is a brand-colour banner with a large logo or initial and the name, never an empty box */
+.rp-hero-plain{min-height:0;border:0;background:var(--logo-bg);color:var(--logo-text);border-radius:var(--r-card,16px)}
+.rp-hero-fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-1,8px);padding:var(--sp-4,32px) var(--sp-2,16px);text-align:center;min-height:220px}
+.rp-hero-initial{display:flex;align-items:center;justify-content:center;width:96px;height:96px;border-radius:50%;background:var(--logo-accent);color:var(--logo-bg);font-size:3rem;font-weight:900;line-height:1}
+.rp-hero-logo{width:96px;height:96px;border-radius:50%;object-fit:cover;background:var(--card);border:3px solid var(--logo-accent)}
+.rp-name-hero{margin:0;color:var(--logo-text);overflow-wrap:anywhere}
+.rp-hero-plain .rp-hero-tools{top:var(--sp-1,8px);right:var(--sp-1,8px)}
+
+/* PERF (CLS): the category pages draw their Prime banner and the Featured strip with script, so both start `hidden` and used to push the filter bar and the map row down when they appeared (maps CLS 0.062).
+   While they are still hidden they now hold the space they will take (hidden but laid out), so nothing moves when they are drawn. The banner box is the slide's own 1220:340 frame at 86% of the width plus the track padding. */
+.cat-top > #home-ad-prime[hidden]{display:block;visibility:hidden}
+.cat-top > #home-ad-prime[hidden] .ad-box{box-sizing:content-box;aspect-ratio:4.172;padding-bottom:8px;width:100%}
+.cat-top > #featured[hidden]{display:none}
+
+.biz-post{margin-bottom:16px}
+.biz-post-pic{display:block;max-width:100%;height:auto;border-radius:8px;margin:8px 0}
+
+/* WHOLESALE PURCHASE ORDER REQUESTS (js/wholesale-cart.js, site.json wholesaleOrders): flat cards, tokens only */
+.wholesale-po .wpo-item{border-top:1px solid var(--line);padding:var(--sp-2,16px) 0}
+.wholesale-po .wpo-item h3{margin:0 0 4px;font-size:var(--fs-body,1rem)}
+.wholesale-po .wpo-tiers ul{margin:4px 0 8px;padding-left:18px}
+.wholesale-po .wpo-step{display:inline-flex;align-items:center;gap:8px;margin:8px 12px 8px 0}
+.wholesale-po .wpo-step input{width:88px;min-height:44px;box-sizing:border-box}
+.wholesale-po .wpo-coa{display:inline-block;margin:4px 12px 4px 0}
+.wholesale-po .wpo-cart{border-top:2px solid var(--line);margin-top:var(--sp-2,16px);padding-top:var(--sp-2,16px)}
+.wholesale-po .wpo-lines{list-style:none;margin:0 0 12px;padding:0}
+.wholesale-po .wpo-lines li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0}
+.wholesale-po .wpo-line-t{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.wholesale-po .wpo-form{border:1px solid var(--line);border-radius:var(--r-card,16px);padding:var(--sp-2,16px);margin-top:12px}
+.wholesale-po .wpo-summary{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+
+/* NO real paid placement: the Featured strip is hidden, so the category-name rail beside "the ad + Featured block" would be left spanning only the ad and its letters would overflow it. With nothing to sit beside, the rail (decorative, aria-hidden) is not drawn and the ad takes the full width. */
+@media(min-width:768px){
+  .cat-top:not(:has(>.featured:not([hidden]))) .cat-side{display:none}
+  .cat-top:not(:has(>.featured:not([hidden]))){grid-template-columns:minmax(0,1fr)}
+  .cat-top:not(:has(>.featured:not([hidden])))>.home-ad{grid-column:1}
+}
+
+/* Favorite heart on a listing card (js/pages.js card()): a 44px link target at the top right, the card link leaves room for it; the listing page's Save link shows the same heart */
+.shop.has-heart .listing{padding-right:52px}
+.shop-heart{position:absolute;top:6px;right:6px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:inherit}
+.shop-heart .ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
+.shop-heart:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.fav .ico{width:18px;height:18px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:-3px}
+/* FIRST-BRAND MENU (js/brand-menu.js): flat product cards, tokens only, no price element is ever styled here */
+.brand-menu{margin-top:var(--sp-3,24px)}
+.brand-menu-pending{font-weight:700;margin:4px 0}
+.brand-menu-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:var(--sp-2,16px)}
+.brand-menu-card{border:1px solid var(--line);border-radius:var(--r-card,16px);padding:12px;min-width:0;overflow-wrap:anywhere}
+.brand-menu-pic{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:var(--surface-2,var(--line));border-radius:12px;overflow:hidden;margin-bottom:8px}
+.brand-menu-img{width:100%;height:100%;object-fit:contain}
+.brand-menu-name{margin:0 0 4px;font-size:var(--fs-body,1rem)}
+.brand-menu-card.is-soldout{opacity:.7}
+/* MOBILE RUSH (2026-11-29): neutral category icon tiles instead of initials, 3-line card names in the carousels, an honest skeleton while the home sections draw, Business tiles with an icon and one line */
+.thumb-ico .ico{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hscroll-cards .listing h3.ln-name{-webkit-line-clamp:3;line-clamp:3}
+.home-skel{display:none}
+main#home.home-pending>.home-skel{display:block;padding:var(--s3,16px) 0}
+.home-skel-bar{height:22px;width:60%;max-width:260px;border-radius:8px;background:var(--line);margin:8px 0 14px}
+.home-skel-row{display:flex;gap:10px;overflow:hidden}
+.home-skel-card{flex:0 0 min(330px,84vw);height:112px;border-radius:var(--r-card,16px);border:1px solid var(--line);background:var(--card);position:relative}
+.home-skel-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:96px;border-radius:var(--r-card,16px) 0 0 var(--r-card,16px);background:var(--line)}
+.cat-tile-in{flex-direction:column;gap:6px}
+.cat-tile-ico .ico{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cat-tile-line{display:block;font-size:13px;font-weight:600;color:var(--muted);line-height:17px}
+
+/* PHONE-ONLY place abbreviations (<= 480px): the full text stays in the DOM (screen readers, desktop, copy); the short form is drawn from data-short. An empty alt on the generated content keeps it from being read twice. */
+@media(max-width:480px){
+  .ab>.ab-full{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .ab::after{content:attr(data-short);content:attr(data-short) / ""}
+}

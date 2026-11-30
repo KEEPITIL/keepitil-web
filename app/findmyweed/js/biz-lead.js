@@ -17,15 +17,16 @@
 
   // A state license number as the record writes it (the same shape js/signup.js accepts), e.g. C10-0000123-LIC.
   function licenseShape(s) { var t = String(s == null ? '' : s).trim().toUpperCase(); return /^[A-Z]{1,4}\d{0,2}-\d{7}-LIC$/.test(t) || /^CCL\d{2}-\d{7}$/.test(t) || /^DCC-\d{8}$/.test(t); }
-  // The DCC number prefixes we expect per type (retail C10, retail delivery C9 or C10, microbusiness C12, distribution C11 or C13, testing lab C8, event organizer C6).
+  // The DCC number prefixes we expect per type (retail C10, retail delivery C9 or C10, microbusiness C12, distribution C11 or C13, testing lab C8, event organizer CEO## as issued, e.g. CEO22-0000009-LIC; the older C6 still counts).
   // Cultivation and manufacturing numbers come from other state offices and brands/other can be anything, so those only get the shape check.
-  var PREFIX = { storefront: ['C10'], delivery: ['C9', 'C10'], microbusiness: ['C12'], distribution: ['C11', 'C13'], lab: ['C8'], event: ['C6'] };
+  var PREFIX = { storefront: ['C10'], delivery: ['C9', 'C10'], microbusiness: ['C12'], distribution: ['C11', 'C13'], lab: ['C8'], event: ['CEO', 'C6'] };
   // -> { ok: false } for a bad shape; { ok: true, license, typeMatch } for a good one (typeMatch false = the prefix is not one we expect for that type: a note, never a block)
   function licenseCheck(type, raw) {
     var s = String(raw == null ? '' : raw).trim().toUpperCase();
     if (!licenseShape(s)) return { ok: false };
     var want = PREFIX[type], pre = s.split('-')[0];
-    return { ok: true, license: s, typeMatch: !want || want.indexOf(pre) >= 0 };
+    // 'CEO' stands for CEO + the 2-digit year (CEO22, CEO26 ...); every other prefix is matched exactly
+    return { ok: true, license: s, typeMatch: !want || want.some(function (p) { return pre === p || (p === 'CEO' && /^CEO\d{2}$/.test(pre)); }) };
   }
   function emailOk(s) { s = String(s == null ? '' : s).trim(); return s.length <= 254 && /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(s); }
   function zipOk(s) { return /^9[0-6]\d{3}$/.test(String(s == null ? '' : s).trim()); }   // California ZIP codes run 90000 to 96199

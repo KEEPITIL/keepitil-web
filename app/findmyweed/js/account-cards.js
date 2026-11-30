@@ -17,7 +17,7 @@
     bizHelp: 'Questions about your license? See the About page.',
     bizNone: 'Your business license check is not on record yet.',
     // PLACEHOLDER WORDING (Grok 2026-11-24): Muse words these two lines, Echo checks them.
-    bizPending: 'We\'ll confirm you own this business.', bizPendingHelp: 'Your license was found. Business features open once our team has confirmed the claim.',
+    bizPending: 'We\'ll confirm you own this business.', bizPendingHelp: 'Your license was found. Business features open once our team has confirmed your business.',
     // BUSINESS CHECKLIST (Muse 04:34 via Grok, KODE 5:15): one card, three rows, from the records that exist. "Prime" = the paid top-of-county spots 1-5, EARNED monthly by a good-standing checklist
     // (license current, a 3.5+ rating, replies within 48 h, monthly billing current). It is never part of filtering and is shown apart from the profile. Where no record exists the row says "Not on file".
     clTitle: 'Your checklist', clLicense: 'License', clTier: 'Pricing tier', clPrime: 'Prime standing',
@@ -32,7 +32,7 @@
     ccBadPhone: 'Enter a US phone number such as (510) 555-0199, or a number that starts with +.', ccBadWeb: 'Enter a website that starts with https://', ccFail: 'Could not save. Try again.',
     hrTitle: 'Opening hours', hrIntro: 'Optional. Tick the days you are open and set the times. "Open now" shows on your listing only for hours you add here. A closing time earlier than the opening time means after midnight.',
     hrDays: { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }, hrOpen: 'Open', hrFrom: 'Opens', hrTo: 'Closes', hrNote: 'Note (optional, up to 140 characters)',
-    hrSave: 'Save hours', hrSaved: 'Saved.', hrBad: 'Set an opening and a closing time for each open day. They must be different.', hrBadNote: 'The note is at most 140 characters.', hrFail: 'Could not save. Try again.', hrLoading: 'Loading…',
+    hrSave: 'Save hours', hrRetry: 'Retry loading', hrLoadFail: 'Could not load your saved hours. Use Retry loading. Saving now would replace them.', hrConfirm: 'Your saved hours could not be loaded, so saving will replace them. Press Save hours again to replace them, or Retry loading.', hrSaved: 'Saved.', hrBad: 'Set an opening and a closing time for each open day. They must be different.', hrBadNote: 'The note is at most 140 characters.', hrFail: 'Could not save. Try again.', hrLoading: 'Loading…',
     savedTitle: 'Saved listings', savedSoon: 'Saving listings is coming soon.',
     dataTitle: 'Your data', dataSoon: 'Download and delete are coming soon. Until then, email info@keepitil.com from your account address and we will do it.',   // the same promise Privacy and About already make (js/copy.js), so the disabled card is not a dead end
     download: 'Download my data', downloading: 'Preparing your file…', downloaded: 'Your file was downloaded.', downloadFail: 'We could not prepare your file. Nothing was changed. Try again later.',
@@ -128,12 +128,14 @@
   function contactCard(doc, box, ctx) {
     var win = ctx.win, S = win.FMW_CONTACT, U = win.FMW_CONTACT_UTIL;
     if (!S || !U) return null;
+    if (doc.body && doc.body.hasAttribute && doc.body.hasAttribute('data-dash-rail')) return null;
     var s = card(doc, T.ccTitle, 'contact'); s.appendChild(el(doc, 'p', 'muted', T.ccIntro));
     var pl = el(doc, 'label', null, T.ccPhone), pi = el(doc, 'input'), wl = el(doc, 'label', null, T.ccWebsite), wi = el(doc, 'input'), hint = el(doc, 'p', 'muted', T.ccWebsiteHint);
     pi.id = 'cc-phone'; pl.htmlFor = 'cc-phone'; pi.type = 'tel'; pi.setAttribute('autocomplete', 'tel'); pi.setAttribute('data-act', 'contact-phone');
     wi.id = 'cc-website'; wl.htmlFor = 'cc-website'; wi.type = 'text'; wi.setAttribute('inputmode', 'url'); wi.setAttribute('autocomplete', 'url'); wi.setAttribute('data-act', 'contact-website'); wi.setAttribute('aria-describedby', 'cc-hint'); hint.id = 'cc-hint';
     var save = el(doc, 'button', 'btn', T.ccSave), msg = el(doc, 'p', 'muted', T.ccLoading); save.type = 'button'; save.setAttribute('data-act', 'contact-save'); save.disabled = true; msg.setAttribute('role', 'status'); msg.setAttribute('data-act', 'contact-msg');
-    [pl, pi, wl, wi, hint, save, msg].forEach(function (n) { s.appendChild(n); }); box.appendChild(s);
+    var f1 = el(doc, 'div', 'cc-field'), f2 = el(doc, 'div', 'cc-field'); f1.appendChild(pl); f1.appendChild(pi); f2.appendChild(wl); f2.appendChild(wi); f2.appendChild(hint);
+    [f1, f2, save, msg].forEach(function (n) { s.appendChild(n); }); box.appendChild(s);
     Promise.resolve(S.mine(ctx.token)).then(function (r) {   // fill the form with what is saved (nothing is shown for an empty field)
       if (r && r.ok && r.data) { pi.value = r.data.phone || ''; wi.value = r.data.website || ''; }
       msg.textContent = ''; save.disabled = false;
@@ -169,12 +171,25 @@
     ni.id = 'hr-note'; nl.htmlFor = 'hr-note'; ni.type = 'text'; ni.setAttribute('maxlength', '140'); ni.setAttribute('data-act', 'hours-note');
     save.type = 'button'; save.setAttribute('data-act', 'hours-save'); save.disabled = true; msg.setAttribute('role', 'status'); msg.setAttribute('data-act', 'hours-msg');
     [nl, ni, save, msg].forEach(function (n) { s.appendChild(n); }); box.appendChild(s);
+    function lock(on) { U.DAYS.forEach(function (d) { rows[d].on.disabled = on; rows[d].a.disabled = on; rows[d].z.disabled = on; }); ni.disabled = on; s.setAttribute('aria-busy', on ? 'true' : 'false'); }   // locked until my_hours answers: a late answer would overwrite what was typed
+    lock(true);
     function fill(data) {
       var wk = data && U.cleanWeek(data.hours);
       U.DAYS.forEach(function (d) { var r = wk && wk[d] && wk[d][0]; rows[d].on.checked = !!r; rows[d].a.value = r ? r[0] : ''; rows[d].z.value = r ? r[1] : ''; });
       ni.value = (data && U.cleanNote(data.note)) || '';
     }
-    Promise.resolve(S.mine(ctx.token)).then(function (r) { if (r && r.ok && r.data) fill(r.data); msg.textContent = ''; save.disabled = false; }, function () { msg.textContent = ''; save.disabled = false; });
+    // a FAILED load never lets a save overwrite hours that exist but could not be read: Retry loading, or Save twice to replace them on purpose; the editor is always unlocked again
+    var loaded = false, confirmed = false, retry = el(doc, 'button', 'btn ghost', T.hrRetry); retry.type = 'button'; retry.hidden = true; retry.setAttribute('data-act', 'hours-retry'); s.appendChild(retry);
+    function load() {
+      lock(true); save.disabled = true; retry.hidden = true; msg.textContent = T.hrLoading; confirmed = false;
+      var done = function (r) {
+        if (r && r.ok && r.data) { fill(r.data); loaded = true; msg.textContent = ''; } else { loaded = false; retry.hidden = false; msg.textContent = T.hrLoadFail; }
+        lock(false); save.disabled = false;
+      };
+      var p; try { p = Promise.resolve(S.mine(ctx.token)); } catch (e) { p = Promise.reject(e); }
+      p.then(done).catch(function () { done(null); });
+    }
+    retry.addEventListener('click', load); load();
     save.addEventListener('click', function () {
       var week = {};
       for (var i = 0; i < U.DAYS.length; i++) {
@@ -183,9 +198,10 @@
       }
       if (U.cleanWeek(week) === false) { msg.textContent = T.hrBad; return; }
       if (U.cleanNote(ni.value) === null) { msg.textContent = T.hrBadNote; return; }
+      if (!loaded && !confirmed) { confirmed = true; msg.textContent = T.hrConfirm; return; }
       save.disabled = true; msg.textContent = '';
       Promise.resolve(S.save(ctx.token, week, ni.value)).then(function (r) {
-        if (r && r.ok && r.data) { fill(r.data); msg.textContent = T.hrSaved; } else msg.textContent = T.hrFail;
+        if (r && r.ok && r.data) { fill(r.data); loaded = true; retry.hidden = true; msg.textContent = T.hrSaved; } else msg.textContent = T.hrFail;
         save.disabled = false;
       }, function () { msg.textContent = T.hrFail; save.disabled = false; });
     });
@@ -260,7 +276,7 @@
     });
     return ask.then(function (acct) {
       var out = { known: !!acct.known, kind: 'customer', license: null, saved: null, data: null };
-      if (acct.known && acct.state && acct.state !== 'none') { out.kind = acct.state === 'approved' ? 'business' : 'customer'; out.license = businessCard(doc, holder, ctx, acct); checklistCard(doc, holder, ctx, acct); if (acct.state === 'approved') { out.contact = contactCard(doc, holder, ctx); out.hours = win.FMW_DASHBOARD && typeof win.FMW_DASHBOARD.hasTab === 'function' && win.FMW_DASHBOARD.hasTab('hours') ? 'tab' : hoursCard(doc, holder, ctx); if (win.FMW_DASHBOARD && typeof win.FMW_DASHBOARD.mount === 'function') { try { out.dashboard = win.FMW_DASHBOARD.mount(doc, holder, ctx); } catch (e) { out.dashboard = null; } } } }   // a business in ANY state (pending, not verified, approved) sees no Saved listings card (Grok 2026-11-25: pending matches approved)
+      if (acct.known && acct.state && acct.state !== 'none') { out.kind = acct.state === 'approved' ? 'business' : 'customer'; out.license = businessCard(doc, holder, ctx, acct); checklistCard(doc, holder, ctx, acct); if (acct.state === 'approved') { if (win.FMW_FAVORITES && win.FMW_FAVORITES.mountBusinessNote) win.FMW_FAVORITES.mountBusinessNote(doc, holder, { win: win }); out.contact = contactCard(doc, holder, ctx); out.hours = win.FMW_DASHBOARD && typeof win.FMW_DASHBOARD.hasTab === 'function' && win.FMW_DASHBOARD.hasTab('hours') ? 'tab' : hoursCard(doc, holder, ctx); if (win.FMW_DASHBOARD && typeof win.FMW_DASHBOARD.mount === 'function') { try { out.dashboard = win.FMW_DASHBOARD.mount(doc, holder, ctx); } catch (e) { out.dashboard = null; } } } }   // a business in ANY state (pending, not verified, approved) sees no Saved listings card (Grok 2026-11-25: pending matches approved)
       else if (acct.known) {
         out.saved = savedCard(doc, holder, ctx);
         // an invited team member (manager or editor) is not an approver, so my_account says 'none': ask for the business dashboard anyway; anyone else sees only a collapsed "Have a business invite code?" line

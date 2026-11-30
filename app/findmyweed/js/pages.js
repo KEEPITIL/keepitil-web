@@ -83,16 +83,64 @@
     if (page === 'notfound' || DEEP) { var root = ((window.FMW_CONFIG && window.FMW_CONFIG.basePath) || ''); return c === './' ? root + '/' : root + '/' + c; }
     return c;
   };
+  // "Claim this listing" carries WHICH listing: signup.html?as=business&license=C10-0000123-LIC (a well-formed state number only; anything else gives the plain business sign-up). The sign-up form prefills and locks it.
+  var claimFor = function (lic) { var t = String(lic == null ? '' : lic).trim().toUpperCase(); return HERE('signup.html?as=business' + (/^[A-Z]{1,4}\d{0,2}-\d{7}-LIC$/.test(t) ? '&license=' + encodeURIComponent(t) : '')); };
   // EVENTS (site.json "events", off by default): js/events-public.js is loaded ONLY while the flag is on. It draws the home rail / county section, the events page and an event's own page; with the flag off nothing here runs.
+  // The store / iOS / Android wrapper (a Capacitor webview that loads this site) NEVER shows the cart or any ordering, whatever the site flags say (store rules): detected by the injected Capacitor bridge.
+  var IN_STORE_APP = (function (r) { var v = (function (c) { try { return !!c && ((typeof c.isNativePlatform === 'function' && c.isNativePlatform() === true) || (typeof c.getPlatform === 'function' && c.getPlatform() !== 'web')); } catch (e) { return false; } })(r.Capacitor); try { Object.defineProperty(r, 'FMW_IN_STORE_APP', { value: v, writable: false, configurable: false }); } catch (e) { /* a non-configurable pre-define blocks the freeze: this module still uses the BRIDGE answer v, never the pre-set value */ } return v; })(window);
+  // the cart is part of the page only while ordering is on (site.json orderAhead): otherwise the header icon would open an empty panel (Grok live check 2026-11-28)
+  var CART_ON = !!(window.FMW_CONFIG && window.FMW_CONFIG.orderAhead === true);
+  if (IN_STORE_APP || !CART_ON) ['cart-btn', 'cart-panel', 'alerts-tab-cart', 'alerts-pane-cart'].forEach(function (id) { var n = doc.getElementById(id); if (n) { n.hidden = true; if (n.setAttribute) n.setAttribute('aria-hidden', 'true'); if (id === 'cart-btn' && n.parentNode && n.parentNode.className && /hdr-pop/.test(n.parentNode.className)) n.parentNode.hidden = true; } });
+  // the generated header ships the cart button, its wrapper and the Alerts cart tab hidden; js/order-ahead.js reveals them only while the cart holds at least one item (never an empty cart icon)
   var EVENTS_ON = !!(window.FMW_CONFIG && window.FMW_CONFIG.events === true);
-  var withEvents = function (fn) { if (!EVENTS_ON) return; if (window.FMW_EVENTS_PUBLIC) { fn(window.FMW_EVENTS_PUBLIC); return; } var sc = doc.createElement('script'); sc.src = HERE('js/events-public.js'); sc.onload = function () { if (window.FMW_EVENTS_PUBLIC) fn(window.FMW_EVENTS_PUBLIC); }; doc.head.appendChild(sc); };
+  var withEvents = function (fn) { if (!EVENTS_ON) return; if (window.FMW_EVENTS_PUBLIC) { fn(window.FMW_EVENTS_PUBLIC); return; } if (!doc.head || !doc.createElement) return; var sc = doc.createElement('script'); sc.src = HERE('js/events-public.js'); sc.onload = function () { if (window.FMW_EVENTS_PUBLIC) fn(window.FMW_EVENTS_PUBLIC); }; doc.head.appendChild(sc); };
   var EV_OPTS = { href: function (id) { return HERE('listing.html?id=event-' + id); }, createHref: HERE('signup.html?as=organizer'), allHref: HERE('events.html') };
   withEvents(function (EP) { if (page === 'events') EP.mountPage(window, doc, EV_OPTS); else EP.mountAuto(window, doc, EV_OPTS); });
   var NAV_ITEMS = function () { return EVENTS_ON ? C.NAV_MENU.map(function (it) { return it.key === 'cat-events' ? Object.assign({}, it, { page: 'events.html' }) : it; }) : C.NAV_MENU; };   // the Event Organizer item opens the events page while events are on
+  // ACCOUNT / CUSTOMER VIEW (Joe 2026-11-27): a signed-in BUSINESS account has one header button that switches between the dashboard ("Account") and the public, customer-facing site ("Customer", landing on
+  // its own public listing). The choice is remembered on this device only, by js/session.js (view / setView / viewListing); this file never touches storage.
+  // Both are display hints: the server still checks every call. Any other account keeps the plain Account link.
+  var isBiz = function () { return !!(ACCT && SIGNED_IN && SESS.isBusiness && SESS.isBusiness() === true); }, BIZ_VIEW = isBiz(), viewLinks = [], acctLinks = [], viewBar = null;
+  // The click: remember the new view and let the browser follow the link AS IT IS. VIEW.set() would refresh() and rewrite this very link's href to the OTHER target before navigation (the live bug: Customer stayed on the dashboard).
+  function onViewClick() { var W = window.FMW_SESSION_STORE, next = VIEW.get() === 'customer' ? 'account' : 'customer'; if (W && W.setView) W.setView(next); }
+  var VIEW = window.FMW_VIEW = {
+    get: function () { return SESS.view ? SESS.view() : 'account'; },
+    set: function (v) { var W = window.FMW_SESSION_STORE; if (W && W.setView) W.setView(v); VIEW.refresh(); },
+    listing: function () { return SESS.viewListing ? SESS.viewListing() : ''; },
+    setListing: function (id) { var W = window.FMW_SESSION_STORE; if (W && W.setViewListing) W.setViewListing(id); VIEW.refresh(); },
+    business: BIZ_VIEW === true,
+    // On the FIRST dashboard load the business hint (fmw_biz) does not exist yet when this file runs, so the header button was never wired. The account page calls this once the server has said "approved" and the hint is saved.
+    rewire: function () {
+      if (!isBiz()) return false; VIEW.business = true;
+      acctLinks.forEach(function (a) { if (viewLinks.indexOf(a) < 0) { viewLinks.push(a); a.addEventListener('click', onViewClick); } });
+      VIEW.refresh(); return true;
+    },
+    refresh: function () {
+      if (viewBar && VIEW.get() !== 'customer') { if (viewBar.parentNode) viewBar.parentNode.removeChild(viewBar); viewBar = null; }   // the customer bar goes away the moment the view is the account's (the dashboard sets it on open)
+      viewLinks.forEach(function (a) {
+        var toCustomer = VIEW.get() !== 'customer', id = VIEW.listing();
+        a.textContent = toCustomer ? C.viewCustomer : C.account;
+        a.href = toCustomer ? (id ? HERE('listing.html?id=' + encodeURIComponent(id)) : HERE('index.html')) : HERE('account.html#business');   // no published listing: the public home page (a real customer page that carries the view bar), never a dashboard hash
+        a.setAttribute('aria-label', toCustomer ? C.viewToCustomer : C.viewToAccount); a.setAttribute('data-view', toCustomer ? 'to-customer' : 'to-account');
+      });
+    }
+  };
   if (ACCT) doc.querySelectorAll('button.signin').forEach(function (b) {
-    var a = el('a', b.className, SIGNED_IN ? C.account : b.textContent); a.href = HERE(SIGNED_IN ? 'account.html' : 'signup.html'); b.parentNode.replaceChild(a, b);
+    var a = el('a', b.className, SIGNED_IN ? C.account : b.textContent); a.href = HERE(SIGNED_IN ? 'account.html' : 'signup.html?mode=signin'); b.parentNode.replaceChild(a, b);   // the header's Sign in opens the branded sign-in page
     var note = doc.getElementById('signin-note'); if (note && note.parentNode) note.parentNode.removeChild(note);
+    acctLinks.push(a); if (BIZ_VIEW) { viewLinks.push(a); a.addEventListener('click', onViewClick); }   // the store is on the account page only; elsewhere the click just navigates and the dashboard sets 'account' when it opens
   });
+  if (BIZ_VIEW) VIEW.refresh();
+  // the customer view carries a slim bar with a way back (Grok 2026-11-28): a business account looking at the public site always sees "Back to dashboard"
+  if (BIZ_VIEW && VIEW.get() === 'customer' && doc.body && doc.body.insertBefore && doc.createElement) {
+    var vb = el('div', 'view-bar'); vb.setAttribute('role', 'region'); vb.setAttribute('aria-label', 'Customer view'); vb.setAttribute('data-act', 'view-bar');
+    vb.appendChild(el('span', null, 'You are viewing Find My Weed as a customer.'));
+    var back = el('a', 'btn ghost', 'Back to dashboard'); back.href = HERE('account.html#business'); back.setAttribute('data-act', 'view-back'); back.addEventListener('click', function () { VIEW.set('account'); });
+    vb.appendChild(back);
+    viewBar = vb;
+    var skip = doc.querySelector ? doc.querySelector('a.skip, a.skip-link, a[href="#main"]') : null;   // keyboard users keep their skip link as the very first stop: the bar goes right after it
+    if (skip && skip.parentNode === doc.body && skip.nextSibling !== undefined) doc.body.insertBefore(vb, skip.nextSibling || null); else doc.body.insertBefore(vb, doc.body.firstChild);
+  }
   if (CLAIMS) doc.querySelectorAll('a[data-biz]').forEach(function (n) { n.href = HERE('signup.html?as=business'); });
   // site.json "bizLeads" on: List Your Business opens the business sign-up page (for-business.html: pitch, form, FAQ), which links on to the business account path. Off: the links above are unchanged.
   if (window.FMW_CONFIG && window.FMW_CONFIG.bizLeads === true) doc.querySelectorAll('a[data-biz]').forEach(function (n) { n.href = HERE('for-business.html'); });
@@ -107,7 +155,8 @@
     star: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4l-5.5 2.9 1-6.2L3 9.7l6.2-.9z', briefcase: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18', building: 'M4 21V5l8-2v18M12 8h8v13M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M2 21h20',
     wrench: 'M14.5 5.5a4 4 0 0 0 4 5.5l-9 9-3-3 9-9a4 4 0 0 1-1-2.5z', calendar: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5', book: 'M12 6c-2-2-5-2-8-1v14c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v14',
     heart: 'M12 20s-8-5-8-11a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11z', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01', plus: 'M12 5v14M5 12h14',
-    check: 'M4.5 12.5l5 5 10-11', pin: 'M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', close: 'M6 6l12 12M18 6 6 18', directions: 'M4 12l16-8-8 16-2-6z'
+    leaf: 'M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l7-7', flask: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3', factory: 'M3 20V10l6 4v-4l6 4V6h6v14z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+    check: 'M4.5 12.5l5 5 10-11', pin: 'M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', close: 'M6 6l12 12M18 6 6 18', directions: 'M4 12l16-8-8 16-2-6z', user: 'M12 12a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM4.5 20c.9-4 4-6 7.5-6s6.6 2 7.5 6'
   };
   function icon(k, cls) { var s = svg('svg', { 'class': 'ico' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); s.appendChild(svg('path', { d: ICON[k] || '' })); return s; }
 
@@ -122,15 +171,71 @@
   // Bottom: the 3-way theme pill (System / Bright / Dark; js/theme.js stores it). Text: textContent only.
   // The header bell and cart (Joe 2026-11-26): two small panels. The bell lists REAL updates only (none exist yet: no badge, an honest "No new updates."); the cart is "Ordering is coming soon"
   // (Find My Weed takes no orders: no checkout, no items). Esc, a click outside or the other button closes one; focus returns to the button.
+  // inside/outside is decided from the path the browser captured when the click STARTED, and a target that a handler already detached (the cart re-draws itself on Check out) never counts as outside
+  function inHdrPop(e) { var t = e.target; if (t && t.isConnected === false) return true; var path = e.composedPath ? e.composedPath() : []; for (var i = 0; i < path.length; i++) { var n = path[i]; if (n && n.classList && n.classList.contains && n.classList.contains('hdr-pop')) return true; } return !!(t && t.closest && t.closest('.hdr-pop')); }
   (function headerPanels() {
     var pairs = [['notif-btn', 'notif-panel'], ['cart-btn', 'cart-panel']].map(function (p) { return { btn: doc.getElementById(p[0]), panel: doc.getElementById(p[1]) }; }).filter(function (p) { return p.btn && p.panel && p.btn.addEventListener; });
     if (!pairs.length) return;
-    function closeAll(except, refocus) { pairs.forEach(function (p) { if (p === except) return; var was = !p.panel.hidden; p.panel.hidden = true; p.btn.setAttribute('aria-expanded', 'false'); if (was && refocus) p.btn.focus(); }); }
+    function closeAll(except, refocus) { pairs.forEach(function (p) { if (p === except || (p.panel.classList && p.panel.classList.contains('in-alerts'))) return; var was = !p.panel.hidden; p.panel.hidden = true; p.btn.setAttribute('aria-expanded', 'false'); if (was && refocus) p.btn.focus(); }); }
     pairs.forEach(function (p) {
       p.btn.addEventListener('click', function () { var on = p.panel.hidden; closeAll(p, false); p.panel.hidden = !on; p.btn.setAttribute('aria-expanded', on ? 'true' : 'false'); });
     });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null, true); });
-    doc.addEventListener('click', function (e) { var t = e.target; if (t && t.closest && t.closest('.hdr-pop')) return; closeAll(null, false); });
+    doc.addEventListener('click', function (e) { if (inHdrPop(e)) return; closeAll(null, false); });
+  })();
+  // PHONE HEADER (owner 2026-11-28, below 768px): ONE Alerts button (the bell) whose badge sums the unread updates and the cart items, and ONE panel with two tabs, "Notifications" and "Cart (n)". The panel opens on Cart when the cart has
+  // items, otherwise on Notifications. Nothing is forked: on a phone the EXISTING #notif-panel and #cart-panel (the cart that js/order-ahead.js draws into #cart-panel by id) are moved into the two tab panes, and moved back from 768px up.
+  (function alertsPanel() {
+    var btn = doc.getElementById('alerts-btn'), panel = doc.getElementById('alerts-panel'); if (!btn || !panel || !btn.addEventListener) return;
+    var tabN = doc.getElementById('alerts-tab-notif'), tabC = doc.getElementById('alerts-tab-cart'), paneN = doc.getElementById('alerts-pane-notif'), paneC = doc.getElementById('alerts-pane-cart');
+    var np = doc.getElementById('notif-panel'), cp = IN_STORE_APP ? null : doc.getElementById('cart-panel'), cartBtn = IN_STORE_APP ? null : doc.getElementById('cart-btn');   // the store app never wires the cart into the Alerts panel
+    var mq = window.matchMedia ? window.matchMedia('(max-width:767px)') : null, tab = 'notif';
+    function portal(on) {
+      [[np, paneN], [cp, paneC]].forEach(function (x) {
+        if (!x[0] || !x[1]) return;
+        if (on && x[0].parentNode !== x[1]) { x[0]._home = x[0]._home || x[0].parentNode; x[1].appendChild(x[0]); x[0].hidden = false; x[0].classList.add('in-alerts'); }
+        if (!on && x[0]._home && x[0].parentNode === x[1]) { x[0]._home.appendChild(x[0]); x[0].hidden = true; x[0].classList.remove('in-alerts'); }
+      });
+    }
+    function cartN() {
+      var o = window.FMW_ORDER; if (o && typeof o.count === 'function') { var n = Number(o.count()); if (isFinite(n)) return n; }
+      var c = cartBtn && cartBtn.querySelector ? cartBtn.querySelector('.cart-count') : null; return c ? (parseInt(c.textContent, 10) || 0) : 0;
+    }
+    function notifN() { return np && np.querySelectorAll ? np.querySelectorAll('[data-unread]').length : 0; }
+    function show(which) {
+      tab = which; var c = which === 'cart';
+      tabN.setAttribute('aria-selected', c ? 'false' : 'true'); tabC.setAttribute('aria-selected', c ? 'true' : 'false'); tabN.tabIndex = c ? -1 : 0; tabC.tabIndex = c ? 0 : -1;
+      paneN.hidden = c; paneC.hidden = !c;
+    }
+    function badge() {
+      var n = cartN(), u = notifN(), total = n + u, old = btn.querySelector('.alerts-count'); if (old && old.parentNode) old.parentNode.removeChild(old);
+      if (total > 0) { var b = doc.createElement('span'); b.className = 'alerts-count'; b.textContent = String(total); btn.appendChild(b); }
+      btn.setAttribute('aria-label', C.alertsLabel + (total > 0 ? ' (' + total + ')' : ''));
+      tabC.textContent = C.alertsTabCart + ' (' + n + ')'; tabN.textContent = C.alertsTabNotif + (u > 0 ? ' (' + u + ')' : '');
+    }
+    function setOpen(on, refocus) {
+      panel.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      if (on) { badge(); show(cartN() > 0 ? 'cart' : 'notif'); } else if (refocus) btn.focus();
+    }
+    btn.addEventListener('click', function () { setOpen(panel.hidden, false); });
+    tabN.addEventListener('click', function () { show('notif'); }); tabC.addEventListener('click', function () { show('cart'); });
+    [tabN, tabC].forEach(function (t) { t.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); var to = t === tabN ? tabC : tabN; show(to === tabC ? 'cart' : 'notif'); to.focus(); } }); });
+    doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) setOpen(false, true); });
+    doc.addEventListener('click', function (e) { if (panel.hidden || inHdrPop(e)) return; setOpen(false, false); });
+    if (window.MutationObserver) { var mo = new MutationObserver(badge); [cartBtn, np].forEach(function (n) { if (n) mo.observe(n, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-unread'] }); }); }
+    if (window.FMW_ORDER && typeof window.FMW_ORDER.subscribe === 'function') window.FMW_ORDER.subscribe(badge);
+    function sync() { var m = mq ? mq.matches : false; portal(m); if (!m && !panel.hidden) setOpen(false, false); badge(); }
+    if (mq && mq.addEventListener) mq.addEventListener('change', sync); else if (mq && mq.addListener) mq.addListener(sync);
+    sync(); show('notif');
+  })();
+  // PHONE SEARCH (owner 2026-11-28, below 768px): the expanding search with inline suggestions lives in js/search-suggest.js (it holds the on-device "Near you" location code, kept out of this file on purpose: tests/search-suggest.test.js pins it).
+  // It is loaded only on a phone-width screen, once the page has the header search.
+  (function phoneSearchLoader() {
+    var mq = window.matchMedia ? window.matchMedia('(max-width:767px)') : null; if (!mq || !mq.matches || !doc.getElementById('hdr-q') || !doc.head || !doc.createElement) return;
+    var ctx = { doc: doc, window: window, C: C, F: F, HERE: HERE, el: el, icon: icon, clear: clear, bodyClass: bodyClass };
+    var go = function () { if (window.FMW_SEARCH_SUGGEST) window.FMW_SEARCH_SUGGEST.mount(ctx); };
+    if (window.FMW_SEARCH_SUGGEST) { go(); return; }
+    var sc = doc.createElement('script'); sc.src = HERE('js/search-suggest.js'); sc.onload = go; doc.head.appendChild(sc);
   })();
   var menuData = function () {};   // set by the menu; called with the data a page loads
   function bodyClass(c, on) { var b = doc.body; if (b && b.classList) b.classList[on ? 'add' : 'remove'](c); }
@@ -158,7 +263,7 @@
         var b = el('button', 'theme-opt', x[1]); b.type = 'button'; b.setAttribute('data-theme-choice', x[0]); b.setAttribute('aria-pressed', now === x[0] ? 'true' : 'false');
         b.addEventListener('click', function () {
           if (T) T.set(x[0]);
-          Array.prototype.forEach.call(wrap.children, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+          var all = doc.querySelectorAll ? Array.prototype.slice.call(doc.querySelectorAll('.theme-opt')) : []; Array.prototype.forEach.call(all.length ? all : wrap.children, function (o) { o.setAttribute('aria-pressed', o.getAttribute('data-theme-choice') === x[0] ? 'true' : 'false'); });   // the drawer's and the rail's switch stay in step
         });
         wrap.appendChild(b);
       });
@@ -174,77 +279,76 @@
       if (it.disabled) n.appendChild(el('span', 'soon-tag', C.comingSoon));
       return { li: li, a: n };
     }
-    function menuOpts(rail) { return { accounts: cfg.accounts === true, signedIn: SIGNED_IN, business: SIGNED_IN && SESS.isBusiness && SESS.isBusiness() === true, basePath: base, absolute: abs, offered: EVENTS_ON ? Object.assign({}, offered, { 'licensed-events': true }) : offered, reportHref: rail ? '' : reportHref() }; }
+    function menuOpts() { return { accounts: cfg.accounts === true, signedIn: SIGNED_IN, business: SIGNED_IN && SESS.isBusiness && SESS.isBusiness() === true, basePath: base, absolute: abs, offered: EVENTS_ON ? Object.assign({}, offered, { 'licensed-events': true }) : offered, reportHref: reportHref() }; }
+    // ONE content builder for the drawer ('menu') AND the always-open left rail ('rail'), Joe 2026-11-27: every item is available everywhere. In this order: the main links, "Find My Weed Business", Help / About / Privacy / Terms / Report, then the System / Bright / Dark switch. Only the class prefix differs. (tests/menu-rail-parity.test.js)
+    function fillMenu(target, cls) {
+      clear(target);
+      var acctBlock = null;
+      if (cls === 'menu') {   // phone: the header has no Sign in, so the drawer starts with Sign in / Account (CSS shows it below 768px only), then the dashboard nav, then the public menu
+        acctBlock = el('div', 'menu-acct'); var aa = ACCT ? el('a', 'menu-acct-link') : soonButton('menu-acct-link soon');
+        if (ACCT) aa.href = HERE(SIGNED_IN ? 'account.html' : 'signup.html?mode=signin'); aa.appendChild(icon('user', 'menu-acct-ico')); aa.appendChild(el('span', 'menu-label', SIGNED_IN ? C.account : C.signIn)); acctBlock.appendChild(aa); target.appendChild(acctBlock);
+      }
+      var noteId = null, groups = {}, order = [], here = String((window.location && location.pathname) || '').replace(/index\.html$/, '');
+      F.menuItems(NAV_ITEMS(), menuOpts()).forEach(function (it) {
+        if (it.key === 'learning' && cfg.learn !== true) return;   // the Learn page has no guide yet (data/learn.json is empty): no menu link until site.json "learn" is true (Joe 2026-11-28)
+        if (it.disabled && !C.PLACEHOLDER) return;   // LAUNCHED: a link with no page or no data is not drawn at all (Joe 2026-11-28: public and visible means it works, otherwise hide it); never a disabled "Coming soon"
+        if (!it.group) return;   // Sign in / Sign up are NOT in the menu (Joe 2026-11-27): the header already carries Sign in, and Account once signed in
+        if (!groups[it.group]) { groups[it.group] = el('ul', cls + '-group'); if (C.NAV_GROUP_HEADINGS && C.NAV_GROUP_HEADINGS[it.group]) groups[it.group].setAttribute('aria-label', C.NAV_GROUP_HEADINGS[it.group]); groups[it.group].setAttribute('data-group', String(it.group)); order.push(it.group); }
+        var nd = menuNode(it, cls, noteId), li = nd.li; li.setAttribute('data-menu', it.key);
+        if (cls === 'rail' && !it.disabled && it.href) {
+          var path = it.href.split('#')[0].split('?')[0].replace(/index\.html$/, ''); if (path ? (here && here.slice(-path.length) === path && path !== '/') : (it.key === 'home' && (here === '/' || here === '' || /\/$/.test(here) && !/\/(dispensaries|delivery|brands|learn|services|map)\/$/.test(here) && here.split('/').length <= 3))) nd.a.setAttribute('aria-current', 'page');
+        }
+        li.appendChild(nd.a); groups[it.group].appendChild(li);
+      });
+      order.forEach(function (g) {
+        if (C.NAV_GROUP_HEADINGS && C.NAV_GROUP_HEADINGS[g]) target.appendChild(el('h2', cls + '-h', C.NAV_GROUP_HEADINGS[g]));   // "Find My Weed Business"
+        target.appendChild(groups[g]);
+      });
+      if (SIGNED_IN) {   // signed in: the header shows Account, so the menu only adds Sign out (the account page runs the full server revoke when it is opened with ?signout=1)
+        var so = el('ul', cls + '-group'), li2 = el('li', cls + '-item'), a2 = el('a', cls + '-link'); a2.href = HERE('account.html?signout=1'); a2.appendChild(el('span', cls === 'menu' ? 'menu-label' : null, C.signOut));
+        li2.setAttribute('data-menu', 'signout'); li2.appendChild(a2); so.appendChild(li2); so.setAttribute('data-group', 'signout'); target.appendChild(so);
+      }
+      target.appendChild(themePill());
+      if (cls === 'menu' && window.FMW_DASH_DRAWER && doc.body && doc.body.hasAttribute && doc.body.hasAttribute('data-dash-rail') && target.insertBefore) target.insertBefore(window.FMW_DASH_DRAWER, acctBlock ? acctBlock.nextSibling : target.firstChild);   // the business dashboard's nav stays on top of the drawer (js/dashboard.js)
+    }
     function draw() {
       // a redraw while open (data arriving) keeps focus on the same item
       var a = doc.activeElement, keep = isOpen && a && panel.contains(a) ? (a.getAttribute('data-menu') || (a.parentNode && a.parentNode.getAttribute && a.parentNode.getAttribute('data-menu'))) : null;
-      clear(panel);
-      var noteId = 'menu-acct-note', acct = el('div', 'menu-acct'), groups = {}, order = [], anySoonAcct = false;
-      F.menuItems(NAV_ITEMS(), menuOpts(false)).forEach(function (it) {
-        var n;
-        if (!it.group) {   // the two account pills, side by side at the top
-          if (it.disabled) { n = soonButton('pill ' + (it.pill || 'outline'), it.label, noteId); anySoonAcct = true; }
-          else { n = el('a', 'pill ' + (it.pill || 'outline'), it.label); n.href = it.href; }
-          n.setAttribute('data-menu', it.key); acct.appendChild(n); return;
-        }
-        if (!groups[it.group]) { groups[it.group] = el('ul', 'menu-group'); if (C.NAV_GROUP_HEADINGS && C.NAV_GROUP_HEADINGS[it.group]) groups[it.group].setAttribute('aria-label', C.NAV_GROUP_HEADINGS[it.group]); groups[it.group].setAttribute('data-group', String(it.group)); order.push(it.group); }
-        var nd = menuNode(it, 'menu', noteId), li = nd.li; li.setAttribute('data-menu', it.key); li.appendChild(nd.a); groups[it.group].appendChild(li);
-      });
-      if (SIGNED_IN) {   // signed in: Account, and Sign out (the account page runs the full server revoke when it is opened with ?signout=1)
-        var ac = el('a', 'pill outline', C.account); ac.href = HERE('account.html'); ac.setAttribute('data-menu', 'account'); acct.appendChild(ac);
-        var so = el('a', 'pill fill', C.signOut); so.href = HERE('account.html?signout=1'); so.setAttribute('data-menu', 'signout'); acct.appendChild(so);
-      }
-      panel.appendChild(acct);
-      if (anySoonAcct) { var note = el('p', 'menu-note muted', C.signInSoon); note.id = noteId; panel.appendChild(note); }
-      order.forEach(function (g) {
-        if (C.NAV_GROUP_HEADINGS && C.NAV_GROUP_HEADINGS[g]) panel.appendChild(el('h2', 'menu-h', C.NAV_GROUP_HEADINGS[g]));   // "Licensed categories"
-        panel.appendChild(groups[g]);
-      });
-      panel.appendChild(themePill());
+      fillMenu(panel, 'menu');
       drawRail();
       if (keep) { var k = panel.querySelector('[data-menu="' + keep + '"]'); if (k && k.tagName !== 'LI' && k.focus) k.focus(); else if (k) { var kk = k.querySelector('a, button'); if (kk) kk.focus(); } }
     }
-    // The persistent LEFT RAIL (Weedmaps style) from 1024px up. Joe 2026-11-27: it shows EVERY item the drawer shows, in the same order (the main links, then "Licensed categories"; not the account pills and not the Help group), built from the same C.NAV_MENU list through the same menuNode(); a link whose page is not live yet is the same disabled "Coming soon" item as in the drawer. It scrolls on its own when taller than the viewport (CSS overflow:auto).
+    // The persistent LEFT RAIL (Weedmaps style) from 1024px up: the SAME content as the drawer (fillMenu), so nothing is reachable only through the menu button. It scrolls on its own when taller than the viewport (CSS overflow:auto).
     function drawRail() {
       if (doc.body && doc.body.hasAttribute && doc.body.hasAttribute('data-map')) return;   // the map pages (/dispensaries/, /delivery/) have no always-on menu rail: the menu opens only from its button (owner direction 2026-11-26)
+      if (doc.body && doc.body.hasAttribute && doc.body.hasAttribute('data-dash-rail')) return;   // the business dashboard has taken the rail over (js/dashboard.js): the public menu stays in the drawer and comes back in Customer view
       var nav = doc.getElementById('side-rail');
       if (!nav) { nav = el('nav', 'side-rail'); nav.id = 'side-rail'; nav.setAttribute('aria-label', C.railLabel); doc.body.appendChild(nav); }
-      clear(nav);
-      var here = String((window.location && location.pathname) || '').replace(/index\.html$/, ''), groups = {}, order = [];
-      F.menuItems(NAV_ITEMS(), menuOpts(true)).forEach(function (it) {
-        if (it.group !== 1 && it.group !== 2) return;   // the account pills and the Help / About / Privacy / Terms / Report group stay drawer-only
-        var nd = menuNode(it, 'rail', null), a = nd.a;
-        if (!groups[it.group]) { groups[it.group] = el('ul', 'rail-group'); if (C.NAV_GROUP_HEADINGS && C.NAV_GROUP_HEADINGS[it.group]) groups[it.group].setAttribute('aria-label', C.NAV_GROUP_HEADINGS[it.group]); groups[it.group].setAttribute('data-group', String(it.group)); order.push(it.group); }
-        nd.li.setAttribute('data-menu', it.key);
-        if (!it.disabled && it.href) {
-          var path = it.href.split('#')[0].split('?')[0].replace(/index\.html$/, ''); if (path ? (here && here.slice(-path.length) === path && path !== '/') : (it.key === 'home' && (here === '/' || here === '' || /\/$/.test(here) && !/\/(dispensaries|delivery|brands|learn|services|map)\/$/.test(here) && here.split('/').length <= 3))) a.setAttribute('aria-current', 'page');
-        }
-        nd.li.appendChild(a); groups[it.group].appendChild(nd.li);
-      });
-      order.forEach(function (g) {
-        if (C.NAV_GROUP_HEADINGS && C.NAV_GROUP_HEADINGS[g]) nav.appendChild(el('h2', 'rail-h', C.NAV_GROUP_HEADINGS[g]));
-        nav.appendChild(groups[g]);
-      });
+      fillMenu(nav, 'rail');
       bodyClass('has-rail', nav.children.length > 0);
     }
     // the "Report an unlicensed seller" mailto is the footer's own link (one address, one subject), read from the page, never typed twice
     function reportHref() { var r = doc.querySelector ? doc.querySelector('.foot .report-seller a') : null; return r && r.getAttribute ? r.getAttribute('href') : ''; }
-    function items() { return Array.prototype.slice.call(panel.querySelectorAll('a[href], button')); }
+    function items() { return Array.prototype.slice.call(panel.querySelectorAll('a[href], button')).filter(function (n) { return panel.hidden || n.offsetParent !== null; }); }   // visible ones only: the phone-only Sign in / Account block is not drawn from 768px up, and a hidden control cannot take focus
     function setOpen(on, refocus) {
-      isOpen = on; panel.hidden = !on; if (drawer) drawer.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      isOpen = on; panel.hidden = !on; if (drawer) drawer.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); var ac = doc.getElementById('acct-btn'); if (ac) ac.setAttribute('aria-expanded', on ? 'true' : 'false');
       bodyClass('menu-open', on);
-      if (on) { var f = items()[0]; if (f) f.focus(); } else if (refocus) btn.focus();
+      if (on) { var ab = panel.querySelector('.menu-acct'); if (ab && panel.firstChild !== ab) panel.insertBefore(ab, panel.firstChild);   // Sign in / Account stays on top even when the dashboard nav was mounted after the last draw
+        var f = items()[0]; if (f) f.focus(); } else if (refocus) opener().focus();
     }
-    btn.addEventListener('click', function () { setOpen(!isOpen, false); if (!isOpen) btn.focus(); });
+    var acct = doc.getElementById('acct-btn');   // phone: the one Account button replaces the hamburger and Sign in; it opens this same drawer
+    function opener() { return acct && acct.offsetParent !== null && !(btn.offsetParent !== null) ? acct : btn; }
+    btn.addEventListener('click', function () { setOpen(!isOpen, false); if (!isOpen) opener().focus(); });
+    if (acct && acct.addEventListener) acct.addEventListener('click', function () { setOpen(!isOpen, false); if (!isOpen) opener().focus(); });
     doc.addEventListener('keydown', function (e) {
       if (!isOpen) return;
       if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); setOpen(false, true); return; }
       if (e.key !== 'Tab') return;
-      var ring = [btn].concat(items()), i = ring.indexOf(doc.activeElement);
+      var ring = [opener()].concat(items()), i = ring.indexOf(doc.activeElement);
       e.preventDefault();
       ring[i < 0 ? 0 : (i + (e.shiftKey ? ring.length - 1 : 1)) % ring.length].focus();
     });
-    doc.addEventListener('click', function (e) { if (isOpen && !btn.contains(e.target) && !panel.contains(e.target)) setOpen(false, false); });
+    doc.addEventListener('click', function (e) { if (isOpen && !btn.contains(e.target) && !(acct && acct.contains(e.target)) && !panel.contains(e.target)) setOpen(false, false); });
     draw();
     // Storefronts / Deliveries need the data. NO extra request: the search / results / listing pages hand the menu the data
     // they already loaded (menuData below); About / Privacy load it once for the menu; the 404 page (any depth) does not.
@@ -306,7 +410,7 @@
     ci.disabled = !cur; co.value = cur ? cur.name : ''; ci.value = cityName && cur ? cityName : '';
     var now2 = doc.getElementById('loc-now'); if (now2) { now2.textContent = cityName || (cur ? C.countyName(cur.name) : tree.state);
       // the place name also goes in the button's accessible name and tooltip: on a narrow phone the pill shows only the pin (the name is hidden), and a hidden name is not announced
-      var lb = doc.getElementById('loc-btn'); if (lb && lb.setAttribute) { lb.setAttribute('aria-label', C.locButton + ': ' + now2.textContent); lb.setAttribute('title', now2.textContent); } }
+      var lb = doc.getElementById('loc-btn'); if (lb && lb.setAttribute) { lb.setAttribute('data-filtered', cityName || cur ? '1' : '0'); lb.setAttribute('aria-label', C.locButton + ': ' + now2.textContent); lb.setAttribute('title', now2.textContent); } }
   }
 
   function load() { return F.loadData(window.fetch.bind(window), 'data/listings.json'); }
@@ -397,7 +501,8 @@
   // <script type="text/x-lazy" src> placeholders (never fetched by the browser; still stamped by the build). They load here, AFTER the list
   // has drawn on desktop, or on the first Map-tab tap on a phone, so the card list is not competing with ~440 KB of map bytes (390px, throttled 4G).
   var mapLazy = { box: null, results: null, started: false };
-  function drawMap(box, results) { window.FMW_MAPVIEW.draw(box, results, { C: C, card: card, onSelect: function (id) { if (mapSelect) mapSelect(id); } }); }
+  var mapMove = null;   // the phone sheet: the user moved the map, the list follows what is in view (set on the map pages)
+  function drawMap(box, results) { window.FMW_MAPVIEW.draw(box, results, { C: C, card: card, onSelect: function (id) { if (mapSelect) mapSelect(id); }, onMove: function (b) { if (mapMove) mapMove(b); } }); }
   function isPhone() { return !!(window.matchMedia && window.matchMedia('(max-width:767px)').matches); }
   function loadMapLibs(done) {
     var tags = doc.querySelectorAll('script[type="text/x-lazy"][src]'), i = 0;
@@ -412,7 +517,7 @@
   function mapKick() {
     if (mapLazy.started || !mapLazy.box || window.FMW_MAPVIEW) return;
     var phone = isPhone();
-    if (phone && !(doc.body.className || '').match(/(^|\s)view-map(\s|$)/)) return;   // phone, List view: the map is not on screen, nothing to load yet
+    if (phone && doc.body.getAttribute('data-map') !== '1' && !(doc.body.className || '').match(/(^|\s)view-map(\s|$)/)) return;   // phone, List view: the map is not on screen, nothing to load yet (the map pages have no such view: the map is always there)
     mapLazy.started = true;
     var go = function () {
       loadMapLibs(function (ok) {
@@ -426,7 +531,7 @@
     if (doc.body.getAttribute('data-map') === '1') {
       if (window.FMW_MAPVIEW) { drawMap(box, results); return; }
       mapLazy.box = box; mapLazy.results = results;
-      if (!isPhone()) box.hidden = false;   // desktop: the map column exists from the first paint, so the list does not shift when the map arrives
+      box.hidden = false;   // desktop: the map column exists from the first paint, so the list does not shift when the map arrives; phone: the map fills the screen under the filter bar
       mapKick(); return;
     }
     clear(box); box.hidden = true;
@@ -513,16 +618,25 @@
   // the black monogram tile with neon initials is decoration. The two icon buttons (show on the map, Directions) are siblings of the link, never inside it.
   // Joe's Leafly-style card (2026-11-26): ONE link around the whole card with only these rows (F.cardModel): 1 "N. Name", 2 licence type, City ST, whole miles, 3 rating + deals (only when real), 4 today's hours
   // with a dot + Open / Closed (only with real hours), 5 Pickup / Delivery as offered, 6 REC / MED top right. No ordering, no cart. The report / remove link (Grok's condition) sits under the card.
+  // the neutral tile icon for a listing's category (storefront, delivery or a license category)
+  var CAT_ICON = { retail: 'store', delivery: 'truck', cultivation: 'leaf', manufacturing: 'factory', distribution: 'box', testing: 'flask', microbusiness: 'store', eventorg: 'calendar', services: 'briefcase' };
+  function catIcon(l) { return CAT_ICON[l && l.category] || (l && l.storefront ? 'store' : l && l.delivery === true ? 'truck' : 'store'); }
+  // An element whose text has a PHONE-ONLY short form: the full text is a child (screen readers, desktop, tests), data-short holds the abbreviation css/fmw.css draws at <= 480px (F.abbreviate)
+  function abbrEl(tag, cls, text) {
+    var n = el(tag, cls), short = F.abbreviate ? F.abbreviate(text) : text;
+    if (short === text) { n.textContent = text; return n; }
+    n.className += ' ab'; n.setAttribute('data-short', short); n.appendChild(el('span', 'ab-full', text)); return n;
+  }
   function card(r, index) {
     var l = r.listing, M = F.cardModel(r, C, index), li = el('li', 'shop'), a = el('a', 'listing');
     li.setAttribute('data-id', l.id);
     a.href = detailHref(l.id);
-    var th = el('span', 'thumb', F.monogram(l.name)); th.setAttribute('aria-hidden', 'true');
+    var th = el('span', 'thumb thumb-ico'); th.setAttribute('aria-hidden', 'true'); th.appendChild(icon(catIcon(l)));   // a neutral CATEGORY icon, not initials (initials read as a placeholder), until a business adds a logo
     var lines = el('span', 'lines');
     var nm = el('h3', 'ln ln-name', M.rank + M.name);
     if (F.isPaid(r)) nm.appendChild(el('span', 'sponsored-tag', ' \u00b7 ' + C.sponsored));   // only a real, labelled paid placement; inside the link, so it is part of its accessible name
     lines.appendChild(nm);
-    if (M.line2) lines.appendChild(el('span', 'ln ln-2', M.line2));
+    if (M.line2) lines.appendChild(abbrEl('span', 'ln ln-2', M.line2));   // phone: "Storefront · LA, CA" (css), full text kept in the DOM
     if (M.rating || M.deals) lines.appendChild(el('span', 'ln ln-3', [M.rating, M.deals].filter(Boolean).join(' \u00b7 ')));
     if (M.hours || M.dist) {   // row d: today's open / closed dot (only with real hours) + the whole-mile distance (only with a known location)
       var h = el('span', 'ln ln-hours' + (M.hours ? ' ' + M.hours : ''));
@@ -533,6 +647,11 @@
     if (M.offers.length) { var o = el('span', 'ln ln-offers'); M.offers.forEach(function (t) { o.appendChild(el('span', 'offer', t)); }); lines.appendChild(o); }
     if (M.badge.length) { var bd = el('span', 'rec-badges'); M.badge.forEach(function (t) { var x = el('span', 'rec-badge ' + t.toLowerCase(), t); x.setAttribute('title', t === 'REC' ? C.cardRecLabel : C.cardMedLabel); x.setAttribute('aria-label', t === 'REC' ? C.cardRecLabel : C.cardMedLabel); bd.appendChild(x); }); a.appendChild(bd); }
     a.appendChild(th); a.appendChild(lines); li.appendChild(a);
+    // a Favorite heart on every card (the existing Save path: account.html?save=<id>, only with site.json favorites on and a real listing slug); a sibling of the link, a real 44px link target
+    var Fv = window.FMW_FAVORITES, sid = String(l.id || '');
+    if (window.FMW_CONFIG && window.FMW_CONFIG.favorites === true && Fv && Fv.SAVE_RE && Fv.SAVE_RE.test(sid)) {
+      var hh = el('a', 'shop-heart'); hh.href = HERE('account.html?save=' + encodeURIComponent(sid)); hh.setAttribute('aria-label', C.featSaveLabel(M.name)); hh.setAttribute('data-act', 'favorite'); hh.appendChild(icon('heart')); li.appendChild(hh); li.className += ' has-heart';
+    }
     return li;
   }
   // A home row from real entries only (F.promoRows): ads 16:9, categories 1:1 tiles, deals / featured cards. The section
@@ -585,24 +704,67 @@
     if (LISTLESS) setTimeout(revealHome, 4000);
     if (LISTLESS && window.FMW_HOME && window.FMW_HOME.drawPrimeEarly) window.FMW_HOME.drawPrimeEarly({ el: el, clear: clear, HERE: HERE, claims: CLAIMS });   // the Prime banner does not wait for the listings (LCP)
     var MAPPAGE = doc.body.getAttribute('data-map') === '1', rangeEl = doc.getElementById('results-range'), sortSel = doc.getElementById('sort');
-    var setRange = function (n) { if (rangeEl) rangeEl.textContent = n ? C.mapPage.resultsRange(n) : ''; };
+    var SHEET = MAPPAGE && window.FMW_MAPSHEET && isPhone() ? window.FMW_MAPSHEET.init(doc, window, C.mapPage) : null;   // the phone's slide-up list over the map (js/maps-sheet.js)
+    var setRange = function (n) { if (rangeEl) rangeEl.textContent = n ? C.mapPage.resultsRange(n) : ''; if (SHEET) SHEET.setCount(n); };
+    // TOP of a category page: the home's own ad carousel (js/home.js drawAds, not a copy): the county PRIME ad (or our house banners) on a store / delivery page, the non-retail slot on a license category
+    if (MAPPAGE && window.FMW_HOME && window.FMW_HOME.drawAds) {
+      var adKind = doc.body.getAttribute('data-kind') || '', adCounty = doc.body.getAttribute('data-county') || '', adName = adCounty ? C.countyName(adCounty.replace(/\s+county$/i, '')) : C.locDefault, adCtx = { el: el, clear: clear, HERE: HERE, claims: CLAIMS };
+      if (/^business:/.test(adKind)) window.FMW_HOME.drawAds(adCtx, 'home-ad-nonretail', 'nonretail', 'section7', adCounty, adName); else window.FMW_HOME.drawAds(adCtx, 'home-ad-prime', 'prime', 'section2', adCounty, adName);
+    }
     // FEATURED strip of a category page (not in the phone's Map view): this category's real paid placements (the county PRIME first, then paid by rank) as cards; with none, honest house slots
     // "Featured spot for <Category> in <County> / Claim a featured spot" (a link to the business sign-up). Never a made-up business.
+    // One FEATURED card (Weedmaps pattern, our theme): a large square (the business's own icon when one is on file, else its monogram), a service chip top-left (truck = delivery, store = storefront),
+    // a heart top-right (the existing Save link, only with site.json favorites on), the name on one line, and a rating line ONLY when the record has a real rating (none is ever invented).
+    // A paid placement keeps its "Sponsored" label and the seller's license number on the square (SB 378).
+    var featCard = function (r) {
+      var l = r.listing, M = F.cardModel(r, C, 0), li = el('li', 'feat-card'), a = el('a', 'feat-link'), sq = el('span', 'feat-sq');
+      a.href = detailHref(l.id); a.setAttribute('aria-label', M.name + (F.isPaid(r) ? ' \u00b7 ' + C.sponsored : ''));
+      var ic = F.brandIcon ? F.brandIcon(l) : '';
+      if (ic) { var im = el('img', 'feat-img'); im.src = HERE(ic); im.alt = ''; im.loading = 'lazy'; sq.appendChild(im); } else { var mono = el('span', 'feat-mono', F.monogram(l.name)); mono.setAttribute('aria-hidden', 'true'); sq.appendChild(mono); }
+      var chip = el('span', 'feat-chip'); chip.appendChild(icon(l.delivery === true && !l.storefront ? 'truck' : 'store')); sq.appendChild(chip);
+      if (F.isPaid(r)) sq.appendChild(el('span', 'feat-lic', C.sponsored + ' \u00b7 ' + String(l.license || '')));
+      a.appendChild(sq);
+      var info = el('span', 'feat-info'); info.appendChild(el('span', 'feat-name', M.name)); if (M.rating) info.appendChild(el('span', 'feat-rate', M.rating)); a.appendChild(info);
+      li.appendChild(a);
+      var Fv = window.FMW_FAVORITES, id = String(l.id || '');
+      if (window.FMW_CONFIG && window.FMW_CONFIG.favorites === true && Fv && Fv.SAVE_RE && Fv.SAVE_RE.test(id)) {
+        var h = el('a', 'feat-heart'); h.href = HERE('account.html?save=' + encodeURIComponent(id)); h.setAttribute('aria-label', C.featSaveLabel(M.name)); h.appendChild(icon('heart')); li.appendChild(h);
+      }
+      return li;
+    };
     var drawFeatured = function (rows) {
-      var sec = doc.getElementById('featured'), ul = sec && sec.querySelector ? sec.querySelector('ul') : null; if (!sec || !ul) return;
-      clear(ul);
+      var secs = ['featured', 'featured-wide'].map(function (n) { return doc.getElementById(n); }).filter(function (x) { return x && x.querySelector && x.querySelector('ul'); }); if (!secs.length) return;   // the phone strip and the desktop full-width strip are drawn alike
+      var anyPaid = (rows || []).some(F.isPaid);   // nothing real to show: the strip stays hidden (never a placeholder)
+      secs.forEach(function (sec) { var ul = sec.querySelector('ul'); clear(ul); if (anyPaid) drawFeaturedInto(ul, rows); sec.hidden = !anyPaid; });
+    };
+    var drawFeaturedInto = function (ul, rows) {
       var kind = doc.body.getAttribute('data-kind') || '', cat = /^business:/.test(kind) ? C.industryCat[kind.slice(9)] || '' : navLabel(kind === 'delivery' ? 'deliveries' : 'storefronts');
       var place = p && p.county ? C.countyName(String(p.county).replace(/\s+county$/i, '')) : C.locDefault;
-      var paid = (rows || []).filter(F.isPaid).sort(function (a, b) { return a.listing.placement.rank - b.listing.placement.rank; }).slice(0, 5);
-      if (paid.length) paid.forEach(function (r, i) { var li = card(r, i + 1); li.className += ' feat-card'; ul.appendChild(li); });
-      else for (var i = 0; i < 2; i++) {
-        var li = el('li', 'feat-slot'), a = el('a', 'feat-in'); a.href = CLAIMS ? HERE('signup.html?as=business') : HERE('for-business.html');
-        a.appendChild(el('span', 'feat-t', C.featuredSlot(cat, place))); a.appendChild(el('span', 'feat-claim', C.featuredClaim)); li.appendChild(a); ul.appendChild(li);
-      }
-      sec.hidden = false;
+      var cap = C.featuredCap || 10, seen = {};
+      var paid = (rows || []).filter(F.isPaid).sort(function (a, b) { return a.listing.placement.rank - b.listing.placement.rank; }).filter(function (r) { var k = String(r.listing.id || ''); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, cap);   // one card per business: a business is never repeated to fill the row
+      paid.forEach(function (r) { ul.appendChild(featCard(r)); });
+      // NO filler tiles (Muse acceptance 2026-11-29: ten black "Featured spot" placeholders were dead UI): the strip shows only real paid placements, and drawFeatured hides it when there are none
     };
-    var featHide = function () { var f = doc.getElementById('featured'); if (f) f.hidden = true; };
+    var featHide = function () { ['featured', 'featured-wide'].forEach(function (n) { var f = doc.getElementById(n); if (f) f.hidden = true; }); };
     var markCard = function (id) { Array.prototype.forEach.call(out.querySelectorAll ? out.querySelectorAll('li.shop') : [], function (li) { var on = li.getAttribute('data-id') === id; li.className = 'shop' + (on ? ' sel' : ''); if (on && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); }); };
+    // the phone's sheet: a pin chosen on the map opens the sheet to half and marks (and scrolls to) its card
+    if (SHEET) markCard = (function (inner) { return function (id) { var was = SHEET.get(); if (was === 'peek') SHEET.set('half'); if (was === 'peek' && window.setTimeout) window.setTimeout(function () { inner(id); }, 260); else inner(id); }; })(markCard);
+    // ...and the list follows the map: when the visitor moves or zooms it, the sheet lists the businesses in view (the map keeps every pin; a new filter or sort shows the whole result again)
+    var listAll = null, listBounds = null, listHead = false, moveTimer = 0;
+    var hasPoint = function (r) { var l = r && r.listing; return !!l && typeof l.lat === 'number' && typeof l.lng === 'number'; };
+    var inView = function (r, b) { var l = r.listing; return hasPoint(r) && l.lng >= b[0] && l.lng <= b[2] && l.lat >= b[1] && l.lat <= b[3]; };
+    if (SHEET) mapMove = function (b) {
+      if (!b || b.length !== 4 || !listAll || !listAll.some(hasPoint)) return;   // nothing on the map to follow (the delivery pages list the county only)
+      if (moveTimer && window.clearTimeout) window.clearTimeout(moveTimer);
+      var apply = function () {
+        listBounds = b; var shown = listAll.filter(function (r) { return inView(r, b); });
+        clear(out); setRange(shown.length);
+        if (!shown.length) { out.appendChild(el('li', 'muted sheet-none', C.mapPage.sheetNone)); return; }
+        showCards(out, shown);
+        if (listHead && shown.some(F.isPaid)) { var fh = el('li', 'feat-head', C.featuredHeading); fh.setAttribute('role', 'presentation'); out.insertBefore(fh, out.firstChild); }
+      };
+      if (window.setTimeout) moveTimer = window.setTimeout(apply, 180); else apply();
+    };
     mapSelect = markCard; if (sortSel && sortSel.addEventListener) sortSel.addEventListener('change', function () { run(); });
     // USE MY LOCATION: the coordinates live in this variable ONLY (no URL, no storage, no request); a new search or area choice clears them
     var NEAR = null, nearBusy = false, nearBtn = doc.getElementById('near-me'), nearSay = doc.getElementById('near-status');
@@ -644,7 +806,33 @@
     }
     // the Location button and its cascade: choosing writes the area, keeps the chips, closes the panel on a final choice
     var locBtn = doc.getElementById('loc-btn'), locPanel = doc.getElementById('loc-panel');
-    var locOpen = function (on) { if (!locBtn || !locPanel) return; locPanel.hidden = !on; locBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+    // On a phone (below 768px) this same panel is a FULL-SCREEN sheet (CSS): body scroll locked, a history entry so the back button closes it, Tab kept inside it, focus back on the button. The selects, the cascade, the area write and
+    // "Use my location" are the code below, unchanged; the sheet only adds Clear (empties the county, through the same change handler), Show results and Close.
+    var sheetMQ = window.matchMedia ? window.matchMedia('(max-width:767px)') : null, sheetPushed = false;
+    var sheetMode = function () { return !!(sheetMQ && sheetMQ.matches); };
+    var locOpen = function (on, fromPop) {
+      if (!locBtn || !locPanel) return;
+      var was = !locPanel.hidden; locPanel.hidden = !on; locBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      if (!sheetMode()) return;
+      bodyClass('sheet-open', on);
+      if (on && !was) {
+        if (canPush) { history.pushState({ fmwSheet: 1 }, '', location.href); sheetPushed = true; }
+        var f0 = locPanel.querySelector('select:not([disabled])'); if (f0) f0.focus();
+      }
+      if (!on && was) { if (sheetPushed) { sheetPushed = false; if (!fromPop && history.state && history.state.fmwSheet) history.back(); } locBtn.focus(); }
+    };
+    if (window.addEventListener) window.addEventListener('popstate', function () { if (locPanel && !locPanel.hidden && sheetMode()) { sheetPushed = false; locOpen(false, true); } });
+    if (locPanel && locPanel.addEventListener) locPanel.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || !sheetMode() || locPanel.hidden) return;
+      var ring = Array.prototype.slice.call(locPanel.querySelectorAll('select:not([disabled]), button:not([hidden])')).filter(function (n) { return n.offsetParent !== null; }); if (!ring.length) return;
+      var i = ring.indexOf(doc.activeElement), nx = e.shiftKey ? (i <= 0 ? ring.length - 1 : i - 1) : (i < 0 || i === ring.length - 1 ? 0 : i + 1); e.preventDefault(); ring[nx].focus();
+    });
+    ['loc-close', 'loc-show'].forEach(function (id) { var b = doc.getElementById(id); if (b && b.addEventListener) b.addEventListener('click', function () { locOpen(false); }); });
+    var locClear = doc.getElementById('loc-clear');
+    if (locClear && locClear.addEventListener) locClear.addEventListener('click', function () {
+      var co0 = doc.getElementById('loc-county'), ci0 = doc.getElementById('loc-city'); if (!co0) return;
+      co0.value = ''; if (ci0) ci0.value = ''; co0.dispatchEvent(new window.Event('change', { bubbles: true }));   // the same handler as picking "All counties"
+    });
     if (locBtn && locBtn.addEventListener) {
       locBtn.addEventListener('click', function () { locOpen(locPanel.hidden); });
       doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && locPanel && !locPanel.hidden) { locOpen(false); locBtn.focus(); } });
@@ -658,7 +846,7 @@
           if (AREA) AREA.set(v);
           if (form && form.q) form.q.value = '';
           var u = new URLSearchParams(); u.set('area', v); if (p.fs.length) u.set('f', p.fs.join(','));
-          if (id === 'loc-city' || (id === 'loc-county' && !co.value) || id === 'loc-state') locOpen(false);
+          if (!sheetMode() && (id === 'loc-city' || (id === 'loc-county' && !co.value) || id === 'loc-state')) locOpen(false);   // the phone sheet stays open until Show results / Close
           go(u);
         });
       };
@@ -759,17 +947,29 @@
       // a county page has its county; the category page (/cultivation/) uses the picked county (?area=county:...), else the county with the most rows of that category
       var keyP = fixed ? Promise.resolve(F.countyFileKey(fixed)) : p.hasCounty && p.county ? Promise.resolve(F.countyFileKey(p.county)) :
         F.loadPart(F.fetchOf(window), 'data/business-summary.json', function (d) { return d && d.categories && typeof d.categories === 'object'; }).then(function (d) {
-          var cs = (d.categories[cat] && d.categories[cat].counties) || {}, best = '', top = -1; Object.keys(cs).forEach(function (k) { if (cs[k] > top) { top = cs[k]; best = k; } }); return best;
+          var cs = (d.categories[cat] && d.categories[cat].counties) || {}, best = '', top = -1; Object.keys(cs).forEach(function (k) { if (cs[k] > top || (cs[k] === top && k < best)) { top = cs[k]; best = k; } }); return best;   // the same pick as tools/county-pages.js defaultCounty (the most rows, a tie to the first key)
         });
       keyP.then(function (key) { return F.loadPart(F.fetchOf(window), 'data/business/' + key + '.json', function (d) { return d && Array.isArray(d.listings); }); }).then(function (d) {
         var rows = d.listings.filter(function (l) { return l.category === cat && l.published === true; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).map(function (l) { return { listing: l, miles: null, known: false }; });
         if (!rows.length) { showState(stateBox, { name: 'filter-empty', body: C.filterEmptyOther, actions: [{ text: C.showAll, href: HERE('index.html') }] }); return; }
+        // THE TITLE, THE LIST AND THE SORT AGREE (QA 2026-11-27): the category page with no area shows one county (the busiest) in A to Z order (these records have no coordinates, so "Nearest first" does not exist here);
+        // the statewide count in the static title must not stand over a one-county list, so the visible kicker and the descriptive heading now name the county and its count
+        if (MAPPAGE) {
+          var cRaw = String((rows[0].listing && rows[0].listing.county) || d.county || '').replace(/-/g, ' ').replace(/\s+county$/i, '').replace(/\b[a-z]/g, function (ch) { return ch.toUpperCase(); }), cName = C.countyName(cRaw), catLabel = C.industryCat && C.industryCat[cat];
+          if (!fixed && catLabel) {
+            var mt = doc.querySelector('.mp-title'), h1s = doc.querySelector('h1.sr');
+            if (mt) mt.textContent = catLabel + ' · ' + cName;
+            if (h1s && C.licensedPage && C.licensedPage.h1) h1s.textContent = C.licensedPage.h1(catLabel, rows.length, cName);
+          }
+          if (sortSel) { var nearOpt = sortSel.querySelector('option[value="near"]'); if (nearOpt) { nearOpt.hidden = true; nearOpt.setAttribute('disabled', 'disabled'); } sortSel.value = 'name'; }
+        }
         // paid placements from the server (js/placements.js; dormant until site.json "placements" is true): they mark rows already in this county file; any failure leaves the rows as they are
         var PL = window.FMW_PLACEMENTS, finish = function () {
           // FEATURED first (real paid placements only: the county PRIME listing, then the paid ones by rank); with none, Featured is not drawn and every listing shows as free
           var paid = rows.filter(F.isPaid).sort(function (a, b) { return a.listing.placement.rank - b.listing.placement.rank; }), free = rows.filter(function (r) { return !F.isPaid(r); });
           if (MAPPAGE && sortSel && sortSel.value === 'name') free.sort(function (a, b) { return String(a.listing.name).localeCompare(String(b.listing.name)); });
           rows = paid.concat(free); setRange(rows.length); drawFeatured(rows);
+          listAll = rows; listBounds = null; listHead = paid.length > 0;
           showCards(out, rows);
           if (paid.length) { var fh = el('li', 'feat-head', C.featuredHeading); fh.setAttribute('role', 'presentation'); out.insertBefore(fh, out.firstChild); }
           if (mapEl) renderMap(mapEl, null, rows);
@@ -780,7 +980,7 @@
       loadHomeIndex().then(function (data) { fillArea(form, data, p); fillLocation(data, p); drawFilters(data, p.fs); menuData(data); }, function () {});
     };
     var run = function () {
-      mapToken++; clear(out); clear(stateBox); head.textContent = ''; head.hidden = false; setRange(0); featHide(); if (mapEl && !MAPPAGE) { clear(mapEl); mapEl.hidden = true; }
+      mapToken++; clear(out); listBounds = null; clear(stateBox); head.textContent = ''; head.hidden = false; setRange(0); featHide(); if (mapEl && !MAPPAGE) { clear(mapEl); mapEl.hidden = true; }
       if (nearby) nearby.hidden = true;
       if (BIZ) { runBusiness(); return; }
       var light = page === 'search' || page === 'results';
@@ -886,7 +1086,15 @@
         }
         res = { place: res.place, results: F.orderCards(rows) };
         if (MAPPAGE && sortSel && sortSel.value === 'name') res.results = res.results.slice().sort(function (a, b) { return String(a.listing.name).localeCompare(String(b.listing.name)); });
-        setRange(res.results.length); if (MAPPAGE) drawFeatured(res.results);
+        setRange(res.results.length);
+        if (MAPPAGE) {
+          // a COUNTY page (dispensaries/<county>/, delivery/<county>/) asks the paid-placement read for this county and its storefront / delivery slots (dormant behind site.json placements, like the category pages); the
+          // state-wide map page has no county and keeps the house tiles. The answer only marks rows already in the data; any failure draws the strip as before.
+          var PLm = window.FMW_PLACEMENTS, cty = String(doc.body.getAttribute('data-county') || '').replace(/\s+county$/i, '').trim(), kd = doc.body.getAttribute('data-kind') || '';
+          if (PLm && cty && (kd === 'storefront' || kd === 'delivery')) {
+            var shown = res.results; PLm.load(window, cty, kd === 'delivery' ? 'delivery' : 'retail').then(function (slots) { PLm.apply(shown, slots); }, function () {}).then(function () { drawFeatured(shown); });
+          } else drawFeatured(res.results);
+        }
         // joe-0045 + owner ruling 2026-11-22 ("Yes, remove there too"): NO page shows the "<N> licensed businesses in
         // <area>" line (no replacement copy), neither the home nor results.html; the heading is used only for the empty /
         // not-found states above.
@@ -894,6 +1102,7 @@
         if (mapEl) renderMap(mapEl, data, res.results);
         // ONE listing (the old Storefronts rail folded in): every result, nearest first (F.search), named rows before
         // "[Equity Retailer]"-only rows. No ranking-by-rating rail and no paid-placement slot exist on this page.
+        listAll = res.results; listBounds = null; listHead = false;
         showCards(out, res.results);
         if (nearby) nearby.hidden = false;
       }, function (e) { loadFailed(e, head, stateBox, run); });
@@ -969,7 +1178,9 @@
           var li = el('li', 'cat-tile-i'), a = href ? el('a', 'cat-tile-in') : el('span', 'cat-tile-in cat-tile-off');
           if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
           if (i === 0) a.className += ' cat-tile-default';
+          var ti = el('span', 'cat-tile-ico'); ti.setAttribute('aria-hidden', 'true'); ti.appendChild(icon(CAT_ICON[k] || 'store')); a.appendChild(ti);
           a.appendChild(el('span', 'cat-tile-name', C.industryCarousel['car_' + k]));
+          if (C.industryCarouselLine && C.industryCarouselLine['car_' + k]) a.appendChild(el('span', 'cat-tile-line', C.industryCarouselLine['car_' + k]));
           li.appendChild(a); tiles.appendChild(li);
         });
         cats.forEach(function (k) {
@@ -981,7 +1192,7 @@
             var shown = inCounty.slice(0, 12);
             var va = el('a', 'seeall', C.industryViewAll); va.href = k + '/' + key + '/'; va.setAttribute('aria-label', C.industryViewAllLabel(C.industryCat[k], name)); rh.appendChild(va);
             var ul = el('ul', 'listings hscroll-cards'); ul.setAttribute('tabindex', '0'); ul.setAttribute('aria-label', C.industryRowLabel(C.industryCat[k], name));
-            shown.forEach(function (l, i) { ul.appendChild(card({ listing: l, miles: null, known: false }, i + 1)); });
+            shown.forEach(function (l) { ul.appendChild(card({ listing: l, miles: null, known: false }, 0)); });   // no "1." numbering in a category carousel
             row.appendChild(ul);
           }
           rowsBox.appendChild(row);
@@ -1008,18 +1219,21 @@
         return g;
       };
       F.CHIP_KEYS.forEach(function (k) {
-        var isLit = lit.indexOf(k) >= 0, pressed = on.indexOf(k) >= 0, b = el('button', 'fchip' + (isLit || pressed ? '' : ' off')); b.type = 'button';
+        var isLit = lit.indexOf(k) >= 0, pressed = on.indexOf(k) >= 0;
+        // no dead UI (Joe 11-29): a chip with no data behind it is not drawn at all (it used to be drawn dimmed and aria-disabled). One that is switched on stays, so it can be switched off.
+        if (isLit || pressed) {
+        var b = el('button', 'fchip'); b.type = 'button';
         if (k === 'deals') b.appendChild(icon('tag'));
         b.appendChild(el('span', null, C[FILTER_COPY[k]]));
         b.setAttribute('data-filter', k); b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
-        if (!isLit && !pressed) b.setAttribute('aria-disabled', 'true');
         fbar.appendChild(b);
-        // Products and Brand: dropdown chips right after Curbside pickup. They list real options only (F.dropdownOptions); with none they are dimmed and aria-disabled, never a fake list.
+        }
+        // Products and Brand: dropdown chips right after Curbside pickup. They list real options only (F.dropdownOptions); with none they are not drawn, never a fake list.
         if (k === 'pickup') F.DROPDOWN_CHIPS.forEach(function (d) {
-          var has = F.dropdownOptions(data, d).length > 0, db = el('button', 'fchip dd' + (has ? '' : ' off')); db.type = 'button';
+          if (!(F.dropdownOptions(data, d).length > 0)) return;   // no options, no chip
+          var db = el('button', 'fchip dd'); db.type = 'button';
           db.appendChild(el('span', null, d === 'products' ? C.fProducts : C.fBrandMenu)); db.appendChild(icon('chevron'));
           db.setAttribute('data-dropdown', d); db.setAttribute('aria-haspopup', 'listbox'); db.setAttribute('aria-expanded', 'false');
-          if (!has) db.setAttribute('aria-disabled', 'true');
           fbar.appendChild(db);
         });
       });
@@ -1061,6 +1275,9 @@
     run();
     return;
   }
+
+  // a SERVICES listing (listing.html?svc=<slug>, only while site.json "services" is on): js/services-page.js draws the approved listing (no menu, cart, price or license) and this page stops
+  if (page === 'listing' && window.FMW_SERVICES_PAGE && window.FMW_SERVICES_PAGE.mountDetail(window, doc, doc.getElementById('listing'), doc.getElementById('back'), new URLSearchParams(location.search).get('svc'), { allHref: HERE('services/') })) return;
 
   if (page === 'listing') {
     var lp = params(), box = doc.getElementById('listing'), back = doc.getElementById('back');
@@ -1106,11 +1323,14 @@
           box.appendChild(el('h1', 'name', C.listingMissingTitle));
           showState(box, { name: 'listing-missing', body: C.listingMissingBody, actions: [{ text: C.backToSearch, href: 'index.html' }] });
         };
-        if (window.FMW_LISTING && window.FMW_LISTING.mountMissing) window.FMW_LISTING.mountMissing(doc, box, lp.id, miss);
+        if (window.FMW_LISTING && window.FMW_LISTING.mountMissing) window.FMW_LISTING.mountMissing(doc, box, lp.id, miss, l);
         else miss();
         return;
       }
-      seoApply(F.seoListing(l, SEO_BASE, SEO_CLEAN));
+      // the canonical is NEVER the ?id= URL: on ?s=<slug> the slug is known, so the first write already names it; on ?id= the canonical (og:url, JSON-LD url) is left out until the slug hash resolves, then written once
+      var seoFor = function (slug) { var d = F.seoListing(l, SEO_BASE, SEO_CLEAN, slug); if (!slug) { delete d.canonical; if (d.jsonLd) { d.jsonLd = Object.assign({}, d.jsonLd); delete d.jsonLd.url; } } return d; };
+      seoApply(seoFor(slugP ? slugQ : ''));
+      if (!slugP && window.FMW_LISTING_SLUG && l.license) window.FMW_LISTING_SLUG.slugAsync(l.id).then(function (s) { seoApply(seoFor(s)); }).catch(function () { /* no SubtleCrypto: no canonical rather than the id one */ });
       // an EVENT ORGANIZER record is drawn on the shared account template (js/organizer-page.js)
       if (window.FMW_ORGANIZER_PAGE && window.FMW_ORGANIZER_PAGE.matches(l) && window.FMW_ORGANIZER_PAGE.mount(window, doc, box, l, { copy: C, claimHref: HERE('signup.html?as=organizer'), record: F.dccRecordUrl(l.license) })) return;
       var s = F.openState(l, new Date());
@@ -1119,7 +1339,7 @@
       var pf = F.profileFacts(l, C);   // the card's own facts, read from the same record through the same helpers (kind, county, rating)
       var M = F.cardModel({ listing: l, miles: null, known: s.known !== false, open: s.open === true }, C);
       var head = el('header', 'lp-head'), top = el('div', 'lp-top');
-      top.appendChild(el('h1', 'name', l.name));
+      top.appendChild(el('h1', 'name', F.prettyName(l.name)));
       if (M.badge.length) { var bd = el('span', 'rec-badges lp-badges'); M.badge.forEach(function (t) { var x = el('span', 'rec-badge ' + t.toLowerCase(), t); x.setAttribute('title', t === 'REC' ? C.cardRecLabel : C.cardMedLabel); x.setAttribute('aria-label', t === 'REC' ? C.cardRecLabel : C.cardMedLabel); bd.appendChild(x); }); top.appendChild(bd); }
       head.appendChild(top);
       if (M.line2) head.appendChild(el('p', 'lp-line2 muted', M.line2));
@@ -1141,13 +1361,13 @@
         var own = !!(k && (k.tel || k.website)), tel = own ? (k.tel ? k.tel.replace(/^tel:/, '') : '') : (l.phone || ''), web = own ? k.website : l.website;
         var n = window.FMW_ACCOUNT.build(doc, { name: l.name, category: l.licenseType || C.industryCat[l.category], location: pf.county ? pf.county + ', ' + ((l.address && l.address.state) || 'CA') : '',
           phone: tel, website: web, claimed: own, source: C.acctSourceLicense || 'the state license record',
-          contactNote: !own && dccOn ? C.acctContactDcc(dccDate) : '', correctHref: !own && dccOn && l.license ? C.acctCorrectHref(l.license) : '' }, { copy: C, claimHref: ((window.FMW_CONFIG && window.FMW_CONFIG.basePath) || '') + '/business/' });
+          contactNote: !own && dccOn ? C.acctContactDcc(dccDate) : '', correctHref: !own && dccOn && l.license ? C.acctCorrectHref(l.license) : '' }, { copy: C, claimHref: claimFor(l.license) });
         if (acctNode && acctNode.parentNode) acctNode.parentNode.replaceChild(n, acctNode);
         acctNode = n; return n;
       };
       if (NR) box.appendChild(drawAcct(null)); else box.appendChild(head);
 
-      var lic = el('section', 'card'); lic.appendChild(el('h2', null, C.license));
+      var lic = el('section', 'card'); lic.setAttribute('data-card', 'license'); lic.appendChild(el('h2', null, C.license));
       lic.appendChild(el('p', 'mono', l.license || C.stripNoNumber));
       if (l.licenseType) lic.appendChild(el('p', 'muted', l.licenseType));
       var strip = F.licenseStrip(l), sp = el('p', 'license-strip', pf.strip);   // status + expiry, from the listing's own fields
@@ -1189,7 +1409,7 @@
         dir = F.directionsUrl(l, apple);
       if (dir) {
         var da = el('a', 'btn ghost directions', C.directions); da.href = dir; da.target = '_blank'; da.rel = 'noopener noreferrer';
-        da.setAttribute('aria-label', C.directionsLabel(l.name)); da.setAttribute('data-maps', apple ? 'apple' : 'google'); ad.appendChild(da);
+        da.setAttribute('aria-label', C.directionsLabel(F.prettyName(l.name))); da.setAttribute('data-maps', apple ? 'apple' : 'google'); ad.appendChild(da);
       }
       // a cultivation / manufacturing / distribution / testing / microbusiness record has the county only and no menu: no "Address not listed" and no "No menu link yet" cards for it
       var NONRETAIL = !!(l.category && C.industryCat && C.industryCat[l.category]);
@@ -1199,7 +1419,7 @@
       if (!NONRETAIL && (l.phone || l.website)) {
         dccCard = el('section', 'card contact'); dccCard.setAttribute('data-card', 'contact'); dccCard.setAttribute('data-source', 'dcc'); dccCard.appendChild(el('h2', null, C.contactTitle));
         var dr = el('div', 'actions');
-        if (l.phone) { var da2 = el('a', 'btn ghost call', C.call); da2.href = 'tel:' + l.phone; da2.setAttribute('aria-label', C.callLabel(l.name)); dr.appendChild(da2); }
+        if (l.phone) { var da2 = el('a', 'btn ghost call', C.call); da2.href = 'tel:' + l.phone; da2.setAttribute('aria-label', C.callLabel(F.prettyName(l.name))); dr.appendChild(da2); }
         if (l.website) { var dw = el('a', 'btn ghost website', C.website); dw.href = l.website; dw.target = '_blank'; dw.rel = 'noopener noreferrer nofollow'; dw.setAttribute('aria-label', C.websiteLabel(l.name)); dr.appendChild(dw); }
         dccCard.appendChild(dr); dccCard.appendChild(el('p', 'muted acct-contact-src', C.acctContactDcc(dccDate)));
         var dx = el('a', 'acct-correct', C.acctCorrect); dx.href = C.acctCorrectHref(l.license); dccCard.appendChild(dx);
@@ -1213,7 +1433,7 @@
         if (NR) { drawAcct(k); return; }   // the template draws the contact block for these pages
         var cc = el('section', 'card contact'); cc.appendChild(el('h2', null, C.contactTitle)); cc.setAttribute('data-card', 'contact');
         var cr = el('div', 'actions');
-        if (k.tel) { var ca = el('a', 'btn ghost call', C.call); ca.href = k.tel; ca.setAttribute('aria-label', C.callLabel(l.name)); cr.appendChild(ca); }
+        if (k.tel) { var ca = el('a', 'btn ghost call', C.call); ca.href = k.tel; ca.setAttribute('aria-label', C.callLabel(F.prettyName(l.name))); cr.appendChild(ca); }
         if (k.website) { var wa = el('a', 'btn ghost website', C.website); wa.href = k.website; wa.target = '_blank'; wa.rel = 'noopener noreferrer nofollow'; wa.setAttribute('aria-label', C.websiteLabel(l.name)); cr.appendChild(wa); }
         if (dccCard && dccCard.parentNode) dccCard.parentNode.removeChild(dccCard);   // the owner's own contact replaces the state record's
         cc.appendChild(cr); ad.parentNode.insertBefore(cc, ad.nextSibling);
@@ -1234,9 +1454,16 @@
         hr.appendChild(t); if (note) hr.appendChild(el('p', 'muted hours-note', note));
         return hr;
       };
+      var hoursMissing = false;   // true when the Hours card below carries the page's one claim button (the claim band and the wholesale note's button are then not drawn)
       if (F.hoursKnown(l)) box.appendChild(hoursCardFor(l, ''));
+      else if (l.storefront === true && !NONRETAIL) {
+        hoursMissing = true;
+        // a storefront with NO hours anywhere: say so plainly and point the owner at the real claim path. Never an open / closed badge (drawHours is only called with real hours). The owner's hours, if they arrive, replace this card.
+        var hm = el('section', 'card hours-missing'); hm.setAttribute('data-card', 'hours-missing'); hm.appendChild(el('h2', null, C.hours)); hm.appendChild(el('p', null, C.hoursNotListedYet)); hm.appendChild(el('p', 'muted', C.hoursClaimLine));
+        var hc = el('a', 'btn ghost claim-link', C.hoursClaimLink); hc.href = CLAIMS ? claimFor(l.license) : HERE('for-business.html'); hm.appendChild(hc); box.appendChild(hm);
+      }
 
-      var mn = el('section', 'card'), url = F.safeUrl(l.menuUrl); mn.appendChild(el('h2', null, C.menu));
+      var mn = el('section', 'card'), url = F.safeUrl(l.menuUrl); mn.setAttribute('data-card', 'menu-link'); mn.appendChild(el('h2', null, C.menu));
       if (url) {
         var m = el('a', 'btn ghost', C.menuLink); m.href = url; m.target = '_blank'; m.rel = 'noopener noreferrer nofollow';
         // the hand-off to a business that may take orders: say who checks ID, and the age rule (review B/D)
@@ -1255,20 +1482,24 @@
         if (!F.hoursKnown(lh)) return;
         var s2 = F.openState(lh, new Date());
         drawHours(s2);
+        var gone = box.querySelector('[data-card="hours-missing"]'); if (gone && gone.parentNode) gone.parentNode.removeChild(gone);   // real hours replace the "not listed yet" card
         box.insertBefore(hoursCardFor(lh, u.note), mn);
       }, function () {});
 
       // Approved business overlay (profile, photos, menu or services, deals). Text only. Absent until js/listing-overlay.js loads.
       if (window.FMW_LISTING && window.FMW_LISTING.mount) window.FMW_LISTING.mount(doc, box, l);
-      // "Contact for wholesale" (dormant behind site.json wholesaleInquiry): the form appears only on a live wholesale business
-      if (window.FMW_WHOLESALE && window.FMW_WHOLESALE.mount) window.FMW_WHOLESALE.mount(doc, box, l);
+      // "Contact for wholesale" / "Ask this business" (site.json wholesaleInquiry): the form a live business's caps call for, or the unclaimed note
+      var wholesaleDone = Promise.resolve();
+      if (window.FMW_WHOLESALE && window.FMW_WHOLESALE.mount) wholesaleDone = Promise.resolve(window.FMW_WHOLESALE.mount(doc, box, l, window, { claimHref: '' }));   // ONE owner link on the listing page (the card below): the Messages card keeps its note but no second button
+      // site.json "wholesaleOrders": a distributor's catalog becomes the purchase-order request card for an approved retail business (js/wholesale-cart.js; no payment, ever); it draws after the plain catalog so it can replace it
+      if (window.FMW_WHOLESALE_CART && window.FMW_WHOLESALE_CART.mount) wholesaleDone.then(function () { return window.FMW_WHOLESALE_CART.mount(doc, box, l, window); }).catch(function () {});
 
       // "Claim this listing" is a live link to the business sign-up (signup.html?as=business). The sign-up page itself says
       // what is open and what is not; the claim is confirmed by the team after sign-up, so nothing here promises a price or a result.
       var cl = el('section', 'card claim'), b = el('a', 'btn', C.claim), note = el('p', 'muted', C.claimNote);
       note.id = 'claim-note';
-      b.href = HERE('signup.html?as=business'); b.setAttribute('aria-describedby', 'claim-note');
-      cl.appendChild(b); cl.appendChild(note); if (!NR) box.appendChild(cl);   // the account template carries its own claim link
+      b.href = claimFor(l.license); b.setAttribute('aria-describedby', 'claim-note');
+      cl.appendChild(b); cl.appendChild(note); if (!NR && !hoursMissing) box.appendChild(cl);   // the account template carries its own claim link
 
       // Report a problem (W3r). The rules are FMW.reportCheck, the twin of the DRAFT fmw.submit_report. There is NO send
       // path yet: no fetch, no endpoint, no email. A valid report only says that nothing was sent (reports open at launch).
@@ -1299,6 +1530,7 @@
       rp.appendChild(fm); box.appendChild(rp);
     }, function (e) { var h = el('h1', 'name'); box.appendChild(h); loadFailed(e, h, box, runListing); });
     };
-    runListing();
+    var slugQ = new URLSearchParams(location.search).get('s'), slugP = !lp.id && slugQ && window.FMW_LISTING_SLUG ? window.FMW_LISTING_SLUG.resolve(slugQ).then(function (id) { if (id) lp.id = id; }) : null;   // listing.html?s=<slug> (js/listing-slug.js): served directly, no redirect; the page starts once the slug file has named the id
+    if (slugP) slugP.then(runListing); else runListing();
   }
 })();

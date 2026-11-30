@@ -9,7 +9,7 @@
 // TIME BOX (Grok 2026-11-24): a session ends 30 days after the sign-in link was used, however often it was refreshed ("t" = that moment, kept through refreshes).
 // The menu's Sign out opens account.html?signout=1; signOutRequested() is how the account page knows. No secret in this file.
 (function (root) {
-  var KEY = 'fmw_token', PKEY = 'fmw_session', BKEY = 'fmw_biz', MAX_AGE = 30 * 86400, HINT_AGE = 7 * 86400;   // seconds
+  var KEY = 'fmw_token', PKEY = 'fmw_session', BKEY = 'fmw_biz', VKEY = 'fmw_view', LKEY = 'fmw_view_listing', MAX_AGE = 30 * 86400, HINT_AGE = 7 * 86400;   // seconds
   function claims(token) {
     try {
       var part = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -51,6 +51,10 @@
         if (!c || typeof c.sub !== 'string' || !p) return false;
         try { var h = JSON.parse(p.getItem(BKEY)); return !!h && h.u === c.sub && typeof h.t === 'number' && now() - h.t >= 0 && now() - h.t <= HINT_AGE; } catch (e) { return false; }
       },
+      // Account / Customer VIEW (the header button of a business account; js/pages.js): a per-device display preference, 'customer' or 'account' (the default), and the id of the business's own public listing so Customer lands on it.
+      // Neither is a credential or leaves the device; js/session-store.js (the account page only) writes them and removes both at sign-out. This file only reads.
+      view: function () { var p = store('localStorage'); try { return p && p.getItem(VKEY) === 'customer' ? 'customer' : 'account'; } catch (e) { return 'account'; } },
+      viewListing: function () { var p = store('localStorage'); try { var id = p && p.getItem(LKEY); return /^[A-Za-z0-9._:-]{1,80}$/.test(id || '') ? id : ''; } catch (e) { return ''; } },
       canRefresh: function () { var s = read(); return !!(s && s.r); },
       // the stored refresh token, for js/session-store.js only
       refreshToken: function () { var s = read(); return s && s.r ? s.r : null; },

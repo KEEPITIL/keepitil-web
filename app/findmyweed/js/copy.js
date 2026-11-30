@@ -9,12 +9,15 @@
     draftBanner: 'Draft: placeholder copy and sample listings (invented businesses), not real data.',
     name: 'Find My Weed',
     tagline: 'Licensed cannabis storefronts and delivery services near you.',
-    searchLabel: 'City or ZIP',
-    notifLabel: 'Notifications', notifNone: 'No new updates.', cartLabel: 'Cart', cartTitle: 'Ordering is coming soon', cartBody: 'Find My Weed is a directory for now. Contact a licensed business directly.',
+    searchLabel: 'Search storefronts, delivery, products, brands',
+    notifLabel: 'Notifications', notifNone: 'No new updates.', cartLabel: 'Cart', cartTitle: 'Your cart', cartBody: 'Your cart is empty. Open a business page and add items from its menu.',
     headSearchHint: 'Search', locDefault: 'California',
     searchHint: 'Try Los Angeles, Oakland or 90012',   // real examples that return results (final copy pending)
     searchButton: 'Search',
     nearButton: 'Use my location',
+    // mobile header (owner 2026-11-28): one Alerts button (bell, badge = unread + cart items) with Notifications / Cart tabs, one Account button (opens the menu drawer), the Location sheet
+    searchCancel: 'Cancel', searchClear: 'Clear search', suggestNear: 'Near you', suggestBiz: 'Businesses', suggestProd: 'Products and categories', suggestPlaces: 'Places', suggestUse: 'Use my location', suggestSaved: 'Your saved location', suggestNone: 'No matches. Press Search to look for this text.',
+    alertsLabel: 'Alerts', alertsTabNotif: 'Notifications', alertsTabCart: 'Cart', acctLabel: 'Account and menu', acctLabelIn: 'Account and menu', locSheetTitle: 'Location', locClose: 'Close', locClear: 'Clear', locShow: 'Show results', locSet: 'a filter is set', locUseLabel: 'Use my location',
     nearAsking: 'Your browser may ask to share your location. It is used here only and is not stored or sent.',
     nearShowing: 'Showing the storefronts nearest to you. Your location stays in this browser.',
     nearDenied: 'Location is blocked for this site. Allow it in your browser settings, or pick an area instead.',
@@ -51,6 +54,9 @@
     open: 'Open',
     closed: 'Closed',
     hoursNotListed: 'Hours not listed',
+    hoursNotListedYet: 'Hours not listed yet',   // a storefront with no hours anywhere: said plainly, never a made-up open / closed (Grok 2026-11-29)
+    hoursClaimLine: 'Is this your business? List it to add hours, phone and offers.',
+    hoursClaimLink: 'Own this business? List it',
     // NEW LINES for Muse's review (draft wording, marked): the paged card list and the paid-placement label
     seeAllRow: function (title) { return 'See all ' + title; },   // NEW (draft, for Muse): the accessible name of a row's link, built from the row's own title (the sales-word guard allows only the two approved labels)
     seeAll: 'See all',   // NEW (draft, for Muse): the link on a carousel row's title
@@ -70,6 +76,7 @@
     unknownCountyTitle: function (c) { return 'No licensed shops in ' + c + ' County'; },
     signIn: 'Sign in',
     account: 'Account',
+    viewCustomer: 'Customer', viewToCustomer: 'Switch to the customer view of Find My Weed', viewToAccount: 'Switch back to your business dashboard',
     signOut: 'Sign out',
     signInSoon: 'Coming soon: accounts are not open yet.',
     forBusiness: 'List Your Business',
@@ -123,11 +130,11 @@
       noscriptHead: 'The licensed businesses on this page:'
     },
     heroTitle: 'Find licensed weed near you',
-    browseTitle: 'Dispensaries by county', browseAllCounties: 'All counties', browseAllCities: 'All cities', browseCitiesTitle: 'Top cities',
+    browseTitle: 'Storefronts by county', browseAllCounties: 'All counties', browseAllCities: 'All cities', browseCitiesTitle: 'Top cities',
     browseCityLabel: function (name, n) { return name + ': ' + (n === 1 ? '1 licensed storefront' : n + ' licensed storefronts'); },
     browseTile: function (n) { return n === 1 ? '1 licensed storefront' : n + ' licensed storefronts'; },
     browseTileLabel: function (name, n) { return name + ': ' + (n === 1 ? '1 licensed storefront' : n + ' licensed storefronts'); },
-    claimTitle: 'Claim your free listing',
+    claimTitle: 'List your business',
     claimBody: 'Own a licensed business here? Add your phone number and website so people can reach you.',
     rowAds: 'Ads',
     rowDeals: 'Deals nearby',
@@ -142,7 +149,7 @@
     kindStorefront: 'Storefront',
     kindDelivery: 'Delivery',
     kindNone: 'Licensed business',   // a record with neither a storefront nor delivery on file never says "Delivery" (Grok 2026-11-25 11:36)
-    kindBoth: 'Storefront + Delivery',
+    kindBoth: 'Storefront + Delivery', kindMixedList: 'Storefronts & delivery',
     cardLicense: function (n) { return 'License ' + n; },   // the check mark's accessible text: the plain license number
     // The menu page (approved spec item 9; supersedes the five-section menu of #79). ONE list in display order;
     // js/fmw.js menuItems() decides link vs "coming soon", js/pages.js draws it. It opens only on a click (never on load).
@@ -172,7 +179,7 @@
       { key: 'signin', label: 'Sign in', account: true, visitorOnly: true, pill: 'outline', page: 'signup.html?mode=signin' },
       { key: 'signup', label: 'Sign up', account: true, visitorOnly: true, pill: 'fill', page: 'signup.html' },
       { key: 'home', label: 'Home', group: 1, icon: 'home', page: 'index.html' },
-      { key: 'storefronts', label: 'Dispensaries', group: 1, icon: 'store', page: 'dispensaries/' },   // always a live link: the directory IS storefronts
+      { key: 'storefronts', label: 'Storefronts', group: 1, icon: 'store', page: 'dispensaries/' },   // always a live link: the directory IS storefronts
       { key: 'deliveries', label: 'Delivery', group: 1, icon: 'truck', page: 'delivery/' },
       { key: 'map', label: 'Map', group: 1, icon: 'pin', page: 'dispensaries/#map' },
       { key: 'brands', label: 'Brands', group: 1, icon: 'star', page: 'brands/' },
@@ -260,9 +267,9 @@
     menuLink: 'View menu on their website',
     menuNote: 'Opens the business’s own site. The business checks ID there: 21+ (18+ medical where legal). Find My Weed does not check ID.',
     noMenu: 'No menu link yet.',
-    claim: 'Claim this listing',
-    acctUnclaimed: 'Unclaimed listing — info from public sources',
-    acctClaim: 'Own this business? Claim it',
+    claim: 'Own this business? List it',
+    acctUnclaimed: 'Listing built from public sources',
+    acctClaim: 'Own this business? List it',
     acctSourceLicense: 'the state license record',
     acctContactDcc: function (date) { return 'From the state license record (DCC)' + (date ? ', ' + date : ''); },
     acctCorrect: 'Remove or correct this info',
@@ -292,7 +299,7 @@
       privacy: { title: 'Privacy · Find My Weed', description: 'What Find My Weed stores: business data from the state license record, optional accounts with email sign-in, no ad tracking, nothing sold.' },
       notfound: { title: 'Page not found · Find My Weed', description: 'This page does not exist. Search state-licensed cannabis businesses on Find My Weed.' },
       // the sign-up page (signup.html, behind site.json "accounts"). Its own words are in js/signup-copy.js.
-      signup: { title: 'Account · Find My Weed', description: 'Create a Find My Weed account or sign in with an emailed link. Browsing licensed businesses needs no account.' },
+      signup: { title: 'Account · Find My Weed', description: 'Create a Find My Weed account or sign in with your email and password, or an emailed link. Browsing licensed businesses needs no account.' },
       // the List-your-business page (for-business.html). Its own words are in js/biz-lead-copy.js.
       forbusiness: { title: 'List your licensed business · Find My Weed', description: 'Own a state-licensed cannabis storefront, delivery service or brand? Tell Find My Weed about your business and get listed.' },
       terms: { title: 'Terms · Find My Weed', description: 'The terms for using Find My Weed: licensed businesses only, how to report an unlicensed seller, and what Find My Weed is and is not.' },
@@ -320,24 +327,70 @@
     industryTitle: 'Find My Weed Business',
     industryNoneYet: 'none listed yet',
     // the Find My Weed Business carousel card names (Joe 2026-11-27), name only; the ORDER is in js/pages.js
+    industryCarouselLine: { car_services: 'Photographers, designers, consultants', car_retail: 'Licensed shops near you', car_delivery: 'Licensed delivery services', car_cultivation: 'Licensed growers', car_manufacturing: 'Licensed makers', car_distribution: 'Licensed distributors', car_testing: 'Licensed testing labs', car_microbusiness: 'Licensed microbusinesses', car_eventorg: 'Licensed event organizers' },
     industryCarousel: { car_services: 'Services', car_retail: 'Storefront', car_delivery: 'Delivery', car_cultivation: 'Cultivation', car_manufacturing: 'Manufacture', car_distribution: 'Distribution', car_testing: 'Laboratory', car_microbusiness: 'Microbusiness', car_eventorg: 'Event Organizer' },
     industryCat: { cultivation: 'Cultivation', manufacturing: 'Manufacturing', distribution: 'Distribution', testing: 'Testing laboratories', microbusiness: 'Microbusinesses', eventorg: 'Event organizers' },
     industryViewAll: 'View all',
     // The URL map (Joe 2026-11-26): /dispensaries/ and /delivery/ (list + map), /learn/, /brands/, /services/ (tools/county-pages.js writes them)
     topPage: {
-      dispensaries: { title: 'Licensed dispensaries in California · Find My Weed', description: 'State-licensed cannabis storefronts across California on a map and in a list, each with its license number, status and expiry date. A directory only: nothing is sold here.', h1: 'Licensed dispensaries in California' },
+      dispensaries: { title: 'Licensed storefronts in California · Find My Weed', description: 'State-licensed cannabis storefronts across California on a map and in a list, each with its license number, status and expiry date. A directory only: nothing is sold here.', h1: 'Licensed storefronts in California' },
       delivery: { title: 'Licensed delivery services in California · Find My Weed', description: 'State-licensed cannabis delivery services in California, each with its license number and status. The state lists the county only. A directory only: nothing is sold or delivered here.', h1: 'Licensed delivery services in California' },
-      business: { title: 'For businesses · Find My Weed', description: 'Claim and manage your licensed business on Find My Weed for free: profile, hours, photos, menu or catalog, specials, inquiries and a small team.', h1: 'Find My Weed for businesses',
-        p1: 'Every state-licensed business is already listed. Claim yours, add what people want to know, and keep it current. The account is free.', p2: 'Retail businesses manage a menu and specials; cultivators, makers, distributors, labs and event organizers get a wholesale catalog and a contact-for-wholesale form instead. Nothing is sold on Find My Weed.',
-        stepsTitle: 'How it works', steps: ['Create a business account with your email.', 'Enter your license number and legal business name. We check it against the state record.', 'Our team approves the claim, and your dashboard opens.'],
-        featuresTitle: 'What you can manage', features: ['Public profile: name, about, phone, website, social links, amenities', 'Weekly hours and holiday notes', 'Logo, hero and gallery photos', 'Menu (retail) or wholesale catalog (everyone else)', 'Specials (retail), events (organizers), COA files (labs)', 'Inquiries from people who find you, and a small team with roles'],
-        ctaSignup: 'Create a business account', ctaSignin: 'Sign in', ctaDash: 'Open my dashboard', ctaLead: 'Or tell us about your business', note: 'Your license number is shown on every placement.' },
-      brands: { title: 'Brands · Find My Weed', description: 'Cannabis brands on Find My Weed, with the public contact details each brand lists itself. A directory only.', h1: 'Brands', p1: 'Real cannabis brands, with the public details each one lists on its own site.', p2: 'Brand names belong to their owners. These pages use public information and do not mean a brand works with Find My Weed. Own a brand? Open its page and claim it.' },
+      business: { title: 'For businesses · Find My Weed', description: 'List your licensed business on Find My Weed and manage its profile, hours, photos, menu or catalog, specials, inquiries and team.', h1: 'Find My Weed for businesses',
+        // The business door (structure follows the Weedmaps for Business page: hero with one main action, a short pitch, feature tiles, how it works, who it is for, questions, a closing action). Our own words, our real features only; nothing is sold on Find My Weed.
+        door: {
+          eyebrow: 'For state-licensed businesses', lead: 'List your licensed business and run it yourself, with profile, hours, photos, menu and specials in one dashboard.',
+          heroNote: 'California state-licensed businesses only.',
+          ctaSignup: 'Create a business account', ctaSignin: 'Sign in', ctaDash: 'Open my dashboard', ctaLead: 'Or tell us about your business',
+          introTitle: 'Your license is already on the map',
+          introP: 'Every state-licensed business is already listed on Find My Weed. List yours to add what people want to know, keep it current, and see who gets in touch. Nothing is sold here, and your license number appears with every placement.',
+          tilesTitle: 'What you can manage',
+          // wholesaleOrders OFF (site.json): the door never names the wholesale catalog or the contact-for-wholesale form (Joe/Grok 2026-11-29); these replace the two wholesale lines until the flag is on
+          menuTileOff: { t: 'Menu or profile', d: 'Retail businesses keep a menu. Growers, makers, distributors and labs keep their public profile and listing details.' },
+          otherBulletsOff: ['Your public profile and listing details', 'Lab COA files and organizer event listings'],
+          tiles: [
+            { t: 'Your license, your listing', d: 'Your license already has a listing. List your business to run it yourself.' },
+            { t: 'Public profile', d: 'Name, about text, phone, website, social links and amenities.' },
+            { t: 'Hours', d: 'Weekly hours and holiday notes, shown as open or closed right now.' },
+            { t: 'Photos', d: 'A logo, a hero image and a gallery.' },
+            { t: 'Menu or catalog', d: 'Retail businesses keep a menu. Growers, makers, distributors and labs keep a wholesale catalog.' },
+            { t: 'Specials', d: 'Retail specials, event listings for organizers, and COA files for labs.' },
+            { t: 'Inquiries', d: 'People who find you can send a message, and it lands in your dashboard.' },
+            { t: 'Team', d: 'Add staff with roles, so the right people can edit your listing.' },
+            { t: 'Featured placement', d: 'Want to stand out? Featured and PRIME spots are arranged by invoice with our team. No card is taken on this site.' }
+          ],
+          stepsTitle: 'How it works',
+          steps: [
+            { t: 'Create an account', d: 'Sign up as a business with your email.' },
+            { t: 'Enter your license', d: 'Add your license number and legal business name. We check them against the state record.' },
+            { t: 'Get approved', d: 'Our team approves your business and your dashboard opens.' },
+            { t: 'Keep it current', d: 'Update your profile, hours, photos and menu whenever you like.' }
+          ],
+          whoTitle: 'Built for every kind of licensed business',
+          who: [
+            { t: 'Shops and delivery services', img: 'industry-retail-storefront', bullets: ['A menu and specials people can browse', 'Hours that show open or closed now', 'Inquiries from people nearby'], cta: 'List your shop' },
+            { t: 'Growers, makers, distributors, labs and event organizers', img: 'industry-manufacturing', bullets: ['A wholesale catalog instead of a retail menu', 'A contact-for-wholesale form', 'COA files for labs and event listings for organizers'], cta: 'List your business' }
+          ],
+          faqTitle: 'Questions',
+          faq: [
+            { q: 'What does it cost?', a: 'Tell us about your business and our team will follow up with details. Billing is by invoice, and no card is taken on this site.' },
+            { q: 'Who can list a business?', a: 'A business with a state cannabis license in California. You enter the license number and legal business name, and our team approves each one.' },
+            { q: 'Is cannabis sold through Find My Weed?', a: 'No. Find My Weed is a directory. Nothing is sold, ordered or delivered here, and every placement shows its license number.' },
+            { q: 'Can my staff help?', a: 'Yes. Add team members with roles from your dashboard.' },
+            { q: 'Can I change things later?', a: 'Any time. Your profile, hours, photos and menu or catalog are yours to edit from the dashboard.' },
+            { q: 'How do Featured and PRIME spots work?', a: 'They are extra visibility on the map and home page, arranged by invoice. Tell us about your business and we will follow up.' }
+          ],
+          closeTitle: 'Ready to list your business?', closeP: 'Create a business account, enter your license number and we take it from there.',
+          note: 'Your license number is shown on every placement.'
+        } },
+      deals: { title: 'Offers · Find My Weed', description: 'Current offers posted by state-licensed cannabis businesses in California. Posted by the businesses themselves; nothing is sold on Find My Weed.', h1: 'Offers', p1: 'Current offers from licensed businesses, in their own words. Offers change, so check the details with the business. Nothing is sold on Find My Weed. 21+ only.' },
+      brands: { title: 'Brands · Find My Weed', description: 'Cannabis brands on Find My Weed, with the public contact details each brand lists itself. A directory only.', h1: 'Brands', p1: 'Real cannabis brands, with the public details each one lists on its own site.', p2: 'Brand names belong to their owners. These pages use public information and do not mean a brand works with Find My Weed. Own a brand? Open its page to get started.' },
       services: { title: 'Licensed cultivators, makers, distributors and labs in California · Find My Weed', description: 'State-licensed cannabis cultivation, manufacturing, distribution, testing and microbusiness licenses in California, by county, each with its license number and status. A directory only.', h1: 'Licensed businesses behind the product', p1: 'Beyond the shops: the state-licensed cultivators, manufacturers, distributors, testing laboratories and microbusinesses. Pick a category to see its counties.', line: function (cat, n) { return cat + ': ' + (n === 1 ? '1 licensed business' : n + ' licensed businesses'); } }
     },
     // The map page (map/, js/mapview.js): the Leafly-style layout. The sort offers only orders the data really supports.
     mapPage: { heading: 'FIND MY WEED', resultsRange: function (n) { return 'Results 1\u2013' + n; }, sortLabel: 'Sort', sortDefault: 'Nearest first', sortName: 'Name A to Z', filters: 'Filters',
-      loadFailed: 'The map could not load. The list still works.', noPoints: 'No business here has a map point yet. The list shows every result.', popupClose: 'Close' },
+      loadFailed: 'The map could not load. The list still works.', noPoints: 'No business here has a map point yet. The list shows every result.', popupClose: 'Close',
+      // the phone's slide-up list over the map (js/maps-sheet.js): a count line on the handle and the state it announces
+      sheetCount: function (n) { return n + (n === 1 ? ' licensed business nearby' : ' licensed businesses nearby'); }, sheetNone: 'No licensed businesses in this part of the map. Move or zoom the map to see more.', sheetLabel: 'Licensed businesses list', sheetState: { peek: 'List collapsed', half: 'List half open', full: 'List fully open' } },
     // Homepage v2 sections 2-7 (js/home.js): ads (real Prime ads from data/ads.json, else OUR house ads), product tiles, brands, the delivery and storefront carousels
     adSponsored: 'Sponsored', adHouse: 'Find My Weed',
     adGoTo: function (i, n) { return 'Show slide ' + i + ' of ' + n; },
@@ -347,19 +400,23 @@
     productsTitle: 'Product category',
     productsNote: 'Product guides are on the way. For now, find a licensed storefront near you.',
     productName: { 'product-flower': 'Flower', 'product-pre-rolls': 'Pre-rolls', 'product-vapes': 'Vapes', 'product-edibles': 'Edibles', 'product-concentrates': 'Concentrates', 'product-topicals': 'Topicals', 'product-tinctures': 'Tinctures', 'product-accessories': 'Accessories' },
-    featuredHeading: 'Featured',
-    featuredSlot: function (cat, place) { return 'Featured spot for ' + cat + ' in ' + place; }, featuredClaim: 'Claim a featured spot',
+    // Category page FEATURED strip (Joe 2026-11-27): the title names the category in caps; the side label is the carousel's own category name, spelled upright down the left. Key = the page kind: storefronts, delivery, or the business category folder.
+    featuredTitles: { storefronts: 'FEATURED STOREFRONTS', delivery: 'FEATURED DELIVERIES', cultivation: 'FEATURED CULTIVATION', manufacturing: 'FEATURED MANUFACTURING', distribution: 'FEATURED DISTRIBUTION', testing: 'FEATURED LABORATORIES', microbusiness: 'FEATURED MICROBUSINESSES', eventorg: 'FEATURED EVENT ORGANIZERS', services: 'FEATURED SERVICES', brands: 'FEATURED BRANDS' },
+    featuredSides: { storefronts: 'STOREFRONT', delivery: 'DELIVERY', cultivation: 'CULTIVATION', manufacturing: 'MANUFACTURE', distribution: 'DISTRIBUTION', testing: 'LABORATORY', microbusiness: 'MICROBUSINESS', eventorg: 'EVENT ORGANIZER', services: 'SERVICES', brands: 'BRANDS' },
+    featuredCap: 10,
+    featuredHeading: 'Featured', featSaveLabel: function (name) { return 'Save ' + name; },
+    featuredSlot: function (cat, place) { return 'Featured spot for ' + cat + ' in ' + place; }, featuredClaim: 'Get a featured spot',
     brandsTitle: 'Brands', brandHere: 'Your brand here',
-    brandsCta: 'Brands are coming. Licensed makers and growers can claim a brand page.', brandsCtaLink: 'Claim a brand page',
+    brandsCta: 'Brands are coming. Licensed makers and growers can list a brand page.', brandsCtaLink: 'List a brand page',
     homeDeliveryTitle: function (county) { return 'Delivery in ' + county; },
-    homeStorefrontTitle: function (county) { return 'Dispensaries in ' + county; },
+    homeStorefrontTitle: function (county) { return 'Storefronts in ' + county; },
     homeDeliveryNone: function (county) { return 'No licensed delivery services are listed in ' + county + ' yet.'; },
     homeStorefrontNone: function (county) { return 'No licensed storefronts are listed in ' + county + ' yet.'; },
     homeViewAllLabel: function (title) { return 'View all: ' + title; },
     // /<category>/ index pages (tools/county-pages.js): the counties that have rows, with their real counts
     licensedIndex: {
       h1: function (cat, total) { return cat + ': ' + (total === 1 ? '1 licensed business' : total + ' licensed businesses') + ' in California'; },
-      title: function (cat, total) { return cat + ': ' + (total === 1 ? '1 licensed business' : total + ' licensed businesses') + ' by county · Find My Weed'; },
+      title: function (cat) { return cat + ' in California: licensed businesses by county · Find My Weed'; },   // no count here: the page opens on ONE county (its heading names it and its count), so a statewide count in the title would not match the list
       description: function (cat, total, counties) { return (total === 1 ? 'A state-licensed' : total + ' state-licensed') + ' ' + String(cat).toLowerCase() + ' business' + (total === 1 ? '' : 'es') + ' in ' + counties + ' California ' + (counties === 1 ? 'county' : 'counties') + ', each with its license number and status. A directory only: nothing is sold here.'; },
       intro: 'Pick a county to see its licensed businesses in this category. The state lists the county only.',
       countyLine: function (county, n) { return county + ': ' + (n === 1 ? '1 licensed business' : n + ' licensed businesses'); }
@@ -388,12 +445,12 @@
     // No store links: the Apple and Google apps are "Coming soon" text until the listings are live (no badge art, no URL). Social accounts come from site.json "social" only.
     FOOTER: {
       navLabel: 'Site', social: 'Follow Find My Weed', appsLabel: 'Apps',
-      apple: 'Apple App', google: 'Google App', soon: 'Coming soon', web: 'WEB App', webNote: 'Open this site in your browser and save it to your Home Screen.',
+      apple: 'Apple App', google: 'Google App', soon: 'Coming soon', web: 'Web app', webNote: 'Open this site in your browser and save it to your Home Screen.',
       columns: [
-        { h: 'Find', links: [{ t: 'Licensed businesses near you', p: 'index.html' }, { t: 'Dispensaries', p: 'dispensaries/' }, { t: 'Delivery', p: 'delivery/' }, { t: 'Brands', p: 'brands/' }] },
+        { h: 'Find', links: [{ t: 'Licensed businesses near you', p: 'index.html' }, { t: 'Storefronts', p: 'dispensaries/' }, { t: 'Delivery', p: 'delivery/' }, { t: 'Brands', p: 'brands/' }] },
         // "Licensed" takes the Learn column's place for now: the Learn and Events pages are drafts, linked from nowhere (tests/learn.test.js, events.test.js). Learn returns when /learn/ is indexable.
         { h: 'Licensed', links: [{ t: 'Cultivation', p: 'cultivation/' }, { t: 'Manufacturing', p: 'manufacturing/' }, { t: 'Distribution', p: 'distribution/' }, { t: 'Testing labs', p: 'testing/' }, { t: 'Microbusinesses', p: 'microbusiness/' }, { t: 'All services', p: 'services/' }] },
-        { h: 'Business', links: [{ biz: true }, { t: 'Claim your listing', p: 'for-business.html#biz-start' }] },   // biz: the existing List Your Business link (js/pages.js points it by the switches)
+        { h: 'Business', links: [{ biz: true }] },   // biz: the existing List Your Business link (js/pages.js points it by the switches)
         { h: 'Company', links: [{ k: 'footerAbout', p: 'about.html' }, { k: 'footerHelp', p: 'help.html' }] },
         { h: 'Legal', links: [{ k: 'footerPrivacy', p: 'privacy.html' }, { k: 'footerTerms', p: 'terms.html' }] }
       ],
@@ -437,11 +494,11 @@
             'Use the "Report an unlicensed seller" link at the bottom of any page. It opens an email to info@keepitil.com. Tell us the name of the seller and where you saw it.'] },
           { h: 'Accounts', p: [
             'You do not need an account to browse. A customer account is for saving your choices; a business account is for a licensed business that manages its listing.',
-            'Signing in uses a link we email to you. There is no password. You stay signed in on this device for up to 30 days, or until you sign out.',
+            'You can sign in with your email and a password, or with a link we email to you. Your password is kept only in hashed form by our sign-in service: nobody at Find My Weed can read it. You stay signed in on this device for up to 30 days, or until you sign out.',
             'To sign out of this device, open the menu and choose Sign out.',
             'If you save listings, they are stored with your account and are visible only to you. On the account page, under Your data, you can download a copy of your account data and delete your account. If you cannot sign in, email info@keepitil.com from your account address and we will help.'] },
-          { h: 'Claim your business', p: [
-            'A licensed business can ask to manage its listing from the menu. Our team approves each request before anything changes on the listing.'] },
+          { h: 'List your business', p: [
+            'A licensed business can create a business account from the menu to manage its listing. Our team approves each request before anything changes on the listing.'] },
           { h: 'Contact', p: [
             'Questions, a correction or a problem with a listing? Email info@keepitil.com.'] }
         ]
@@ -460,7 +517,7 @@
             'The map page shows a basemap from OpenFreeMap (tiles.openfreemap.org), a free map service. When you open it, your browser asks that service for the map pieces for the area on screen, so it can see your IP address and which area you are looking at.',
             'Find My Weed sends it nothing else: not your searches, your location or your account. No other page loads an outside service.'] },
           { h: 'If you create an account', p: [
-            'Signing in uses a link we email to you. There is no password.',
+            'You can sign in with your email and a password, or with a link we email to you. Your password is kept only in hashed form by our sign-in service.',
             // PLACEHOLDER WORDING (Grok 2026-11-24): Muse words this line, Echo checks it. The facts are true of js/session-store.js.
             'When you sign in, a sign-in token is kept on this device so you stay signed in. It is removed when you sign out, and it ends 30 days after you sign in.',
             'Your account holds your email address and whether it is a customer or a business account. For 18 to 20 year olds with a medical recommendation, it also notes that the account is medical-only. It also keeps your light or dark choice if you make one. If you save listings, they are stored with your account and are visible only to you.',
@@ -498,5 +555,7 @@
       }
     }
   };
+  // ONE license-shape test for the whole site (the overlay, the cart and the order banner share it): a state license number such as C10-0000100-LIC, CCL18-0000100 or DCC-00000100.
+  COPY.licenseShape = function (s) { var t = String(s == null ? '' : s).trim().toUpperCase(); return /^[A-Z]{1,4}\d{0,2}-\d{7}-LIC$/.test(t) || /^CCL\d{2}-\d{7}$/.test(t) || /^DCC-\d{8}$/.test(t); };
   if (typeof module !== 'undefined' && module.exports) module.exports = COPY; else root.FMW_COPY = COPY;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -173,10 +173,11 @@ test('PARITY with the Go templates applied to keepitil-prod: subject + body equa
   const norm = (s) => s.replace(/&amp;/g, '&');
   const redir = { tuitea: REDIR.tuitea, fmw: REDIR.fmw, kwars: REDIR.kwars, keepitil: REDIR.keepitil };
   const key = { confirmation: 'signup', magic_link: 'magiclink', invite: 'invite', email_change: 'email_change', recovery: 'recovery' };
-  const files = readdirSync(new URL('./fixtures/auth-email-go/', import.meta.url)); assert.equal(files.length, 20);
+  const files = readdirSync(new URL('./fixtures/auth-email-go/', import.meta.url)); assert.equal(files.length, 25);
   for (const f of files) {
-    const [, t, b] = /^(.+)-(tuitea|fmw|kwars|keepitil)\.html$/.exec(f), go = readFileSync(new URL('./fixtures/auth-email-go/' + f, import.meta.url), 'utf8');
-    const url = (b === 'tuitea' && t === 'recovery') ? 'https://keepitil.com/app/tuitea/password/?token_hash=HASH123&type=recovery' : 'https://ovmq.example/verify?token=T&redirect_to=' + redir[b];
+    const [, t, b0] = /^(.+)-(tuitea|fmw|fmwkw|kwars|keepitil)\.html$/.exec(f), b = b0 === 'fmwkw' ? 'fmw' : b0, go = readFileSync(new URL('./fixtures/auth-email-go/' + f, import.meta.url), 'utf8');
+    const rd = b0 === 'fmwkw' ? 'https://keepitil.com/app/findmyweed/signup.html?mode=signin' : redir[b]; assert.equal(brandFor(rd), b, 'brand routing agrees with the fixture: ' + f);
+    const url = (b === 'tuitea' && t === 'recovery') ? 'https://keepitil.com/app/tuitea/password/?token_hash=HASH123&type=recovery' : 'https://ovmq.example/verify?token=T&redirect_to=' + rd;
     const mine = renderEmail(TYPE_KEY[key[t]], b, { url });
     assert.equal(norm(mine.html), norm(go), 'html differs from the Go render: ' + f);
   }

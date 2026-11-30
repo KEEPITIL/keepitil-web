@@ -1,0 +1,54 @@
+# Send Email Hook: per-app From for auth emails (DRAFT, NOT deployed, hook NOT enabled)
+
+Why: the project has ONE SMTP sender ("KEEPITIL <noreply@keepitil.com>"). The per-app branded bodies and subjects are already applied on keepitil-prod (Go templates, brand chosen by the prefix of `redirect_to`). A Supabase Auth **Send Email Hook** lets the same emails go out with a per-app From. This function is that hook.
+
+Merging this PR changes nothing in production: nothing is deployed, no secret is set, the hook stays off, SMTP keeps sending.
+
+## What it does
+`supabase/functions/auth-send-email/`
+- `hook.mjs`: verifies the Standard Webhooks signature (`webhook-id`, `webhook-timestamp` within 5 min, `webhook-signature` v1 HMAC-SHA256 with `SEND_EMAIL_HOOK_SECRET`), reads `user` + `email_data`, builds the link, renders, sends. Any failure is a 4xx/5xx JSON `{"error":{"http_code":N,"message":"code"}}`, so Supabase surfaces it. Logs only a fixed code (`auth-send-email bad_signature`), never an address, token, link or secret.
+- `brand.mjs`: the ONE source of truth for the branded HTML, text and subjects (ported from `gen.py`). `tests/auth-send-email.test.mjs` compares it with the Go-rendered HTML for 4 brands x 5 types (`tests/fixtures/auth-email-go/`), so the Go templates and this file cannot drift unnoticed. Always sends both `html` and `text`.
+- Brand = prefix of `email_data.redirect_to`, same rules as the Go preamble: `https://findmyweedapp.com` -> Find My Weed; `https://keepitil.com/join` or `.../app/tuitea` -> TUITEA; `.../games/kwars` -> KWARS; anything else -> KEEPITIL. (Like the Go templates the prefixes have no trailing slash, so `.../app/tuiteax` also counts as TUITEA. Harmless, kept identical on purpose.)
+
+### The link
+`{AUTH BASE}/auth/v1/verify?token={token_hash}&type={email_action_type}&redirect_to={redirect_to}` (token and redirect URL-encoded). **The base is the auth server (`SUPABASE_URL`, `https://<ref>.supabase.co`), not `email_data.site_url`.** `site_url` is the app's Site URL (keepitil.com) and has no `/auth/v1/verify`. Override with `AUTH_BASE_URL` only if the project uses a custom auth domain.
+- TUITEA recovery goes to `https://keepitil.com/app/tuitea/password/?token_hash={token_hash}&type=recovery` (as in the Go template). Every other brand/type uses the verify link.
+- `email_change` with Secure Email Change on sends TWO emails: the CURRENT address gets `token_hash_new`, the NEW address gets `token_hash` (Supabase's field names are historical; see the [hook docs](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook)). With it off, only the new address gets one.
+- `reauthentication` (not in the Go templates today) sends the 6-digit code, branded, no link.
+
+### Who sends, from where
+| Brand | From | Provider |
+|---|---|---|
+| KEEPITIL, TUITEA, KWARS | `<Brand> <noreply@keepitil.com>` | Resend REST (`RESEND_API_KEY`) |
+| Find My Weed | `Find My Weed <noreply@findmyweedapp.com>` (override `FMW_FROM_ADDRESS`) | `FMW_MAIL_PROVIDER=cloudflare` (Cloudflare Email Sending REST: `CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN`) or `=resend` (`FMW_RESEND_API_KEY`, else `RESEND_API_KEY`; the findmyweedapp.com domain must be verified in that Resend account) |
+| Find My Weed, provider not configured OR its send fails | `Find My Weed <noreply@keepitil.com>` via Resend | fallback, so a FMW email is never lost |
+A failed non-FMW send (or a FMW send where the fallback also fails) returns 502, so Supabase reports the error to the caller.
+
+## Secrets Joe sets (names only; values never go in this repo or in chat)
+Supabase Dashboard > Edge Functions > Secrets (project keepitil-prod):
+- `SEND_EMAIL_HOOK_SECRET`: the `v1,whsec_...` value Supabase shows when the hook is created.
+- `RESEND_API_KEY`: the key the SMTP sender already uses.
+- Find My Weed only, once the provider is chosen: `FMW_MAIL_PROVIDER` (`cloudflare` or `resend`), and for cloudflare `CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN` (an API token allowed to send email), or for resend optionally `FMW_RESEND_API_KEY`.
+- Optional: `FMW_FROM_ADDRESS`, `AUTH_BASE_URL`.
+`SUPABASE_URL` is injected by Supabase.
+
+## Go live (later, Joe's go; each step reversible)
+1. Set the secrets above (hook secret comes from step 3: create the hook first, copy the secret, then set it, then enable).
+2. `supabase functions deploy auth-send-email --no-verify-jwt --project-ref <keepitil-prod ref>`.
+3. Dashboard > Authentication > Hooks > Send Email > **HTTPS/Edge Function** > pick `auth-send-email`, generate the secret, **leave it disabled**, save.
+4. Dry run: send a magic link to a test address with the hook still off (SMTP path works), then enable the hook and repeat with a Find My Weed redirect and a TUITEA recovery. Check each From, subject and button link, and that the link signs in.
+5. Keep SMTP settings as they are. They are the fallback path whenever the hook is off.
+
+## Disable / rollback (instant)
+Dashboard > Authentication > Hooks > Send Email > turn the hook **off**. Auth goes straight back to the SMTP sender and the Go templates already applied. No deploy needed. A bad deploy of the function alone does nothing while the hook is off.
+
+## findmyweedapp.com DNS (to add on Cloudflare once the provider is chosen)
+Use exactly the records the chosen provider shows for the domain (they differ per provider and per account, so none are guessed here):
+- **SPF**: the TXT record the provider lists (on the sending subdomain if it uses one). One SPF record per name; merge `include:` values rather than adding a second.
+- **DKIM**: the CNAME/TXT selector record(s) the provider lists (Resend: `resend._domainkey`-style; Cloudflare Email Sending: the DKIM records shown under Email > Sending > the domain).
+- **Return-path / bounce** record if the provider lists one.
+- **DMARC**: TXT `_dmarc.findmyweedapp.com`, start with `v=DMARC1; p=none; rua=mailto:<a mailbox we read>` and tighten to `quarantine` after a week of clean reports.
+Verify the domain in the provider, then send a test and confirm SPF, DKIM and DMARC all show `pass` in the received message headers before enabling `FMW_MAIL_PROVIDER`.
+
+## Tests
+`node --test tests/auth-send-email.test.mjs` (no network, no secrets): signature reject (wrong secret, tamper, stale, missing, wrong version), each brand x type routing and link, From selection, fallback (not configured and failed at send time), two-email `email_change`, and a log capture proving no address, token, link or secret is logged. Not yet in `.github/workflows/node-tests.yml` (that runs `tests/*.cjs` only); adding it is a one-line follow-up.

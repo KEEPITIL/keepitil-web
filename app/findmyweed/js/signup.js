@@ -140,6 +140,7 @@
     var st = { audience: business ? null : 'customer', organizer: false, plain: false, mode: null, step: null, cls: null, unlocked: false, lic: null, preset: false };
     var wanted = /(?:^|[?&])as=business(?:&|$)/.test((win.location && win.location.search) || ''), wantedOrg = /(?:^|[?&])as=organizer(?:&|$)/.test((win.location && win.location.search) || '');   // ?as=organizer: the same business path for a licensed EVENT ORGANIZER
     // the menu's "Sign in" (signup.html?mode=signin) opens the sign-in path, not the sign-up one
+    var wantedCust = /(?:^|[?&])as=customer(?:&|$)/.test((win.location && win.location.search) || '');   // ?as=customer opens the customer sign-up directly (the signed-out More page's "Create an account")
     var wantedSvc = /(?:^|[?&])as=services(?:&|$)/.test((win.location && win.location.search) || '');   // ?as=services opens the Services path directly (flag-gated, below)
     var wantSignin = /(?:^|[?&])mode=signin(?:&|$)/.test((win.location && win.location.search) || '');
     // ?license=C10-0000123-LIC (the listing page's "Claim this listing"): the number of the listing being claimed. Only a well-formed state number counts; the business form then shows it locked.
@@ -609,6 +610,7 @@
     }
     if (business && (wanted || wantedOrg)) { st.audience = 'business'; st.preset = true; st.organizer = wantedOrg; }   // "List Your Business" opens the business path directly; no choose screen, so it starts at step 1
     if (business && wantedSvc && SVCS()) { st.audience = 'services'; st.preset = true; st.mode = 'signup'; }
+    if (business && wantedCust && !wanted && !wantedOrg && !wantedSvc && !wantSignin) { st.audience = 'customer'; st.preset = true; }   // no choose screen: the customer path starts at Step 1
     if (wantSignin) { st.mode = 'signin'; if (!wanted && !wantedOrg) { st.audience = 'customer'; st.plain = true; } }   // a plain ?mode=signin is the branded sign-in page, not the account-type chooser
     if (st.preset && st.audience === 'business' && st.mode !== 'signin') st.mode = 'signup';
     st.step = st.audience ? (st.mode === 'signin' ? 'signin' : st.preset && st.audience === 'business' ? 'bizform' : st.preset && st.audience === 'services' ? 'svcform' : 'start') : 'choose';

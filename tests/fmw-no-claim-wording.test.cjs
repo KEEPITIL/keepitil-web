@@ -21,6 +21,27 @@ test('NEGATIVE CONTROL: the matcher catches every old wording, and leaves ordina
   for (const s of ['No health claims.', 'disclaimer', 'List your business', '$300/mo — open spot', 'self.clients.claim()']) assert.doesNotMatch(s, CLAIM, s);
 });
 
+// Grok 11-29 18:50: cannabis prices come off keepitil.com (cannabis business lives on findmyweedapp.com). No findmyweed*.html carries a price or a Stripe buy link.
+const PRICE = /\$\s?\d[\d,.]*\s*(?:\/|per\s+)?\s*(?:mo\b|month|yr\b|year)|\$\s?\d[\d,.]*\s*[\u00b7\u2022]|(?:1st|2nd|3rd|4th|5th)\s+\$\s?\d|buy\.stripe\.com|checkout\.stripe\.com|paid by rank/i;
+const LIST_LINK = 'https://findmyweedapp.com/business/';
+
+test('no findmyweed*.html carries "$.../mo" (or /yr, per month, rank prices) or a Stripe buy link', () => {
+  for (const f of ownFmwPages()) { const t = fs.readFileSync(path.join(ROOT, f), 'utf8'); const m = PRICE.exec(t); assert.equal(m, null, f + ' still prices: ' + (m && t.slice(Math.max(0, m.index - 20), m.index + 50))); }
+});
+
+test('the explore and sample pages point to ONE direct "List your business on Find My Weed" link (https://findmyweedapp.com/business/, no redirect)', () => {
+  for (const f of ['findmyweed-explore.html', 'findmyweed-sample.html']) {
+    const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(t.includes('<a class="btn" href="' + LIST_LINK + '">List your business on Find My Weed</a>') || t.includes('<a href="' + LIST_LINK + '">List your business on Find My Weed</a>'), f);
+    assert.equal(t.split('>List your business on Find My Weed<').length - 1, 1, f + ': exactly one such link');
+  }
+});
+
+test('NEGATIVE CONTROL: the price matcher catches every old price wording and leaves plain text alone', () => {
+  for (const s of ['$300/mo \u2014 open spot', '$100/mo', 'Annual \u2014 $100/yr', 'Monthly \u2014 $10/mo', '$50 / month', '$10 per month', '1st $500 \u00b7 2nd $400', 'https://buy.stripe.com/00wf', 'Paid by rank: 1st', '5th $100 per month.']) assert.match(s, PRICE, s);
+  for (const s of ['wholesale menu and pricing sit behind the license gate', 'List your business on Find My Weed', 'Santa Ana \u00b7 1.2 mi away', 'about 45 min', 'open from 9am to 10pm']) assert.doesNotMatch(s, PRICE, s);
+});
+
 // app/findmyweed/ is the byte-identical drop-in of the find-my-weed repo (docs/fmw-dropin.md). Its claim wording is removed upstream in find-my-weed #559;
 // this guard turns on with the drop-in PR that follows #559's merge.
 test('app/findmyweed/ drop-in carries no claim prompt (turns on after the #559 drop-in)', { todo: 'find-my-weed #559 drop-in' }, () => {

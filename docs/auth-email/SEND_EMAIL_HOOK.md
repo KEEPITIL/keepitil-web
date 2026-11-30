@@ -29,6 +29,9 @@ Outcomes: `delivered` / `queued` = sent. A `permanent_bounces` entry (or a recip
 
 **DMARC `p=reject` is on the findmyweedapp.com root and only Cloudflare Email Sending is authorised for it.** So nothing may ever send From @findmyweedapp.com via Resend: there is no Resend option for FMW (`FMW_MAIL_PROVIDER` and `FMW_RESEND_API_KEY` no longer exist), the fallback is From `keepitil.com` (which has its own SPF/DKIM/DMARC), and the Resend adapter itself refuses any `@findmyweedapp.com` (or subdomain) From. Tests prove all three.
 
+## Secret redaction (standing rule)
+Any read of Supabase project config or auth settings (the Management API config/auth GET, or any other config endpoint) must redact `smtp_pass` and every key ending `_secret`, `_key` or `_token` (and any OAuth client secret) **before anything is printed or written to disk**. Compare only the keys you need, in memory; never save a full config/auth response, never paste one into chat, a note or a PR. Template-only patches and rollbacks contain only the `mailer_*` template and subject keys. (One line of history: on 2026-11-29 four scratch config dumps held the SMTP password in plaintext; they were deleted and rotating the key was recommended.)
+
 ## Secrets Joe sets (names only; values never go in this repo or in chat)
 Supabase Dashboard > Edge Functions > Secrets (project keepitil-prod):
 - `SEND_EMAIL_HOOK_SECRET`: the `v1,whsec_...` value Supabase shows when the hook is created.

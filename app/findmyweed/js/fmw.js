@@ -589,6 +589,14 @@
   // the name. A display helper only: search, sorting and the data keep the registry's own text.
   var NAME_KEEP = { LLC: 1, LP: 1, LLP: 1, PC: 1, USA: 1, US: 1, CA: 1, LA: 1, SF: 1, SD: 1, OC: 1, SJ: 1, NY: 1, DC: 1, DBA: 1, CBD: 1, THC: 1, MJ: 1, II: 1, III: 1, IV: 1, VI: 1, VII: 1, VIII: 1, IX: 1, XL: 1, KC: 1, RX: 1 };
   var NAME_SMALL = { OF: 1, AND: 1, THE: 1, A: 1, AN: 1, IN: 1, ON: 1, AT: 1, FOR: 1, TO: 1, BY: 1, OR: 1 };
+  // PHONE-ONLY place abbreviations (<= 480px, shown by css/fmw.css from a data-short attribute; the full text stays in the DOM for screen readers and desktop):
+  // state -> its 2-letter code, "County" -> "Co.", and a short curated map for the long city names. Everything else stays in full. Pure; never changes data.
+  var SHORT_PLACE = { 'los angeles': 'LA', 'san francisco': 'SF', 'san diego': 'SD', 'san jose': 'SJ', 'sacramento': 'Sac' };
+  function abbreviate(text) {
+    var t = String(text == null ? '' : text);
+    t = t.replace(/\bCalifornia\b/g, 'CA').replace(/\bCounty\b/g, 'Co.');
+    return t.replace(/\b(?:Los Angeles|San Francisco|San Diego|San Jose|Sacramento)\b/g, function (m) { return SHORT_PLACE[m.toLowerCase()]; });
+  }
   function prettyName(name) {
     var s = String(name == null ? '' : name);
     if (!/[A-Z]/.test(s) || /[a-z]/.test(s)) return s;
@@ -957,6 +965,18 @@
   // JOE'S LEAFLY-STYLE CARD (2026-11-26): the only rows a card shows, read from the SAME listing fields the owner editor writes. Real data only: nothing here is ever a placeholder.
   //   1 placement number + name | 2 licence type, City ST, whole miles (miles only when a location is known) | 3 rating + count and deals (only when real) |
   //   4 today's hours: Open / Closed (only when the record has real hours) | 5 Pickup / Delivery as offered | 6 REC / MED badge from the state designation (top right)
+  // ONE card per business: rows with the same name, county and kind (storefront / delivery) are one business holding several licenses (a REC license and a MED license, e.g. 710 Labs in Los Angeles County). The merged row keeps the FIRST row's listing
+  // (its page and license), lists every designation, and notes how many licenses it covers; different counties or kinds stay separate. Order is kept (the merged card sits where its first row was).
+  function mergeByBusiness(rows) {
+    var out = [], at = Object.create(null);
+    (rows || []).forEach(function (r) {
+      var l = r && r.listing; if (!l) { out.push(r); return; }
+      var a = (l.address && typeof l.address === 'object') ? l.address : {}, key = [prettyName(l.name).toLowerCase(), String(a.county || '').toLowerCase(), l.storefront ? 's' : 'd', l.storefront ? String(a.street || a.city || '').toLowerCase() : ''].join('|');
+      if (at[key] === undefined) { at[key] = out.length; var c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; }); c.designations = [l.designation]; c.licenseCount = 1; out.push(c); return; }
+      var m = out[at[key]]; m.designations.push(l.designation); m.licenseCount += 1;
+    });
+    return out;
+  }
   function cardModel(r, C, index) {
     var l = r.listing, a = (l.address && typeof l.address === 'object') ? l.address : {}, s = function (v) { return typeof v === 'string' ? v.trim() : ''; };
     var type = (l.category && C.industryCat && C.industryCat[l.category]) || kindText(l, C);   // the SHORT type: Storefront, Delivery, Cultivation, Manufacturing ... (owner 2026-11-26)
@@ -966,7 +986,9 @@
     var nDeals = Array.isArray(l.deals) ? l.deals.length : (typeof l.dealCount === 'number' && l.dealCount >= 1 && Math.floor(l.dealCount) === l.dealCount ? l.dealCount : 0);
     var hours = r.known === false || !hoursKnown(l) ? '' : r.open ? 'open' : 'closed';
     var offers = []; if (l.pickup === true) offers.push(C.cardPickup); if (l.delivery === true) offers.push(C.cardDelivery);
-    var d = l.designation, badge = d === 'Adult-Use' ? ['REC'] : d === 'Medicinal' ? ['MED'] : d === 'Adult-Use and Medicinal' ? ['REC', 'MED'] : [];
+    var badge = [];   // REC / MED from the state's designation; a merged business (mergeByBusiness) carries every designation of its licenses
+    (Array.isArray(r.designations) && r.designations.length ? r.designations : [l.designation]).forEach(function (d) { var b = d === 'Adult-Use' ? ['REC'] : d === 'Medicinal' ? ['MED'] : d === 'Adult-Use and Medicinal' ? ['REC', 'MED'] : []; b.forEach(function (x) { if (badge.indexOf(x) < 0) badge.push(x); }); });
+    badge.sort(function (a, b) { return a === b ? 0 : a === 'REC' ? -1 : 1; });
     return { rank: typeof index === 'number' && index >= 1 ? C.cardRank(index) : '', name: prettyName(l.name), line2: [type, place].filter(Boolean).join(' \u00b7 '), dist: dist,
       rating: rating, deals: nDeals ? C.cardDeals(nDeals) : '', hours: hours, offers: offers, badge: badge };
   }
@@ -1053,7 +1075,7 @@
   }
 
   var api = { prettyName: prettyName, bizNameMatches: bizNameMatches, cityTiles: cityTiles, DROPDOWN_CHIPS: DROPDOWN_CHIPS, dropdownOptions: dropdownOptions, CHIP_KEYS: CHIP_KEYS, chipKeys: chipKeys, filterRowsMulti: filterRowsMulti, chipsLit: chipsLit, locationTree: locationTree, menuOffered: menuOffered, countyOfPlace: countyOfPlace, deliveryInCityCounty: deliveryInCityCounty, deliveryCityRows: deliveryCityRows, seoListing: seoListing, seoCity: seoCity, sitemapPaths: sitemapPaths, DEFAULT_TZ: DEFAULT_TZ, hasPoint: hasPoint, CA_BOX: CA_BOX, MAP_W: MAP_W, MAP_H: MAP_H, project: project, deliveryPoint: deliveryPoint, mapDots: mapDots, pinCategory: pinCategory, brandIcon: brandIcon, PIN_CATS: ['retail', 'events', 'services'], categoryTiles: categoryTiles, CATEGORY_TILES: CATEGORY_TILES.slice(), mapView: mapView, hoursKnown: hoursKnown, openNowOffered: openNowOffered, deliveryOffered: deliveryOffered, storefrontOffered: storefrontOffered, menuItems: menuItems, cleanPageHref: cleanPageHref, areaValue: areaValue, parseArea: parseArea, areaKnown: areaKnown, cityPlace: cityPlace, countyCentre: countyCentre, FILTERS: FILTERS.slice(), BUSINESS_FILTERS: BUSINESS_FILTERS.slice(), filtersFor: filtersFor, mapName: mapName, licenseStrip: licenseStrip, licenseStripText: licenseStripText, licenseStripCardText: licenseStripCardText, filterRows: filterRows, licenseCategories: licenseCategories, categoriesOf: categoriesOf, filterKey: filterKey, promoRows: promoRows, PROMO_ROWS: PROMO_ROWS.slice(), PLACEMENT_ROWS: PLACEMENT_ROWS.slice(), cardLines: cardLines, nameIds: nameIds, nameCountyKeys: nameCountyKeys, nameMatch: nameMatch, nameKey: nameKey, profileFacts: profileFacts, ratingText: ratingText, kindText: kindText, countyText: countyText, placeholderName: placeholderName, cities: cities, counties: counties, countyKey: countyKey, topCounty: topCounty, filtersOffered: filtersOffered, areaTiles: areaTiles, chipsOffered: chipsOffered, rails: rails, RAILS: RAILS.slice(), today: today, classify: classify, loadData: loadData, orderCards: orderCards, isPaid: isPaid, countyFileKey: countyFileKey, lightListing: lightListing, assembleHome: assembleHome, areaCountyKeys: areaCountyKeys, loadPart: loadPart, fetchOf: fetchOf, licensed: licensed, licenseLive: licenseLive, findPlace: findPlace, miles: miles, localTime: localTime, openState: openState, fmtTime: fmtTime, weekHours: weekHours, search: search, byId: byId, safeUrl: safeUrl, addressLines: addressLines, cityOf: cityOf, placeKey: placeKey, queryKey: queryKey, PREFIX_MIN: PREFIX_MIN, inPlace: inPlace, cleanQuery: cleanQuery, MAX_QUERY: MAX_QUERY, SHOWN_STATUS: SHOWN_STATUS.slice(),
-    dccRecordUrl: dccRecordUrl, directionsUrl: directionsUrl, monogram: monogram, cardModel: cardModel, licenseCheck: licenseCheck, DCC_SEARCH: DCC_SEARCH, STALE_DAYS: STALE_DAYS,
+    dccRecordUrl: dccRecordUrl, directionsUrl: directionsUrl, monogram: monogram, cardModel: cardModel, mergeByBusiness: mergeByBusiness, abbreviate: abbreviate, licenseCheck: licenseCheck, DCC_SEARCH: DCC_SEARCH, STALE_DAYS: STALE_DAYS,
     reportCheck: reportCheck, REPORT_REASONS: REPORT_REASONS.slice(), REPORT_MAX: REPORT_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMW = api;
 })(typeof window !== 'undefined' ? window : globalThis);

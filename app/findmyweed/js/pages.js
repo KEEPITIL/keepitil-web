@@ -155,6 +155,7 @@
     star: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4l-5.5 2.9 1-6.2L3 9.7l6.2-.9z', briefcase: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18', building: 'M4 21V5l8-2v18M12 8h8v13M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M2 21h20',
     wrench: 'M14.5 5.5a4 4 0 0 0 4 5.5l-9 9-3-3 9-9a4 4 0 0 1-1-2.5z', calendar: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5', book: 'M12 6c-2-2-5-2-8-1v14c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v14',
     heart: 'M12 20s-8-5-8-11a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11z', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01', plus: 'M12 5v14M5 12h14',
+    leaf: 'M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l7-7', flask: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3', factory: 'M3 20V10l6 4v-4l6 4V6h6v14z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
     check: 'M4.5 12.5l5 5 10-11', pin: 'M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', close: 'M6 6l12 12M18 6 6 18', directions: 'M4 12l16-8-8 16-2-6z', user: 'M12 12a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM4.5 20c.9-4 4-6 7.5-6s6.6 2 7.5 6'
   };
   function icon(k, cls) { var s = svg('svg', { 'class': 'ico' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); s.appendChild(svg('path', { d: ICON[k] || '' })); return s; }
@@ -617,16 +618,25 @@
   // the black monogram tile with neon initials is decoration. The two icon buttons (show on the map, Directions) are siblings of the link, never inside it.
   // Joe's Leafly-style card (2026-11-26): ONE link around the whole card with only these rows (F.cardModel): 1 "N. Name", 2 licence type, City ST, whole miles, 3 rating + deals (only when real), 4 today's hours
   // with a dot + Open / Closed (only with real hours), 5 Pickup / Delivery as offered, 6 REC / MED top right. No ordering, no cart. The report / remove link (Grok's condition) sits under the card.
+  // the neutral tile icon for a listing's category (storefront, delivery or a license category)
+  var CAT_ICON = { retail: 'store', delivery: 'truck', cultivation: 'leaf', manufacturing: 'factory', distribution: 'box', testing: 'flask', microbusiness: 'store', eventorg: 'calendar', services: 'briefcase' };
+  function catIcon(l) { return CAT_ICON[l && l.category] || (l && l.storefront ? 'store' : l && l.delivery === true ? 'truck' : 'store'); }
+  // An element whose text has a PHONE-ONLY short form: the full text is a child (screen readers, desktop, tests), data-short holds the abbreviation css/fmw.css draws at <= 480px (F.abbreviate)
+  function abbrEl(tag, cls, text) {
+    var n = el(tag, cls), short = F.abbreviate ? F.abbreviate(text) : text;
+    if (short === text) { n.textContent = text; return n; }
+    n.className += ' ab'; n.setAttribute('data-short', short); n.appendChild(el('span', 'ab-full', text)); return n;
+  }
   function card(r, index) {
     var l = r.listing, M = F.cardModel(r, C, index), li = el('li', 'shop'), a = el('a', 'listing');
     li.setAttribute('data-id', l.id);
     a.href = detailHref(l.id);
-    var th = el('span', 'thumb', F.monogram(l.name)); th.setAttribute('aria-hidden', 'true');
+    var th = el('span', 'thumb thumb-ico'); th.setAttribute('aria-hidden', 'true'); th.appendChild(icon(catIcon(l)));   // a neutral CATEGORY icon, not initials (initials read as a placeholder), until a business adds a logo
     var lines = el('span', 'lines');
     var nm = el('h3', 'ln ln-name', M.rank + M.name);
     if (F.isPaid(r)) nm.appendChild(el('span', 'sponsored-tag', ' \u00b7 ' + C.sponsored));   // only a real, labelled paid placement; inside the link, so it is part of its accessible name
     lines.appendChild(nm);
-    if (M.line2) lines.appendChild(el('span', 'ln ln-2', M.line2));
+    if (M.line2) lines.appendChild(abbrEl('span', 'ln ln-2', M.line2));   // phone: "Storefront · LA, CA" (css), full text kept in the DOM
     if (M.rating || M.deals) lines.appendChild(el('span', 'ln ln-3', [M.rating, M.deals].filter(Boolean).join(' \u00b7 ')));
     if (M.hours || M.dist) {   // row d: today's open / closed dot (only with real hours) + the whole-mile distance (only with a known location)
       var h = el('span', 'ln ln-hours' + (M.hours ? ' ' + M.hours : ''));
@@ -1168,7 +1178,9 @@
           var li = el('li', 'cat-tile-i'), a = href ? el('a', 'cat-tile-in') : el('span', 'cat-tile-in cat-tile-off');
           if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
           if (i === 0) a.className += ' cat-tile-default';
+          var ti = el('span', 'cat-tile-ico'); ti.setAttribute('aria-hidden', 'true'); ti.appendChild(icon(CAT_ICON[k] || 'store')); a.appendChild(ti);
           a.appendChild(el('span', 'cat-tile-name', C.industryCarousel['car_' + k]));
+          if (C.industryCarouselLine && C.industryCarouselLine['car_' + k]) a.appendChild(el('span', 'cat-tile-line', C.industryCarouselLine['car_' + k]));
           li.appendChild(a); tiles.appendChild(li);
         });
         cats.forEach(function (k) {
@@ -1180,7 +1192,7 @@
             var shown = inCounty.slice(0, 12);
             var va = el('a', 'seeall', C.industryViewAll); va.href = k + '/' + key + '/'; va.setAttribute('aria-label', C.industryViewAllLabel(C.industryCat[k], name)); rh.appendChild(va);
             var ul = el('ul', 'listings hscroll-cards'); ul.setAttribute('tabindex', '0'); ul.setAttribute('aria-label', C.industryRowLabel(C.industryCat[k], name));
-            shown.forEach(function (l, i) { ul.appendChild(card({ listing: l, miles: null, known: false }, i + 1)); });
+            shown.forEach(function (l) { ul.appendChild(card({ listing: l, miles: null, known: false }, 0)); });   // no "1." numbering in a category carousel
             row.appendChild(ul);
           }
           rowsBox.appendChild(row);
@@ -1478,7 +1490,7 @@
       if (window.FMW_LISTING && window.FMW_LISTING.mount) window.FMW_LISTING.mount(doc, box, l);
       // "Contact for wholesale" / "Ask this business" (site.json wholesaleInquiry): the form a live business's caps call for, or the unclaimed note
       var wholesaleDone = Promise.resolve();
-      if (window.FMW_WHOLESALE && window.FMW_WHOLESALE.mount) wholesaleDone = Promise.resolve(window.FMW_WHOLESALE.mount(doc, box, l, window, { claimHref: hoursMissing ? '' : claimFor(l.license) }));
+      if (window.FMW_WHOLESALE && window.FMW_WHOLESALE.mount) wholesaleDone = Promise.resolve(window.FMW_WHOLESALE.mount(doc, box, l, window, { claimHref: '' }));   // ONE owner link on the listing page (the card below): the Messages card keeps its note but no second button
       // site.json "wholesaleOrders": a distributor's catalog becomes the purchase-order request card for an approved retail business (js/wholesale-cart.js; no payment, ever); it draws after the plain catalog so it can replace it
       if (window.FMW_WHOLESALE_CART && window.FMW_WHOLESALE_CART.mount) wholesaleDone.then(function () { return window.FMW_WHOLESALE_CART.mount(doc, box, l, window); }).catch(function () {});
 

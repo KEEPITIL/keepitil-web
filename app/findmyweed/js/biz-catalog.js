@@ -56,7 +56,7 @@
     var box = el(doc, 'div', 'mn-wpo'); box.setAttribute('data-act', 'wc-po'); box.appendChild(el(doc, 'h4', null, 'Purchase-order details'));
     box.appendChild(el(doc, 'p', 'muted', 'Used when a licensed retailer sends you a purchase-order request. Prices only make an estimated total for reference. Nothing is charged or paid on Find My Weed.' + (known ? '' : ' Saved values show here once the site update is applied.')));
     function num(label, act, v) { var f = field(doc, label, act, 'text'); f.input.setAttribute('inputmode', 'decimal'); f.input.setAttribute('autocomplete', 'off'); f.input.value = v == null ? '' : String(v); box.appendChild(f.label); return f.input; }
-    var F = { casePack: num('Units per case', 'wc-casepack', draft.case_pack), moqCases: num('Minimum cases per order', 'wc-moqcases', draft.moq_cases), unitPrice: num('Price per unit', 'wc-unitprice', draft.unit_price), avail: num('Cases available (leave empty to not show)', 'wc-availcases', draft.available_cases), tiers: [] };
+    var F = { casePack: num('Units per case', 'wc-casepack', draft.case_pack), moqCases: num('Minimum purchase, in cases', 'wc-moqcases', draft.moq_cases), unitPrice: num('Price per unit', 'wc-unitprice', draft.unit_price), avail: num('Cases available (leave empty to not show)', 'wc-availcases', draft.available_cases), tiers: [] };
     box.appendChild(el(doc, 'p', 'muted', 'Volume prices (up to ' + MAX_TIERS + '): from this many cases, this price per unit.'));
     var tiers = Array.isArray(draft.price_tiers) ? draft.price_tiers : [];
     for (var i = 0; i < MAX_TIERS; i++) {

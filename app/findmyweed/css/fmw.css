@@ -900,7 +900,7 @@ body[data-map] #map .map-empty{position:absolute;left:50%;top:16px;transform:tra
 .ad-car{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2)}
 .ad-car .ad-track{flex:1 0 100%}
 .ad-cta:empty{display:none}
-#industry>h2{text-transform:uppercase;letter-spacing:.02em}
+#industry>h2{letter-spacing:0}   /* the same heading style as the other home sections (it used to be ALL CAPS) */
 .cat-tile-off{color:var(--muted);background:var(--surface)}
 
 /* Cards, square image on the whole LEFT side (owner 2026-11-26): the 1:1 tile (our monogram until an owner uploads a photo) fills the left edge top to bottom; the rows sit on the right */
@@ -1658,3 +1658,21 @@ input[type=text],input[type=search],input[type=email],input[type=tel],select,tex
 .brand-menu-img{width:100%;height:100%;object-fit:contain}
 .brand-menu-name{margin:0 0 4px;font-size:var(--fs-body,1rem)}
 .brand-menu-card.is-soldout{opacity:.7}
+/* MOBILE RUSH (2026-11-29): neutral category icon tiles instead of initials, 3-line card names in the carousels, an honest skeleton while the home sections draw, Business tiles with an icon and one line */
+.thumb-ico .ico{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hscroll-cards .listing h3.ln-name{-webkit-line-clamp:3;line-clamp:3}
+.home-skel{display:none}
+main#home.home-pending>.home-skel{display:block;padding:var(--s3,16px) 0}
+.home-skel-bar{height:22px;width:60%;max-width:260px;border-radius:8px;background:var(--line);margin:8px 0 14px}
+.home-skel-row{display:flex;gap:10px;overflow:hidden}
+.home-skel-card{flex:0 0 min(330px,84vw);height:112px;border-radius:var(--r-card,16px);border:1px solid var(--line);background:var(--card);position:relative}
+.home-skel-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:96px;border-radius:var(--r-card,16px) 0 0 var(--r-card,16px);background:var(--line)}
+.cat-tile-in{flex-direction:column;gap:6px}
+.cat-tile-ico .ico{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cat-tile-line{display:block;font-size:13px;font-weight:600;color:var(--muted);line-height:17px}
+
+/* PHONE-ONLY place abbreviations (<= 480px): the full text stays in the DOM (screen readers, desktop, copy); the short form is drawn from data-short. An empty alt on the generated content keeps it from being read twice. */
+@media(max-width:480px){
+  .ab>.ab-full{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .ab::after{content:attr(data-short);content:attr(data-short) / ""}
+}

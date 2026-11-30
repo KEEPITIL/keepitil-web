@@ -9,7 +9,7 @@
     draftBanner: 'Draft: placeholder copy and sample listings (invented businesses), not real data.',
     name: 'Find My Weed',
     tagline: 'Licensed cannabis storefronts and delivery services near you.',
-    searchLabel: 'Search dispensaries, delivery, products, brands',
+    searchLabel: 'Search storefronts, delivery, products, brands',
     notifLabel: 'Notifications', notifNone: 'No new updates.', cartLabel: 'Cart', cartTitle: 'Your cart', cartBody: 'Your cart is empty. Open a business page and add items from its menu.',
     headSearchHint: 'Search', locDefault: 'California',
     searchHint: 'Try Los Angeles, Oakland or 90012',   // real examples that return results (final copy pending)
@@ -130,7 +130,7 @@
       noscriptHead: 'The licensed businesses on this page:'
     },
     heroTitle: 'Find licensed weed near you',
-    browseTitle: 'Dispensaries by county', browseAllCounties: 'All counties', browseAllCities: 'All cities', browseCitiesTitle: 'Top cities',
+    browseTitle: 'Storefronts by county', browseAllCounties: 'All counties', browseAllCities: 'All cities', browseCitiesTitle: 'Top cities',
     browseCityLabel: function (name, n) { return name + ': ' + (n === 1 ? '1 licensed storefront' : n + ' licensed storefronts'); },
     browseTile: function (n) { return n === 1 ? '1 licensed storefront' : n + ' licensed storefronts'; },
     browseTileLabel: function (name, n) { return name + ': ' + (n === 1 ? '1 licensed storefront' : n + ' licensed storefronts'); },
@@ -149,7 +149,7 @@
     kindStorefront: 'Storefront',
     kindDelivery: 'Delivery',
     kindNone: 'Licensed business',   // a record with neither a storefront nor delivery on file never says "Delivery" (Grok 2026-11-25 11:36)
-    kindBoth: 'Storefront + Delivery',
+    kindBoth: 'Storefront + Delivery', kindMixedList: 'Storefronts & delivery',
     cardLicense: function (n) { return 'License ' + n; },   // the check mark's accessible text: the plain license number
     // The menu page (approved spec item 9; supersedes the five-section menu of #79). ONE list in display order;
     // js/fmw.js menuItems() decides link vs "coming soon", js/pages.js draws it. It opens only on a click (never on load).
@@ -179,7 +179,7 @@
       { key: 'signin', label: 'Sign in', account: true, visitorOnly: true, pill: 'outline', page: 'signup.html?mode=signin' },
       { key: 'signup', label: 'Sign up', account: true, visitorOnly: true, pill: 'fill', page: 'signup.html' },
       { key: 'home', label: 'Home', group: 1, icon: 'home', page: 'index.html' },
-      { key: 'storefronts', label: 'Dispensaries', group: 1, icon: 'store', page: 'dispensaries/' },   // always a live link: the directory IS storefronts
+      { key: 'storefronts', label: 'Storefronts', group: 1, icon: 'store', page: 'dispensaries/' },   // always a live link: the directory IS storefronts
       { key: 'deliveries', label: 'Delivery', group: 1, icon: 'truck', page: 'delivery/' },
       { key: 'map', label: 'Map', group: 1, icon: 'pin', page: 'dispensaries/#map' },
       { key: 'brands', label: 'Brands', group: 1, icon: 'star', page: 'brands/' },
@@ -327,12 +327,13 @@
     industryTitle: 'Find My Weed Business',
     industryNoneYet: 'none listed yet',
     // the Find My Weed Business carousel card names (Joe 2026-11-27), name only; the ORDER is in js/pages.js
+    industryCarouselLine: { car_services: 'Photographers, designers, consultants', car_retail: 'Licensed shops near you', car_delivery: 'Licensed delivery services', car_cultivation: 'Licensed growers', car_manufacturing: 'Licensed makers', car_distribution: 'Licensed distributors', car_testing: 'Licensed testing labs', car_microbusiness: 'Licensed microbusinesses', car_eventorg: 'Licensed event organizers' },
     industryCarousel: { car_services: 'Services', car_retail: 'Storefront', car_delivery: 'Delivery', car_cultivation: 'Cultivation', car_manufacturing: 'Manufacture', car_distribution: 'Distribution', car_testing: 'Laboratory', car_microbusiness: 'Microbusiness', car_eventorg: 'Event Organizer' },
     industryCat: { cultivation: 'Cultivation', manufacturing: 'Manufacturing', distribution: 'Distribution', testing: 'Testing laboratories', microbusiness: 'Microbusinesses', eventorg: 'Event organizers' },
     industryViewAll: 'View all',
     // The URL map (Joe 2026-11-26): /dispensaries/ and /delivery/ (list + map), /learn/, /brands/, /services/ (tools/county-pages.js writes them)
     topPage: {
-      dispensaries: { title: 'Licensed dispensaries in California · Find My Weed', description: 'State-licensed cannabis storefronts across California on a map and in a list, each with its license number, status and expiry date. A directory only: nothing is sold here.', h1: 'Licensed dispensaries in California' },
+      dispensaries: { title: 'Licensed storefronts in California · Find My Weed', description: 'State-licensed cannabis storefronts across California on a map and in a list, each with its license number, status and expiry date. A directory only: nothing is sold here.', h1: 'Licensed storefronts in California' },
       delivery: { title: 'Licensed delivery services in California · Find My Weed', description: 'State-licensed cannabis delivery services in California, each with its license number and status. The state lists the county only. A directory only: nothing is sold or delivered here.', h1: 'Licensed delivery services in California' },
       business: { title: 'For businesses · Find My Weed', description: 'List your licensed business on Find My Weed and manage its profile, hours, photos, menu or catalog, specials, inquiries and team.', h1: 'Find My Weed for businesses',
         // The business door (structure follows the Weedmaps for Business page: hero with one main action, a short pitch, feature tiles, how it works, who it is for, questions, a closing action). Our own words, our real features only; nothing is sold on Find My Weed.
@@ -408,7 +409,7 @@
     brandsTitle: 'Brands', brandHere: 'Your brand here',
     brandsCta: 'Brands are coming. Licensed makers and growers can list a brand page.', brandsCtaLink: 'List a brand page',
     homeDeliveryTitle: function (county) { return 'Delivery in ' + county; },
-    homeStorefrontTitle: function (county) { return 'Dispensaries in ' + county; },
+    homeStorefrontTitle: function (county) { return 'Storefronts in ' + county; },
     homeDeliveryNone: function (county) { return 'No licensed delivery services are listed in ' + county + ' yet.'; },
     homeStorefrontNone: function (county) { return 'No licensed storefronts are listed in ' + county + ' yet.'; },
     homeViewAllLabel: function (title) { return 'View all: ' + title; },
@@ -444,9 +445,9 @@
     // No store links: the Apple and Google apps are "Coming soon" text until the listings are live (no badge art, no URL). Social accounts come from site.json "social" only.
     FOOTER: {
       navLabel: 'Site', social: 'Follow Find My Weed', appsLabel: 'Apps',
-      apple: 'Apple App', google: 'Google App', soon: 'Coming soon', web: 'WEB App', webNote: 'Open this site in your browser and save it to your Home Screen.',
+      apple: 'Apple App', google: 'Google App', soon: 'Coming soon', web: 'Web app', webNote: 'Open this site in your browser and save it to your Home Screen.',
       columns: [
-        { h: 'Find', links: [{ t: 'Licensed businesses near you', p: 'index.html' }, { t: 'Dispensaries', p: 'dispensaries/' }, { t: 'Delivery', p: 'delivery/' }, { t: 'Brands', p: 'brands/' }] },
+        { h: 'Find', links: [{ t: 'Licensed businesses near you', p: 'index.html' }, { t: 'Storefronts', p: 'dispensaries/' }, { t: 'Delivery', p: 'delivery/' }, { t: 'Brands', p: 'brands/' }] },
         // "Licensed" takes the Learn column's place for now: the Learn and Events pages are drafts, linked from nowhere (tests/learn.test.js, events.test.js). Learn returns when /learn/ is indexable.
         { h: 'Licensed', links: [{ t: 'Cultivation', p: 'cultivation/' }, { t: 'Manufacturing', p: 'manufacturing/' }, { t: 'Distribution', p: 'distribution/' }, { t: 'Testing labs', p: 'testing/' }, { t: 'Microbusinesses', p: 'microbusiness/' }, { t: 'All services', p: 'services/' }] },
         { h: 'Business', links: [{ biz: true }] },   // biz: the existing List Your Business link (js/pages.js points it by the switches)

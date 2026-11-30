@@ -3,7 +3,7 @@
 // labs, microbusinesses). A tab with no rows is not drawn; when only one tab has rows there are no tabs at all. Never "coming soon". Pure helpers are exported for tests/brands-tabs.test.js.
 (function (root) {
   'use strict';
-  var TYPES = [['storefront', 'Dispensaries', 'Dispensary'], ['delivery', 'Delivery', 'Delivery service'], ['cultivation', 'Cultivators', 'Cultivator'], ['manufacturing', 'Manufacturers', 'Manufacturer'], ['distribution', 'Distributors', 'Distributor'], ['testing', 'Labs', 'Lab'], ['microbusiness', 'Microbusinesses', 'Microbusiness']];
+  var TYPES = [['storefront', 'Storefronts', 'Storefront'], ['delivery', 'Delivery', 'Delivery service'], ['cultivation', 'Cultivators', 'Cultivator'], ['manufacturing', 'Manufacturers', 'Manufacturer'], ['distribution', 'Distributors', 'Distributor'], ['testing', 'Labs', 'Lab'], ['microbusiness', 'Microbusinesses', 'Microbusiness']];
   var PAGE = 60;
   function titleCase(k) { return String(k || '').split('-').filter(Boolean).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' '); }
   // names = data/listings-names.json, index = data/listings-index.json, biz = data/business-names.json -> [{ id, name, type, county }] sorted by name; unusable rows dropped

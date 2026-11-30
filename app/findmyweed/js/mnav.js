@@ -12,10 +12,10 @@
   // facts: { storefront: bool, delivery: bool, brands: n, services: n, learn: n, doctors: n, deals: n } read from our own data files; absent or 0 = the category is not drawn
   function categories(cfg, facts) {
     cfg = cfg || {}; facts = facts || {}; var out = [];
-    if (facts.storefront || facts.delivery) out.push({ key: 'shop', label: 'Shop', sub: 'Pickup & delivery', page: 'dispensaries/' });
+    if (facts.storefront || facts.delivery) out.push({ key: 'shop', label: 'Shops', sub: 'Storefronts and delivery', page: 'dispensaries/' });
     if (facts.deals > 0) out.push({ key: 'deals', label: 'Deals', page: 'dispensaries/?f=deals' });
     if (facts.delivery) out.push({ key: 'delivery', label: 'Delivery', page: 'delivery/' });
-    if (facts.storefront) out.push({ key: 'dispensaries', label: 'Dispensaries', page: 'dispensaries/' });
+    if (facts.storefront) out.push({ key: 'dispensaries', label: 'Storefronts', page: 'dispensaries/' });
     if (facts.brands > 0) out.push({ key: 'brands', label: 'Brands', page: 'brands/' });
     if (facts.services > 0) out.push({ key: 'services', label: 'Services', page: 'services/' });
     if (cfg.learn === true && facts.learn > 0) out.push({ key: 'learn', label: 'Learn', page: 'learn/' });
@@ -37,6 +37,21 @@
     return out;
   }
   // a typed text -> replies from OUR data. F = js/fmw.js (nameKey, nameIds, bizNameMatches, cleanQuery); data = { names, biz, brands, index }
+  // The finder's business rows must be told apart: the names file has only id + name, so the kind and place come from the listings index (storefront -> city, delivery -> county),
+  // and rows of the SAME business in the same place (e.g. its REC and its MED license) are ONE row noting how many licenses it holds. The first row's page is the link.
+  function bizRows(list, index) {
+    var by = {}, ls = (index && Array.isArray(index.listings)) ? index.listings : [];
+    if (!bizRows.cache || bizRows.cache.src !== ls) { var m = {}; ls.forEach(function (x) { if (x && x.license) m[String(x.license).toLowerCase()] = x; }); bizRows.cache = { src: ls, map: m }; }
+    var out = [];
+    (list || []).forEach(function (b) {
+      var x = bizRows.cache.map[String(b.id).toLowerCase()], sub = b.sub || '';
+      if (!sub && x) { var kind = x.storefront ? 'Storefront' : x.delivery ? 'Delivery' : 'Business', place = x.storefront ? (x.city || x.county || '') : (x.county ? x.county + ' County' : ''); sub = [kind, place].filter(Boolean).join(' \u00b7 '); }
+      var key = String(b.name).toLowerCase() + '|' + sub.toLowerCase();
+      if (by[key] === undefined) { by[key] = out.length; out.push({ id: b.id, name: b.name, sub: sub, n: 1 }); } else out[by[key]].n += 1;
+    });
+    out.forEach(function (r) { if (r.n > 1) r.sub = (r.sub ? r.sub + ' \u00b7 ' : '') + r.n + ' licenses'; });
+    return out;
+  }
   function find(q, data, F, cats) {
     var text = F.cleanQuery(q), out = { q: text, biz: [], brands: [], places: [], cats: [] };
     if (!text) return out; data = data || {};
@@ -58,7 +73,7 @@
     if (current < 0 || current >= count) return backwards ? count - 1 : 0;
     return backwards ? (current === 0 ? count - 1 : current - 1) : (current === count - 1 ? 0 : current + 1);
   }
-  var api = { categories: categories, moreItems: moreItems, find: find, trapIndex: trapIndex, FALLBACK_MAILTO: FALLBACK_MAILTO };
+  var api = { categories: categories, moreItems: moreItems, find: find, bizRows: bizRows, trapIndex: trapIndex, FALLBACK_MAILTO: FALLBACK_MAILTO };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.FMW_MNAV = api;
 
@@ -69,7 +84,7 @@
   var deep = !!(body.getAttribute('data-county') || body.getAttribute('data-deep') || body.getAttribute('data-page') === 'notfound');
   var P = deep ? (cfg.basePath || '') + '/' : '';
   // The two full-screen panels are NOT in the page markup: they are built here, once, the first time a tab opens one (so a page carries no dialog and no second form until the visitor asks for it).
-  var finder = null, more = null, thread = null, chips = null, form = null, input = null, list = null, built = false;
+  var finder = null, locRow = null, locText = null, locBtn = null, more = null, thread = null, chips = null, form = null, input = null, list = null, built = false;
   var tabs = {}; Array.prototype.forEach.call(bar.querySelectorAll('.mnav-tab'), function (t) { tabs[t.getAttribute('data-tab')] = t; });
   var baseActive = bar.getAttribute('data-active') || '', openKey = '', data = null, facts = null, loading = null, slugOf = {};
 
@@ -89,8 +104,13 @@
   function build() {
     if (built) return; built = true;
     finder = panel('fmw-finder', 'fmw-finder-h'); finder.appendChild(panelHead('fmw-finder-h', 'Find My Weed'));
+    // the Location chooser lives HERE (the phone header is one row: wordmark, search, bell): "<place> · Change". Change closes the sheet and opens the header's own Location panel, the same chooser as before.
+    locRow = el('div', 'fmw-loc'); locRow.appendChild(icon(['M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z', 'M12 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z'])); locText = el('span', 'fmw-loc-t', 'California');
+    locBtn = el('button', 'fmw-loc-change', 'Change'); locBtn.type = 'button'; locBtn.setAttribute('data-act', 'change-location'); locBtn.setAttribute('aria-label', 'Change location');
+    locBtn.addEventListener('click', function () { close(); var b = doc.getElementById('loc-btn'); if (b && b.click) b.click(); });
+    locRow.appendChild(locText); locRow.appendChild(doc.createTextNode(' \u00b7 ')); locRow.appendChild(locBtn); finder.appendChild(locRow);
     thread = el('ol', 'fmw-thread'); thread.id = 'fmw-thread'; thread.setAttribute('aria-live', 'polite');
-    var hi = el('li', 'fmw-msg fmw-bot'); hi.appendChild(el('span', 'fmw-who', 'Find My Weed')); hi.appendChild(doc.createTextNode('What are you looking for? Type a dispensary, brand or place, or pick a category.')); thread.appendChild(hi); finder.appendChild(thread);
+    var hi = el('li', 'fmw-msg fmw-bot'); hi.appendChild(el('span', 'fmw-who', 'Find My Weed')); hi.appendChild(doc.createTextNode('What are you looking for? Type a storefront, brand or place, or pick a category.')); thread.appendChild(hi); finder.appendChild(thread);
     chips = el('div', 'fmw-chips'); chips.id = 'fmw-chips'; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Browse by category'); finder.appendChild(chips);
     form = el('form', 'fmw-form'); form.id = 'fmw-form'; form.setAttribute('role', 'search'); form.action = href('dispensaries/'); form.method = 'get';
     var lab = el('label', 'sr', 'What are you looking for?'); lab.setAttribute('for', 'fmw-q');
@@ -116,10 +136,11 @@
     openKey = key; behind(!!key); var f = key === 'fmw', m = key === 'more';
     if (built) { finder.hidden = !f; more.hidden = !m; } tabs.fmw.setAttribute('aria-expanded', f ? 'true' : 'false'); tabs.more.setAttribute('aria-expanded', m ? 'true' : 'false');
     body.classList.toggle('mnav-open', !!key); highlight();
-    if (f) { loadFacts(); if (input && win.matchMedia && win.matchMedia('(max-width:767px)').matches) input.focus(); }
+    if (f) { refreshLocation(); loadFacts(); if (input && win.matchMedia && win.matchMedia('(max-width:767px)').matches) input.focus(); }
     if (m) drawMore();
     if (key && !(f && input && win.matchMedia && win.matchMedia('(max-width:767px)').matches)) { var first = focusables(panelOf(key))[0]; if (first) first.focus(); }
   }
+  function refreshLocation() { var n = doc.getElementById('loc-now'), t = n && String(n.textContent || '').trim(); if (locText) locText.textContent = t || 'California'; }
   function toggle(key) { setOpen(openKey === key ? '' : key); }
   function fetchJson(url, ok) { return F && F.loadPart ? F.loadPart(F.fetchOf(win), url, ok).catch(function () { return null; }) : Promise.resolve(null); }
   function loadFacts() {
@@ -156,7 +177,7 @@
     loadFacts().then(function () {
       var r = find(q, data, F, categories(cfg, facts)), box = el('div', 'fmw-reply'), n = r.biz.length + r.brands.length + r.places.length + r.cats.length;
       box.appendChild(el('p', 'fmw-line', n ? 'Here is what I found for “' + r.q + '”:' : 'I found no business, brand or place named “' + r.q + '”. You can still search everything:'));
-      r.biz.forEach(function (b) { box.appendChild(linkRow(b.name, b.sub, href('listing.html?' + (slugOf[b.id] ? 's=' + slugOf[b.id] : 'id=' + encodeURIComponent(b.id))))); });
+      bizRows(r.biz, data && data.index).forEach(function (b) { box.appendChild(linkRow(b.name, b.sub, href('listing.html?' + (slugOf[b.id] ? 's=' + slugOf[b.id] : 'id=' + encodeURIComponent(b.id))))); });
       r.brands.forEach(function (b) { box.appendChild(linkRow(b.name, b.sub || 'Brand', href('listing.html?id=' + encodeURIComponent('brand-' + b.slug)))); });
       r.places.forEach(function (p) { box.appendChild(linkRow(p.name, 'Place', href('dispensaries/?q=' + encodeURIComponent(p.name)))); });
       r.cats.forEach(function (c) { box.appendChild(linkRow(c.label, 'Category', href(c.page))); });
@@ -183,6 +204,15 @@
     });
   }
 
+  // The phone header is ONE row everywhere: wordmark | Search | Alerts. The Search icon opens the same sheet as the FMW tab, with the input focused; Escape / close return focus to it.
+  (function headerSearch() {
+    var tools = doc.querySelector('.top .hdr-tools'); if (!tools || doc.getElementById('hdr-search-btn')) return;
+    var b = el('button', 'icon-btn hdr-icon hdr-search-btn'); b.id = 'hdr-search-btn'; b.type = 'button'; b.setAttribute('aria-label', 'Search'); b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-controls', 'fmw-finder');
+    var v = doc.createElementNS(SVGNS, 'svg'); v.setAttribute('class', 'ico'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('aria-hidden', 'true'); v.setAttribute('focusable', 'false');
+    var c = doc.createElementNS(SVGNS, 'circle'); c.setAttribute('cx', '11'); c.setAttribute('cy', '11'); c.setAttribute('r', '7'); var pth = doc.createElementNS(SVGNS, 'path'); pth.setAttribute('d', 'm20 20-4-4'); v.appendChild(c); v.appendChild(pth); b.appendChild(v);
+    b.addEventListener('click', function () { if (openKey !== 'fmw') setOpen('fmw'); opener = b; if (input && input.focus) input.focus(); });
+    tools.insertBefore(b, tools.firstChild);
+  })();
   tabs.fmw.addEventListener('click', function () { toggle('fmw'); });
   tabs.more.addEventListener('click', function () { toggle('more'); });
   ['home', 'maps', 'brands'].forEach(function (k) { if (tabs[k]) tabs[k].addEventListener('click', function () { if (openKey) setOpen(''); }); });

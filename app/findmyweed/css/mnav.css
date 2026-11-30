@@ -1,32 +1,25 @@
 /* PHONE bottom bar + FMW finder + More (Joe 2026-11-28). Loaded only while site.json "mobileNav" is true (tools/bottomnav.js). Everything below applies under 768px; from 768px the bar,
    the panels and the script's output are display:none, so the desktop pages are unchanged. Colours come from the site tokens (light and dark themes), never fixed. */
 .mnav,.mnav-panel{display:none}
+.hdr-search-btn{display:none}   /* the phone header's Search icon (js/mnav.js adds it); wider screens keep the header search field */
 @media(max-width:767px){
-  :root{--mnav-h:calc(64px + env(safe-area-inset-bottom,0px))}
+  :root{--mnav-h:calc(64px + env(safe-area-inset-bottom,0px))}   /* 3px border + 61px row */
   body[data-mnav]{padding-bottom:var(--mnav-h)}
-  .mnav{display:block;position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--glass-solid,var(--card));border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-  .mnav-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;height:64px}
-  .mnav-li{display:flex;justify-content:center;height:100%}
-  .mnav-tab{appearance:none;-webkit-appearance:none;background:none;border:0;margin:0;padding:6px 2px 4px;font:inherit;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:48px;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .mnav-tab:focus-visible{outline:2px solid var(--focus);outline-offset:-4px;border-radius:12px}
-  .mnav-ip{display:flex;align-items:center;justify-content:center;width:56px;height:32px;border-radius:16px;transition:background-color .15s ease,color .15s ease}
-  .mnav-ico{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  .mnav-ico .mn-cut{fill:none}
-  .mnav-lab{font-size:12px;font-weight:700;letter-spacing:.01em;line-height:1}
-  .mnav-tab[aria-current="page"],.mnav-tab[aria-pressed="true"]{color:var(--fmw-brand,var(--green))}
-  :root[data-theme="dark"] .mnav-tab[aria-current="page"],:root[data-theme="dark"] .mnav-tab[aria-pressed="true"]{color:var(--neon)}
-  /* the active tab: a FILLED icon on a brand-green pill (the brand neon button colour with a black glyph, in both themes) */
-  .mnav-tab[aria-current="page"] .mnav-ip,.mnav-tab[aria-pressed="true"] .mnav-ip{background:var(--btn-bg);color:var(--btn-text)}
-  .mnav-tab[aria-current="page"] .mnav-ico .mn-solid,.mnav-tab[aria-pressed="true"] .mnav-ico .mn-solid{fill:currentColor}
-  .mnav-tab[aria-current="page"] .mnav-ico .mn-cut,.mnav-tab[aria-pressed="true"] .mnav-ico .mn-cut{stroke:var(--btn-bg);fill:var(--btn-bg)}
-  .mnav-tab[aria-current="page"] .mnav-lab,.mnav-tab[aria-pressed="true"] .mnav-lab{font-weight:900}
-  /* the centre FMW tab: the brand mark in a raised black disc with the neon leaf (the logo's own colours) */
-  .mnav-li-fmw{align-items:flex-start}
-  .mnav-tab-fmw{margin-top:-16px;padding-top:0;gap:4px;color:var(--muted)}
-  .mnav-mark{width:52px;height:52px;padding:10px;box-sizing:border-box;border-radius:50%;background:var(--logo-bg,#000);border:2px solid var(--logo-accent,#39ff14)}
-  .mnav-mark .mk-leaf{fill:var(--logo-accent,#39ff14)}
-  .mnav-mark .mk-vein{fill:none;stroke:var(--logo-bg,#000);stroke-width:2;stroke-linecap:round}
-  .mnav-tab-fmw[aria-pressed="true"] .mnav-mark{outline:3px solid var(--glow,rgba(57,255,20,.3));outline-offset:1px}
+  /* THE BAR (Joe's sketch, 2026-11-29): one white bar with a black border; HOME | MAP | (FMW) | BRANDS | MORE. No icons. The four buttons are IDENTICAL rounded rectangles (black border, white fill, black UPPERCASE text) in five equal columns with equal gaps and side margins;
+     the selected one turns neon green. FMW is the one exception: a circle only slightly larger (54px against the 44px buttons), neon green with white text outlined in black, on the same centre line. */
+  .mnav{--nav-ink:#000;--nav-paper:#fff;--nav-neon:var(--btn-bg,#39ff14);display:block;position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--nav-paper);border-top:3px solid var(--nav-ink);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .mnav-list{list-style:none;margin:0;padding:0 8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 54px minmax(0,1fr) minmax(0,1fr);column-gap:8px;align-items:center;justify-items:center;height:61px}
+  .mnav-li{display:flex;align-items:center;justify-content:center;width:100%;min-width:0}
+  .mnav-tab{appearance:none;-webkit-appearance:none;box-sizing:border-box;margin:0;padding:0 2px;width:100%;height:44px;min-width:0;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;font:inherit;background:var(--nav-paper);color:var(--nav-ink);border:2px solid var(--nav-ink);border-radius:12px;-webkit-tap-highlight-color:transparent}
+  .mnav-tab:focus-visible{outline:3px solid var(--focus,#005fcc);outline-offset:2px}
+  .mnav-ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}   /* the icons INSIDE the sheets (close, send); the bar itself has none */
+  .mnav-lab{font-size:11px;font-weight:800;letter-spacing:0;line-height:1;text-transform:uppercase;white-space:nowrap}
+  @media(max-width:339px){.mnav-lab{font-size:10px}}
+  .mnav-tab[aria-current="page"],.mnav-tab[aria-pressed="true"]{background:var(--nav-neon);color:var(--nav-ink)}
+  /* the centre FMW button: a circle, neon green, white text with a black outline (a text stroke), always green; thicker ring while its sheet is open */
+  .mnav-tab-fmw{width:54px;height:54px;padding:0;border-radius:50%;border-width:3px;background:var(--nav-neon);color:#fff;flex:none}
+  .mnav-tab-fmw .mnav-lab{font-size:14px;font-weight:900;color:#fff;-webkit-text-stroke:1px var(--nav-ink);paint-order:stroke fill}
+  .mnav-tab-fmw[aria-pressed="true"]{background:var(--nav-neon);color:#fff;outline:3px solid var(--nav-ink);outline-offset:0}
   /* the two panels: full screen above the page, under the bar (the bar stays so a tab always closes them) */
   body.mnav-open{overflow:hidden}
   .mnav-panel:not([hidden]){display:flex;flex-direction:column;position:fixed;left:0;right:0;top:0;bottom:var(--mnav-h);z-index:65;background:var(--bg);color:var(--text);overflow:hidden}
@@ -63,7 +56,20 @@
   .more-ver{flex:0 0 auto;margin:0;padding:10px 16px 26px;font-size:.78rem;color:var(--muted);text-align:center;border-top:1px solid var(--line)}
   /* the top header, slim: location + the alert / cart icons. The burger, Account, Sign in and the drawer move to the bar (More); the header search moves to the FMW tab, except on the results pages where it is the page's own filter */
   body[data-mnav] #menu-btn,body[data-mnav] #acct-btn,body[data-mnav] #signin-btn{display:none}   /* the #drawer itself is NOT hidden here: it stays closed (hidden) until something opens it, and the business dashboard's "Dashboard menu" button opens it on a phone */
-  body[data-mnav]:not([data-page="results"]) .hdr-search .field-q,body[data-mnav]:not([data-page="results"]) .hdr-search .field-cancel{display:none}
+  /* ONE phone header on every page: wordmark | Search | Alerts, one row. The header's own search field, Cancel and Location pin are gone from the phone (search and the Location chooser live in the
+     search sheet); the form stays in the page only to hold the Location panel that the sheet's "Change" opens, so it takes no room. */
+  body[data-mnav] .top .hdr-search{position:absolute;width:0;height:0;min-height:0;margin:0;padding:0;overflow:visible;flex:none}
+  body[data-mnav] .top .hdr-search .field-q,body[data-mnav] .top .hdr-search .field-cancel,body[data-mnav] .top .loc-btn{display:none}   /* the button on the home and the plain link on the static pages */
+  body[data-mnav] .top .top-in{padding-top:6px;padding-bottom:6px}   /* the same header height on every page */
+  body[data-mnav] .top .hdr-tools{gap:10px}
+  body[data-mnav] .top .hdr-tools .hdr-search-btn{display:inline-flex}
+  body[data-mnav] .top .hdr-tools:not(:has(#hdr-search-btn))::before{content:"";flex:none;width:var(--m-btn,46px);height:var(--m-btn,46px)}   /* the Search button is added by js/mnav.js: its place is held so the header never jumps */
+  body[data-mnav] .top .logo.small{font-size:min(36px,calc((100vw - 172px) / 6.6))}   /* two 46px buttons: the wordmark still fits one row at 320px */
+  body[data-mnav][data-page]{--lock-top:72px}   /* one 46px row: the sticky filter bar sticks right under it */
+  body.mnav-open .top .hdr-search .loc-panel{z-index:90}
+  .fmw-loc{display:flex;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line);flex:0 0 auto;font-weight:700}
+  .fmw-loc .mnav-ico{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;flex:none}
+  .fmw-loc-change{appearance:none;background:none;border:0;padding:0 4px;min-height:44px;font:inherit;font-weight:800;color:var(--text);text-decoration:underline;cursor:pointer}
   /* nothing hides behind the bar: the map pages size the map from the viewport, so the bar's height comes off it */
   body[data-mnav][data-map] #map{height:calc(100dvh - var(--lock-top,104px) - var(--bar-h,128px) - var(--mnav-h))}
 }

@@ -26,12 +26,12 @@
 <link rel="manifest" href="/app/findmyweed/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/app/findmyweed/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#0a7a33">
-<link rel="stylesheet" href="/app/findmyweed/css/fmw.css?v=4b1dcc5446">
+<link rel="stylesheet" href="/app/findmyweed/css/fmw.css?v=75297536b7">
 <script src="/app/findmyweed/js/theme.js?v=2c32ba1dbc"></script>
 <script defer src="/app/findmyweed/js/boot.js?v=5a6a28afbd"></script>
-<script type="text/x-after-paint" src="/app/findmyweed/js/copy.js?v=81b64c38a7"></script>
+<script type="text/x-after-paint" src="/app/findmyweed/js/copy.js?v=44a98acdaa"></script>
 <link rel="stylesheet" href="/app/findmyweed/js/vendor/maplibre-gl.css">
-<link rel="stylesheet" href="/app/findmyweed/css/mnav.css?v=39025388cc" data-mnav>
+<link rel="stylesheet" href="/app/findmyweed/css/mnav.css?v=9d652b27e7" data-mnav>
 </head>
 <body data-page="results" data-county="San Bernardino" data-kind="business:microbusiness" data-map="1" data-mnav="1">
 <div class="draft" data-copy="draftBanner"></div>
@@ -44,10 +44,10 @@
     <a class="logo small" href="/app/findmyweed/">Find My <span>Weed</span></a>
     <form id="search" class="search searchbar hdr-search" action="/app/findmyweed/dispensaries/" method="get" role="search">
         <label class="field field-q" for="hdr-q">
-          <span class="sr" data-copy="searchLabel">Search dispensaries, delivery, products, brands</span>
+          <span class="sr" data-copy="searchLabel">Search storefronts, delivery, products, brands</span>
           <button class="search-go" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="sr" data-copy="searchButton">Search</span></button>
-          <span class="q-cap" aria-hidden="true" data-copy="searchLabel">Search dispensaries, delivery, products, brands</span>
-          <input id="hdr-q" name="q" type="search" aria-label="Search dispensaries, delivery, products, brands" data-copy-label="searchLabel" inputmode="search" enterkeyhint="search" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search" data-copy-ph="headSearchHint">
+          <span class="q-cap" aria-hidden="true" data-copy="searchLabel">Search storefronts, delivery, products, brands</span>
+          <input id="hdr-q" name="q" type="search" aria-label="Search storefronts, delivery, products, brands" data-copy-label="searchLabel" inputmode="search" enterkeyhint="search" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search" data-copy-ph="headSearchHint">
           <button type="button" id="hdr-q-clear" class="q-clear" aria-label="Clear search" data-copy-label="searchClear" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </label>
         <div class="field field-cancel"><button type="button" id="hdr-q-cancel" class="q-cancel" data-copy="searchCancel" hidden>Cancel</button></div>
@@ -148,10 +148,10 @@
 <footer class="foot">
   <div class="foot-top">
     <a class="logo small" href="/app/findmyweed/">Find My <span>Weed</span></a>
-    <ul class="foot-apps" aria-label="Apps"><li class="foot-badge"><span class="b-name">WEB App</span><span class="b-note">Open this site in your browser and save it to your Home Screen.</span></li></ul>
+    <ul class="foot-apps" aria-label="Apps"><li class="foot-badge"><span class="b-name">Web app</span><span class="b-note">Open this site in your browser and save it to your Home Screen.</span></li></ul>
   </div>
   <nav class="foot-links" aria-label="Site">
-    <div class="foot-col"><p class="foot-h" id="foot-h0">Find</p><ul aria-labelledby="foot-h0"><li><a href="/app/findmyweed/">Licensed businesses near you</a></li><li><a href="/app/findmyweed/dispensaries/">Dispensaries</a></li><li><a href="/app/findmyweed/delivery/">Delivery</a></li><li><a href="/app/findmyweed/brands/">Brands</a></li></ul></div>
+    <div class="foot-col"><p class="foot-h" id="foot-h0">Find</p><ul aria-labelledby="foot-h0"><li><a href="/app/findmyweed/">Licensed businesses near you</a></li><li><a href="/app/findmyweed/dispensaries/">Storefronts</a></li><li><a href="/app/findmyweed/delivery/">Delivery</a></li><li><a href="/app/findmyweed/brands/">Brands</a></li></ul></div>
     <div class="foot-col"><p class="foot-h" id="foot-h1">Licensed</p><ul aria-labelledby="foot-h1"><li><a href="/app/findmyweed/cultivation/">Cultivation</a></li><li><a href="/app/findmyweed/manufacturing/">Manufacturing</a></li><li><a href="/app/findmyweed/distribution/">Distribution</a></li><li><a href="/app/findmyweed/testing/">Testing labs</a></li><li><a href="/app/findmyweed/microbusiness/">Microbusinesses</a></li><li><a href="/app/findmyweed/services/">All services</a></li></ul></div>
     <div class="foot-col"><p class="foot-h" id="foot-h2">Business</p><ul aria-labelledby="foot-h2"><li><a data-biz data-copy="forBusiness"></a></li></ul></div>
     <div class="foot-col"><p class="foot-h" id="foot-h3">Company</p><ul aria-labelledby="foot-h3"><li><a href="/app/findmyweed/about" data-copy="footerAbout">About</a></li><li><a href="/app/findmyweed/help" data-copy="footerHelp">Help</a></li></ul></div>
@@ -164,24 +164,24 @@
 </footer>
 <script type="text/x-after-paint" src="/app/findmyweed/js/session.js?v=7a4e1d6956"></script>
 <script type="text/x-after-paint" src="/app/findmyweed/js/order-ahead.js?v=6d013111cb"></script>
-<script type="text/x-after-paint" src="/app/findmyweed/js/fmw.js?v=0cb6a671ec"></script>
+<script type="text/x-after-paint" src="/app/findmyweed/js/fmw.js?v=e3a764545f"></script>
 <script type="text/x-after-paint" src="/app/findmyweed/js/save-id.js?v=32427110ee"></script>
 <script type="text/x-after-paint" src="/app/findmyweed/js/favorites.js?v=4d8f4f98ad"></script>
 <script type="text/x-after-paint" src="/app/findmyweed/js/placements.js?v=d547bca06e"></script>
 <script type="text/x-after-paint" src="/app/findmyweed/js/maps-sheet.js?v=01c2e10e4b"></script>
 <script type="text/x-lazy" src="/app/findmyweed/js/vendor/maplibre-gl-csp.js"></script>
 <script type="text/x-lazy" src="/app/findmyweed/js/mapview.js?v=33a962e300"></script>
-<script type="text/x-after-paint" src="/app/findmyweed/js/home.js?v=7610281872"></script>
-<script type="text/x-after-paint" src="/app/findmyweed/js/pages.js?v=0713264019"></script>
+<script type="text/x-after-paint" src="/app/findmyweed/js/home.js?v=036b0590d7"></script>
+<script type="text/x-after-paint" src="/app/findmyweed/js/pages.js?v=1bb6235902"></script>
 <!-- mnav:start (generated by tools/bottomnav.js while site.json "mobileNav" is true; do not edit by hand) -->
-<script type="text/x-after-paint" src="/app/findmyweed/js/mnav.js?v=0b2bb68df7" data-mnav></script>
+<script type="text/x-after-paint" src="/app/findmyweed/js/mnav.js?v=c3e59ad8ff" data-mnav></script>
 <nav class="mnav" id="mnav" aria-label="Main" data-version="1.0" data-active="maps">
   <ul class="mnav-list">
-    <li class="mnav-li"><a class="mnav-tab" data-tab="home" href="/app/findmyweed/"><span class="mnav-ip"><svg class="mnav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mn-solid" d="M4 11 12 4l8 7v9H4z"/><path class="mn-cut" d="M10 20v-5h4v5"/></svg></span><span class="mnav-lab">Home</span></a></li>
-    <li class="mnav-li"><a class="mnav-tab" data-tab="maps" href="/app/findmyweed/dispensaries/#map" aria-current="page"><span class="mnav-ip"><svg class="mnav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mn-solid" d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle class="mn-cut" cx="12" cy="10" r="2.5"/></svg></span><span class="mnav-lab">Maps</span></a></li>
-    <li class="mnav-li mnav-li-fmw"><button type="button" class="mnav-tab mnav-tab-fmw" data-tab="fmw" aria-expanded="false" aria-controls="fmw-finder" aria-label="Find My Weed finder"><svg class="mnav-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="mk-leaf" d="M16 4c5 4 8 8 8 13a8 8 0 0 1-16 0c0-5 3-9 8-13z"/><path class="mk-vein" d="M16 27V13M16 20l-4-4M16 17l4-4"/></svg><span class="mnav-lab">FMW</span></button></li>
-    <li class="mnav-li"><a class="mnav-tab" data-tab="brands" href="/app/findmyweed/brands/"><span class="mnav-ip"><svg class="mnav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mn-solid" d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9L3.5 9.7l5.9-.8z"/></svg></span><span class="mnav-lab">Brands</span></a></li>
-    <li class="mnav-li"><button type="button" class="mnav-tab" data-tab="more" aria-expanded="false" aria-controls="more-panel"><span class="mnav-ip"><svg class="mnav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="mn-solid" cx="5.5" cy="12" r="1.6"/><circle class="mn-solid" cx="12" cy="12" r="1.6"/><circle class="mn-solid" cx="18.5" cy="12" r="1.6"/></svg></span><span class="mnav-lab">More</span></button></li>
+    <li class="mnav-li"><a class="mnav-tab" data-tab="home" href="/app/findmyweed/"><span class="mnav-lab">HOME</span></a></li>
+    <li class="mnav-li"><a class="mnav-tab" data-tab="maps" href="/app/findmyweed/dispensaries/#map" aria-current="page"><span class="mnav-lab">MAP</span></a></li>
+    <li class="mnav-li mnav-li-fmw"><button type="button" class="mnav-tab mnav-tab-fmw" data-tab="fmw" aria-expanded="false" aria-controls="fmw-finder" aria-label="Find My Weed finder"><span class="mnav-lab">FMW</span></button></li>
+    <li class="mnav-li"><a class="mnav-tab" data-tab="brands" href="/app/findmyweed/brands/"><span class="mnav-lab">BRANDS</span></a></li>
+    <li class="mnav-li"><button type="button" class="mnav-tab" data-tab="more" aria-expanded="false" aria-controls="more-panel"><span class="mnav-lab">MORE</span></button></li>
   </ul>
 </nav>
 <!-- mnav:end -->

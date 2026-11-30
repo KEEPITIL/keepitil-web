@@ -141,9 +141,10 @@
   function drawRow(ctx, secId, kind, county, name, rows) {
     var sec = doc.getElementById(secId); if (!sec) return;
     var ul = sec.querySelector('ul'), head = sec.querySelector('h2'), va = sec.querySelector('a.seeall'), none = sec.querySelector('.row-none'), key = F.countyFileKey(county), folder = kind === 'delivery' ? 'delivery' : 'dispensaries';
-    ctx.clear(ul); head.textContent = kind === 'delivery' ? C.homeDeliveryTitle(name) : C.homeStorefrontTitle(name);
+    ctx.clear(ul); (function (t) { var sh = F.abbreviate ? F.abbreviate(t) : t; ctx.clear(head); if (sh === t) { head.textContent = t; head.className = String(head.className || '').replace(/\s*\bab\b/g, ''); head.removeAttribute && head.removeAttribute('data-short'); } else { head.className = String(head.className || '').replace(/\s*\bab\b/g, '') + ' ab'; head.setAttribute('data-short', sh); head.appendChild(ctx.el('span', 'ab-full', t)); } })(kind === 'delivery' ? C.homeDeliveryTitle(name) : C.homeStorefrontTitle(name));
+    rows = F.mergeByBusiness ? F.mergeByBusiness(rows) : rows;   // one card per business
     var shown = rows.slice(0, 12);
-    shown.forEach(function (r, i) { ul.appendChild(ctx.card(r, i + 1)); });
+    shown.forEach(function (r, i) { ul.appendChild(ctx.card(r, 0)); });
     ul.setAttribute('tabindex', '0'); ul.setAttribute('aria-label', head.textContent);
     none.hidden = !!rows.length; none.textContent = rows.length ? '' : (kind === 'delivery' ? C.homeDeliveryNone(name) : C.homeStorefrontNone(name));
     ul.hidden = !rows.length;

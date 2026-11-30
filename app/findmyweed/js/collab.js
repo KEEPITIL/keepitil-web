@@ -6,7 +6,7 @@
 // The server validates everything again and answers plain sentences. Text goes in with textContent only; no markup, no storage.
 (function (root) {
   var COPY = {
-    tab: 'Collabs', formTitle: 'Request a collab', formNote: 'Event organizers can ask this brand to team up on an event. The request goes to the brand’s Find My Weed inbox; nothing is emailed.',
+    tab: 'Collabs', purpose: 'Event organizers can ask brands to team up on an event. Brands see those requests here.', start: 'Start a collab', startHint: 'Pick a brand, then use Request a collab on its page.', formTitle: 'Request a collab', formNote: 'Event organizers can ask this brand to team up on an event. The request goes to the brand’s Find My Weed inbox; nothing is emailed.',
     message: 'Your message', event: 'Which event? (optional)', noEvent: 'No specific event', send: 'Send request', sending: 'Sending…', sent: 'Request sent. The brand sees it in its inbox once its page is claimed.',
     needMessage: 'Write a short message (up to 1,000 characters).', failed: 'Could not send the request. Try again in a moment.', signinLine: 'Event organizer? Sign in to ask this brand to collab.', signin: 'Organizer sign in',
     sentTitle: 'Requests you sent', inboxTitle: 'Collab requests from event organizers', none: 'Nothing here yet.', loading: 'Loading…', loadFail: 'Could not load this right now. Try again in a moment.',
@@ -59,6 +59,8 @@
   function mount(doc, panel, ctx) {
     var role = ctx.biz && ctx.biz.role, canEdit = role === 'owner' || role === 'manager', caps = (ctx.biz && ctx.biz.caps) || {};
     var say = el(doc, 'p', 'muted'); say.setAttribute('role', 'status'); say.setAttribute('aria-live', 'polite');
+    panel.appendChild(el(doc, 'h2', null, COPY.tab)); panel.appendChild(el(doc, 'p', 'dash-lead', COPY.purpose));
+    if (caps.events === true) { var go = el(doc, 'a', 'btn', COPY.start); go.href = 'brands/'; go.setAttribute('data-act', 'collab-start'); panel.appendChild(go); panel.appendChild(el(doc, 'p', 'muted', COPY.startHint)); }
     var names = {}; if (ctx.win.fetch) ctx.win.fetch('data/brands.json').then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) { ((d && d.brands) || []).forEach(function (b) { if (b && typeof b.slug === 'string' && typeof b.name === 'string') names[b.slug] = t(b.name, 80); }); }, function () {});
     if (caps.events === true) {
       panel.appendChild(el(doc, 'h2', null, COPY.sentTitle)); var sbox = el(doc, 'div'); panel.appendChild(sbox); sbox.appendChild(el(doc, 'p', 'muted', COPY.loading));

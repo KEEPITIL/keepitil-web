@@ -52,6 +52,7 @@
   }
   var MESSAGES = {
     type: 'That file is not a JPEG, PNG or WebP image. Choose a photo in one of those formats.',
+    small: 'Flyer is too small — at least 300 px on the shortest side.',
     size: 'That image is too large even after shrinking it. Choose a smaller photo (5 MB or less).',
     dimension: 'That image could not be resized in this browser. Try a different photo.',
     quota: 'You have reached the photo limit for this listing. Remove one first.',

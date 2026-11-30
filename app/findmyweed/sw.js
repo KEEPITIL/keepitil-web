@@ -8,7 +8,7 @@
 //   - KILL SWITCH: sw-flag.json { "enabled": true, "minVersion": N }. If enabled is false, or minVersion is higher than SW_VERSION, the worker (and the page script) unregisters
 //     itself and deletes every fmw-* cache. Ship a new worker or flip the flag; no user action needed.
 // No secret, no tracking, no analytics, no push, no background sync.
-var SW_VERSION = 1;
+var SW_VERSION = 2;
 var STATIC = 'fmw-static-v' + SW_VERSION;
 var PAGES = 'fmw-pages-v' + SW_VERSION;
 var DATA = 'fmw-data-v' + SW_VERSION;

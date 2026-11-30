@@ -71,7 +71,7 @@
       title: 'Questions',
       items: [
         { q: 'Why list my business here?', a: 'Find My Weed shows only state-licensed businesses, and every listing carries its license number. People who want a licensed shop, delivery service or brand can find you by place and by what you offer.' },
-        { q: 'What does it cost?', a: 'Claiming your listing and keeping its basics up to date costs nothing. If you later want a featured spot, it is billed by invoice. We never ask for a card on this site.' },
+        { q: 'What does it cost?', a: 'A business listing is a paid listing. It is billed by invoice, paid by ACH or Zelle, once your license is checked. We never ask for a card on this site.' },
         { q: 'How do I edit my listing?', a: 'After we approve your business account, you sign in and update your listing\'s contact details yourself. Your license number and address come from the state record and are not edited here.' },
         { q: 'Do I need a license to be listed?', a: 'Yes. Listings are for businesses that hold an active California license. If you are applying for one, send your request and tell us where you are in the process.' },
         { q: 'What do you do with my information?', a: 'We use it to answer your request and set up your listing. We do not sell it. The Privacy policy has the details.' }

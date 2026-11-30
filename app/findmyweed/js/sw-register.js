@@ -4,7 +4,7 @@
   var nav = root.navigator;
   if (!nav || !nav.serviceWorker || !root.fetch) return;
   var CFG = root.FMW_CONFIG || {}, base = typeof CFG.basePath === 'string' ? CFG.basePath : '';
-  var SW_VERSION = 1;   // keep equal to sw.js
+  var SW_VERSION = 2;   // keep equal to sw.js
   var scopePrefix = root.location.origin + base + '/';
   // ask a live worker to stop, clear its caches and unregister, and wait for its answer (at most 1.5 s), so the page that reads the kill switch finishes with nothing left
   function stopWorker(reg) {

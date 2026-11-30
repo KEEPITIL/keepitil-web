@@ -31,6 +31,16 @@
   function group(items) {   // categories in the fixed order above; empty ones left out
     return CATS.map(function (c) { return { category: c, items: items.filter(function (i) { return i.category === c; }) }; }).filter(function (g) { return g.items.length; });
   }
-  var api = { CATS: CATS, item: item, clean: clean, filter: filter, group: group };
+  // STOCK PICTURES: a product with no photo of its own shows the stock picture for its category, from ONE map: assets/stock/<key>.webp (3:2). The files are placeholders in the house style
+  // until the original art arrives; replacing a .webp (same name, same 3:2 frame) needs no code change. A product photo always wins. Pure: no network.
+  var STOCK_BASE = 'assets/stock/', STOCK_KEYS = ['flower', 'pre-roll', 'vape', 'edible', 'concentrate', 'topical', 'tincture', 'beverage', 'accessory', 'capsule', 'seed', 'other'];
+  var CAT_KEY = { 'flower': 'flower', 'pre-roll': 'pre-roll', 'pre-rolls': 'pre-roll', 'preroll': 'pre-roll', 'vape': 'vape', 'vapes': 'vape', 'edible': 'edible', 'edibles': 'edible', 'concentrate': 'concentrate', 'concentrates': 'concentrate',
+    'topical': 'topical', 'topicals': 'topical', 'tincture': 'tincture', 'tinctures': 'tincture', 'beverage': 'beverage', 'beverages': 'beverage', 'accessory': 'accessory', 'accessories': 'accessory', 'capsule': 'capsule', 'capsules': 'capsule',
+    'seeds/clones': 'seed', 'seed': 'seed', 'seeds': 'seed', 'clone': 'seed', 'clones': 'seed' };
+  function stockKey(category) { var k = String(category == null ? '' : category).trim().toLowerCase(); return Object.prototype.hasOwnProperty.call(CAT_KEY, k) ? CAT_KEY[k] : 'other'; }
+  function stockUrl(category, base) { return (typeof base === 'string' ? base : STOCK_BASE) + stockKey(category) + '.webp'; }
+  // the picture for a product: its own photo (a URL the caller already checked) or the stock picture; stock tells the page which one it got
+  function imageFor(item, photoUrl) { return typeof photoUrl === 'string' && photoUrl ? { src: photoUrl, stock: false } : { src: stockUrl(item && item.category), stock: true }; }
+  var api = { CATS: CATS, item: item, clean: clean, filter: filter, group: group, STOCK_BASE: STOCK_BASE, STOCK_KEYS: STOCK_KEYS, stockKey: stockKey, stockUrl: stockUrl, imageFor: imageFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMW_MENU = api;
 })(this);

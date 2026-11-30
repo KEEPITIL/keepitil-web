@@ -62,9 +62,9 @@
     }
     if (p.claimed !== true) {
       var un = el('section', 'card acct-unclaimed'); un.setAttribute('data-card', 'unclaimed');
-      un.appendChild(el('p', 'acct-flag', C.acctUnclaimed || 'Unclaimed listing — info from public sources'));
+      un.appendChild(el('p', 'acct-flag', C.acctUnclaimed || 'Listing built from public sources'));
       var src = text(p.source, 120); if (src) un.appendChild(el('p', 'muted acct-source', C.acctSource ? C.acctSource(src) : 'Source: ' + src));
-      var ca = el('a', 'btn ghost acct-claim', C.acctClaim || 'Own this business? Claim it'); ca.href = typeof opts.claimHref === 'string' && opts.claimHref ? opts.claimHref : 'signup.html?as=business'; un.appendChild(ca); art.appendChild(un);
+      var ca = el('a', 'btn ghost acct-claim', C.acctClaim || 'Own this business? List it'); ca.href = typeof opts.claimHref === 'string' && opts.claimHref ? opts.claimHref : 'signup.html?as=business'; un.appendChild(ca); art.appendChild(un);
     }
     return art;
   }

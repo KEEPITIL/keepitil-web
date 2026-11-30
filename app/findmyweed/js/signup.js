@@ -18,6 +18,9 @@
 //   dark choice, by js/theme.js, as the existing Dark mode toggle already does. Finishing says accounts are coming soon.
 // Text goes in with textContent only. The pure rules are exported for node tests (tests/signup.test.js).
 (function (root) {
+  // An Event Organizer license, as the state issues it: CEO + 2-digit year, 7 digits, -LIC (CEO22-0000009-LIC; tools/export-business.js LICENSE_FORMATS.events).
+  // The older C6- prefix is still accepted: nothing issued under it is known to us, but refusing a real holder would lock them out.
+  var ORGANIZER_LICENSE = /^(CEO\d{2}-\d{7}-LIC|C6-[\w-]+)$/i;
   'use strict';
   var TZ = 'America/Los_Angeles';   // every listing is in California: the age check uses California's date
 
@@ -64,9 +67,11 @@
   // is not counted: the first screen the visitor sees is step 1.
   function steps(mode, twoAudiences, audience, preset) {
     var s = twoAudiences && !preset ? ['choose', 'start'] : ['start'];
+    if (preset && audience === 'services' && mode === 'signup') s = [];
     if (preset && audience === 'business' && mode === 'signup') s = [];   // "List your business" opens on the first real question (step 1 = the 21+ check), not on a blank intro screen
     if (mode === 'signin') return s.concat(['signin']);
     if (mode !== 'signup') return s;
+    if (audience === 'services') return (twoAudiences && !preset ? ['choose'] : []).concat(['svcform', 'theme']);   // Services (site.json "services", js/services-signup.js): ONE form (21+, email, the listing), then the theme
     if (audience === 'business') return s.concat(['bizform', 'theme']);   // ONE form (21+, license, email), then the theme
     var mid = [];
     return s.concat(['eligibility'], mid, ['email', 'theme']);
@@ -104,10 +109,12 @@
     if (q.error || q.error_code) return { ok: false, code: q.error_code || q.error };
     if (!q.access_token) return null;
     var out = { ok: true, kind: 'customer', token: q.access_token };
+    if (q.type === 'recovery' || q.type === 'invite') out.type = q.type;   // the "forgot password" link, or a STAFF INVITE: either way the page asks for a (new) password
     try {
       var part = q.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
       var claims = JSON.parse(typeof atob === 'function' ? atob(part + '==='.slice((part.length + 3) % 4)) : Buffer.from(part, 'base64').toString());
       var md = (claims && claims.user_metadata) || {};
+      if (md.kind === 'services') { out.kind = 'services'; if (md.svc && typeof md.svc === 'object') out.svc = md.svc; }   // a Services account: its application rides in the metadata until it is sent (js/services-signup.js)
       if (md.kind === 'business') {
         out.kind = 'business';
         if (licenseOk(md.license)) { out.license = String(md.license).trim().toUpperCase(); out.legalName = String(md.legal_name || ''); }
@@ -129,10 +136,14 @@
     var box = doc.getElementById('signup'), title = doc.getElementById('signup-title'), prog = doc.getElementById('signup-step');
     if (!box || !title) return null;
     var accounts = CFG.accounts === true, business = accounts && CFG.claims === true;
-    var st = { audience: business ? null : 'customer', organizer: false, mode: null, step: null, cls: null, unlocked: false, lic: null, preset: false };
+    var PWU = win.FMW_PASSWORD_UI || (typeof require === 'function' ? require('./password-ui.js') : null);   // the password rules + field (js/password-ui.js)
+    var st = { audience: business ? null : 'customer', organizer: false, plain: false, mode: null, step: null, cls: null, unlocked: false, lic: null, preset: false };
     var wanted = /(?:^|[?&])as=business(?:&|$)/.test((win.location && win.location.search) || ''), wantedOrg = /(?:^|[?&])as=organizer(?:&|$)/.test((win.location && win.location.search) || '');   // ?as=organizer: the same business path for a licensed EVENT ORGANIZER
     // the menu's "Sign in" (signup.html?mode=signin) opens the sign-in path, not the sign-up one
+    var wantedSvc = /(?:^|[?&])as=services(?:&|$)/.test((win.location && win.location.search) || '');   // ?as=services opens the Services path directly (flag-gated, below)
     var wantSignin = /(?:^|[?&])mode=signin(?:&|$)/.test((win.location && win.location.search) || '');
+    // ?license=C10-0000123-LIC (the listing page's "Claim this listing"): the number of the listing being claimed. Only a well-formed state number counts; the business form then shows it locked.
+    var claimLic = (function () { var m = /(?:^|[?&])license=([^&#]*)/.exec((win.location && win.location.search) || ''), v = ''; if (m) { try { v = decodeURIComponent(m[1]); } catch (e) { v = ''; } } v = v.trim().toUpperCase(); return v && licenseOk(v) ? v : ''; })();
     // back from the emailed link: the project's Auth puts the session (#access_token=...) or the error (#error_code=...) in the
     // URL hash. Read once here, then drop it from the address bar and history (a token must never stay in a URL).
     var ret = linkReturn((win.location && win.location.hash) || '');
@@ -146,11 +157,13 @@
       title.textContent = text;
       // The choose screen is shared by both paths. Their lengths differ (customer 5, business 6), so it does not
       // publish a total. After a path is chosen the total is that path's real length and stays the same on every step.
-      if (prog) { var total = stepIdx && st.step !== 'choose' ? path().length : 0; prog.textContent = stepIdx ? S.step(stepIdx, total) : ''; prog.hidden = !stepIdx; }
+      if (prog) { var total = stepIdx && st.step !== 'choose' ? counted().length : 0; prog.textContent = stepIdx ? S.step(stepIdx, total) : ''; prog.hidden = !stepIdx; }
     }
     function focusTitle() { if (title.focus) title.focus(); }
     function path() { return steps(st.mode || 'signup', business, st.audience, st.preset); }   // before Sign up / Sign in is picked, count the sign-up path
-    function idx(step) { return path().indexOf(step) + 1; }
+    // The choose screen is not a numbered step (it shows no count), so counting starts at the first screen the visitor fills in: Step 1 on both the customer and the business path.
+    function counted() { return path().filter(function (x) { return x !== 'choose'; }); }
+    function idx(step) { return counted().indexOf(step) + 1; }
     function go(step) { st.step = step; render(); focusTitle(); }
     function back() {
       var all = path(), prev = all[all.indexOf(st.step) - 1] || 'start';
@@ -196,7 +209,7 @@
         s.appendChild(el('h2', null, W().nextTitle));
         var ol = el('ol', 'claim-steps'); W().nextSteps.forEach(function (x) { ol.appendChild(el('li', null, x)); }); s.appendChild(ol);
       }
-      s.appendChild(el('p', null, AUTH ? S.sentBody : S.soonBody));
+      s.appendChild(el('p', null, AUTH ? (st.withPassword ? S.sentBodyUp : S.sentBody) : S.soonBody));
       if (AUTH && st.audience === 'business' && st.unlocked) s.appendChild(el('p', null, W().sentBusiness));
       if (st.mode === 'signup') s.appendChild(el('p', null, S.soonTheme));
       s.appendChild(backLink()); box.appendChild(s); focusTitle();
@@ -205,7 +218,13 @@
     // ONE sender for both email steps. No back end: straight on (nothing is sent). With one: the submit button is disabled
     // while the request is out; only an accepted request moves on; a refused one (rate limit, bad address) or a network
     // failure shows S.sendFailed and lets the visitor try again.
-    function send(f, err, email, meta, next) {
+    function send(f, err, email, meta, next, password) {
+      if (password && AUTH && AUTH.signUpWithPassword) {   // sign-up WITH a password: the account is created with it and the project emails the confirmation link
+        var bu = f.querySelector ? f.querySelector('[data-act="continue"]') : null; if (bu) bu.disabled = true; err.textContent = '';
+        var failU = function () { if (bu) bu.disabled = false; err.textContent = S.sendFailed; err.setAttribute('data-reason', 'send-failed'); }, ru;
+        try { ru = AUTH.signUpWithPassword(email, password, meta, signInReturn(win.location, win.FMW_CONFIG, wanted)); } catch (e) { return failU(); }
+        return Promise.resolve(ru).then(function (r) { if (r && r.ok) { st.withPassword = true; next(); } else failU(); }, failU);
+      }
       if (!(AUTH && AUTH.requestSignIn)) return next();
       var btn = f.querySelector ? f.querySelector('[data-act="continue"]') : null;
       if (btn) btn.disabled = true;
@@ -256,23 +275,61 @@
       si.appendChild(s); si.appendChild(backLink());
     }
 
+    // the signed-in screen (back from an emailed link, or after a password sign-in): where the visitor stands, a link to the account, and the business pricing check for a business
+    function signedInView(info) {
+      ret = info;
+      st.step = 'signed-in'; clear(box); head(S.inTitle, 0); box.setAttribute('data-step', 'signed-in');
+      var si = el('div', 'state info'); si.setAttribute('role', 'status'); si.setAttribute('data-state', 'signed-in');
+      si.appendChild(el('p', null, info.kind === 'business' ? S.inBodyBusiness : S.inBody));
+      var acct = el('a', 'btn', S.accountLink); acct.href = returnHref((win.location && win.location.search) || '', win.FMW_CONFIG); si.appendChild(acct);
+      box.appendChild(si);
+      if (info.kind === 'services' && SVCS()) SVCS().signedIn(svcCtx(), info, si);   // send the application the sign-up carried, then say where it stands
+      if (info.kind === 'business' && business && AUTH && typeof AUTH.pricing === 'function') { st.audience = 'business'; loadPricing(si); }
+      else si.appendChild(backLink());
+      focusTitle();
+    }
+    // the brand block above the sign-in forms (the Find My Weed logo on the brand band) and the "no account yet" link under them
+    function brandBlock() { var brand = el('div', 'signin-brand'), lg = el('span', 'logo'); lg.appendChild(doc.createTextNode('Find My ')); lg.appendChild(el('span', null, 'Weed')); brand.appendChild(lg); brand.setAttribute('data-brand', 'fmw'); box.appendChild(brand); }
+    function signupAlt() {
+      var alt = el('p', 'signin-alt', S.noAccount + ' '), su = el('a', null, S.signUpLink); su.href = '#'; su.setAttribute('data-act', 'to-signup');
+      su.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); st.mode = 'signup'; st.plain = false; if (st.preset && st.audience === 'business') { go('bizform'); } else { st.audience = business ? null : 'customer'; st.organizer = false; go(business ? 'choose' : 'start'); } });
+      alt.appendChild(su); box.appendChild(alt);
+    }
+    // keep a session (password sign-in, recovery): the persistent store when it works, else the per-tab token (same as the emailed link's return)
+    function keepSession(sess, tok) {
+      var kept = false;
+      try { if (sess && win.FMW_SESSION_STORE && win.FMW_SESSION_STORE.save) kept = win.FMW_SESSION_STORE.save(sess.access, sess.refresh, sess.expiresIn); } catch (e) { kept = false; }
+      try { if (!kept && tok && win.sessionStorage) win.sessionStorage.setItem('fmw_token', tok); } catch (e) { /* no storage */ }
+    }
+
+    // Services (site.json "services", default false): the context the Services path draws with (js/services-signup.js). Inert unless the flag is on AND that script is loaded.
+    var SVCS = function () { return CFG.services === true && win.FMW_SERVICES_SIGNUP ? win.FMW_SERVICES_SIGNUP : null; };
+    function svcCtx() { return { doc: doc, win: win, box: box, st: st, S: S, el: el, button: button, field: field, input: input, form: form, errorLine: errorLine, actions: actions, head: head, idx: idx, go: go, back: back, stop: stop, send: send, PWU: PWU, emailOk: emailOk, eligibility: eligibility, fmt: fmt, todayParts: todayParts }; }
+
     var VIEWS = {
       choose: function () {
         head(S.chooseTitle, idx('choose'));
         box.appendChild(el('p', 'muted', S.chooseIntro));
         var c = el('div', 'choices');
         [['customer', S.chooseCustomer, S.chooseCustomerHint], ['business', S.chooseBusiness, S.chooseBusinessHint], ['organizer', S.chooseOrganizer, S.chooseOrganizerHint]].forEach(function (x) {
-          var b = button(null, x[0], 'choice');
+          var link = x[0] === 'business' && st.mode !== 'signin';   // the Business card is a real link to the SAME path as List Your Business: signup?as=business (opens on the 21+ check, no intro screen)
+          var b = link ? el('a', 'choice') : button(null, x[0], 'choice');
+          if (link) { b.href = 'signup?as=business'; b.setAttribute('data-act', x[0]); }
           b.appendChild(el('strong', null, x[1])); b.appendChild(el('span', null, x[2]));
           b.addEventListener('click', function () { st.audience = x[0] === 'organizer' ? 'business' : x[0]; st.organizer = x[0] === 'organizer'; go(st.mode === 'signin' ? 'signin' : 'start'); });
           c.appendChild(b);
         });
+        if (st.mode !== 'signin' && SVCS()) SVCS().addChoice(c, svcCtx());   // the third card: Services (flag-gated)
         box.appendChild(c);
+        // already have an account: the branded sign-in page (the plain sign-in has no account type: the link works for every kind)
+        var al = el('p', 'signin-alt', S.haveAccount + ' '), asi = el('a', null, S.signInLink); asi.href = '#'; asi.setAttribute('data-act', 'to-signin');
+        asi.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); st.mode = 'signin'; st.audience = 'customer'; st.organizer = false; st.plain = true; go('signin'); });
+        al.appendChild(asi); box.appendChild(al);
       },
       start: function () {
         var w = W();
         head(w.startTitle, idx('start'));
-        box.appendChild(el('p', 'muted', w.startIntro));
+        box.appendChild(el('p', 'muted', st.audience === 'customer' && win.FMW_CONFIG && win.FMW_CONFIG.orderAhead === true && w.startIntroOrderAhead ? w.startIntroOrderAhead : w.startIntro));   // "order ahead" is named only while site.json orderAhead is on
         if (st.audience === 'business') {   // the process only: no plans or prices before a verified license
           var how = el('section', 'card'); how.appendChild(el('h2', null, w.howTitle));
           var ol = el('ol', 'claim-steps'); w.how.forEach(function (x) { ol.appendChild(el('li', null, x)); }); how.appendChild(ol); box.appendChild(how);
@@ -319,19 +376,21 @@
         var f = form(submit), err = errorLine(), em = input('email', 'email', 'email');
         if (st.cls === 'medical_18_20') { var n = el('p', 'note-line', w.medicalOnly); n.setAttribute('data-state', 'medical-only'); f.appendChild(n); }
         if (st.audience === 'business' && st.unlocked) { var v = el('p', 'note-line', w.verifiedNote); v.setAttribute('data-state', 'license-verified'); f.appendChild(v); }
-        f.appendChild(field(S.emailLabel, S.emailHint, em));
+        f.appendChild(field(S.emailLabel, S.emailHintUp, em));
+        var pw = PWU.field(doc, { name: 'password', label: S.pwNew, autocomplete: 'new-password', strength: true }); f.appendChild(pw.wrap);
         f.appendChild(err);
         var bk = button(S.back, 'back', 'btn ghost'); bk.addEventListener('click', back);
         f.appendChild(actions(button(S.next, 'continue', 'btn', 'submit'), bk));
         box.appendChild(f);
         function submit() {
           if (!emailOk(em.value)) { err.textContent = S.emailBad; return; }
+          if (PWU.problem(pw.input.value)) { err.textContent = S.pwShort; return; }
           // with a back end: the email-first sign-in link, ALWAYS tagged app = 'findmyweed' (js/fmw-auth.js) so the
           // account never becomes a member of the host site. Without one: nothing is sent. The next step shows only after
           // the project ACCEPTED the request: a refused or failed send stays here and says so (never a false "check your email").
           var meta = { kind: st.audience === 'business' ? 'business' : 'customer', medical_only: st.cls === 'medical_18_20' };
           if (st.audience === 'business' && st.unlocked && st.lic) { meta.license = st.lic.licenseNumber; meta.legal_name = st.lic.legalName; }
-          send(f, err, em.value.trim(), meta, function () { go('theme'); });
+          send(f, err, em.value.trim(), meta, function () { go('theme'); }, pw.input.value);
         }
       },
       theme: function () {   // ALWAYS the last step; js/theme.js applies and keeps the choice
@@ -350,6 +409,7 @@
         f.appendChild(actions(button(S.finish, 'finish', 'btn', 'submit'), bk));
         box.appendChild(f);
       },
+      svcform: function () { if (SVCS()) SVCS().view(svcCtx()); else { st.audience = null; st.step = 'choose'; render(); } },   // Services: ONE form (js/services-signup.js)
       bizform: function () {   // business: ONE form (Leafly style): the 21+ confirmation, the license details and the contact email on one screen; the license is checked, THEN the sign-in link is sent
         var w = W();
         head(w.startTitle, idx('bizform'));
@@ -357,12 +417,17 @@
         box.appendChild(el('p', 'muted', w.startIntro));
         var dob = input('date', 'dob', 'bday'); dob.setAttribute('max', fmt(todayParts())); dob.setAttribute('required', '');
         var name = input('text', 'legalName', 'organization'), num = input('text', 'licenseNumber', 'off');
+        if (claimLic && !st.organizer) {   // claiming a specific listing: the number is fixed (the check and the claim use exactly this license)
+          num.value = claimLic; num.readOnly = true; num.setAttribute('readonly', 'readonly'); num.setAttribute('data-locked', 'claim');
+          box.appendChild(el('p', 'note-line', w.claimingNote(claimLic))).setAttribute('data-state', 'claiming-listing');
+        }
         var type = select('licenseType', st.organizer ? [w.organizerType] : w.licenseTypes), state = select('licenseState', w.licenseStates);
         if (st.organizer) { type.value = w.organizerType; type.setAttribute('disabled', 'disabled'); }   // an organizer account is for the Event organizer license only: the type is fixed, not chosen
         var em = input('email', 'email', 'email');
         function section(title, fields) { var fs = el('fieldset', 'biz-sec'); fs.appendChild(el('legend', null, title)); fields.forEach(function (x) { fs.appendChild(x); }); f.appendChild(fs); }
         // same three groups, in the same order, as the big directories' "add a business" page: Contact, Business, License
-        section(w.secContact, [field(S.emailLabel, S.emailHint, em), field(S.dobLabel, w.eligRule, dob)]);
+        var bpw = PWU.field(doc, { name: 'password', label: S.pwNew, autocomplete: 'new-password', strength: true });
+        section(w.secContact, [field(S.emailLabel, S.emailHintUp, em), bpw.wrap, field(S.dobLabel, w.eligRule, dob)]);
         section(w.secBusiness, [field(w.legalName, null, name), field(w.licenseType, null, type)]);
         section(w.secLicense, [field(w.licenseNumber, w.licenseNumberHint, num), field(w.licenseState, null, state)]);
         f.appendChild(err);
@@ -377,7 +442,7 @@
             err.textContent = ag.reason === 'dob-missing' ? S.dobMissing : S.dobInvalid; err.setAttribute('data-reason', ag.reason); return;
           }
           st.cls = ag.cls;
-          var bad = !name.value.trim() ? w.errLegalName : !licenseOk(num.value) ? w.errLicense : st.organizer && !/^C6-/i.test(num.value.trim()) ? w.errOrganizerLicense : !type.value ? w.errType : !state.value ? w.errState : !emailOk(em.value) ? S.emailBad : '';
+          var bad = !name.value.trim() ? w.errLegalName : !licenseOk(num.value) ? w.errLicense : st.organizer && !ORGANIZER_LICENSE.test(num.value.trim()) ? w.errOrganizerLicense : !type.value ? w.errType : !state.value ? w.errState : !emailOk(em.value) ? S.emailBad : PWU.problem(bpw.input.value) ? S.pwShort : '';
           if (bad) { err.textContent = bad; return; }
           var d = { legalName: name.value.trim(), licenseNumber: num.value.trim().toUpperCase(), licenseType: st.organizer ? w.organizerType : type.value, state: state.value, category: '' };
           var btn = f.querySelector ? f.querySelector('[data-act="continue"]') : null;
@@ -391,9 +456,11 @@
               st.unlocked = true; st.lic = { licenseNumber: d.licenseNumber, legalName: d.legalName };
               // the license checked out: NOW (and only now) the sign-in link goes to the email typed above
               var meta = { kind: 'business', medical_only: false, license: d.licenseNumber, legal_name: d.legalName };
-              return send(f, err, em.value.trim(), meta, function () { go('theme'); });
+              return send(f, err, em.value.trim(), meta, function () { go('theme'); }, bpw.input.value);
             }
-            if (r.status === 'flagged' || r.status === 'not_found') return ended('flagged', 'license-flagged', w.flaggedTitle, w.flaggedBody);
+            // an unknown number is NOT "checked by hand": the register has no such license, so say so and keep the form (nothing is sent, nothing is saved) so a typo can be fixed
+            if (r.status === 'not_found') { if (btn) btn.disabled = false; err.textContent = w.errNotFound; err.setAttribute('data-reason', 'license-not-found'); return; }
+            if (r.status === 'flagged') return ended('flagged', 'license-flagged', w.flaggedTitle, w.flaggedBody);
             ended('pending', 'verification-pending', w.pendingTitle, w.pendingBody);   // the stub: always
           };
           var run = function (payload) {
@@ -421,18 +488,91 @@
           } else run(d);
         }
       },
-      signin: function () {
+      signin: function () {   // PASSWORD sign-in: email + password; the emailed link stays as the alternative
         var w = W();
-        head(w.signInTitle, idx('signin'));
+        head(w.signInTitle, st.plain ? 0 : idx('signin'));   // the plain sign-in is ONE screen: no step count
+        brandBlock();
+        var f = form(submit), err = errorLine(), em = input('email', 'email', 'email');
+        f.appendChild(field(S.emailLabel, null, em));
+        var pw = PWU.field(doc, { name: 'password', label: S.pwLabel, autocomplete: 'current-password' }); f.appendChild(pw.wrap);
+        f.appendChild(err);
+        f.appendChild(actions(button(S.signInBtn, 'continue', 'btn', 'submit')));
+        var fg = el('p', 'signin-links'), a1 = el('a', null, S.forgot), a2 = el('a', null, S.linkInstead);
+        [[a1, 'forgot', 'forgot'], [a2, 'link-instead', 'linksignin']].forEach(function (x) { x[0].href = '#'; x[0].setAttribute('data-act', x[1]); x[0].addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); go(x[2]); }); });
+        fg.appendChild(a1); fg.appendChild(doc.createTextNode(' · ')); fg.appendChild(a2); f.appendChild(fg);
+        box.appendChild(f);
+        signupAlt();
+        function submit() {
+          if (!emailOk(em.value)) { err.textContent = S.emailBad; return; }
+          if (!String(pw.input.value || '')) { err.textContent = S.pwBad; return; }
+          if (!(AUTH && AUTH.signInWithPassword)) return done();   // no back end: nothing is sent (same as the link flow)
+          var btn = f.querySelector ? f.querySelector('[data-act="continue"]') : null; if (btn) btn.disabled = true; err.textContent = '';
+          var fail = function (m, why) { if (btn) btn.disabled = false; err.textContent = m; err.setAttribute('data-reason', why); }, res;
+          try { res = AUTH.signInWithPassword(em.value.trim(), pw.input.value); } catch (e) { return fail(S.sendFailed, 'send-failed'); }
+          Promise.resolve(res).then(function (r) {
+            if (r && r.ok && r.session) { keepSession(r.session, r.session.access); pw.input.value = ''; signedInView(linkReturn('#access_token=' + encodeURIComponent(r.session.access)) || { ok: true, kind: 'customer', token: r.session.access }); return; }
+            if (r && r.code === 'unconfirmed') return fail(S.unconfirmed, 'unconfirmed');
+            if (r && r.code === 'invalid') return fail(S.badLogin, 'bad-login');
+            fail(S.sendFailed, 'send-failed');
+          }, function () { fail(S.sendFailed, 'send-failed'); });
+        }
+      },
+      linksignin: function () {   // the existing passwordless flow, as the alternative
+        var w = W();
+        head(S.linkTitle, 0);
+        brandBlock();
         var f = form(submit), err = errorLine(), em = input('email', 'email', 'email');
         f.appendChild(field(S.emailLabel, S.emailHint, em));
         f.appendChild(err);
-        var bk = button(S.back, 'back', 'btn ghost'); bk.addEventListener('click', back);
+        var bk = button(S.backToSignin, 'back', 'btn ghost'); bk.addEventListener('click', function () { go('signin'); });
         f.appendChild(actions(button(S.sendLink, 'continue', 'btn', 'submit'), bk));
         box.appendChild(f);
         function submit() {
           if (!emailOk(em.value)) { err.textContent = S.emailBad; return; }
           send(f, err, em.value.trim(), { kind: st.audience === 'business' ? 'business' : 'customer' }, done);
+        }
+      },
+      forgot: function () {   // "Forgot password?": the project emails a recovery link back to this page
+        head(S.forgotTitle, 0);
+        brandBlock();
+        var f = form(submit), err = errorLine(), em = input('email', 'email', 'email');
+        f.appendChild(el('p', 'muted', S.forgotIntro)); f.appendChild(field(S.emailLabel, null, em)); f.appendChild(err);
+        var bk = button(S.backToSignin, 'back', 'btn ghost'); bk.addEventListener('click', function () { go('signin'); });
+        f.appendChild(actions(button(S.forgotSend, 'continue', 'btn', 'submit'), bk));
+        box.appendChild(f);
+        function submit() {
+          if (!emailOk(em.value)) { err.textContent = S.emailBad; return; }
+          if (!(AUTH && AUTH.requestPasswordReset)) return done();
+          var btn = f.querySelector ? f.querySelector('[data-act="continue"]') : null; if (btn) btn.disabled = true; err.textContent = '';
+          var fail = function () { if (btn) btn.disabled = false; err.textContent = S.sendFailed; err.setAttribute('data-reason', 'send-failed'); }, res;
+          try { res = AUTH.requestPasswordReset(em.value.trim(), signInReturn(win.location, win.FMW_CONFIG, wanted)); } catch (e) { return fail(); }
+          Promise.resolve(res).then(function (r) {
+            if (!(r && r.ok)) return fail();
+            st.step = 'forgot-sent'; clear(box); head(S.sentTitle, 0); box.setAttribute('data-step', 'forgot-sent');   // the same words whether or not the address has an account
+            var s = el('div', 'state info'); s.setAttribute('role', 'status'); s.setAttribute('data-state', 'reset-sent'); s.appendChild(el('p', null, S.forgotSent)); s.appendChild(backLink()); box.appendChild(s); focusTitle();
+          }, fail);
+        }
+      },
+      reset: function () {   // the recovery link's landing (or a staff invite's): choose a password (the session's token is in memory only)
+        head(st.invite ? S.inviteTitle : S.resetTitle, 0);
+        brandBlock();
+        var f = form(submit), err = errorLine(), pw = PWU.field(doc, { name: 'newpassword', label: S.pwNew, autocomplete: 'new-password', strength: true });
+        if (st.invite) f.appendChild(el('p', 'muted', S.inviteIntro));
+        f.appendChild(pw.wrap); f.appendChild(err); f.appendChild(actions(button(st.invite ? S.inviteSet : S.resetSet, 'continue', 'btn', 'submit')));
+        box.appendChild(f);
+        function submit() {
+          if (PWU.problem(pw.input.value)) { err.textContent = S.pwShort; return; }
+          var btn = f.querySelector ? f.querySelector('[data-act="continue"]') : null; if (btn) btn.disabled = true; err.textContent = '';
+          var fail = function () { if (btn) btn.disabled = false; err.textContent = S.resetFail; err.setAttribute('data-reason', 'reset-failed'); }, res;
+          try { res = AUTH.updatePassword(st.resetToken, pw.input.value); } catch (e) { return fail(); }
+          Promise.resolve(res).then(function (r) {
+            if (!(r && r.ok)) return fail();
+            pw.input.value = ''; st.step = 'reset-done'; clear(box); head(st.invite ? S.inviteTitle : S.resetTitle, 0); box.setAttribute('data-step', 'reset-done');
+            var s = el('div', 'state info'); s.setAttribute('role', 'status'); s.setAttribute('data-state', 'reset-done'); s.appendChild(el('p', null, st.invite ? S.inviteDone : S.resetDone));
+            // an invited business goes straight to its dashboard (the link is also on screen); anyone else gets the account link
+            var acct = el('a', 'btn', st.invite ? S.dashboardLink : S.accountLink); acct.href = st.invite ? 'account#business' : returnHref((win.location && win.location.search) || '', win.FMW_CONFIG); acct.setAttribute('data-act', st.invite ? 'to-dashboard' : 'to-account'); s.appendChild(acct); box.appendChild(s); focusTitle();
+            if (st.invite && typeof acct.click === 'function') acct.click();
+          }, fail);
         }
       }
     };
@@ -453,38 +593,31 @@
     if (ret) {   // back from the emailed link: drop the token / error from the URL, then say where the visitor stands
       // the session is KEPT across tab closes (js/session-store.js: persistent "fmw_session" with the refresh token), for account.html and the header.
       // Without the store or usable storage it falls back to the old per-tab token.
-      var tok = ret.ok && AUTH && AUTH.token ? AUTH.token() : null, sess = ret.ok && AUTH && AUTH.session ? AUTH.session() : null, kept = false;
-      try { if (sess && win.FMW_SESSION_STORE && win.FMW_SESSION_STORE.save) kept = win.FMW_SESSION_STORE.save(sess.access, sess.refresh, sess.expiresIn); } catch (e) { kept = false; }
-      try { if (!kept && tok && win.sessionStorage) win.sessionStorage.setItem('fmw_token', tok); } catch (e) { /* no storage: the account page says signed out */ }
+      var tok = ret.ok && AUTH && AUTH.token ? AUTH.token() : null, sess = ret.ok && AUTH && AUTH.session ? AUTH.session() : null;
+      keepSession(sess, tok);
       try { if (win.history && win.history.replaceState) win.history.replaceState(null, '', cleanUrl()); } catch (e) { /* the hash stays; nothing else */ }
-      if (ret.ok) {
-        st.step = 'signed-in'; clear(box); head(S.inTitle, 0); box.setAttribute('data-step', 'signed-in');
-        var si = el('div', 'state info'); si.setAttribute('role', 'status'); si.setAttribute('data-state', 'signed-in');
-        si.appendChild(el('p', null, ret.kind === 'business' ? S.inBodyBusiness : S.inBody));
-        var acct = el('a', 'btn', S.accountLink); acct.href = returnHref((win.location && win.location.search) || '', win.FMW_CONFIG); si.appendChild(acct);
-        box.appendChild(si);
-        if (ret.kind === 'business' && business && AUTH && typeof AUTH.pricing === 'function') { st.audience = 'business'; loadPricing(si); }
-        else si.appendChild(backLink());
-        focusTitle();
-        return st;
+      if (ret.ok && (ret.type === 'recovery' || ret.type === 'invite') && AUTH && AUTH.updatePassword) {   // the recovery link or a staff invite: signed in, and asked for a (new) password (the token stays in memory)
+        st.resetToken = tok; st.invite = ret.type === 'invite'; st.audience = 'customer'; st.plain = true; st.mode = 'signin'; st.step = 'reset'; render(); focusTitle(); return st;
       }
+      if (ret.ok) { signedInView(ret); return st; }
       st.step = 'link-error'; clear(box); head(S.linkBadTitle, 0); box.setAttribute('data-step', 'link-error');
       var le = el('div', 'state error'); le.setAttribute('role', 'alert'); le.setAttribute('data-state', 'link-error');
       le.appendChild(el('p', null, S.linkBadBody));
-      var again = button(S.linkAgain, 'again'); again.addEventListener('click', function () { st.mode = 'signin'; go(st.audience ? 'signin' : 'choose'); });
+      var again = button(S.linkAgain, 'again'); again.addEventListener('click', function () { st.mode = 'signin'; if (!st.audience) { st.audience = 'customer'; st.plain = true; } go('signin'); });
       le.appendChild(actions(again, backLink())); box.appendChild(le); focusTitle();
       return st;
     }
     if (business && (wanted || wantedOrg)) { st.audience = 'business'; st.preset = true; st.organizer = wantedOrg; }   // "List Your Business" opens the business path directly; no choose screen, so it starts at step 1
-    if (wantSignin) st.mode = 'signin';
+    if (business && wantedSvc && SVCS()) { st.audience = 'services'; st.preset = true; st.mode = 'signup'; }
+    if (wantSignin) { st.mode = 'signin'; if (!wanted && !wantedOrg) { st.audience = 'customer'; st.plain = true; } }   // a plain ?mode=signin is the branded sign-in page, not the account-type chooser
     if (st.preset && st.audience === 'business' && st.mode !== 'signin') st.mode = 'signup';
-    st.step = st.audience ? (st.mode === 'signin' ? 'signin' : st.preset && st.audience === 'business' ? 'bizform' : 'start') : 'choose';
+    st.step = st.audience ? (st.mode === 'signin' ? 'signin' : st.preset && st.audience === 'business' ? 'bizform' : st.preset && st.audience === 'services' ? 'svcform' : 'start') : 'choose';
     render();
     return st;
   }
   function fmt(t) { var p = function (n) { return (n < 10 ? '0' : '') + n; }; return t.y + '-' + p(t.m) + '-' + p(t.d); }
 
-  var api = { signInReturn: signInReturn, returnHref: returnHref, linkReturn: linkReturn, eligibility: eligibility, asksMedical: asksMedical, steps: steps, emailOk: emailOk, licenseOk: licenseOk, phoneOk: phoneOk, parseDate: parseDate, ageOn: ageOn, todayParts: todayParts };
+  var api = { ORGANIZER_LICENSE: ORGANIZER_LICENSE, signInReturn: signInReturn, returnHref: returnHref, linkReturn: linkReturn, eligibility: eligibility, asksMedical: asksMedical, steps: steps, emailOk: emailOk, licenseOk: licenseOk, phoneOk: phoneOk, parseDate: parseDate, ageOn: ageOn, todayParts: todayParts };
   if (typeof module !== 'undefined' && module.exports) module.exports = Object.assign({ app: app, verifyStub: verifyStub }, api);
   else {
     root.FMW_SIGNUP = api;   // the pure rules only: the page itself is never handed a verifier

@@ -8,7 +8,7 @@
 (function (root) {
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, FLYER = /^[0-9a-f-]{36}\/flyer\/[0-9a-f-]{36}\.(jpg|webp|png)$/, EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[^\s@<>"']{2,}$/, TICKET = /^\d{1,12}\.[0-9a-f]{64}$/;
   var COPY = {
-    title: 'Events', homeTitle: 'Upcoming events', all: 'All events', none: 'No upcoming events yet.', create: 'Create an event', createNote: 'Event organizers: list your event for free.',
+    title: 'Events', homeTitle: 'Upcoming events', all: 'All events', none: 'No upcoming events yet.', create: 'Create an event', createNote: 'Event organizers: list your event.',
     age: '21+', free: 'Free RSVP', link: 'Tickets at the organizer’s site', organizer: 'Hosted by', back: 'All events', missing: 'This event isn’t available.',
     flyerAlt: function (t) { return 'Flyer for ' + t; }, note: 'Cannabis is for adults 21+. Find My Weed lists events and takes no payment: the organizer checks ID at the door.',
     rsvpTitle: 'Free RSVP', rsvpName: 'Your name (optional)', rsvpEmail: 'Your email', rsvpSend: 'RSVP', rsvpSending: 'Sending…', rsvpNeedEmail: 'Enter a valid email.',

@@ -1,0 +1,70 @@
+/* PHONE bottom bar + FMW finder + More (Joe 2026-11-28). Loaded only while site.json "mobileNav" is true (tools/bottomnav.js). Everything below applies under 768px; from 768px the bar,
+   the panels and the script's output are display:none, so the desktop pages are unchanged. Colours come from the site tokens (light and dark themes), never fixed. */
+.mnav,.mnav-panel{display:none}
+@media(max-width:767px){
+  :root{--mnav-h:calc(64px + env(safe-area-inset-bottom,0px))}
+  body[data-mnav]{padding-bottom:var(--mnav-h)}
+  .mnav{display:block;position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--glass-solid,var(--card));border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .mnav-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;height:64px}
+  .mnav-li{display:flex;justify-content:center;height:100%}
+  .mnav-tab{appearance:none;-webkit-appearance:none;background:none;border:0;margin:0;padding:6px 2px 4px;font:inherit;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:48px;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .mnav-tab:focus-visible{outline:2px solid var(--focus);outline-offset:-4px;border-radius:12px}
+  .mnav-ip{display:flex;align-items:center;justify-content:center;width:56px;height:32px;border-radius:16px;transition:background-color .15s ease,color .15s ease}
+  .mnav-ico{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .mnav-ico .mn-cut{fill:none}
+  .mnav-lab{font-size:12px;font-weight:700;letter-spacing:.01em;line-height:1}
+  .mnav-tab[aria-current="page"],.mnav-tab[aria-pressed="true"]{color:var(--fmw-brand,var(--green))}
+  :root[data-theme="dark"] .mnav-tab[aria-current="page"],:root[data-theme="dark"] .mnav-tab[aria-pressed="true"]{color:var(--neon)}
+  /* the active tab: a FILLED icon on a brand-green pill (the brand neon button colour with a black glyph, in both themes) */
+  .mnav-tab[aria-current="page"] .mnav-ip,.mnav-tab[aria-pressed="true"] .mnav-ip{background:var(--btn-bg);color:var(--btn-text)}
+  .mnav-tab[aria-current="page"] .mnav-ico .mn-solid,.mnav-tab[aria-pressed="true"] .mnav-ico .mn-solid{fill:currentColor}
+  .mnav-tab[aria-current="page"] .mnav-ico .mn-cut,.mnav-tab[aria-pressed="true"] .mnav-ico .mn-cut{stroke:var(--btn-bg);fill:var(--btn-bg)}
+  .mnav-tab[aria-current="page"] .mnav-lab,.mnav-tab[aria-pressed="true"] .mnav-lab{font-weight:900}
+  /* the centre FMW tab: the brand mark in a raised black disc with the neon leaf (the logo's own colours) */
+  .mnav-li-fmw{align-items:flex-start}
+  .mnav-tab-fmw{margin-top:-16px;padding-top:0;gap:4px;color:var(--muted)}
+  .mnav-mark{width:52px;height:52px;padding:10px;box-sizing:border-box;border-radius:50%;background:var(--logo-bg,#000);border:2px solid var(--logo-accent,#39ff14)}
+  .mnav-mark .mk-leaf{fill:var(--logo-accent,#39ff14)}
+  .mnav-mark .mk-vein{fill:none;stroke:var(--logo-bg,#000);stroke-width:2;stroke-linecap:round}
+  .mnav-tab-fmw[aria-pressed="true"] .mnav-mark{outline:3px solid var(--glow,rgba(57,255,20,.3));outline-offset:1px}
+  /* the two panels: full screen above the page, under the bar (the bar stays so a tab always closes them) */
+  body.mnav-open{overflow:hidden}
+  .mnav-panel:not([hidden]){display:flex;flex-direction:column;position:fixed;left:0;right:0;top:0;bottom:var(--mnav-h);z-index:65;background:var(--bg);color:var(--text);overflow:hidden}
+  .mnav-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
+  .mnav-ph h2{margin:0;font-size:1.15rem}
+  .mnav-x{appearance:none;background:none;border:0;color:var(--text);width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer}
+  .mnav-x .mnav-ico{stroke:currentColor}
+  /* FMW finder: the thread scrolls, the chips and the text box sit at the bottom like a chat */
+  .fmw-thread{list-style:none;margin:0;padding:12px 16px;flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+  .fmw-msg{max-width:92%;padding:10px 14px;border-radius:18px;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere}
+  .fmw-bot{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:6px}
+  .fmw-me{align-self:flex-end;background:var(--btn-bg);color:var(--btn-text);font-weight:700;border-bottom-right-radius:6px}
+  .fmw-who{display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .fmw-reply{display:flex;flex-direction:column;gap:6px}
+  .fmw-line{margin:0 0 2px}
+  .fmw-hit{display:flex;flex-direction:column;gap:1px;padding:10px 12px;min-height:44px;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--text);text-decoration:none}
+  .fmw-hit-t{font-weight:800}
+  .fmw-hit-s{font-size:.8rem;color:var(--muted)}
+  .fmw-chips{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px 4px}
+  .fmw-chips[hidden]{display:none}
+  .fmw-chip{display:inline-flex;flex-direction:column;justify-content:center;min-height:44px;padding:6px 14px;border-radius:22px;background:var(--chip-bg);color:var(--chip-text);border:1px solid var(--chip-line);text-decoration:none;font-weight:800;font-size:.9rem}
+  .fmw-chip-s{font-size:.7rem;font-weight:600;color:var(--muted)}
+  .fmw-form{flex:0 0 auto;display:flex;gap:8px;padding:8px 16px 24px;border-top:1px solid var(--line);background:var(--bg)}
+  .fmw-form input{flex:1 1 auto;min-width:0;height:48px;box-sizing:border-box;border-radius:24px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 18px;font:inherit;font-size:16px;color-scheme:light dark}
+  .fmw-send{flex:0 0 48px;height:48px;border-radius:50%;border:0;background:var(--btn-bg);color:var(--btn-text);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+  .fmw-send .mnav-ico{stroke:currentColor}
+  /* More */
+  .more-list{list-style:none;margin:0;padding:0;flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .more-item{border-bottom:1px solid var(--line);padding:0 16px}
+  .more-link{display:flex;align-items:center;min-height:52px;color:var(--text);text-decoration:none;font-weight:700}
+  .more-item .theme-pill{margin:8px 0 12px}
+  .more-item[data-more="theme"]{padding-top:10px}
+  .more-item[data-more="theme"] .more-t{display:block;font-weight:700}
+  .more-ver{flex:0 0 auto;margin:0;padding:10px 16px 26px;font-size:.78rem;color:var(--muted);text-align:center;border-top:1px solid var(--line)}
+  /* the top header, slim: location + the alert / cart icons. The burger, Account, Sign in and the drawer move to the bar (More); the header search moves to the FMW tab, except on the results pages where it is the page's own filter */
+  body[data-mnav] #menu-btn,body[data-mnav] #acct-btn,body[data-mnav] #signin-btn{display:none}   /* the #drawer itself is NOT hidden here: it stays closed (hidden) until something opens it, and the business dashboard's "Dashboard menu" button opens it on a phone */
+  body[data-mnav]:not([data-page="results"]) .hdr-search .field-q,body[data-mnav]:not([data-page="results"]) .hdr-search .field-cancel{display:none}
+  /* nothing hides behind the bar: the map pages size the map from the viewport, so the bar's height comes off it */
+  body[data-mnav][data-map] #map{height:calc(100dvh - var(--lock-top,104px) - var(--bar-h,128px) - var(--mnav-h))}
+}
+@media(min-width:768px){.mnav,.mnav-panel{display:none!important}}

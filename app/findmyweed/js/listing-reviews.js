@@ -75,7 +75,7 @@
         sendReview(chosen, body).then(function (r) { send.disabled = false; if (r && r.ok) { msg.textContent = COPY.thanks; form.hidden = true; open.hidden = true; } else msg.textContent = COPY.errors[errorKey(r && r.status, r && r.message)]; });
       });
     } else {
-      var a = el(doc, 'a', 'btn ghost', COPY.signIn); a.href = 'signup.html'; area.appendChild(a);
+      var a = el(doc, 'a', 'btn ghost', COPY.signIn); a.href = 'signup.html?mode=signin'; area.appendChild(a);
     }
     sec.appendChild(area); sec.appendChild(el(doc, 'p', 'muted', COPY.note));
     box.appendChild(sec); return sec;

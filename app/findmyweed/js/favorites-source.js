@@ -17,7 +17,10 @@
   function create(win) {
     var cfg = (win.FMW_CONFIG && win.FMW_CONFIG.authProject) || null;
     function token() {
-      var t = null; try { t = win.sessionStorage && win.sessionStorage.getItem(KEY); } catch (e) { t = null; }
+      // the SAME place the account page reads: the persistent session (js/session.js: a password sign-in keeps its token there, NOT in sessionStorage); the old per-tab token is the fallback
+      var t = null;
+      try { t = win.FMW_SESSION && typeof win.FMW_SESSION.token === 'function' ? win.FMW_SESSION.token() : null; } catch (e0) { t = null; }
+      if (!t) { try { t = win.sessionStorage && win.sessionStorage.getItem(KEY); } catch (e) { t = null; } }
       var c = t ? claims(t) : null;
       return c && !(typeof c.exp === 'number' && c.exp <= Math.floor(Date.now() / 1000)) ? { token: t, claims: c } : null;
     }

@@ -13,6 +13,13 @@
       doc.title = String(b.name) + ' \u00b7 Find My Weed';
       var art = win.FMW_ACCOUNT && win.FMW_ACCOUNT.build(doc, { name: b.name, category: b.category, phone: b.phone, website: b.website, claimed: false, source: b.source && b.source.label }, { copy: o.copy, claimHref: o.claimHref });
       if (art) box.appendChild(art);
+      // First-brand menu (js/brand-menu.js, data/brand-menus.json): only for a brand that has an entry there. No session is passed, so wholesale prices stay dark here;
+      // they will arrive later through the signed-in retailer channel, never through this public page or file.
+      if (art) win.fetch('data/brand-menus.json', { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.json() : null; }, function () { return null; }).then(function (md) {
+        if (!md || !Array.isArray(md.brands) || !md.brands.some(function (x) { return x && x.slug === b.slug; })) return;
+        var go = function () { if (win.FMW_BRAND_MENU) { var e = win.FMW_BRAND_MENU.find(md, b.slug); if (e) win.FMW_BRAND_MENU.render(doc, box, e, { session: null }); } };
+        if (win.FMW_BRAND_MENU) go(); else { var sc = doc.createElement('script'); sc.src = 'js/brand-menu.js'; sc.onload = go; doc.head.appendChild(sc); }
+      });
       // "Request a collab" for a signed-in event organizer (only while site.json "bizCollab" is on; js/collab.js is loaded on demand)
       if (art && win.FMW_CONFIG && win.FMW_CONFIG.bizCollab === true) {
         var go = function () { if (win.FMW_COLLAB) win.FMW_COLLAB.mountBrandForm(win, doc, box, b.slug, b.name, { signinHref: o.signinHref }); };

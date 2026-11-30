@@ -584,9 +584,33 @@
   // A listing's name as the map shows it: bracketed tags removed; '' when nothing that is a name is left ("[Equity
   // Retailer]", "TBD [Equity Retailer]", "N/A").
   var NO_NAME = /^(n\/?a|none|tbd|unknown|-+|\.+|_+)$/i;
+  // DISPLAY NAME (Grok 2026-11-29: Weedmaps and Leafly show "Blue Mountain Collective", the registry says "BLUE MOUNTAIN COLLECTIVE, INC."): a name that is ALL CAPITALS is shown in title case; a name that
+  // already has a lower-case letter is shown as it is (it was written by a person). Business endings (LLC, INC, LP ...) and short acronyms stay capitals, small words (of, and, the) stay lower case inside
+  // the name. A display helper only: search, sorting and the data keep the registry's own text.
+  var NAME_KEEP = { LLC: 1, LP: 1, LLP: 1, PC: 1, USA: 1, US: 1, CA: 1, LA: 1, SF: 1, SD: 1, OC: 1, SJ: 1, NY: 1, DC: 1, DBA: 1, CBD: 1, THC: 1, MJ: 1, II: 1, III: 1, IV: 1, VI: 1, VII: 1, VIII: 1, IX: 1, XL: 1, KC: 1, RX: 1 };
+  var NAME_SMALL = { OF: 1, AND: 1, THE: 1, A: 1, AN: 1, IN: 1, ON: 1, AT: 1, FOR: 1, TO: 1, BY: 1, OR: 1 };
+  function prettyName(name) {
+    var s = String(name == null ? '' : name);
+    if (!/[A-Z]/.test(s) || /[a-z]/.test(s)) return s;
+    var first = true;
+    return s.replace(/[A-Z0-9][A-Z0-9'\u2019]*/g, function (w, at) {
+      var core = w.replace(/['\u2019]/g, ''), isFirst = first || /[,:;\u2013\u2014(]\s*$/.test(s.slice(0, at)); first = false;
+      if (/^[0-9]+$/.test(core)) return w;
+      if (/^[0-9]+[A-Z]+$/.test(core)) return w.replace(/[A-Z]+/, function (x) { return /^(ST|ND|RD|TH)$/.test(x) ? x.toLowerCase() : x; });   // 10TH -> 10th; 420S, 7UP and 3D stay as they are
+      if (core === 'INC' || core === 'LTD' || core === 'CO') return w.charAt(0) + w.slice(1).toLowerCase();   // Inc. Ltd. Co.
+      if (NAME_KEEP[core]) return w;
+      if (core.length >= 2 && !/[AEIOUY]/.test(core) && /^[A-Z]+$/.test(core)) return w;   // BPG, NUG, BFCCF: no vowel, an acronym
+      if (/^(X{1,3})(IX|IV|V?I{0,3})$|^(IX|IV|VI{0,3})$/.test(core)) return w;   // roman numerals: XII, IV, IX
+      if (core === 'EST' && /^\s+[0-9]{4}\b/.test(s.slice(at + w.length))) return w;   // "EST 2007"
+      if (!isFirst && NAME_SMALL[core]) return w.toLowerCase();
+      var m = /^([A-Z])['\u2019]([A-Z]{2,})$/.exec(w); if (m) return m[1] + "'" + m[2].charAt(0) + m[2].slice(1).toLowerCase();   // O'BRIEN, D'ANGELO
+      var mc = /^MC([A-Z]{3,})(['\u2019][A-Z]+)?$/.exec(w); if (mc) return 'Mc' + mc[1].charAt(0) + mc[1].slice(1).toLowerCase() + (mc[2] ? mc[2].toLowerCase() : '');
+      return w.charAt(0) + w.slice(1).toLowerCase();
+    });
+  }
   function mapName(name) {
     var s = String(name == null ? '' : name).replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
-    return !s || NO_NAME.test(s) || !/[A-Za-z0-9\u00C0-\uFFFF]/.test(s) ? '' : s;
+    return !s || NO_NAME.test(s) || !/[A-Za-z0-9\u00C0-\uFFFF]/.test(s) ? '' : prettyName(s);
   }
   // The map ruling (owner 2026-11-21 19:11 PT, routed by Muse 19:13 PT). Each dot is a PIN whose SHAPE says its
   // customer-facing category: one shape for RETAIL (storefront + delivery), one for EVENTS, one for SERVICES. The
@@ -943,7 +967,7 @@
     var hours = r.known === false || !hoursKnown(l) ? '' : r.open ? 'open' : 'closed';
     var offers = []; if (l.pickup === true) offers.push(C.cardPickup); if (l.delivery === true) offers.push(C.cardDelivery);
     var d = l.designation, badge = d === 'Adult-Use' ? ['REC'] : d === 'Medicinal' ? ['MED'] : d === 'Adult-Use and Medicinal' ? ['REC', 'MED'] : [];
-    return { rank: typeof index === 'number' && index >= 1 ? C.cardRank(index) : '', name: String(l.name == null ? '' : l.name), line2: [type, place].filter(Boolean).join(' \u00b7 '), dist: dist,
+    return { rank: typeof index === 'number' && index >= 1 ? C.cardRank(index) : '', name: prettyName(l.name), line2: [type, place].filter(Boolean).join(' \u00b7 '), dist: dist,
       rating: rating, deals: nDeals ? C.cardDeals(nDeals) : '', hours: hours, offers: offers, badge: badge };
   }
   // The three card facts that the listing page (the profile) shows too. ONE implementation each, read by cardLines AND profileFacts, so the card and the profile can
@@ -964,13 +988,13 @@
     var hours = r.known === false || !hoursKnown(l) ? '' : r.open ? C.openUntil(fmtTime(r.until)) : C.closed;   // no hours data: nothing is shown (an empty "Hours not listed" on every card was noise)
     var al = addressLines(l), addr = r.countyNote === true ? C.deliveryCountyNote(countyText(l, C)) : al.note === 'deliveryCounty' ? (designationText(l, C) || C.addressNone) : al.lines.length ? (l.storefront && al.lines.length === 2 ? al.lines[0] + ', ' + cityOf(l) : al.lines[0]) : C.addressNone;
     var county = countyText(l, C);
-    return [String(l.name == null ? '' : l.name), two.join(' \u00b7 '), hours, addr, kindText(l, C) + (county ? ' \u00b7 ' + county : ''), String(l.license || '')];
+    return [prettyName(l.name), two.join(' \u00b7 '), hours, addr, kindText(l, C) + (county ? ' \u00b7 ' + county : ''), String(l.license || '')];
   }
   // The profile (listing page) facts: a pure read of the SAME listing record the card is drawn from, through the same helpers. Every field the card shows
   // that is not distance or open-now (those depend on where and when you look) is here with the same words.
   function profileFacts(l, C) {
     var strip = licenseStrip(l);
-    return { name: String(l.name == null ? '' : l.name), rating: ratingText(l, C), kind: kindText(l, C), county: countyText(l, C), license: String(l.license || ''),
+    return { name: prettyName(l.name), rating: ratingText(l, C), kind: kindText(l, C), county: countyText(l, C), license: String(l.license || ''),
       address: addressLines(l), designation: designationText(l, C), strip: licenseStripText(strip, C), cardStrip: licenseStripCardText(strip, C) };
   }
 
@@ -980,16 +1004,19 @@
   // that the page does not already show publicly. base = the page's origin + basePath.
   var SCHEMA_CONTEXT = 'https:' + '//schema.org';   // a JSON-LD vocabulary identifier, never fetched (the host-scan guard allows only this one)
   // clean = the canonical is the extensionless form (/listing?id=... on the apex), which is what the own-domain host serves without a redirect
-  function seoListing(l, base, clean) {
+  function seoListing(l, base, clean, slug) {   // slug (optional): the opaque slug (js/listing-slug.js); the canonical and the JSON-LD url then name listing?s=<slug>, else listing?id=<id> as before
+    var self = base + (clean ? '/listing?' : '/listing.html?') + (typeof slug === 'string' && /^l[a-z2-7]{10}$/.test(slug) ? 's=' + slug : 'id=' + encodeURIComponent(l.id));
     var al = addressLines(l), a = (l && l.address) || {}, rec = dccRecordUrl(l && l.license);
-    var where = cityOf(l), name = String((l && l.name) || '').trim();
+    var city = cityOf(l), name = prettyName(String((l && l.name) || '').trim());
+    // a record with only a county (every cultivation / manufacturing / distribution / testing / microbusiness licence) says the county in its title and description; the JSON-LD address stays city-only (real data only)
+    var county = typeof a.county === 'string' && a.county.trim() ? a.county.trim().replace(/\s+county$/i, '') + ' County' : '', where = city || county;
     var kindWord = l.storefront && l.delivery ? 'storefront and delivery' : l.delivery === true ? 'delivery' : l.storefront ? 'storefront' : 'business';
     var d = {
-      '@context': SCHEMA_CONTEXT, '@type': 'LocalBusiness', name: name, url: base + (clean ? '/listing?id=' : '/listing.html?id=') + encodeURIComponent(l.id),
+      '@context': SCHEMA_CONTEXT, '@type': 'LocalBusiness', name: name, url: self,
       identifier: { '@type': 'PropertyValue', name: 'California cannabis license number', value: String(l.license || '') }
     };
-    if (al.lines.length && where) {
-      d.address = { '@type': 'PostalAddress', addressLocality: where, addressRegion: String(a.state || 'CA') };
+    if (al.lines.length && city) {
+      d.address = { '@type': 'PostalAddress', addressLocality: city, addressRegion: String(a.state || 'CA') };
       if (l.storefront && al.note === null) { d.address.streetAddress = al.lines[0]; if (a.zip) d.address.postalCode = String(a.zip); }
     }
     if (l.storefront && typeof l.lat === 'number' && typeof l.lng === 'number' && isFinite(l.lat) && isFinite(l.lng)) d.geo = { '@type': 'GeoCoordinates', latitude: l.lat, longitude: l.lng };
@@ -1002,7 +1029,7 @@
     return {
       title: name + (where ? ' · ' + where : '') + ' · Find My Weed',
       description: name + ' is a state-licensed cannabis ' + kindWord + (where ? ' in ' + where + ', California' : ' in California') + '. License ' + (l.license || '') + ', with a link to the official state record. Cannabis is for adults 21+.',
-      canonical: base + (clean ? '/listing?id=' : '/listing.html?id=') + encodeURIComponent(l.id), jsonLd: d
+      canonical: self, jsonLd: d
     };
   }
   var DAY_FULL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
@@ -1017,15 +1044,15 @@
       canonical: base + (clean ? '/?area=' : '/index.html?area=') + encodeURIComponent('city:' + n)
     };
   }
-  // The URLs for sitemap.xml beyond the static pages: every shown listing and every city view (tools/build-site.js writes them).
+  // The URLs for sitemap.xml beyond the static pages: every shown listing (tools/build-site.js writes them; the county / category pages come from tools/county-pages.js).
   function sitemapPaths(data, now) {
     var out = [];
     licensed((data && data.listings) || [], now).forEach(function (l) { out.push('listing.html?id=' + encodeURIComponent(l.id)); });
-    cities(data, now).forEach(function (c) { out.push('index.html?area=' + encodeURIComponent('city:' + c)); });
+    // no city views here any more: since the home became listless (2026-11-26) a city view is kept out of the index and its canonical is the home; a sitemap lists only indexable canonical pages
     return out;
   }
 
-  var api = { bizNameMatches: bizNameMatches, cityTiles: cityTiles, DROPDOWN_CHIPS: DROPDOWN_CHIPS, dropdownOptions: dropdownOptions, CHIP_KEYS: CHIP_KEYS, chipKeys: chipKeys, filterRowsMulti: filterRowsMulti, chipsLit: chipsLit, locationTree: locationTree, menuOffered: menuOffered, countyOfPlace: countyOfPlace, deliveryInCityCounty: deliveryInCityCounty, deliveryCityRows: deliveryCityRows, seoListing: seoListing, seoCity: seoCity, sitemapPaths: sitemapPaths, DEFAULT_TZ: DEFAULT_TZ, hasPoint: hasPoint, CA_BOX: CA_BOX, MAP_W: MAP_W, MAP_H: MAP_H, project: project, deliveryPoint: deliveryPoint, mapDots: mapDots, pinCategory: pinCategory, brandIcon: brandIcon, PIN_CATS: ['retail', 'events', 'services'], categoryTiles: categoryTiles, CATEGORY_TILES: CATEGORY_TILES.slice(), mapView: mapView, hoursKnown: hoursKnown, openNowOffered: openNowOffered, deliveryOffered: deliveryOffered, storefrontOffered: storefrontOffered, menuItems: menuItems, cleanPageHref: cleanPageHref, areaValue: areaValue, parseArea: parseArea, areaKnown: areaKnown, cityPlace: cityPlace, countyCentre: countyCentre, FILTERS: FILTERS.slice(), BUSINESS_FILTERS: BUSINESS_FILTERS.slice(), filtersFor: filtersFor, mapName: mapName, licenseStrip: licenseStrip, licenseStripText: licenseStripText, licenseStripCardText: licenseStripCardText, filterRows: filterRows, licenseCategories: licenseCategories, categoriesOf: categoriesOf, filterKey: filterKey, promoRows: promoRows, PROMO_ROWS: PROMO_ROWS.slice(), PLACEMENT_ROWS: PLACEMENT_ROWS.slice(), cardLines: cardLines, nameIds: nameIds, nameCountyKeys: nameCountyKeys, nameMatch: nameMatch, nameKey: nameKey, profileFacts: profileFacts, ratingText: ratingText, kindText: kindText, countyText: countyText, placeholderName: placeholderName, cities: cities, counties: counties, countyKey: countyKey, topCounty: topCounty, filtersOffered: filtersOffered, areaTiles: areaTiles, chipsOffered: chipsOffered, rails: rails, RAILS: RAILS.slice(), today: today, classify: classify, loadData: loadData, orderCards: orderCards, isPaid: isPaid, countyFileKey: countyFileKey, lightListing: lightListing, assembleHome: assembleHome, areaCountyKeys: areaCountyKeys, loadPart: loadPart, fetchOf: fetchOf, licensed: licensed, licenseLive: licenseLive, findPlace: findPlace, miles: miles, localTime: localTime, openState: openState, fmtTime: fmtTime, weekHours: weekHours, search: search, byId: byId, safeUrl: safeUrl, addressLines: addressLines, cityOf: cityOf, placeKey: placeKey, queryKey: queryKey, PREFIX_MIN: PREFIX_MIN, inPlace: inPlace, cleanQuery: cleanQuery, MAX_QUERY: MAX_QUERY, SHOWN_STATUS: SHOWN_STATUS.slice(),
+  var api = { prettyName: prettyName, bizNameMatches: bizNameMatches, cityTiles: cityTiles, DROPDOWN_CHIPS: DROPDOWN_CHIPS, dropdownOptions: dropdownOptions, CHIP_KEYS: CHIP_KEYS, chipKeys: chipKeys, filterRowsMulti: filterRowsMulti, chipsLit: chipsLit, locationTree: locationTree, menuOffered: menuOffered, countyOfPlace: countyOfPlace, deliveryInCityCounty: deliveryInCityCounty, deliveryCityRows: deliveryCityRows, seoListing: seoListing, seoCity: seoCity, sitemapPaths: sitemapPaths, DEFAULT_TZ: DEFAULT_TZ, hasPoint: hasPoint, CA_BOX: CA_BOX, MAP_W: MAP_W, MAP_H: MAP_H, project: project, deliveryPoint: deliveryPoint, mapDots: mapDots, pinCategory: pinCategory, brandIcon: brandIcon, PIN_CATS: ['retail', 'events', 'services'], categoryTiles: categoryTiles, CATEGORY_TILES: CATEGORY_TILES.slice(), mapView: mapView, hoursKnown: hoursKnown, openNowOffered: openNowOffered, deliveryOffered: deliveryOffered, storefrontOffered: storefrontOffered, menuItems: menuItems, cleanPageHref: cleanPageHref, areaValue: areaValue, parseArea: parseArea, areaKnown: areaKnown, cityPlace: cityPlace, countyCentre: countyCentre, FILTERS: FILTERS.slice(), BUSINESS_FILTERS: BUSINESS_FILTERS.slice(), filtersFor: filtersFor, mapName: mapName, licenseStrip: licenseStrip, licenseStripText: licenseStripText, licenseStripCardText: licenseStripCardText, filterRows: filterRows, licenseCategories: licenseCategories, categoriesOf: categoriesOf, filterKey: filterKey, promoRows: promoRows, PROMO_ROWS: PROMO_ROWS.slice(), PLACEMENT_ROWS: PLACEMENT_ROWS.slice(), cardLines: cardLines, nameIds: nameIds, nameCountyKeys: nameCountyKeys, nameMatch: nameMatch, nameKey: nameKey, profileFacts: profileFacts, ratingText: ratingText, kindText: kindText, countyText: countyText, placeholderName: placeholderName, cities: cities, counties: counties, countyKey: countyKey, topCounty: topCounty, filtersOffered: filtersOffered, areaTiles: areaTiles, chipsOffered: chipsOffered, rails: rails, RAILS: RAILS.slice(), today: today, classify: classify, loadData: loadData, orderCards: orderCards, isPaid: isPaid, countyFileKey: countyFileKey, lightListing: lightListing, assembleHome: assembleHome, areaCountyKeys: areaCountyKeys, loadPart: loadPart, fetchOf: fetchOf, licensed: licensed, licenseLive: licenseLive, findPlace: findPlace, miles: miles, localTime: localTime, openState: openState, fmtTime: fmtTime, weekHours: weekHours, search: search, byId: byId, safeUrl: safeUrl, addressLines: addressLines, cityOf: cityOf, placeKey: placeKey, queryKey: queryKey, PREFIX_MIN: PREFIX_MIN, inPlace: inPlace, cleanQuery: cleanQuery, MAX_QUERY: MAX_QUERY, SHOWN_STATUS: SHOWN_STATUS.slice(),
     dccRecordUrl: dccRecordUrl, directionsUrl: directionsUrl, monogram: monogram, cardModel: cardModel, licenseCheck: licenseCheck, DCC_SEARCH: DCC_SEARCH, STALE_DAYS: STALE_DAYS,
     reportCheck: reportCheck, REPORT_REASONS: REPORT_REASONS.slice(), REPORT_MAX: REPORT_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMW = api;

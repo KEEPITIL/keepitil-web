@@ -7,13 +7,13 @@
 (function (root) {
   var T = { save: 'Save', saved: 'Saved', saveLinkLabel: 'Save this listing to your favorites (opens your account)', failed: 'Could not update your favorites. Try again.',
     limit: 'You have reached the limit of 200 saved listings. Remove one to save another.',   // NEW (draft, for Muse)
-    title: 'Saved listings', none: 'No saved listings yet.', loading: 'Loading…', view: 'View', confirm: 'Save this listing to your favorites?', confirmBtn: 'Save', confirmDone: 'Saved.', viewListing: 'View the listing',
+    title: 'Saved listings', none: 'No saved listings yet.', loading: 'Loading…', view: 'View', confirm: 'Save this listing to your favorites?', confirmBtn: 'Save', confirmDone: 'Saved.', saving: 'Saving\u2026', undo: 'Undo', undone: 'Removed from your favorites.', viewListing: 'View the listing',
     // Favorites layout (2026-11-27): three tabs. Brands and Events have no saved-items storage yet, so they show an honest empty state that links to browse.
     tabsLabel: 'Favorites', tabBusinesses: 'Businesses', tabBrands: 'Brands', tabEvents: 'Events',
     noBrands: 'No saved brands yet.', noEvents: 'No saved events yet.',
     browseBusinesses: 'Browse businesses', browseBrands: 'Browse brands', browseEvents: 'Browse events',
-    signedOutTitle: 'Favorites', signedOutPrompt: 'Sign in to save across devices.', signIn: 'Sign in',
-    pageTitle: 'Favorites', docTitle: 'Favorites \u00b7 Find My Weed', remove: 'Remove', removeLabel: function (n) { return 'Remove ' + n + ' from favorites'; },
+    signedOutTitle: 'Favorites', signedOutPrompt: 'Create a free account to save and favorite. Sign in to save across devices.', signedOutPromptOrderAhead: 'Create a free account to save, favorite and order ahead. Sign in to save across devices.', signIn: 'Sign in',
+    businessNote: 'Favorites are for customer accounts, so this listing was not saved. Sign in with a customer account to save listings.', pageTitle: 'Favorites', docTitle: 'Favorites \u00b7 Find My Weed', remove: 'Remove', removeLabel: function (n) { return 'Remove ' + n + ' from favorites'; },
     removeFailed: 'Could not remove it. Try again.', backToAccount: 'Your account' };
   var HEART = 'M12 20s-8-5-8-11a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11z';   // the menu's Favorites heart (js/pages.js ICONS.heart)
   // where each tab's "browse" link goes (relative, so it works under the site's basePath)
@@ -33,7 +33,7 @@
   function mountSaveLink(doc, id, into, opts) {
     var win = (opts && opts.win) || root, CFG = win.FMW_CONFIG || {};
     if (CFG.favorites !== true || !into || typeof id !== 'string' || !SAVE_RE.test(id)) return null;
-    var a = el(doc, 'a', 'btn ghost small fav', T.save); a.href = 'account?save=' + encodeURIComponent(id); a.setAttribute('data-act', 'favorite'); a.setAttribute('aria-label', T.saveLinkLabel);
+    var a = el(doc, 'a', 'btn ghost small fav', T.save); a.insertBefore(heartIcon(doc), a.firstChild); a.href = 'account?save=' + encodeURIComponent(id); a.setAttribute('data-act', 'favorite'); a.setAttribute('aria-label', T.saveLinkLabel);
     into.appendChild(a);
     return { state: 'link' };
   }
@@ -143,15 +143,23 @@
     var win = (opts && opts.win) || root, CFG = win.FMW_CONFIG || {};
     if (CFG.favorites !== true || !into) return null;
     var sec = el(doc, 'section', 'card favorites'); sec.id = 'saved'; sec.setAttribute('data-state', 'favorites-signed-out'); sec.appendChild(el(doc, 'h2', null, T.signedOutTitle));
-    var p = el(doc, 'p', null, T.signedOutPrompt); p.setAttribute('role', 'status'); sec.appendChild(p);
+    var p = el(doc, 'p', null, CFG.orderAhead === true ? T.signedOutPromptOrderAhead : T.signedOutPrompt); p.setAttribute('role', 'status'); sec.appendChild(p);
     var sv = saveParam(win), a = el(doc, 'a', 'btn small', T.signIn); a.href = 'signup?mode=signin' + (sv ? '&save=' + encodeURIComponent(sv) : ''); a.setAttribute('data-act', 'favorites-signin');
     var row = el(doc, 'p'); row.appendChild(a); sec.appendChild(row); into.appendChild(sec);
     focusPage(doc, win, into, sec);
     return { state: 'signed-out' };
   }
   // the "Saved listings" list on the account page, now the Businesses tab of the Favorites card
+  // A business-type login that arrived from a listing's Save link: favorites are for customer accounts (the server refuses anyone else), so say so instead of showing nothing.
+  function mountBusinessNote(doc, into, opts) {
+    var win = (opts && opts.win) || root, CFG = win.FMW_CONFIG || {}, src = win.FMW_FAVORITES_SOURCE || null;
+    if (CFG.favorites !== true || !src || typeof src.isCustomer !== 'function' || !into || !saveParam(win)) return null;
+    try { if (src.isCustomer() !== false) return null; } catch (e) { return null; }
+    var sec = el(doc, 'section', 'card favorites'); sec.id = 'saved'; sec.setAttribute('data-state', 'favorites-business');
+    sec.appendChild(el(doc, 'h2', null, T.title)); sec.appendChild(el(doc, 'p', 'muted', T.businessNote)); into.appendChild(sec); return sec;
+  }
   function mountList(doc, into, opts) {
-    var src = open(opts); if (!src || !into) return null;
+    var src = open(opts); if (!src || !into) return mountBusinessNote(doc, into, opts);
     var win = (opts && opts.win) || root;
     var sec = el(doc, 'section', 'card favorites'); sec.id = 'saved'; sec.setAttribute('data-state', 'favorites'); sec.appendChild(el(doc, 'h2', null, T.title));
     var tabsUi = mountTabs(doc, sec), biz = tabsUi.panels.businesses;
@@ -180,22 +188,41 @@
     }).then(function (rows) {
       msg.textContent = ''; empty.hidden = rows.length > 0;
       rows.forEach(addRow);
-      // a "Save" link from a listing page (?save=<id>): NEVER saved on arrival; a visible confirm button is the only way it is added
+      // a Save click from a listing page (?save=<id>) for a signed-in customer saves AT ONCE (one click, Grok 2026-11-29): "Saved." is announced and an Undo removes it again.
+      // Signed-out visitors never reach this code (no customer session, so open() returned null): they keep the sign-in path. A failed save shows the error and a Save button to retry.
       if (saveId && rows.indexOf(saveId) < 0) {
-        var box = el(doc, 'div', 'save-confirm'); box.setAttribute('data-state', 'confirm'); box.setAttribute('role', 'group');
-        box.appendChild(el(doc, 'p', null, T.confirm));
+        var box = el(doc, 'div', 'save-confirm'); box.setAttribute('data-state', 'saving'); box.setAttribute('role', 'group');
+        var note = el(doc, 'p', null, T.saving); note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite'); box.appendChild(note);
         var lk = el(doc, 'a', null, T.viewListing); lk.href = 'listing?id=' + encodeURIComponent(saveId); box.appendChild(lk);
-        var ok = el(doc, 'button', 'btn small', T.confirmBtn); ok.type = 'button'; ok.setAttribute('data-act', 'confirm-save');
-        var note = el(doc, 'p', 'muted'); note.setAttribute('role', 'status');
-        ok.addEventListener('click', function () {
-          ok.disabled = true; note.textContent = '';
-          Promise.resolve().then(function () { return src.add(saveId); }).then(function () { return records[saveId] ? null : loadRecords(win, [saveId]).then(function (r) { if (r[saveId]) records[saveId] = r[saveId]; }); }).then(function () { addRow(saveId); msg.textContent = ''; empty.hidden = true; box.setAttribute('data-state', 'done'); while (box.firstChild) box.removeChild(box.firstChild); box.appendChild(el(doc, 'p', null, T.confirmDone)); }, function (err) { ok.disabled = false; note.textContent = err && err.code === 'P0005' ? T.limit : T.failed; });
+        var undo = el(doc, 'button', 'btn ghost small', T.undo); undo.type = 'button'; undo.setAttribute('data-act', 'undo-save'); undo.hidden = true;
+        var ok = el(doc, 'button', 'btn small', T.confirmBtn); ok.type = 'button'; ok.setAttribute('data-act', 'confirm-save'); ok.hidden = true;
+        var rowEl = null;
+        function doSave() {
+          ok.hidden = true; ok.disabled = true; note.textContent = T.saving; box.setAttribute('data-state', 'saving');
+          Promise.resolve().then(function () { return src.add(saveId); }).then(function () { return records[saveId] ? null : loadRecords(win, [saveId]).then(function (r) { if (r[saveId]) records[saveId] = r[saveId]; }); }).then(function () {
+            addRow(saveId); rowEl = list.children && list.children.length ? list.children[list.children.length - 1] : null; msg.textContent = ''; empty.hidden = true;
+            box.setAttribute('data-state', 'saved'); note.textContent = T.confirmDone; undo.hidden = false; undo.disabled = false;
+            try { if (undo.focus) undo.focus(); } catch (e3) { /* cosmetic */ }
+          }, function (err) { ok.hidden = false; ok.disabled = false; box.setAttribute('data-state', 'failed'); note.textContent = err && err.code === 'P0005' ? T.limit : T.failed; });
+        }
+        undo.addEventListener('click', function () {
+          undo.disabled = true;
+          Promise.resolve().then(function () { return src.remove(saveId); }).then(function () {
+            if (rowEl && rowEl.parentNode && rowEl.parentNode.removeChild) rowEl.parentNode.removeChild(rowEl); else if (rowEl && list.removeChild) list.removeChild(rowEl);
+            showEmpty(); undo.hidden = true; box.setAttribute('data-state', 'undone'); note.textContent = T.undone;
+          }, function () { undo.disabled = false; note.textContent = T.failed; });
         });
-        box.appendChild(ok); box.appendChild(note); biz.insertBefore ? biz.insertBefore(box, list) : biz.appendChild(box);
+        ok.addEventListener('click', doSave);
+        box.appendChild(undo); box.appendChild(ok); biz.insertBefore ? biz.insertBefore(box, list) : biz.appendChild(box);
+        // the result sits FIRST on the page (QA 11-29 F1), the empty line stays hidden, and the status is scrolled into view
+        empty.hidden = true;
+        if (into.insertBefore && into.firstChild && into.firstChild !== sec) into.insertBefore(sec, into.firstChild);
+        try { if (win.setTimeout) win.setTimeout(function () { try { if (note.scrollIntoView) note.scrollIntoView({ block: 'center' }); } catch (e2) { /* cosmetic */ } }, 50); } catch (e1) { /* cosmetic */ }
+        doSave();
       }
     }, function () { msg.textContent = T.failed; });
     return { state: 'open', select: tabsUi.select };
   }
-  var api = { T: T, SAVE_RE: SAVE_RE, BROWSE: BROWSE, loadRecords: loadRecords, savedCard: savedCard, mountSaveLink: mountSaveLink, saveParam: saveParam, mountList: mountList, mountSignedOut: mountSignedOut };
+  var api = { T: T, SAVE_RE: SAVE_RE, BROWSE: BROWSE, loadRecords: loadRecords, savedCard: savedCard, mountSaveLink: mountSaveLink, saveParam: saveParam, mountList: mountList, mountBusinessNote: mountBusinessNote, mountSignedOut: mountSignedOut };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMW_FAVORITES = api;
 })(this);

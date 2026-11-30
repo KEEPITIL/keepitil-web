@@ -1,6 +1,6 @@
 // FMW BUSINESS CONTACT (Grok decision 2026-11-25, option c: the claim flow). An APPROVED business may add an optional phone number and an optional website to its own listing; the listing page
 // then shows a "Call" button (tel:) and a "Website" link ONLY when the field is set, and nothing otherwise. Owner-supplied, never imported: the converter's allow-list and the shipped data stay strict.
-// Behind FMW_CONFIG.contact === true (site.json "contact"; false today, and the SQL is a DRAFT that is NOT applied: docs/proposed/migrations/W9_business_contact.DRAFT.sql). While it is off this file
+// Behind FMW_CONFIG.contact === true (site.json "contact"; the SQL is applied in prod: fmw.my_contact / set_my_contact / listing_contact). This is the owner's phone and website only, NOT an inquiry form (that is js/wholesale-inquiry.js). While it is off this file
 // installs no source and makes no request. The SERVER validates and decides who may write and what is public (fmw.set_my_contact / fmw.my_contact, and the public wrapper public.fmw_listing_contact -> fmw.listing_contact); this file validates
 // the same rules so a visitor gets the answer before a round trip, and so nothing but a clean tel: or https: link can ever be drawn.
 //   window.FMW_CONTACT = { mine(token), save(token, phone, website), forLicense(license) }  (each resolves; a failure is { ok: false })

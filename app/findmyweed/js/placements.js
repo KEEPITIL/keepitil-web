@@ -3,7 +3,7 @@
 // hides lapsed, held, revoked and ended ones. A slot marks a row that is ALREADY in the page's data by licence number (listing.placement = { paid: true, rank }); a slot whose licence is not in the
 // rows is ignored (no invented card). PRIME sorts first (rank 0), then FEATURED by rank (1-5). Every failure leaves the rows exactly as they were. No secret: the anon key is the public one.
 (function (root) {
-  var LIC = /^[A-Z]{1,4}\d{0,2}-\d{7}-LIC$/;
+  var LIC = /^(?:[A-Z]{1,4}\d{0,2}-\d{7}-LIC|CCL\d{2}-\d{7}|DCC-\d{8})$/;   // all three state licence shapes (a cultivation licence is CCL19-0002577: the old pattern dropped every cultivation placement)
   function load(win, county, category) {
     var CFG = win && win.FMW_CONFIG, cfg = CFG && CFG.authProject, f = win && win.fetch;
     if (!CFG || CFG.placements !== true || !cfg || !cfg.url || !cfg.anonKey || typeof f !== 'function' || !county) return Promise.resolve([]);

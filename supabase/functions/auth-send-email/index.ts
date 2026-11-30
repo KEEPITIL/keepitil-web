@@ -10,6 +10,7 @@ Deno.serve((req: Request) => handleHook(req, {
   FMW_MAIL_PROVIDER: Deno.env.get('FMW_MAIL_PROVIDER') || '',
   FMW_RESEND_API_KEY: Deno.env.get('FMW_RESEND_API_KEY') || '',
   FMW_FROM_ADDRESS: Deno.env.get('FMW_FROM_ADDRESS') || '',
+  FMW_REPLY_TO: Deno.env.get('FMW_REPLY_TO') || '',
   CF_ACCOUNT_ID: Deno.env.get('CF_ACCOUNT_ID') || '',
   CF_EMAIL_TOKEN: Deno.env.get('CF_EMAIL_TOKEN') || '',
 }, fetch));

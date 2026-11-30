@@ -1,11 +1,12 @@
 // Supabase Auth "Send Email" hook: per-app branded auth emails with a per-app From. NOT deployed and NOT enabled by merging this file.
 // See docs/auth-email/SEND_EMAIL_HOOK.md (secrets by name, enable / disable, DNS). Deploy (later, Joe's go): supabase functions deploy auth-send-email --no-verify-jwt
-// Secrets (names only): SEND_EMAIL_HOOK_SECRET, RESEND_API_KEY; optional FMW_MAIL_PROVIDER (cloudflare | resend), CF_ACCOUNT_ID, CF_EMAIL_TOKEN, FMW_RESEND_API_KEY, FMW_FROM_ADDRESS.
+// Secrets (names only): SEND_EMAIL_HOOK_SECRET, RESEND_API_KEY; CF_ACCOUNT_ID + CF_EMAIL_TOKEN (Find My Weed, Cloudflare Email Sending); optional FMW_MAIL_PROVIDER=resend, FMW_RESEND_API_KEY, FMW_FROM_ADDRESS, FMW_REPLY_TO.
 // Nothing here logs an address, a token, a link or a secret: failures log one fixed code only.
 import { BRANDS, TYPE_KEY, brandFor, renderEmail } from './brand.mjs';
 
 const KEEPITIL_FROM = 'noreply@keepitil.com';
 const FMW_FROM_DEFAULT = 'noreply@findmyweedapp.com';
+const FMW_REPLY_DEFAULT = 'info@keepitil.com';   // the support mailbox that exists today; override with FMW_REPLY_TO
 const TOLERANCE_SEC = 300;
 
 function fail(status, code, message) {
@@ -73,41 +74,50 @@ export function recipients(user, ed) {
 }
 
 // ---- providers ----
-// Each takes { from: {address,name}, to, subject, html, text } and resolves true / false. They never throw and never log.
+// Each takes { from: {address,name}, to, subject, html, text, reply_to? } and resolves { kind }: 'sent' | 'bounce' (permanent, never retried) | 'rate_limit' | 'error'. They never throw and never log.
+function httpKind(r) { return r && r.status === 429 ? 'rate_limit' : 'error'; }
 export function resendProvider(apiKey, fetchImpl) {
   return async function (m) {
     try {
       const r = await fetchImpl('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
         body: JSON.stringify({ from: m.from.name + ' <' + m.from.address + '>', to: [m.to], subject: m.subject, html: m.html, text: m.text }) });
-      return !!(r && r.ok);
-    } catch (e) { return false; }
+      return { kind: r && r.ok ? 'sent' : httpKind(r) };
+    } catch (e) { return { kind: 'error' }; }
   };
 }
+// Cloudflare Email Sending REST (developers.cloudflare.com/email-service/api/send-emails/rest-api/): POST /accounts/{id}/email/sending/send, Bearer token with Email Sending: Edit.
+// Response result: delivered[] / queued[] = accepted; permanent_bounces[] = the address is bad (non-retryable); suppressed_recipients[] = dropped by the suppression list (also non-retryable).
 export function cloudflareProvider(accountId, token, fetchImpl) {
   return async function (m) {
     try {
-      const r = await fetchImpl('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/email/sending/send', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-        body: JSON.stringify({ from: { address: m.from.address, name: m.from.name }, to: m.to, subject: m.subject, html: m.html, text: m.text }) });
-      if (!r || !r.ok) return false;
-      try { const j = await r.json(); if (j && j.success === false) return false; } catch (e) { /* a 2xx without a body is a send */ }
-      return true;
-    } catch (e) { return false; }
+      const body = { from: { address: m.from.address, name: m.from.name }, to: m.to, subject: m.subject, html: m.html, text: m.text };
+      if (m.reply_to) body.reply_to = m.reply_to;
+      const r = await fetchImpl('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/email/sending/send', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r || !r.ok) return { kind: httpKind(r) };
+      let j = null; try { j = await r.json(); } catch (e) { /* a 2xx without a body is a send */ }
+      if (j && j.success === false) return { kind: 'error' };
+      const res = (j && j.result) || {}, n = function (a) { return Array.isArray(a) ? a.length : 0; };
+      if (n(res.permanent_bounces) > 0 || (n(res.suppressed_recipients) > 0 && n(res.delivered) + n(res.queued) === 0)) return { kind: 'bounce' };
+      return { kind: 'sent' };
+    } catch (e) { return { kind: 'error' }; }
   };
 }
 
-// Which provider + From for a brand. Returns { send, from, fallback } (fallback = the KEEPITIL Resend sender, with the brand's display name) or null when nothing can send.
+// Which provider + From for a brand. Find My Weed: Cloudflare Email Sending is the DEFAULT whenever CF_ACCOUNT_ID + CF_EMAIL_TOKEN exist (FMW_MAIL_PROVIDER=resend opts into a Resend findmyweedapp.com domain instead).
+// Without them FMW falls back to Resend from keepitil.com with the "Find My Weed" display name, so nothing fails to send. Returns { send, from, fallback, replyTo } or null when nothing can send.
 export function pickSender(brand, env, fetchImpl) {
   const name = BRANDS[brand].name;
   const kil = env.RESEND_API_KEY ? resendProvider(env.RESEND_API_KEY, fetchImpl) : null;
   const kilFrom = { address: KEEPITIL_FROM, name: name };
   if (brand !== 'fmw') return kil ? { send: kil, from: kilFrom, fallback: null } : null;
-  const addr = env.FMW_FROM_ADDRESS || FMW_FROM_DEFAULT, fmwFrom = { address: addr, name: name };
+  const fmwFrom = { address: env.FMW_FROM_ADDRESS || FMW_FROM_DEFAULT, name: name };
   const mode = String(env.FMW_MAIL_PROVIDER || '').toLowerCase();
   let primary = null;
-  if (mode === 'cloudflare' && env.CF_ACCOUNT_ID && env.CF_EMAIL_TOKEN) primary = cloudflareProvider(env.CF_ACCOUNT_ID, env.CF_EMAIL_TOKEN, fetchImpl);
-  else if (mode === 'resend' && (env.FMW_RESEND_API_KEY || env.RESEND_API_KEY)) primary = resendProvider(env.FMW_RESEND_API_KEY || env.RESEND_API_KEY, fetchImpl);
-  if (primary) return { send: primary, from: fmwFrom, fallback: kil ? { send: kil, from: kilFrom } : null };
-  return kil ? { send: kil, from: kilFrom, fallback: null } : null;   // FMW provider not configured: FMW name, keepitil.com address, so nothing fails to send
+  if (mode === 'resend') { if (env.FMW_RESEND_API_KEY || env.RESEND_API_KEY) primary = resendProvider(env.FMW_RESEND_API_KEY || env.RESEND_API_KEY, fetchImpl); }
+  else if (env.CF_ACCOUNT_ID && env.CF_EMAIL_TOKEN) primary = cloudflareProvider(env.CF_ACCOUNT_ID, env.CF_EMAIL_TOKEN, fetchImpl);
+  const replyTo = env.FMW_REPLY_TO || FMW_REPLY_DEFAULT;
+  if (primary) return { send: primary, from: fmwFrom, replyTo: replyTo, fallback: kil ? { send: kil, from: kilFrom } : null };
+  return kil ? { send: kil, from: kilFrom, fallback: null } : null;
 }
 
 export async function handleHook(req, env, fetchImpl, nowSec) {
@@ -133,9 +143,13 @@ export async function handleHook(req, env, fetchImpl, nowSec) {
   for (const r of list) {
     const mail = renderEmail(typeKey, brand, { url: typeKey === 'reauthentication' ? '' : linkFor(brand, ed.email_action_type, base, r.tokenHash, toRedirect), code: r.code });
     const msg = { to: r.to, subject: mail.subject, html: mail.html, text: mail.text };
-    let sent = await sender.send(Object.assign({ from: sender.from }, msg));
-    if (!sent && sender.fallback) sent = await sender.fallback.send(Object.assign({ from: sender.fallback.from }, msg));
-    if (!sent) { logCode('send_failed'); return fail(502, 'send_failed'); }
+    let res = await sender.send(Object.assign({ from: sender.from }, sender.replyTo ? { reply_to: sender.replyTo } : {}, msg));
+    // a permanent bounce is never retried or re-sent from another sender; a rate limit or any other failure tries the KEEPITIL Resend sender when there is one
+    if (res.kind === 'bounce') { logCode('permanent_bounce'); return fail(422, 'permanent_bounce'); }
+    if (res.kind !== 'sent' && sender.fallback) res = await sender.fallback.send(Object.assign({ from: sender.fallback.from }, msg));
+    if (res.kind === 'bounce') { logCode('permanent_bounce'); return fail(422, 'permanent_bounce'); }
+    if (res.kind === 'rate_limit') { logCode('rate_limited'); return fail(429, 'rate_limited'); }
+    if (res.kind !== 'sent') { logCode('send_failed'); return fail(502, 'send_failed'); }
   }
   return ok();
 }

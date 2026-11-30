@@ -24,7 +24,7 @@ function payload(type, redirect, extra) {
 function request(raw, headers) { return new Request('https://fn.test/auth-send-email', { method: 'POST', headers: headers || sign(raw), body: raw }); }
 function mailer(opts) {
   const calls = []; opts = opts || {};
-  const f = async (url, init) => { calls.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) }); const fail = opts.fail && opts.fail(String(url)); return { ok: !fail, status: fail ? 500 : 200, json: async () => ({ success: !fail }) }; };
+  const f = async (url, init) => { calls.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) }); const rs = opts.resp && opts.resp(String(url)); if (rs) return { ok: rs.status < 300, status: rs.status, json: async () => ({ success: rs.status < 300, result: rs.result }) }; const fail = opts.fail && opts.fail(String(url)); return { ok: !fail, status: fail ? 500 : 200, json: async () => ({ success: !fail, result: { delivered: [calls[calls.length - 1].body.to], permanent_bounces: [], queued: [], suppressed_recipients: [] } }) }; };
   return { calls, f };
 }
 const ENV = { SEND_EMAIL_HOOK_SECRET: SECRET, RESEND_API_KEY: 're_key_unit', SUPABASE_URL: BASE };
@@ -125,10 +125,14 @@ test('From selection: keepitil / tuitea / kwars = "<Brand> <noreply@keepitil.com
   }
 });
 
-test('From selection (fmw): cloudflare -> Find My Weed <noreply@findmyweedapp.com> via the Cloudflare REST API; resend -> same From via Resend; FMW_FROM_ADDRESS overrides', async () => {
-  let m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_MAIL_PROVIDER: 'cloudflare', CF_ACCOUNT_ID: 'acct-1', CF_EMAIL_TOKEN: 'cftok' }, m);
+test('From selection (fmw): Cloudflare is the DEFAULT with CF secrets (no FMW_MAIL_PROVIDER needed) and carries reply_to; explicit cloudflare -> Find My Weed <noreply@findmyweedapp.com> via the Cloudflare REST API; resend -> same From via Resend; FMW_FROM_ADDRESS overrides', async () => {
+  let m = mailer(); await run(payload('magiclink', REDIR.fmw), { CF_ACCOUNT_ID: 'acct-1', CF_EMAIL_TOKEN: 'cftok' }, m);
+  assert.equal(m.calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acct-1/email/sending/send', 'default provider'); assert.equal(m.calls[0].body.reply_to, 'info@keepitil.com');
+  m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_REPLY_TO: 'help@findmyweedapp.com', CF_ACCOUNT_ID: 'a', CF_EMAIL_TOKEN: 't' }, m); assert.equal(m.calls[0].body.reply_to, 'help@findmyweedapp.com');
+  m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_MAIL_PROVIDER: 'cloudflare', CF_ACCOUNT_ID: 'acct-1', CF_EMAIL_TOKEN: 'cftok' }, m);
   assert.equal(m.calls.length, 1); assert.equal(m.calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acct-1/email/sending/send'); assert.equal(m.calls[0].headers.authorization, 'Bearer cftok');
   assert.deepEqual(m.calls[0].body.from, { address: 'noreply@findmyweedapp.com', name: 'Find My Weed' }); assert.equal(m.calls[0].body.to, ADDR); assert.ok(m.calls[0].body.html && m.calls[0].body.text);
+  m = mailer(); await run(payload('magiclink', REDIR.keepitil), { CF_ACCOUNT_ID: 'a', CF_EMAIL_TOKEN: 't' }, m); assert.ok(!m.calls[0].url.includes('cloudflare') && !m.calls[0].body.reply_to, 'NEGATIVE CONTROL: other brands never use Cloudflare or get the FMW reply_to');
   m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_MAIL_PROVIDER: 'Resend', FMW_RESEND_API_KEY: 're_fmw' }, m);
   assert.equal(m.calls[0].url, 'https://api.resend.com/emails'); assert.equal(fromOf(m.calls[0]), 'Find My Weed <noreply@findmyweedapp.com>'); assert.equal(m.calls[0].headers.authorization, 'Bearer re_fmw');
   m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_MAIL_PROVIDER: 'resend' }, m); assert.equal(m.calls[0].headers.authorization, 'Bearer re_key_unit', 'resend falls back to the one key');
@@ -182,4 +186,21 @@ test('PARITY with the Go templates applied to keepitil-prod: subject + body equa
   }
   // NEGATIVE CONTROL: the comparison does see a difference
   const a = renderEmail('magic_link', 'fmw', { url: 'https://u.test/' }).html, b2 = renderEmail('magic_link', 'keepitil', { url: 'https://u.test/' }).html; assert.notEqual(a, b2);
+});
+
+const CFENV = { CF_ACCOUNT_ID: 'a', CF_EMAIL_TOKEN: 't' };
+const isCf = (u) => u.includes('cloudflare');
+test('Cloudflare outcomes: delivered / queued = sent; a permanent bounce or a fully suppressed recipient is NON-retryable (422, no fallback send); 429 = rate limit (fallback if any, else 429)', async () => {
+  let m = mailer({ resp: (u) => isCf(u) && { status: 200, result: { delivered: [], queued: [ADDR], permanent_bounces: [], suppressed_recipients: [] } } }); let r = await run(payload('magiclink', REDIR.fmw), CFENV, m); assert.equal(r.status, 200, 'queued is accepted'); assert.equal(m.calls.length, 1);
+  m = mailer({ resp: (u) => isCf(u) && { status: 200, result: { delivered: [], queued: [], permanent_bounces: [ADDR], suppressed_recipients: [] } } }); r = await run(payload('magiclink', REDIR.fmw), CFENV, m);
+  assert.equal(r.status, 422); assert.equal((await r.json()).error.message, 'permanent_bounce'); assert.equal(m.calls.length, 1, 'CONTROL: a bounce is NOT re-sent through the Resend fallback');
+  m = mailer({ resp: (u) => isCf(u) && { status: 200, result: { delivered: [], queued: [], permanent_bounces: [], suppressed_recipients: [ADDR] } } }); r = await run(payload('magiclink', REDIR.fmw), CFENV, m); assert.equal(r.status, 422); assert.equal(m.calls.length, 1);
+  m = mailer({ resp: (u) => isCf(u) && { status: 200, result: { delivered: [ADDR], queued: [], permanent_bounces: [], suppressed_recipients: ['other@x.test'] } } }); r = await run(payload('magiclink', REDIR.fmw), CFENV, m); assert.equal(r.status, 200, 'CONTROL: suppression of another address does not fail a delivered send');
+  m = mailer({ resp: (u) => isCf(u) && { status: 429 } }); r = await run(payload('magiclink', REDIR.fmw), CFENV, m); assert.equal(r.status, 200); assert.equal(m.calls.length, 2); assert.equal(fromOf(m.calls[1]), 'Find My Weed <noreply@keepitil.com>', '429 -> the KEEPITIL sender takes it');
+  m = mailer({ resp: (u) => isCf(u) && { status: 429 } }); r = await run(payload('magiclink', REDIR.fmw), Object.assign({ RESEND_API_KEY: '' }, CFENV), m); assert.equal(r.status, 429); assert.equal((await r.json()).error.message, 'rate_limited');
+  m = mailer({ resp: () => ({ status: 429 }) }); r = await run(payload('magiclink', REDIR.fmw), CFENV, m); assert.equal(r.status, 429, 'both limited: surfaced as a rate limit');
+  m = mailer({ resp: (u) => isCf(u) && { status: 400 } }); r = await run(payload('magiclink', REDIR.fmw), CFENV, m); assert.equal(r.status, 200, 'a plain CF error still falls back'); assert.equal(m.calls.length, 2);
+});
+test('FMW without CF secrets and without FMW_MAIL_PROVIDER never calls Cloudflare (NEGATIVE CONTROL for the new default)', async () => {
+  for (const env of [{}, { CF_ACCOUNT_ID: 'a' }, { CF_EMAIL_TOKEN: 't' }]) { const m = mailer(); const r = await run(payload('magiclink', REDIR.fmw), env, m); assert.equal(r.status, 200); assert.ok(m.calls.every((c) => !isCf(c.url))); assert.equal(fromOf(m.calls[0]), 'Find My Weed <noreply@keepitil.com>'); }
 });

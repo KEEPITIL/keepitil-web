@@ -23,8 +23,16 @@
     return out;
   }
   // st: { signedIn: bool, inStoreApp: bool, reportHref: string, theme: 'system'|'light'|'dark' }. Returns rows in display order; { key:'theme' } is drawn as the 3-way switch.
+  var FEEDBACK_MAILTO = 'mailto:info@keepitil.com?subject=Find%20My%20Weed%20feedback';
   function moreItems(cfg, st) {
     cfg = cfg || {}; st = st || {}; var acct = cfg.accounts === true, out = [];
+    // SIGNED OUT (Joe 2026-11-29): the More page is exactly three things, in order: the Create-account / Sign-in card, Feedback (a mailto, no form, no backend) and Help. Nothing else; Terms, Privacy and the
+    // seller report stay in the site footer. Accounts off: no card (there is nothing to create), just Feedback and Help.
+    if (st.signedIn !== true) {
+      if (acct) out.push({ key: 'account-card', card: true, create: { label: 'Create an account', page: 'signup?as=customer' }, signin: { label: 'Sign in', page: 'signup?mode=signin' } });
+      out.push({ key: 'feedback', label: 'Feedback', href: FEEDBACK_MAILTO, external: true, note: 'Tell us what is working and what is not.' }, { key: 'help', label: 'Help', page: 'help' });
+      return out;
+    }
     if (cfg.orderAhead === true && st.signedIn === true && st.inStoreApp !== true) out.push({ key: 'orders', label: 'Orders', page: 'account.html#orders' });
     if (cfg.favorites === true && acct) out.push({ key: 'favorites', label: 'Favorites', page: 'account.html#saved' });
     if (acct) out.push(st.signedIn === true ? { key: 'account', label: 'Account', page: 'account.html' } : { key: 'signin', label: 'Sign in', page: 'signup.html?mode=signin' });
@@ -52,6 +60,8 @@
     out.forEach(function (r) { if (r.n > 1) r.sub = (r.sub ? r.sub + ' \u00b7 ' : '') + r.n + ' licenses'; });
     return out;
   }
+  // a category also matches on its own key (never shown), singular or plural, so an older word still finds the renamed category
+  function keyMatch(k, q) { var stem = String(k || '').toLowerCase().replace(/ies$|s$/, ''); return !!stem && (String(k).toLowerCase().indexOf(q) >= 0 || (q.length >= stem.length && q.indexOf(stem) === 0)); }
   function find(q, data, F, cats) {
     var text = F.cleanQuery(q), out = { q: text, biz: [], brands: [], places: [], cats: [] };
     if (!text) return out; data = data || {};
@@ -64,7 +74,7 @@
     ((data.brands && data.brands.brands) || []).forEach(function (b) { if (key && out.brands.length < 3 && b && b.name && F.nameKey(b.name).indexOf(key) >= 0) out.brands.push({ slug: b.slug, name: b.name, sub: b.category || '' }); });
     var seen = {};
     ((data.index && data.index.places) || []).forEach(function (p) { if (key && out.places.length < 4 && p && p.name && !seen[p.name] && F.nameKey(p.name).indexOf(key) >= 0) { seen[p.name] = true; out.places.push({ name: p.name }); } });
-    (cats || []).forEach(function (c) { if (key && F.nameKey(c.label).indexOf(key) >= 0 && out.cats.length < 3) out.cats.push(c); });
+    (cats || []).forEach(function (c) { if (key && (F.nameKey(c.label).indexOf(key) >= 0 || keyMatch(c.key, key)) && out.cats.length < 3) out.cats.push(c); });
     return out;
   }
   // focus trap: given the number of focusable controls, the one holding focus (-1 = none inside) and the direction, the index that gets focus next (wraps both ways)
@@ -73,7 +83,7 @@
     if (current < 0 || current >= count) return backwards ? count - 1 : 0;
     return backwards ? (current === 0 ? count - 1 : current - 1) : (current === count - 1 ? 0 : current + 1);
   }
-  var api = { categories: categories, moreItems: moreItems, find: find, bizRows: bizRows, trapIndex: trapIndex, FALLBACK_MAILTO: FALLBACK_MAILTO };
+  var api = { categories: categories, moreItems: moreItems, FEEDBACK_MAILTO: FEEDBACK_MAILTO, find: find, bizRows: bizRows, trapIndex: trapIndex, FALLBACK_MAILTO: FALLBACK_MAILTO };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.FMW_MNAV = api;
 
@@ -198,8 +208,15 @@
   function drawMore() {
     clear(list); moreItems(cfg, { signedIn: signedIn(), inStoreApp: inStoreApp(), reportHref: reportHref() }).forEach(function (it) {
       var li = el('li', 'more-item'); li.setAttribute('data-more', it.key);
+      if (it.card) {   // the signed-out top card: heading, one line, a primary button and a text link
+        li.className += ' more-card'; li.appendChild(el('h3', 'more-card-h', 'Create your Find My Weed account'));
+        li.appendChild(el('p', 'more-card-p', cfg.orderAhead === true ? 'Create a free account to save, favorite and order ahead.' : 'Create a free account to save and favorite.'));
+        var go = el('a', 'more-create', it.create.label); go.href = href(it.create.page); go.setAttribute('data-act', 'create-account'); li.appendChild(go);
+        var si = el('a', 'more-signin', it.signin.label); si.href = href(it.signin.page); si.setAttribute('data-act', 'sign-in'); li.appendChild(si);
+        list.appendChild(li); return;
+      }
       if (it.key === 'theme') { li.appendChild(el('span', 'more-t', it.label)); li.appendChild(themeSwitch()); }
-      else { var a = el('a', 'more-link'); a.href = it.href || href(it.page); if (it.external) a.rel = 'noopener'; a.appendChild(el('span', 'more-t', it.label)); li.appendChild(a); }
+      else { var a = el('a', 'more-link'); a.href = it.href || href(it.page); if (it.external) a.rel = 'noopener'; a.appendChild(el('span', 'more-t', it.label)); if (it.note) a.appendChild(el('span', 'more-s', it.note)); li.appendChild(a); }
       list.appendChild(li);
     });
   }

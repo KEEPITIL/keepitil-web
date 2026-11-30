@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
-import { handleHook, verifyStandardWebhook, verifyLink, linkFor, recipients, pickSender } from '../supabase/functions/auth-send-email/hook.mjs';
+import { handleHook, verifyStandardWebhook, verifyLink, linkFor, recipients, pickSender, resendProvider } from '../supabase/functions/auth-send-email/hook.mjs';
 import { BRANDS, brandFor, renderEmail, TYPE_KEY } from '../supabase/functions/auth-send-email/brand.mjs';
 
 const SECRET_B64 = Buffer.from('unit-test-secret-bytes-0123456789').toString('base64');
@@ -125,7 +125,7 @@ test('From selection: keepitil / tuitea / kwars = "<Brand> <noreply@keepitil.com
   }
 });
 
-test('From selection (fmw): Cloudflare is the DEFAULT with CF secrets (no FMW_MAIL_PROVIDER needed) and carries reply_to; explicit cloudflare -> Find My Weed <noreply@findmyweedapp.com> via the Cloudflare REST API; resend -> same From via Resend; FMW_FROM_ADDRESS overrides', async () => {
+test('From selection (fmw): Cloudflare with CF secrets, From Find My Weed <noreply@findmyweedapp.com>, carries reply_to; FMW_FROM_ADDRESS overrides -> Find My Weed <noreply@findmyweedapp.com> via the Cloudflare REST API; resend -> same From via Resend; FMW_FROM_ADDRESS overrides', async () => {
   let m = mailer(); await run(payload('magiclink', REDIR.fmw), { CF_ACCOUNT_ID: 'acct-1', CF_EMAIL_TOKEN: 'cftok' }, m);
   assert.equal(m.calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acct-1/email/sending/send', 'default provider'); assert.equal(m.calls[0].body.reply_to, 'info@keepitil.com');
   m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_REPLY_TO: 'help@findmyweedapp.com', CF_ACCOUNT_ID: 'a', CF_EMAIL_TOKEN: 't' }, m); assert.equal(m.calls[0].body.reply_to, 'help@findmyweedapp.com');
@@ -133,10 +133,6 @@ test('From selection (fmw): Cloudflare is the DEFAULT with CF secrets (no FMW_MA
   assert.equal(m.calls.length, 1); assert.equal(m.calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acct-1/email/sending/send'); assert.equal(m.calls[0].headers.authorization, 'Bearer cftok');
   assert.deepEqual(m.calls[0].body.from, { address: 'noreply@findmyweedapp.com', name: 'Find My Weed' }); assert.equal(m.calls[0].body.to, ADDR); assert.ok(m.calls[0].body.html && m.calls[0].body.text);
   m = mailer(); await run(payload('magiclink', REDIR.keepitil), { CF_ACCOUNT_ID: 'a', CF_EMAIL_TOKEN: 't' }, m); assert.ok(!m.calls[0].url.includes('cloudflare') && !m.calls[0].body.reply_to, 'NEGATIVE CONTROL: other brands never use Cloudflare or get the FMW reply_to');
-  m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_MAIL_PROVIDER: 'Resend', FMW_RESEND_API_KEY: 're_fmw' }, m);
-  assert.equal(m.calls[0].url, 'https://api.resend.com/emails'); assert.equal(fromOf(m.calls[0]), 'Find My Weed <noreply@findmyweedapp.com>'); assert.equal(m.calls[0].headers.authorization, 'Bearer re_fmw');
-  m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_MAIL_PROVIDER: 'resend' }, m); assert.equal(m.calls[0].headers.authorization, 'Bearer re_key_unit', 'resend falls back to the one key');
-  m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_MAIL_PROVIDER: 'resend', FMW_FROM_ADDRESS: 'hello@findmyweedapp.com' }, m); assert.equal(fromOf(m.calls[0]), 'Find My Weed <hello@findmyweedapp.com>');
 });
 
 test('FALLBACK: FMW provider not configured (unset, unknown, or missing its credentials) sends "Find My Weed <noreply@keepitil.com>" via Resend, never fails', async () => {
@@ -203,4 +199,23 @@ test('Cloudflare outcomes: delivered / queued = sent; a permanent bounce or a fu
 });
 test('FMW without CF secrets and without FMW_MAIL_PROVIDER never calls Cloudflare (NEGATIVE CONTROL for the new default)', async () => {
   for (const env of [{}, { CF_ACCOUNT_ID: 'a' }, { CF_EMAIL_TOKEN: 't' }]) { const m = mailer(); const r = await run(payload('magiclink', REDIR.fmw), env, m); assert.equal(r.status, 200); assert.ok(m.calls.every((c) => !isCf(c.url))); assert.equal(fromOf(m.calls[0]), 'Find My Weed <noreply@keepitil.com>'); }
+});
+
+test('DMARC p=reject on findmyweedapp.com: NOTHING is ever sent From @findmyweedapp.com via Resend (no resend option, provider env ignored, provider itself refuses)', async () => {
+  // the old opt-in is gone: these envs must NOT make Resend send a findmyweedapp.com From
+  for (const env of [{ FMW_MAIL_PROVIDER: 'resend' }, { FMW_MAIL_PROVIDER: 'resend', FMW_RESEND_API_KEY: 're_fmw' }, { FMW_MAIL_PROVIDER: 'resend', FMW_FROM_ADDRESS: 'noreply@findmyweedapp.com' }, {}, { CF_ACCOUNT_ID: 'a' }]) {
+    const m = mailer(); const r = await run(payload('magiclink', REDIR.fmw), env, m); assert.equal(r.status, 200);
+    for (const c of m.calls) if (c.url.includes('resend')) assert.ok(!/findmyweedapp\.com/i.test(fromOf(c)), 'resend From: ' + fromOf(c) + ' for ' + JSON.stringify(env));
+  }
+  // a Cloudflare failure falls back from keepitil.com, never from findmyweedapp.com
+  let m = mailer({ fail: isCf }); await run(payload('magiclink', REDIR.fmw), CFENV, m); assert.equal(m.calls.length, 2); assert.equal(fromOf(m.calls[1]), 'Find My Weed <noreply@keepitil.com>');
+  // CONTROL (the guard itself): the Resend provider refuses a findmyweedapp.com From even when asked directly (any case, any subdomain), and still sends a keepitil.com one
+  const calls = []; const f = async (u, i) => { calls.push(i); return { ok: true, status: 200 }; };
+  const send = resendProvider('re_x', f);
+  for (const a of ['noreply@findmyweedapp.com', 'NoReply@FindMyWeedApp.com', 'x@mail.findmyweedapp.com', ' noreply@findmyweedapp.com ']) assert.equal((await send({ from: { address: a, name: 'Find My Weed' }, to: 't@x.test', subject: 's', html: 'h', text: 't' })).kind, 'error', a);
+  assert.equal(calls.length, 0, 'the Resend API was never called');
+  assert.equal((await send({ from: { address: 'noreply@keepitil.com', name: 'Find My Weed' }, to: 't@x.test', subject: 's', html: 'h', text: 't' })).kind, 'sent'); assert.equal(calls.length, 1, 'control: a keepitil.com From still sends');
+  assert.equal((await send({ from: { address: 'notfindmyweedapp.com', name: 'x' }, to: 't@x.test', subject: 's', html: 'h', text: 't' })).kind, 'sent', 'a lookalike without @ is not the domain');
+  // and there is no resend source text left that reads FMW_MAIL_PROVIDER
+  assert.ok(!/FMW_MAIL_PROVIDER|FMW_RESEND_API_KEY/.test(readFileSync(new URL('../supabase/functions/auth-send-email/hook.mjs', import.meta.url), 'utf8') + readFileSync(new URL('../supabase/functions/auth-send-email/index.ts', import.meta.url), 'utf8')));
 });

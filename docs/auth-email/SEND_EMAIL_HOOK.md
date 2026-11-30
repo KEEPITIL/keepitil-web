@@ -21,18 +21,20 @@ Joe chose **Cloudflare Email Sending** for findmyweedapp.com (Workers Paid, $5/m
 | Brand | From | Provider |
 |---|---|---|
 | KEEPITIL, TUITEA, KWARS | `<Brand> <noreply@keepitil.com>` | Resend REST (`RESEND_API_KEY`) |
-| Find My Weed (default) | `Find My Weed <noreply@findmyweedapp.com>`, `reply_to` `info@keepitil.com` (override `FMW_FROM_ADDRESS`, `FMW_REPLY_TO`) | **Cloudflare Email Sending REST**, used whenever `CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN` are set (equivalent to `FMW_MAIL_PROVIDER=cloudflare`, which is the default and needs no setting) |
+| Find My Weed | `Find My Weed <noreply@findmyweedapp.com>`, `reply_to` `info@keepitil.com` (override `FMW_FROM_ADDRESS`, `FMW_REPLY_TO`) | **Cloudflare Email Sending REST only**, used whenever `CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN` are set |
 | Find My Weed, CF secrets missing OR its send fails / is rate limited | `Find My Weed <noreply@keepitil.com>` via Resend | fallback, so a FMW email is never lost |
 
 Cloudflare request: `POST https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/email/sending/send`, `Authorization: Bearer {CF_EMAIL_TOKEN}` (token permission: Email Sending: Edit), body `{ from: {address, name}, to, subject, html, text, reply_to }`.
-Outcomes: `delivered` / `queued` = sent. A `permanent_bounces` entry (or a recipient dropped by the suppression list with nothing delivered) is **non-retryable**: the hook returns 422 `permanent_bounce` and does NOT resend through the fallback. HTTP 429 is a **rate limit**: the KEEPITIL Resend sender takes the email; with no fallback the hook returns 429 `rate_limited`. Any other failure falls back, else 502. (Opt-in alternative: `FMW_MAIL_PROVIDER=resend` sends FMW through a Resend-verified findmyweedapp.com domain instead.)
+Outcomes: `delivered` / `queued` = sent. A `permanent_bounces` entry (or a recipient dropped by the suppression list with nothing delivered) is **non-retryable**: the hook returns 422 `permanent_bounce` and does NOT resend through the fallback. HTTP 429 is a **rate limit**: the KEEPITIL Resend sender takes the email; with no fallback the hook returns 429 `rate_limited`. Any other failure falls back, else 502.
+
+**DMARC `p=reject` is on the findmyweedapp.com root and only Cloudflare Email Sending is authorised for it.** So nothing may ever send From @findmyweedapp.com via Resend: there is no Resend option for FMW (`FMW_MAIL_PROVIDER` and `FMW_RESEND_API_KEY` no longer exist), the fallback is From `keepitil.com` (which has its own SPF/DKIM/DMARC), and the Resend adapter itself refuses any `@findmyweedapp.com` (or subdomain) From. Tests prove all three.
 
 ## Secrets Joe sets (names only; values never go in this repo or in chat)
 Supabase Dashboard > Edge Functions > Secrets (project keepitil-prod):
 - `SEND_EMAIL_HOOK_SECRET`: the `v1,whsec_...` value Supabase shows when the hook is created.
 - `RESEND_API_KEY`: the key the SMTP sender already uses.
 - Find My Weed (Cloudflare): `CF_ACCOUNT_ID` and `CF_EMAIL_TOKEN` (an API token with Email Sending: Edit). Without them FMW mail goes from keepitil.com (fallback).
-- Optional: `FMW_FROM_ADDRESS`, `FMW_REPLY_TO`, `AUTH_BASE_URL`, and (only to use Resend for FMW) `FMW_MAIL_PROVIDER=resend` + `FMW_RESEND_API_KEY`.
+- Optional: `FMW_FROM_ADDRESS`, `FMW_REPLY_TO`, `AUTH_BASE_URL`.
 `SUPABASE_URL` is injected by Supabase.
 
 ## Go live (later, Joe's go; each step reversible)
@@ -45,13 +47,8 @@ Supabase Dashboard > Edge Functions > Secrets (project keepitil-prod):
 ## Disable / rollback (instant)
 Dashboard > Authentication > Hooks > Send Email > turn the hook **off**. Auth goes straight back to the SMTP sender and the Go templates already applied. No deploy needed. A bad deploy of the function alone does nothing while the hook is off.
 
-## findmyweedapp.com DNS (to add on Cloudflare once the provider is chosen)
-Use exactly the records the chosen provider shows for the domain (they differ per provider and per account, so none are guessed here):
-- **SPF**: the TXT record the provider lists (on the sending subdomain if it uses one). One SPF record per name; merge `include:` values rather than adding a second.
-- **DKIM**: the CNAME/TXT selector record(s) the provider lists (Resend: `resend._domainkey`-style; Cloudflare Email Sending: the DKIM records shown under Email > Sending > the domain).
-- **Return-path / bounce** record if the provider lists one.
-- **DMARC**: TXT `_dmarc.findmyweedapp.com`, start with `v=DMARC1; p=none; rua=mailto:<a mailbox we read>` and tighten to `quarantine` after a week of clean reports.
-Onboard findmyweedapp.com under Cloudflare Email > Sending (the dashboard lists the exact records), then send a test and confirm SPF, DKIM and DMARC all show `pass` in the received message headers before enabling the hook.
+## findmyweedapp.com DNS (done by Grok / KODE on Cloudflare)
+findmyweedapp.com is onboarded on Cloudflare Email Sending (root domain, enabled, DNS configured, 1,000/day) and DMARC is `p=reject` on the root. Nothing to add for this PR. Before enabling the hook, send one test from the hook and confirm SPF, DKIM and DMARC all show `pass` in the received message headers. Because of `p=reject`, any FMW mail that is not sent through Cloudflare from this domain would be rejected, which is why Resend is never used for it.
 
 ## Tests
 `node --test tests/auth-send-email.test.mjs` (no network, no secrets): signature reject (wrong secret, tamper, stale, missing, wrong version), each brand x type routing and link, From selection, Cloudflare default, bounce / suppressed / 429 handling, fallback (not configured and failed at send time), two-email `email_change`, and a log capture proving no address, token, link or secret is logged. It is wired into `.github/workflows/node-tests.yml`, so CI runs it.

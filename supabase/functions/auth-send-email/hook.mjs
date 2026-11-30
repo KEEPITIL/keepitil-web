@@ -1,6 +1,6 @@
 // Supabase Auth "Send Email" hook: per-app branded auth emails with a per-app From. NOT deployed and NOT enabled by merging this file.
 // See docs/auth-email/SEND_EMAIL_HOOK.md (secrets by name, enable / disable, DNS). Deploy (later, Joe's go): supabase functions deploy auth-send-email --no-verify-jwt
-// Secrets (names only): SEND_EMAIL_HOOK_SECRET, RESEND_API_KEY; CF_ACCOUNT_ID + CF_EMAIL_TOKEN (Find My Weed, Cloudflare Email Sending); optional FMW_MAIL_PROVIDER=resend, FMW_RESEND_API_KEY, FMW_FROM_ADDRESS, FMW_REPLY_TO.
+// Secrets (names only): SEND_EMAIL_HOOK_SECRET, RESEND_API_KEY; CF_ACCOUNT_ID + CF_EMAIL_TOKEN (Find My Weed, Cloudflare Email Sending); optional FMW_FROM_ADDRESS, FMW_REPLY_TO.
 // Nothing here logs an address, a token, a link or a secret: failures log one fixed code only.
 import { BRANDS, TYPE_KEY, brandFor, renderEmail } from './brand.mjs';
 
@@ -76,9 +76,12 @@ export function recipients(user, ed) {
 // ---- providers ----
 // Each takes { from: {address,name}, to, subject, html, text, reply_to? } and resolves { kind }: 'sent' | 'bounce' (permanent, never retried) | 'rate_limit' | 'error'. They never throw and never log.
 function httpKind(r) { return r && r.status === 429 ? 'rate_limit' : 'error'; }
+// DMARC p=reject is on the findmyweedapp.com root and only Cloudflare Email Sending is authorised for it: Resend REFUSES any From on that domain (never sends, never calls the API).
+const FMW_DOMAIN = /@(?:[a-z0-9-]+\.)*findmyweedapp\.com$/i;
 export function resendProvider(apiKey, fetchImpl) {
   return async function (m) {
     try {
+      if (!m.from || typeof m.from.address !== 'string' || FMW_DOMAIN.test(m.from.address.trim())) return { kind: 'error' };
       const r = await fetchImpl('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
         body: JSON.stringify({ from: m.from.name + ' <' + m.from.address + '>', to: [m.to], subject: m.subject, html: m.html, text: m.text }) });
       return { kind: r && r.ok ? 'sent' : httpKind(r) };
@@ -103,7 +106,7 @@ export function cloudflareProvider(accountId, token, fetchImpl) {
   };
 }
 
-// Which provider + From for a brand. Find My Weed: Cloudflare Email Sending is the DEFAULT whenever CF_ACCOUNT_ID + CF_EMAIL_TOKEN exist (FMW_MAIL_PROVIDER=resend opts into a Resend findmyweedapp.com domain instead).
+// Which provider + From for a brand. Find My Weed: Cloudflare Email Sending is the ONLY sender for a findmyweedapp.com From (there is no Resend option for it).
 // Without them FMW falls back to Resend from keepitil.com with the "Find My Weed" display name, so nothing fails to send. Returns { send, from, fallback, replyTo } or null when nothing can send.
 export function pickSender(brand, env, fetchImpl) {
   const name = BRANDS[brand].name;
@@ -111,10 +114,7 @@ export function pickSender(brand, env, fetchImpl) {
   const kilFrom = { address: KEEPITIL_FROM, name: name };
   if (brand !== 'fmw') return kil ? { send: kil, from: kilFrom, fallback: null } : null;
   const fmwFrom = { address: env.FMW_FROM_ADDRESS || FMW_FROM_DEFAULT, name: name };
-  const mode = String(env.FMW_MAIL_PROVIDER || '').toLowerCase();
-  let primary = null;
-  if (mode === 'resend') { if (env.FMW_RESEND_API_KEY || env.RESEND_API_KEY) primary = resendProvider(env.FMW_RESEND_API_KEY || env.RESEND_API_KEY, fetchImpl); }
-  else if (env.CF_ACCOUNT_ID && env.CF_EMAIL_TOKEN) primary = cloudflareProvider(env.CF_ACCOUNT_ID, env.CF_EMAIL_TOKEN, fetchImpl);
+  const primary = (env.CF_ACCOUNT_ID && env.CF_EMAIL_TOKEN) ? cloudflareProvider(env.CF_ACCOUNT_ID, env.CF_EMAIL_TOKEN, fetchImpl) : null;
   const replyTo = env.FMW_REPLY_TO || FMW_REPLY_DEFAULT;
   if (primary) return { send: primary, from: fmwFrom, replyTo: replyTo, fallback: kil ? { send: kil, from: kilFrom } : null };
   return kil ? { send: kil, from: kilFrom, fallback: null } : null;

@@ -30,11 +30,12 @@ export const TYPES = {
 };
 
 // Same prefix rules as the Go preamble (a prefix of redirect_to; anything else is KEEPITIL). Kept byte-for-byte equivalent on purpose:
-// "https://findmyweedapp.com" -> fmw; "https://keepitil.com/join" and ".../app/tuitea" -> tuitea; ".../games/kwars" -> kwars.
+// "https://findmyweedapp.com" and ".../app/findmyweed" on keepitil.com -> fmw; "https://keepitil.com/join" and ".../app/tuitea" -> tuitea; ".../games/kwars" -> kwars.
 export function brandFor(redirectTo) {
   const r = typeof redirectTo === 'string' ? redirectTo : '';
   let b = 'keepitil';
   if (r.startsWith('https://findmyweedapp.com')) b = 'fmw';
+  if (r.startsWith('https://keepitil.com/app/findmyweed')) b = 'fmw';   // the drop-in still served at keepitil.com/app/findmyweed/ (live template has the same rule since 11-29 23:2x)
   if (r.startsWith('https://keepitil.com/join')) b = 'tuitea';
   if (r.startsWith('https://keepitil.com/app/tuitea')) b = 'tuitea';
   if (r.startsWith('https://keepitil.com/games/kwars')) b = 'kwars';

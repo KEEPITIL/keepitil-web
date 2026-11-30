@@ -8,7 +8,7 @@ Merging this PR changes nothing in production: nothing is deployed, no secret is
 `supabase/functions/auth-send-email/`
 - `hook.mjs`: verifies the Standard Webhooks signature (`webhook-id`, `webhook-timestamp` within 5 min, `webhook-signature` v1 HMAC-SHA256 with `SEND_EMAIL_HOOK_SECRET`), reads `user` + `email_data`, builds the link, renders, sends. Any failure is a 4xx/5xx JSON `{"error":{"http_code":N,"message":"code"}}`, so Supabase surfaces it. Logs only a fixed code (`auth-send-email bad_signature`), never an address, token, link or secret.
 - `brand.mjs`: the ONE source of truth for the branded HTML, text and subjects (ported from `gen.py`). `tests/auth-send-email.test.mjs` compares it with the Go-rendered HTML for 4 brands x 5 types (`tests/fixtures/auth-email-go/`), so the Go templates and this file cannot drift unnoticed. Always sends both `html` and `text`.
-- Brand = prefix of `email_data.redirect_to`, same rules as the Go preamble: `https://findmyweedapp.com` -> Find My Weed; `https://keepitil.com/join` or `.../app/tuitea` -> TUITEA; `.../games/kwars` -> KWARS; anything else -> KEEPITIL. (Like the Go templates the prefixes have no trailing slash, so `.../app/tuiteax` also counts as TUITEA. Harmless, kept identical on purpose.)
+- Brand = prefix of `email_data.redirect_to`, same rules as the Go preamble: `https://findmyweedapp.com` or `https://keepitil.com/app/findmyweed` (the drop-in still served there; same rule as the live dashboard templates since 11-29) -> Find My Weed; `https://keepitil.com/join` or `.../app/tuitea` -> TUITEA; `.../games/kwars` -> KWARS; anything else -> KEEPITIL. (Like the Go templates the prefixes have no trailing slash, so `.../app/tuiteax` also counts as TUITEA. Harmless, kept identical on purpose.)
 
 ### The link
 `{AUTH BASE}/auth/v1/verify?token={token_hash}&type={email_action_type}&redirect_to={redirect_to}` (token and redirect URL-encoded). **The base is the auth server (`SUPABASE_URL`, `https://<ref>.supabase.co`), not `email_data.site_url`.** `site_url` is the app's Site URL (keepitil.com) and has no `/auth/v1/verify`. Override with `AUTH_BASE_URL` only if the project uses a custom auth domain.
@@ -21,7 +21,7 @@ Joe chose **Cloudflare Email Sending** for findmyweedapp.com (Workers Paid, $5/m
 | Brand | From | Provider |
 |---|---|---|
 | KEEPITIL, TUITEA, KWARS | `<Brand> <noreply@keepitil.com>` | Resend REST (`RESEND_API_KEY`) |
-| Find My Weed | `Find My Weed <noreply@findmyweedapp.com>`, `reply_to` `info@keepitil.com` (override `FMW_FROM_ADDRESS`, `FMW_REPLY_TO`) | **Cloudflare Email Sending REST only**, used whenever `CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN` are set |
+| Find My Weed | `Find My Weed <noreply@findmyweedapp.com>`, `reply_to` `info@findmyweedapp.com` (Email Routing live) (override `FMW_FROM_ADDRESS`, `FMW_REPLY_TO`) | **Cloudflare Email Sending REST only**, used whenever `CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN` are set |
 | Find My Weed, CF secrets missing OR its send fails / is rate limited | `Find My Weed <noreply@keepitil.com>` via Resend | fallback, so a FMW email is never lost |
 
 Cloudflare request: `POST https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/email/sending/send`, `Authorization: Bearer {CF_EMAIL_TOKEN}` (token permission: Email Sending: Edit), body `{ from: {address, name}, to, subject, html, text, reply_to }`.

@@ -66,8 +66,8 @@ test('handler: bad JSON, missing user / email_data and an unknown type are 4xx J
 
 test('brand routing: redirect_to prefix -> brand (same rules as the Go templates, incl. their no-trailing-slash prefixes), with near-miss negative controls', () => {
   assert.equal(brandFor(REDIR.tuitea), 'tuitea'); assert.equal(brandFor(REDIR.join), 'tuitea'); assert.equal(brandFor('https://keepitil.com/join'), 'tuitea');
-  assert.equal(brandFor(REDIR.fmw), 'fmw'); assert.equal(brandFor('https://findmyweedapp.com'), 'fmw'); assert.equal(brandFor(REDIR.kwars), 'kwars');
-  for (const r of [REDIR.keepitil, '', undefined, null, 42, 'http://findmyweedapp.com/', 'https://www.findmyweedapp.com/', 'https://keepitil.com/app/tuite', 'https://keepitil.com/app/', 'https://keepitil.com/joi', 'https://keepitil.com/games/other/', 'https://example.com/https://findmyweedapp.com', 'https://findmyweed.com/']) assert.equal(brandFor(r), 'keepitil', String(r));
+  assert.equal(brandFor(REDIR.fmw), 'fmw'); assert.equal(brandFor('https://keepitil.com/app/findmyweed/signup?mode=signin'), 'fmw'); assert.equal(brandFor('https://keepitil.com/app/findmyweed'), 'fmw'); assert.equal(brandFor('https://findmyweedapp.com'), 'fmw'); assert.equal(brandFor(REDIR.kwars), 'kwars');
+  for (const r of [REDIR.keepitil, '', undefined, null, 42, 'http://findmyweedapp.com/', 'https://www.findmyweedapp.com/', 'https://keepitil.com/app/tuite', 'https://keepitil.com/app/findmywee', 'http://keepitil.com/app/findmyweed/', 'https://keepitil.com/findmyweed/', 'https://keepitil.com/app/', 'https://keepitil.com/joi', 'https://keepitil.com/games/other/', 'https://example.com/https://findmyweedapp.com', 'https://findmyweed.com/']) assert.equal(brandFor(r), 'keepitil', String(r));
 });
 
 test('each brand x each type: the right subject, heading, button and link, and BOTH html and text', async () => {
@@ -127,7 +127,7 @@ test('From selection: keepitil / tuitea / kwars = "<Brand> <noreply@keepitil.com
 
 test('From selection (fmw): Cloudflare with CF secrets, From Find My Weed <noreply@findmyweedapp.com>, carries reply_to; FMW_FROM_ADDRESS overrides -> Find My Weed <noreply@findmyweedapp.com> via the Cloudflare REST API; resend -> same From via Resend; FMW_FROM_ADDRESS overrides', async () => {
   let m = mailer(); await run(payload('magiclink', REDIR.fmw), { CF_ACCOUNT_ID: 'acct-1', CF_EMAIL_TOKEN: 'cftok' }, m);
-  assert.equal(m.calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acct-1/email/sending/send', 'default provider'); assert.equal(m.calls[0].body.reply_to, 'info@keepitil.com');
+  assert.equal(m.calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acct-1/email/sending/send', 'default provider'); assert.equal(m.calls[0].body.reply_to, 'info@findmyweedapp.com');
   m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_REPLY_TO: 'help@findmyweedapp.com', CF_ACCOUNT_ID: 'a', CF_EMAIL_TOKEN: 't' }, m); assert.equal(m.calls[0].body.reply_to, 'help@findmyweedapp.com');
   m = mailer(); await run(payload('magiclink', REDIR.fmw), { FMW_MAIL_PROVIDER: 'cloudflare', CF_ACCOUNT_ID: 'acct-1', CF_EMAIL_TOKEN: 'cftok' }, m);
   assert.equal(m.calls.length, 1); assert.equal(m.calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acct-1/email/sending/send'); assert.equal(m.calls[0].headers.authorization, 'Bearer cftok');
@@ -218,4 +218,19 @@ test('DMARC p=reject on findmyweedapp.com: NOTHING is ever sent From @findmyweed
   assert.equal((await send({ from: { address: 'notfindmyweedapp.com', name: 'x' }, to: 't@x.test', subject: 's', html: 'h', text: 't' })).kind, 'sent', 'a lookalike without @ is not the domain');
   // and there is no resend source text left that reads FMW_MAIL_PROVIDER
   assert.ok(!/FMW_MAIL_PROVIDER|FMW_RESEND_API_KEY/.test(readFileSync(new URL('../supabase/functions/auth-send-email/hook.mjs', import.meta.url), 'utf8') + readFileSync(new URL('../supabase/functions/auth-send-email/index.ts', import.meta.url), 'utf8')));
+});
+
+test('keepitil.com/app/findmyweed/ sign-ins are Find My Weed too: branded email, FMW From via Cloudflare, Reply-To info@findmyweedapp.com (control: the same path under another app stays KEEPITIL)', async () => {
+  const R = 'https://keepitil.com/app/findmyweed/signup?mode=signin';
+  const m = mailer(); const r = await run(payload('magiclink', R), CFENV, m); assert.equal(r.status, 200);
+  assert.equal(m.calls[0].body.subject, 'Your Find My Weed sign-in link'); assert.deepEqual(m.calls[0].body.from, { address: 'noreply@findmyweedapp.com', name: 'Find My Weed' }); assert.equal(m.calls[0].body.reply_to, 'info@findmyweedapp.com');
+  assert.ok(m.calls[0].body.html.includes('findmyweedapp.com/icons/icon-192.png') && !m.calls[0].body.html.includes('>KEEPITIL<'));
+  const k = mailer(); await run(payload('magiclink', 'https://keepitil.com/app/other/'), CFENV, k); assert.equal(k.calls[0].body.subject, 'Your KEEPITIL sign-in link');
+  const e = mailer(); await run(payload('magiclink', R), {}, e); assert.equal(fromOf(e.calls[0]), 'Find My Weed <noreply@keepitil.com>', 'fallback keeps the FMW name');
+});
+test('Reply-To default is info@findmyweedapp.com for Find My Weed only; FMW_REPLY_TO overrides; Resend sends carry none', async () => {
+  let m = mailer(); await run(payload('magiclink', REDIR.fmw), CFENV, m); assert.equal(m.calls[0].body.reply_to, 'info@findmyweedapp.com');
+  m = mailer(); await run(payload('magiclink', REDIR.fmw), Object.assign({ FMW_REPLY_TO: 'help@findmyweedapp.com' }, CFENV), m); assert.equal(m.calls[0].body.reply_to, 'help@findmyweedapp.com');
+  m = mailer(); await run(payload('magiclink', REDIR.tuitea), CFENV, m); assert.equal(m.calls[0].body.reply_to, undefined, 'NEGATIVE CONTROL: other brands get no FMW Reply-To');
+  m = mailer(); await run(payload('magiclink', REDIR.fmw), {}, m); assert.equal(m.calls[0].body.reply_to, undefined, 'the Resend fallback sets none');
 });

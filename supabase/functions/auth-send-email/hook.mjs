@@ -6,7 +6,7 @@ import { BRANDS, TYPE_KEY, brandFor, renderEmail } from './brand.mjs';
 
 const KEEPITIL_FROM = 'noreply@keepitil.com';
 const FMW_FROM_DEFAULT = 'noreply@findmyweedapp.com';
-const FMW_REPLY_DEFAULT = 'info@keepitil.com';   // the support mailbox that exists today; override with FMW_REPLY_TO
+const FMW_REPLY_DEFAULT = 'info@findmyweedapp.com';   // Email Routing for it is live (Grok tested 2026-11-29 23:04); override with FMW_REPLY_TO
 const TOLERANCE_SEC = 300;
 
 function fail(status, code, message) {

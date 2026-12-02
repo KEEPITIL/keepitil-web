@@ -98,7 +98,7 @@ test('live count: tickets (qty) per event, only valid statuses; partial refunds 
   assert.equal(DC.line('The Show', { checked: 3, total: 7 }), 'The Show: 3 of 7 tickets checked in');
 });
 
-test('live count reads no contact fields, renders text only, and ships behind KIL_FLAGS.doorCount', async () => {
+test('live count reads no contact fields and renders text only (module only: the dashboard card is not on main; the My events step wires a count on the real columns)', async () => {
   assert.equal(DC.COLUMNS, 'event_id,qty,refunded_qty,status,checked_in_at');
   assert.doesNotMatch(DC.COLUMNS, /email|handle|name|phone/);
   let asked = null;
@@ -108,14 +108,11 @@ test('live count reads no contact fields, renders text only, and ships behind KI
   const dom = new JSDOM('<div id="d"></div>'); const el = dom.window.document.getElementById('d');
   DC.render(dom.window.document, el, [{ id: 1, title: '<img src=x onerror=alert(1)>' }], counts);
   assert.equal(el.querySelector('img'), null, 'NEGATIVE CONTROL: an event title with markup is shown as text');
-  const html = read('organizers/dashboard.html');
-  assert.match(html, /<div class="card" id="door-count-card" hidden>/);
-  assert.match(html, /window\.KIL_FLAGS && window\.KIL_FLAGS\.doorCount/);
 });
 
-test('review fixes: door gated off by default; unauth during a flush keeps the code; numbered results', async () => {
+test('review fixes: unauth during a flush keeps the code; numbered results', async () => {
   const html = read('door.html');
-  assert.match(html, /if \(!\(window\.KIL_FLAGS && window\.KIL_FLAGS\.doorScanner\)\)/, 'M1: the scanner does not boot without the flag');
+  assert.doesNotMatch(html, /KIL_FLAGS/, 'the flag gate is gone: the door RPC is owner-gated on the server (20261202170000_door_guestlist)');
   assert.doesNotMatch(read('robots.txt'), /door/, 'robots.txt stays untouched (door.html is noindex and unlinked; the scope test forbids references)');
   const { q, log } = queueWith([{ __unauth: true }]);
   q.add(TOKEN);

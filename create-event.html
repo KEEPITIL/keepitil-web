@@ -298,6 +298,12 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
           <div class="msg" id="msg"></div>
           <div class="hint">By submitting you agree to the <a href="/terms">Terms</a>. It goes live right away if it passes the checks (name, date, venue, not a duplicate); otherwise it is held for review and this page says why. You can edit it any time.</div>
         </div>
+        <div class="card" id="doorCard" style="display:none">
+          <h3>Run your door</h3>
+          <div class="note">See everyone who is coming, check guests in by hand, download the list, or scan ticket QR codes at the door. Only you can see this.</div>
+          <a class="btn primary" id="guestListLink" href="/guests.html" style="margin-top:10px;display:inline-block">Guest list &amp; check-in</a>
+          <a class="btn" id="doorLink" href="/door.html" style="margin-top:10px;margin-left:8px;display:inline-block">Door scanner</a>
+        </div>
         <div class="card" id="delCard" style="display:none">
           <h3>Cancel or delete this event</h3>
           <div class="note" id="cancelNote">Cancelling keeps the event page up with a "cancelled" banner, turns off RSVPs and ticket buying, and removes it from search and the calendar. We do not email attendees for you: after cancelling you get the list and a message to send. Cancelling does NOT refund anyone: refunds for paid tickets are done by hand by KEEPITIL (email info@keepitil.com).</div>
@@ -490,7 +496,8 @@ async function prefillEdit(){
     if(tiers.length && tiers.every(function(t){ return !t.price_cents; })) setMode(true);
     if(Array.isArray(ev.reg_questions)){ ev.reg_questions.forEach(function(q){ addQ(); var qs=document.querySelectorAll('#qs .tier'); var qr=qs[qs.length-1]; if(qr){ if(q.label)qr.querySelector('.q-label').value=q.label; qr.querySelector('.q-type').value=q.type||'text'; qr.querySelector('.q-req').value=q.required?'yes':'no'; } }); }
     SERIES_ID=ev.series_id||null; SERIES=Array.isArray(d.series)?d.series:[]; renderSeries();
-    { var _dc=$('delCard'); if(_dc) _dc.style.display=(EDIT_SLUG && !SERIES.length)?'block':'none'; }   /* single events have no series manager, so they get their own Delete */
+    { var _dc=$('delCard'); if(_dc) _dc.style.display=(EDIT_SLUG && !SERIES.length)?'block':'none'; }
+    { var _dr=$('doorCard'); if(_dr && EDIT_SLUG){ _dr.style.display='block'; $('guestListLink').href='/guests.html?e='+encodeURIComponent(EDIT_SLUG); } }   /* guest list + door, owner-only RPCs */   /* single events have no series manager, so they get their own Delete */
     var b=$('submitBtn'); if(b) b.textContent='Save changes';
   }catch(e){}
 }

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="default">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="robots" content="noindex,nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<meta name="color-scheme" content="dark"/>
+<meta name="theme-color" content="#0a0a12"/>
+<title>Guest list — KEEPITIL</title>
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
+<link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#0a0a12;color:#fff;font-family:var(--font);line-height:1.5;min-height:100vh;}
+  a{color:var(--brand-2);}
+  header{position:sticky;top:0;z-index:20;background:rgba(9,9,16,.97);border-bottom:1px solid rgba(0,180,255,.25);padding-top:env(safe-area-inset-top,0px);}
+  .hd{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px;}
+  .hd .brand{font-weight:800;letter-spacing:.16em;font-size:1.05rem;}
+  .hd .back{margin-left:auto;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
+  main{max-width:760px;margin:0 auto;padding:20px 16px calc(60px + env(safe-area-inset-bottom,0px));}
+  h1{font-size:clamp(1.8rem,7vw,2.4rem);line-height:1.1;margin-bottom:6px;}
+  #sub{color:#cfd6dd;margin-bottom:14px;overflow-wrap:anywhere;}
+  #status{margin:0 0 14px;padding:12px 14px;border:1px solid rgba(255,255,255,.22);border-radius:12px;}
+  #status.err{border-color:#ff6b7a;color:#ff6b7a;}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+  .stat{flex:1 1 140px;border:1px solid rgba(255,255,255,.22);border-radius:12px;background:#12121c;padding:12px 14px;}
+  .stat b{display:block;font-size:1.6rem;line-height:1.1;}
+  .stat span{font-size:.8rem;color:#b4bcc4;letter-spacing:.06em;text-transform:uppercase;}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+  input[type=search]{flex:1 1 220px;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid rgba(255,255,255,.22);background:#05050a;color:#fff;font:inherit;}
+  .btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:44px;padding:0 18px;border-radius:999px;border:2px solid var(--brand-2,#00b4ff);background:var(--brand-2,#00b4ff);color:#001018;font:inherit;font-weight:800;cursor:pointer;text-decoration:none;}
+  .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.3);}
+  .btn.on{background:#00ff88;border-color:#00ff88;color:#04210f;}
+  .btn:disabled{opacity:.55;cursor:not-allowed;}
+  .btn:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px;}
+  select{min-height:48px;padding:0 12px;border-radius:12px;border:2px solid rgba(255,255,255,.22);background:#05050a;color:#fff;font:inherit;}
+  ul{list-style:none;}
+  li.g{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:#12121c;padding:12px 14px;margin-bottom:8px;}
+  li.g .who{flex:1 1 220px;min-width:0;}
+  li.g .nm{font-weight:700;overflow-wrap:anywhere;}
+  li.g .meta{font-size:.85rem;color:#b4bcc4;overflow-wrap:anywhere;}
+  li.g .chk{font-size:.8rem;color:#00ff88;font-weight:700;}
+  .empty{color:#b4bcc4;padding:18px 4px;}
+  .fine{margin-top:18px;color:#b4bcc4;font-size:.85rem;}
+  [hidden]{display:none !important;}
+</style>
+</head>
+<body>
+<header><div class="hd"><span class="brand">KEEPITIL</span><span>Guest list</span><a class="back" href="/dashboard">Dashboard</a></div></header>
+<main>
+  <h1>Guest list</h1>
+  <p id="sub"></p>
+  <p id="status" role="status" aria-live="polite">Loading your guest list…</p>
+  <section id="body" hidden>
+    <div class="stats">
+      <div class="stat"><b id="n-guests">0</b><span>Guests</span></div>
+      <div class="stat"><b id="n-in">0</b><span>Checked in</span></div>
+      <div class="stat"><b id="n-left">0</b><span>Still to arrive</span></div>
+    </div>
+    <div class="bar">
+      <input type="search" id="q" placeholder="Search name, email or ticket" aria-label="Search the guest list" autocomplete="off"/>
+      <select id="flt" aria-label="Filter guests"><option value="all">Everyone</option><option value="out">Not checked in</option><option value="in">Checked in</option></select>
+    </div>
+    <div class="bar">
+      <a class="btn ghost" id="door" href="/door.html">Open door scanner</a>
+      <button type="button" class="btn ghost" id="csv">Download CSV</button>
+      <button type="button" class="btn ghost" id="reload">Refresh</button>
+    </div>
+    <ul id="list" aria-label="Guests"></ul>
+    <p class="empty" id="none" hidden>No guests match.</p>
+  </section>
+  <p class="fine">Only the owner of an event sees this list. Tickets on paid orders can be checked in here or with the door scanner; RSVPs are listed but have no ticket to scan.</p>
+</main>
+<script src="/assets/js/vendor/supabase-js.min.js"></script>
+<script src="/assets/js/kil-guestlist.js?v=20261202a"></script>
+<script>
+  KilGuestList.boot({ win: window, url: 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ' });
+</script>
+</body>
+</html>

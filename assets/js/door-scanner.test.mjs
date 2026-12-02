@@ -286,7 +286,7 @@ test('static guards: no third-party script, noindex, no referrer, adapter import
   assert.ok(!/https?:\/\/(?!ovmqtzjfpzrbzrlkxwgw\.supabase\.co|keepitil\.com)/.test(DOOR_HTML.replace(/<!--[\s\S]*?-->/g, '')), 'no foreign origin');
   assert.match(DOOR_HTML, /<meta name="robots" content="noindex,nofollow"/); assert.match(DOOR_HTML, /<meta name="referrer" content="no-referrer"/);
   assert.match(DOOR_HTML, /import\('\/assets\/js\/kil-door-scan-adapter\.mjs/);
-  assert.equal(ANON, /var KEY='([^']+)'/.exec(read('event.html'))[1], 'same publishable key as event.html (anon key is public by design; it is only the apikey header)');
+  assert.equal(ANON, /var SUPA_KEY='([^']+)'/.exec(read('create-event.html'))[1], 'same publishable key as create-event.html (anon key is public by design; it is only the apikey header)');
   assert.match(DOOR_HTML, /\.btn\{[^}]*min-height:48px/); assert.match(DOOR_HTML, /input\[type=text\]\{[^}]*min-height:52px/); assert.match(DOOR_HTML, /\.hd \.back\{[^}]*min-height:44px/);
   assert.match(DOOR_HTML, /name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/, 'zoom is not disabled');
   assert.ok(!/<input[^>]*\sname=/.test(DOOR_HTML), 'the code input has no name, so even a native form submit could not put it in a URL');
@@ -296,5 +296,5 @@ test('scope: door.html is not referenced by any other page, nav, script or sitem
   const skip = new Set(['.git', 'node_modules', 'docs', 'db', 'tests', 'build-service', 'supabase']);
   const hits = [];
   (function walk(d) { for (const n of readdirSync(d)) { if (skip.has(n)) continue; const f = join(d, n); const st = statSync(f); if (st.isDirectory()) walk(f); else if (/\.(html|js|xml|json|webmanifest|txt)$/.test(n) && !/door/.test(relative(ROOT, f).replace(/vendor/, '')) && statSync(f).size < 2e6) { if (/door\.html|\/door(["'?#\s)]|$)/.test(readFileSync(f, 'utf8').replace(/Door scanner|door scanner/g, ''))) hits.push(relative(ROOT, f)); } } })(ROOT);
-  assert.deepEqual(hits.filter((h) => !/\.test\./.test(h)), [], 'only door.html itself may refer to /door');
+  assert.deepEqual(hits.filter((h) => !/\.test\./.test(h)), ['assets/js/kil-guestlist.js', 'create-event.html', 'guests.html'].sort(), 'only door.html itself and the host-only links (event editor, guest list) may refer to /door');
 });

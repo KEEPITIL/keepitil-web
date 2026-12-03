@@ -35,6 +35,14 @@
   /* OUTBOUND LINK TO THE OFFICIAL SELLER (Grok 2026-11-24). The page already says "KEEPITIL links to the official seller" but gave no link, so a visitor had nowhere to go.
      A plain outbound link to the listing's own address (rows.source_url): http(s) only, never a javascript: or data: address, no checkout, no payment, nothing sent to us.
      Skipped when the page already has that same address as its Buy Tickets button. tests/event-seller-link.test.cjs runs this function. */
+  /* ENDED EVENTS (live sweep D13, 2026-12-03): a past event offered "Buy Tickets" and the seller link with no sign it was over.
+     Same rule as kil-calendar.js upcoming(): over at ends_at, or 2 h after the start when there is no usable end. Unknown start = not ended.
+     tests/event-ended.test.cjs runs this function. */
+  function evEnded(startsAt, endsAt, now){
+    var s = new Date(startsAt); if(!startsAt || isNaN(s)) return false;
+    var e = endsAt ? new Date(endsAt) : null; if(!e || isNaN(e) || e <= s) e = new Date(s.getTime() + 2*3600*1000);
+    return e <= (now || new Date());
+  }
   function sellerLinkHtml(sourceUrl, ticketUrl){
     try{
       var u = new window.URL(sourceUrl); if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';
@@ -68,7 +76,7 @@
         if(when)      bits.push('on '+esc2(when));
         body = '<p>'+bits.join(' ')+'.</p>';
       }
-      var src = host ? '<div class="src">Listing and ticketing via <b>'+esc2(host)+'</b>. KEEPITIL links to the official seller — we do not resell tickets.</div>'+sellerLinkHtml(row.source_url, ev.ticket) : '';
+      var src = host ? '<div class="src">Listing and ticketing via <b>'+esc2(host)+'</b>. KEEPITIL links to the official seller — we do not resell tickets.</div>'+(evEnded(row.starts_at, row.ends_at) ? '' : sellerLinkHtml(row.source_url, ev.ticket)) : '';
       about.innerHTML = body + facts + src;
       sec.style.display='';
     }
@@ -204,8 +212,10 @@
     var _qe=$('ev-qr'); if(_qe){ if(_extqr){ _qe.style.display='none'; } else { var _qu=canonFor(ev.slug); var _qd=qrcode(0,'M'); _qd.addData(_qu); _qd.make(); _qe.innerHTML='<img src="'+_qd.createDataURL(4,0)+'" width="180" height="180" alt="Scan to open this event"/><div class="cap">📱 Scan to open &amp; share</div>'; _qe.style.display=''; } }
     // CTAs
     var c='';
-    if(ev.ticket && ev.ticket!=='#') c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🎟 Buy Tickets</a>';
-    if(ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
+    var _ended = evEnded(ev.startsAt, ev.endsAt);
+    if(_ended) c+='<span class="ev-ended" role="status">This event has ended</span>';
+    else if(ev.ticket && ev.ticket!=='#') c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🎟 Buy Tickets</a>';
+    if(!_ended && ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
     /* 3rd-party (external) events are listings only — NO community room / event chat */
     var _isExt = (ev.is_external===true) || (ev.is_external===undefined && /^https?:\/\//.test(ev.ticket||'') && !/\/v31\/event\.html/.test(ev.ticket||''));
       /* Join Community Room removed 2026-08-26: /event-chat.html was a v31 page and no

@@ -19,7 +19,7 @@
   /* P0d: venue-local calendar date, SELF-CONTAINED — the deferred shell's KIL may not exist yet
      when the RPC resolves (that race produced UTC "Sun Sep 13" titles for Sat Sep 12 events). */
   function localDate(iso,tz){ try{ if(!iso)return ''; var d=new Date(iso); if(isNaN(d))return String(iso).slice(0,10); return new Intl.DateTimeFormat('en-CA',{timeZone:tz||'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(d); }catch(e){ return String(iso).slice(0,10); } }
-  function fmtDT(ms){ if(!ms) return ''; var d=new Date(ms); var h=d.getHours(), m=d.getMinutes(), ap=h>=12?'PM':'AM'; h=h%12||12; return MON[d.getMonth()]+' '+d.getDate()+', '+h+(m?(':'+String(m).padStart(2,'0')):'')+' '+ap; }
+  function fmtDT(ms,tz){ if(!ms) return ''; var d=new Date(ms); try{ var p={}; new Intl.DateTimeFormat('en-US',{timeZone:tz||'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'short'}).formatToParts(d).forEach(function(x){p[x.type]=x.value;}); return p.month+' '+p.day+', '+p.hour+(p.minute!=='00'?(':'+p.minute):'')+' '+String(p.dayPeriod||'').toUpperCase()+(p.timeZoneName?(' '+p.timeZoneName):''); }catch(_e){ var h=d.getHours(), m=d.getMinutes(), ap=h>=12?'PM':'AM'; h=h%12||12; return MON[d.getMonth()]+' '+d.getDate()+', '+h+(m?(':'+String(m).padStart(2,'0')):'')+' '+ap; } }   /* fixture walk defect 6: tier times in the EVENT's zone, zone named (was device zone, unlabeled) */
   function timeAgo(iso){ if(!iso) return ''; var d=new Date(iso); if(isNaN(d)) return ''; var s=Math.floor((Date.now()-d.getTime())/1000); if(s<60)return 'just now'; var m=Math.floor(s/60); if(m<60)return m+'m ago'; var h=Math.floor(m/60); if(h<24)return h+'h ago'; var dd=Math.floor(h/24); if(dd<7)return dd+'d ago'; return MON[d.getMonth()]+' '+d.getDate(); }
   var ev={
     slug:g('e')||window.__kilPrerenderSlug||'', title:g('t')||'KEEPITIL Event', venue:g('v'), city:g('c'),
@@ -445,7 +445,7 @@
               var ss=t.sales_start?Date.parse(t.sales_start):null, se=t.sales_end?Date.parse(t.sales_end):null;
               var remaining=(t.qty_total!=null)?(t.qty_total-(t.qty_sold||0)):null;
               var dis=false, status='';
-              if(ss&&now<ss){ dis=true; status='Starts '+fmtDT(ss); }
+              if(ss&&now<ss){ dis=true; status='Starts '+fmtDT(ss,ev.tz); }
               else if(se&&now>se){ dis=true; status='Sales ended'; }
               else if(remaining!=null&&remaining<=0){ dis=true; status='Sold out'; }
               /* hidden until hover: available count (only if the organizer made it public) + description */
@@ -454,7 +454,7 @@
               var moreParts='';
               if(avTxt) moreParts+='<div class="trav rev'+(avLow?' low':'')+'">'+esc(avTxt)+'</div>';
               if(t.description) moreParts+='<div class="trdesc">'+esc(t.description)+'</div>';
-              if(se && !dis) moreParts+='<div class="trav rev">Sales end '+esc(fmtDT(se))+'</div>';
+              if(se && !dis) moreParts+='<div class="trav rev">Sales end '+esc(fmtDT(se,ev.tz))+'</div>';
               var more=moreParts?('<div class="trmore">'+moreParts+'</div>'):'';
               var maxq=(remaining!=null)?Math.max(0,remaining):99;
               var right=dis?('<span class="trstatus">'+esc(status)+'</span>')

@@ -59,6 +59,11 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   const ENDED_CTA = /    var _ended = evEnded\(ev\.startsAt, ev\.endsAt\);\n    if\(_ended\) c\+='<span class="ev-ended" role="status">This event has ended<\/span>';\n    else if\(ev\.ticket/;
   assert.match(main, ENDED_CTA); main = main.replace(ENDED_CTA, "    if(ev.ticket");
   assert.ok(main.includes("if(!_ended && ev.vip && ev.ticket)")); main = main.replace("if(!_ended && ev.vip && ev.ticket)", "if(ev.vip && ev.ticket)");
+  // documented later change (tier times in the event zone, fixture walk defect 6, 2026-12-03): fmtDT(ms,tz) formats in the event's zone and names it; both callers pass ev.tz. Old text put back.
+  const OLD_FMTDT = "  function fmtDT(ms){ if(!ms) return ''; var d=new Date(ms); var h=d.getHours(), m=d.getMinutes(), ap=h>=12?'PM':'AM'; h=h%12||12; return MON[d.getMonth()]+' '+d.getDate()+', '+h+(m?(':'+String(m).padStart(2,'0')):'')+' '+ap; }\n";
+  const NEW_FMTDT = /  function fmtDT\(ms,tz\)\{[^\n]*fixture walk defect 6[^\n]*\n/;
+  assert.match(main, NEW_FMTDT); main = main.replace(NEW_FMTDT, OLD_FMTDT);
+  assert.ok(main.includes("fmtDT(ss,ev.tz)") && main.includes("fmtDT(se,ev.tz)")); main = main.replace("fmtDT(ss,ev.tz)", "fmtDT(ss)").replace("fmtDT(se,ev.tz)", "fmtDT(se)");
   assert.equal(sha(main.trim()), OLD.main);
 });
 test("the three files parse, and none can close its own <script> tag", () => {

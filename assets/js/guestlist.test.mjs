@@ -47,3 +47,16 @@ test('page: noindex, no inline handlers, same-origin scripts only', () => {
   assert.match(html, /name="robots" content="noindex,nofollow"/); assert.doesNotMatch(html, /\son[a-z]+=/i);
   for (const m of html.matchAll(/<script[^>]+src="([^"]+)"/g)) assert.ok(m[1].startsWith('/'), m[1]);
 });
+
+test('sub-heading: the event name replaces the slug once the list loads; the slug stays when the name cannot be read (fixture walk 2026-12-03)', async () => {
+  const L2 = [{ kind: 'order', id: 1, name: 'a', email: '', tier: 'GA', qty: 1, checked_in_at: null }];
+  const mk = (ev) => ({ auth: { getSession: async () => ({ data: { session: { user: {} } } }) },
+    rpc: async (fn) => fn === 'kil_event_guestlist' ? { data: { ok: true, guests: L2 }, error: null } : ev });
+  let w = page('?e=night').window; await G.boot({ win: w, client: mk({ data: [{ slug: 'night', title: 'Friday <b>Night</b>' }], error: null }) });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(w.document.getElementById('sub').textContent, 'Friday <b>Night</b>'); assert.equal(w.document.querySelector('#sub b'), null, 'text, not markup');
+  for (const bad of [{ data: [], error: null }, { data: null, error: { message: 'x' } }, { data: [{ title: '  ' }], error: null }]) {
+    w = page('?e=night').window; await G.boot({ win: w, client: mk(bad) }); await new Promise((r) => setTimeout(r, 0));
+    assert.equal(w.document.getElementById('sub').textContent, 'night');
+  }
+});

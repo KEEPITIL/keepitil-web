@@ -1,6 +1,8 @@
 // Stripe Connect webhook. NOT deployed by merging the site (KODE deploys it).
 // Deploy: supabase functions deploy connect-webhook --no-verify-jwt --project-ref ovmqtzjfpzrbzrlkxwgw
-// Required secret: STRIPE_WEBHOOK_SECRET (whsec_… from the Connect endpoint in the Stripe Dashboard).
+// Required secret: STRIPE_CONNECT_WEBHOOK_SECRET (whsec_… from the Connect endpoint in the Stripe Dashboard). index.ts passes it in as
+// env.STRIPE_WEBHOOK_SECRET. It must NOT be the project secret STRIPE_WEBHOOK_SECRET: stripe-webhook (platform endpoint) already uses that one,
+// and Supabase secrets are shared by every function in the project.
 // Also SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, injected by Supabase.
 // Listens for account.updated (payouts_enabled = charges + payouts + details all true) and account.application.deauthorized (payouts_enabled = false).
 // A failed database write answers 500 so Stripe retries; it never answers 200 for a write that did not happen.

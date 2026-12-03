@@ -12,9 +12,10 @@ What it does: keeps app_users.payouts_enabled in step with Stripe, so the dashbo
    - Listen to events on **Connected accounts** (this is a Connect endpoint, not an Account endpoint)
    - Events to subscribe: account.updated, account.application.deauthorized
 3. Copy the endpoint signing secret (whsec_...) and set it as a Supabase secret:
-   supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_... --project-ref ovmqtzjfpzrbzrlkxwgw
+   supabase secrets set STRIPE_CONNECT_WEBHOOK_SECRET=whsec_... --project-ref ovmqtzjfpzrbzrlkxwgw
    (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected by Supabase.)
-4. In Stripe, send a test event to the endpoint: expect HTTP 200 with {"ok":true,...}. A 400 means the secret is wrong; 503 means STRIPE_WEBHOOK_SECRET is not set.
+4. In Stripe, send a test event to the endpoint: expect HTTP 200 with {"ok":true,...}. A 400 means the secret is wrong; 503 means STRIPE_CONNECT_WEBHOOK_SECRET is not set.
+   Do NOT set or change STRIPE_WEBHOOK_SECRET: that is the platform endpoint secret stripe-webhook already uses. Secrets are project-wide.
 
 ## Rules it follows
 - account.updated: payouts_enabled = charges_enabled AND payouts_enabled AND details_submitted.

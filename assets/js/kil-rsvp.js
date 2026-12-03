@@ -264,7 +264,31 @@
     });
     return b;
   }
-  var extras = { timeLabel: timeLabel, time: extrasTime, tiers: extrasTiers, heart: extrasHeart };
+  /* PAID CHECKOUT. create-checkout works out who is buying from the caller's OWN session token. The public (anon) key is not a person: the function answers it with 401 "Create a free KEEPITIL account",
+     which is what every signed-in buyer got while the page sent that key. So the token sent here is always the member's access token, read fresh at the click (supabase-js renews an expired one).
+     No session, or an anonymous one (no email, so the ticket could never be found again under My tickets), means "log in first" and nothing is sent. The page is only ever sent on to Stripe's own
+     https checkout host. Resolves to exactly one of {url} | {needsAccount:true} | {error:'the function's message, or empty'}; it never rejects. */
+  function stripeCheckoutUrl(u) { try { var p = new URL(u); return p.protocol === 'https:' && (p.hostname === 'checkout.stripe.com' || /\.stripe\.com$/.test(p.hostname)); } catch (e) { return false; } }
+  function extrasCheckout(o) {
+    o = o || {};
+    var f = o.fetch || (typeof root.fetch === 'function' ? root.fetch.bind(root) : null);
+    var items = Array.isArray(o.items) ? o.items : [];
+    if (!o.sb || !o.sb.auth || !f || !o.url || !o.key || !items.length) return Promise.resolve({ error: '' });
+    return Promise.resolve().then(function () { return o.sb.auth.getSession(); }).then(function (sr) {
+      var s = sr && sr.data ? sr.data.session : null, tok = s && s.access_token;
+      if (!tok || typeof tok !== 'string' || tok === o.key || (s.user && s.user.is_anonymous)) return { needsAccount: true };
+      return Promise.resolve(f(String(o.url).replace(/\/+$/, '') + '/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: o.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify({ items: items, return_base: 'v31' }) }))
+        .then(function (r) { return Promise.resolve().then(function () { return r.json(); }).then(function (d) { return { status: r.status, d: d }; }, function () { return { status: r.status, d: null }; }); })
+        .then(function (x) {
+          var d = (x.d && typeof x.d === 'object') ? x.d : {};
+          if (typeof d.url === 'string' && stripeCheckoutUrl(d.url)) return { url: d.url };
+          if (x.status === 401 || d.needs_account === true) return { needsAccount: true };
+          if (x.status === 500) return { error: '' };   /* an unexpected server fault's text is not for the buyer (503 'sales are paused' is, and passes through) */
+          return { error: (typeof d.error === 'string') ? d.error.slice(0, 200) : '' };
+        });
+    }).catch(function () { return { error: '' }; });
+  }
+  var extras = { timeLabel: timeLabel, time: extrasTime, tiers: extrasTiers, heart: extrasHeart, checkout: extrasCheckout };
   root.KilEventExtras = extras;
 
   var api = { extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, buildRecord: buildRecord, isPast: isPast, mount: mount };

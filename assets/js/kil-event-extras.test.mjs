@@ -97,3 +97,63 @@ test('signed in: the host-sees note is under the button BEFORE the tap; signed o
   for (const u of [null, undefined]) { const s = rsvpSetup(u); await tick(20); assert.equal(s.host.querySelector('.rsvp-pre').textContent, ''); }
   a.host.querySelector('.rsvp-tap').click(); await tick(20); assert.equal(a.host.querySelectorAll('.rsvp-ok').length, 1, 'one line after the tap, not two');
 });
+
+/* ---- paid checkout (KilEventExtras.checkout): the buyer's own session token, never the public key ---- */
+const ANON = 'anon.public.key';
+function ckSetup(session, reply) {
+  const calls = [];
+  const sb = { auth: { getSession: async () => ({ data: { session } }) } };
+  const f = async (url, init) => { calls.push({ url, init }); if (reply instanceof Error) throw reply; return { status: reply.status, json: async () => { if (reply.body === undefined) throw new Error('not json'); return reply.body; } }; };
+  return { calls, run: (extra = {}) => X.checkout({ sb, url: 'https://proj.supabase.co', key: ANON, items: [{ tier_id: '7', quantity: 2 }], fetch: f, ...extra }) };
+}
+const CK_OK = { status: 200, body: { url: 'https://checkout.stripe.com/c/pay/cs_live_abc' } };
+const CK_SESS = { access_token: 'user.jwt.token', user: { id: 'u1', email: 'a@b.co' } };
+
+test("checkout(): sends the signed-in member's access token as the bearer, never the public key", async () => {
+  const s = ckSetup(CK_SESS, CK_OK);
+  assert.deepEqual(await s.run(), { url: 'https://checkout.stripe.com/c/pay/cs_live_abc' });
+  assert.equal(s.calls.length, 1);
+  const c = s.calls[0];
+  assert.equal(c.url, 'https://proj.supabase.co/functions/v1/create-checkout');
+  assert.equal(c.init.method, 'POST');
+  assert.equal(c.init.headers.Authorization, 'Bearer user.jwt.token');
+  assert.equal(c.init.headers.apikey, ANON);
+  assert.notEqual(c.init.headers.Authorization, 'Bearer ' + ANON);
+  assert.deepEqual(JSON.parse(c.init.body), { items: [{ tier_id: '7', quantity: 2 }], return_base: 'v31' });
+});
+test('checkout(): no session, an anonymous session, or a "session" that is only the public key: log in first, and nothing is sent', async () => {
+  for (const sess of [null, undefined, {}, { access_token: '' }, { access_token: 'anon.jwt', user: { id: 'u9', is_anonymous: true } }, { access_token: ANON, user: { id: 'x' } }]) {
+    const s = ckSetup(sess, CK_OK); assert.deepEqual(await s.run(), { needsAccount: true }); assert.equal(s.calls.length, 0);
+  }
+  const broken = X.checkout({ sb: { auth: { getSession: async () => { throw new Error('storage'); } } }, url: 'https://proj.supabase.co', key: ANON, items: [{ tier_id: '7', quantity: 1 }], fetch: async () => { throw new Error('must not be called'); } });
+  assert.deepEqual(await broken, { error: '' }, 'a session read that throws is an error, not a login redirect, and still sends nothing');
+});
+test("checkout(): the function's answers: 401 or needs_account -> log in; a refusal passes its message; a 500 hides its text; 503 paused keeps its message", async () => {
+  assert.deepEqual(await ckSetup(CK_SESS, { status: 401, body: { error: 'Create a free KEEPITIL account to buy tickets.', needs_account: true } }).run(), { needsAccount: true });
+  assert.deepEqual(await ckSetup(CK_SESS, { status: 401, body: { message: 'Invalid JWT' } }).run(), { needsAccount: true });
+  assert.deepEqual(await ckSetup(CK_SESS, { status: 400, body: { error: 'Only 2 left for “GA”.' } }).run(), { error: 'Only 2 left for “GA”.' });
+  assert.deepEqual(await ckSetup(CK_SESS, { status: 503, body: { error: 'Ticket sales are temporarily paused.' } }).run(), { error: 'Ticket sales are temporarily paused.' });
+  assert.deepEqual(await ckSetup(CK_SESS, { status: 500, body: { error: "Error: No such destination: 'acct_123'" } }).run(), { error: '' });
+  assert.deepEqual(await ckSetup(CK_SESS, { status: 502 }).run(), { error: '' }, 'a body that is not JSON');
+  assert.deepEqual(await ckSetup(CK_SESS, new Error('offline')).run(), { error: '' }, 'a network failure never rejects');
+  assert.equal((await ckSetup(CK_SESS, { status: 400, body: { error: 'x'.repeat(500) } }).run()).error.length, 200);
+});
+test("checkout(): only Stripe's own https checkout host is accepted as the place to send the buyer", async () => {
+  for (const bad of ['http://checkout.stripe.com/c/pay/x', 'https://checkout.stripe.com.evil.example/c', 'https://evil.example/?checkout.stripe.com', 'https://evilstripe.com/c', 'javascript:alert(1)', '//checkout.stripe.com/x', '', 42, null]) {
+    const r = await ckSetup(CK_SESS, { status: 200, body: { url: bad } }).run(); assert.equal('url' in r, false, String(bad));
+  }
+  assert.deepEqual(await ckSetup(CK_SESS, { status: 200, body: { url: 'https://checkout.stripe.com/c/pay/cs_test_1' } }).run(), { url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+});
+test('checkout(): nothing to buy, or no client: no call', async () => {
+  const s = ckSetup(CK_SESS, CK_OK);
+  assert.deepEqual(await s.run({ items: [] }), { error: '' }); assert.deepEqual(await s.run({ sb: null }), { error: '' }); assert.deepEqual(await s.run({ key: '' }), { error: '' }); assert.equal(s.calls.length, 0);
+});
+test('event-page.js starts checkout through KilEventExtras.checkout and no longer sends the public key as the bearer', () => {
+  const src = require('node:fs').readFileSync(new URL('./event-page.js', import.meta.url), 'utf8');
+  const anonBearer = (s) => /create-checkout'[^;]{0,200}'Authorization'\s*:\s*'Bearer '\s*\+\s*KEY/.test(s);
+  assert.equal(anonBearer(src), false);
+  assert.match(src, /KilEventExtras\.checkout\(\{sb:sb,url:URL,key:KEY,items:paid\}\)/);
+  assert.doesNotMatch(src, /fetch\(URL\+'\/functions\/v1\/create-checkout'/);
+  // negative control: the line that shipped before this change trips the same probe
+  assert.equal(anonBearer("fetch(URL+'/functions/v1/create-checkout',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},body:JSON.stringify({items:paid})})"), true);
+});

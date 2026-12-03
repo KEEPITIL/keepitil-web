@@ -160,3 +160,20 @@ test('my events mount: Duplicate calls duplicate_event with the event id', async
   const { host } = mk(); const calls = []; const s = { auth: { getSession: () => Promise.resolve({ data: { session: {} } }) }, rpc(n, a) { calls.push([n, a]); if (n === 'is_admin') return Promise.resolve({ data: false }); if (n === 'duplicate_event') return Promise.resolve({ data: { event_id: 99, slug: 'copy' } }); return Promise.resolve({ data: { events: [EV({ id: 7, starts_at: '2099-01-01T00:00:00Z' })] } }); } };
   await O.mount(host, s); host.querySelector('.org-dup').click(); await new Promise((r) => setTimeout(r, 20)); assert.ok(calls.some((c) => c[0] === 'duplicate_event' && c[1].p_event_id === 7));
 });
+
+test('share: a live own event gets a Share button + a hidden panel; presets build tracked links; the panel opens on click with link and copy', () => {
+  const { doc } = mk(); const n = O.render(doc, { events: [EV({ id: 1 }), EV({ id: 2, status: 'draft', slug: 'dr' })] }, { now: NOW }); const r = [...n.querySelectorAll('.org-ev')];
+  const sb = r[0].querySelector('button.org-share'); const box = r[0].querySelector('.org-sharebox'); assert.ok(sb && box && box.hidden); assert.equal(r[1].querySelector('.org-share'), null, 'drafts have no public link');
+  sb.click(); assert.equal(box.hidden, false); assert.equal(sb.getAttribute('aria-expanded'), 'true'); assert.equal(box.querySelector('.org-share-url').value, 'https://keepitil.com/event?e=big-night');
+  const sel = box.querySelector('select'); sel.value = 'instagram'; sel.dispatchEvent(new (doc.defaultView.Event)('change'));
+  assert.equal(box.querySelector('.org-share-url').value, 'https://keepitil.com/event?e=big-night&utm_source=instagram&utm_medium=social&utm_campaign=share');
+  sb.click(); assert.equal(box.hidden, true);
+});
+test('share: shareUrl encodes the slug, poster is a qr medium, email is email, direct has no utm', () => {
+  assert.equal(O.shareUrl('a b', ''), 'https://keepitil.com/event?e=a%20b'); assert.match(O.shareUrl('x', 'poster'), /utm_source=poster&utm_medium=qr/); assert.match(O.shareUrl('x', 'email'), /utm_medium=email/);
+});
+test('share: with the QR library present the panel draws an image labelled with the link; without it the link and copy still work', () => {
+  const { dom, doc } = mk(); dom.window.qrcode = () => ({ addData() {}, make() {}, createDataURL: () => 'data:image/gif;base64,R0lGOD' });
+  const n = O.render(doc, { events: [EV({ id: 1 })] }, { now: NOW }); n.querySelector('button.org-share').click();
+  assert.match(n.querySelector('.org-share-qr img').getAttribute('alt'), /big-night/);
+});

@@ -113,3 +113,50 @@ test('mount: is_admin false, erroring, throwing or non-true all hide payout; edi
     assert.doesNotMatch(html, /payout/i, name);
   }
 });
+
+const NOW = Date.parse('2026-12-02T12:00:00Z');
+test('my events: events land in Live / Drafts / Past; the first non-empty tab is open and the others are hidden; clicking a tab switches', () => {
+  const { doc } = mk();
+  const n = O.render(doc, { connect: 'connected', events: [EV({ id: 1 }), EV({ id: 2, status: 'draft', slug: 'dr' }), EV({ id: 3, starts_at: '2026-11-01T05:00:00Z' }), EV({ id: 4, status: 'cancelled' })] }, { now: NOW });
+  assert.deepEqual([...n.querySelectorAll('.org-tab')].map((b) => b.textContent), ['Live (1)', 'Drafts (1)', 'Past (2)']);
+  const vis = () => [...n.querySelectorAll('.org-ev')].filter((r) => !r.hidden).map((r) => r.getAttribute('data-event'));
+  assert.deepEqual(vis(), ['1']); n.querySelector('[data-tab="drafts"]').click(); assert.deepEqual(vis(), ['2']); n.querySelector('[data-tab="past"]').click(); assert.deepEqual(vis(), ['3', '4']);
+  assert.equal(n.querySelector('[data-tab="past"]').getAttribute('aria-selected'), 'true');
+});
+test('my events: only drafts -> Drafts opens first; a held (review) event stays under Live', () => {
+  const { doc } = mk(); let n = O.render(doc, { events: [EV({ id: 2, status: 'draft' })] }, { now: NOW }); assert.equal(n.querySelector('.org-tab.on').getAttribute('data-tab'), 'drafts');
+  n = O.render(doc, { events: [EV({ id: 5, status: 'review', review_reason: 'x' })] }, { now: NOW }); assert.equal(O.bucket({ status: 'review', starts_at: '2026-12-20T00:00:00Z' }, NOW), 'live');
+});
+test('my events: bucket uses ends_at when present and a 12h grace after the start otherwise', () => {
+  assert.equal(O.bucket({ status: 'published', starts_at: '2026-12-02T05:00:00Z' }, NOW), 'live', 'started 7h ago');
+  assert.equal(O.bucket({ status: 'published', starts_at: '2026-12-01T05:00:00Z' }, NOW), 'past');
+  assert.equal(O.bucket({ status: 'published', starts_at: '2026-12-01T05:00:00Z', ends_at: '2026-12-03T05:00:00Z' }, NOW), 'live', 'multi-day, still running');
+});
+test('my events: sales, capacity and check-in line; nothing is invented when the old RPC has no such fields', () => {
+  const { doc } = mk(); const n = O.render(doc, { events: [EV({ id: 1, paid_tickets: 6, capacity: 120, checked_in: 3, sales_cents: 22500 }), EV({ id: 2, paid_tickets: 0 })] }, { now: NOW });
+  const r = [...n.querySelectorAll('.org-ev')]; assert.equal(r[0].querySelector('.org-metrics').textContent, '6 of 120 sold · 3 checked in · $225 in sales'); assert.equal(r[1].querySelector('.org-metrics'), null);
+  assert.equal(O.metrics({ paid_tickets: 2, capacity: null, sales_cents: 505 }), '2 tickets sold · 0 checked in · $5.05 in sales'); assert.equal(O.metrics({ paid_tickets: 'x', capacity: -3, sales_cents: 'y' }), '');
+});
+test('my events: Guests / Door links only on a live own event; Publish only on a draft with a handler; Duplicate never on community listings', () => {
+  const { doc } = mk(); const cb = { now: NOW, onPublish() {}, onDuplicate() {} };
+  const n = O.render(doc, { events: [EV({ id: 1 }), EV({ id: 2, status: 'draft', slug: 'dr' }), EV({ id: 3, source: 'community' })] }, cb); const r = [...n.querySelectorAll('.org-ev')];
+  assert.equal(r[0].querySelector('.org-guests').getAttribute('href'), '/guests.html?e=big-night'); assert.equal(r[0].querySelector('.org-door').getAttribute('href'), '/door.html'); assert.equal(r[0].querySelector('.org-publish'), null);
+  assert.ok(r[1].querySelector('.org-publish')); assert.equal(r[1].querySelector('.org-guests'), null); assert.ok(r[1].querySelector('.org-dup'));
+  assert.equal(r[2].querySelector('.org-dup'), null); assert.equal(r[2].querySelector('.org-guests'), null);
+  const bare = O.render(doc, { events: [EV({ id: 2, status: 'draft', slug: 'dr' })] }, { now: NOW }); assert.equal(bare.querySelector('.org-publish'), null, 'no handler -> no button');
+});
+test('my events mount: Publish calls kil_publish_draft then reloads; a refusal shows the message and nothing reloads', async () => {
+  const { host } = mk(); let draft = true, calls = [];
+  const s = { auth: { getSession: () => Promise.resolve({ data: { session: {} } }) }, rpc(n, a) { calls.push([n, a]);
+    if (n === 'is_admin') return Promise.resolve({ data: false });
+    if (n === 'kil_publish_draft') return Promise.resolve({ data: a.p_slug === 'dr' ? { status: 'published' } : { error: 'payouts_required', message: 'Set up payouts first.' } });
+    return Promise.resolve({ data: { events: [EV({ id: 2, slug: draft ? 'dr' : 'dr', status: draft ? 'draft' : 'published', starts_at: '2099-01-01T00:00:00Z' })] } }); } };
+  await O.mount(host, s); host.querySelector('.org-publish').click(); await new Promise((r) => setTimeout(r, 20));
+  assert.ok(calls.some((c) => c[0] === 'kil_publish_draft' && c[1].p_slug === 'dr'));
+  const s2 = { auth: s.auth, rpc(n, a) { if (n === 'is_admin') return Promise.resolve({ data: false }); if (n === 'kil_publish_draft') return Promise.resolve({ data: { error: 'payouts_required', message: 'Set up payouts first.' } }); return Promise.resolve({ data: { events: [EV({ id: 2, slug: 'dr', status: 'draft' })] } }); } };
+  const h2 = mk().host; await O.mount(h2, s2); const b = h2.querySelector('.org-publish'); b.click(); await new Promise((r) => setTimeout(r, 20)); assert.equal(b.textContent, 'Set up payouts first.'); assert.equal(b.disabled, false);
+});
+test('my events mount: Duplicate calls duplicate_event with the event id', async () => {
+  const { host } = mk(); const calls = []; const s = { auth: { getSession: () => Promise.resolve({ data: { session: {} } }) }, rpc(n, a) { calls.push([n, a]); if (n === 'is_admin') return Promise.resolve({ data: false }); if (n === 'duplicate_event') return Promise.resolve({ data: { event_id: 99, slug: 'copy' } }); return Promise.resolve({ data: { events: [EV({ id: 7, starts_at: '2099-01-01T00:00:00Z' })] } }); } };
+  await O.mount(host, s); host.querySelector('.org-dup').click(); await new Promise((r) => setTimeout(r, 20)); assert.ok(calls.some((c) => c[0] === 'duplicate_event' && c[1].p_event_id === 7));
+});

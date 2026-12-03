@@ -295,6 +295,8 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
         </div>
         <div class="railcard">
           <button type="submit" class="submit" id="submitBtn">Create Event</button>
+          <button type="button" class="submit" id="draftBtn" style="margin-top:10px;background:transparent;border:1px solid var(--line,rgba(255,255,255,.28));color:inherit;font-weight:700">Save as draft</button>
+          <div class="hint" id="draftHint">A draft is private. Only you can see it. Publish it from here or from your dashboard when you are ready.</div>
           <div class="msg" id="msg"></div>
           <div class="hint">By submitting you agree to the <a href="/terms">Terms</a>. It goes live right away if it passes the checks (name, date, venue, not a duplicate); otherwise it is held for review and this page says why. You can edit it any time.</div>
         </div>
@@ -496,9 +498,10 @@ async function prefillEdit(){
     if(tiers.length && tiers.every(function(t){ return !t.price_cents; })) setMode(true);
     if(Array.isArray(ev.reg_questions)){ ev.reg_questions.forEach(function(q){ addQ(); var qs=document.querySelectorAll('#qs .tier'); var qr=qs[qs.length-1]; if(qr){ if(q.label)qr.querySelector('.q-label').value=q.label; qr.querySelector('.q-type').value=q.type||'text'; qr.querySelector('.q-req').value=q.required?'yes':'no'; } }); }
     SERIES_ID=ev.series_id||null; SERIES=Array.isArray(d.series)?d.series:[]; renderSeries();
-    { var _dc=$('delCard'); if(_dc) _dc.style.display=(EDIT_SLUG && !SERIES.length)?'block':'none'; }
+    { var _dc=$('delCard'); if(_dc) _dc.style.display=(EDIT_SLUG && !SERIES.length)?'block':'none'; }   /* single events have no series manager, so they get their own Delete */
     { var _dr=$('doorCard'); if(_dr && EDIT_SLUG){ _dr.style.display='block'; $('guestListLink').href='/guests.html?e='+encodeURIComponent(EDIT_SLUG); } }   /* guest list + door, owner-only RPCs */   /* single events have no series manager, so they get their own Delete */
-    var b=$('submitBtn'); if(b) b.textContent='Save changes';
+    var b=$('submitBtn'); if(b) b.textContent=submitLabel();
+    if(EV_STATUS!=='draft'){ var _db=$('draftBtn'), _dh=$('draftHint'); if(_db) _db.style.display='none'; if(_dh) _dh.style.display='none'; }   /* a published or held event is saved with Save changes; only a draft keeps the draft button */
   }catch(e){}
 }
 
@@ -604,7 +607,7 @@ async function hideThisEvent(){
   }catch(e){ m.className='msg err'; m.textContent='Could not hide: '+(e.message||e); hb.disabled=false; }
 }
 /* Cancel (owner-only RPC kil_cancel_my_event): status 'cancelled', public page shows a banner. Attendees are NOT emailed by us: hand the organizer the list + a message. */
-var EV_STATUS='';
+var EV_STATUS=''; var DRAFT_MODE=false;
 function csvCell(v){ v=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(v)) v="'"+v; return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
 async function cancelThisEvent(){
   var btn=$('cancelEventBtn'), m=$('cancelMsg'), out=$('cancelOut'); if(!EDIT_SLUG||!btn) return;
@@ -665,21 +668,25 @@ function firstBadLink(){
   return null;
 }
 
+{ var _dbt=$('draftBtn'); if(_dbt) _dbt.addEventListener('click',function(){ DRAFT_MODE=true; var f=$('form'); if(f.requestSubmit) f.requestSubmit(); else { var ev0=document.createEvent('Event'); ev0.initEvent('submit',true,true); f.dispatchEvent(ev0); } }); }
 $('form').addEventListener('submit',async function(e){
   e.preventDefault();
   syncInline();
   var msg=$('msg'); msg.className='msg'; msg.textContent='';
+  var asDraft=DRAFT_MODE; DRAFT_MODE=false;
   var title=$('title').value.trim();
   if(!title){ msg.className='msg err'; msg.textContent='Name your event (click the big title at the top).'; return; }
-  if(!$('venue').value.trim()){ msg.className='msg err'; msg.textContent='Add a venue name (it is required to go live; an event without one is held for review).'; try{ openAddon('ad-venue'); }catch(_o){} $('venue').focus(); return; }
-  if(!hasCover()){ showCoverErr('Add a cover image or video to publish: upload a flyer, paste an image link, or add a YouTube link.'); try{ $('flyerBox').scrollIntoView({block:'center',behavior:'smooth'}); $('flyerBox').focus(); }catch(_c){} return; }
+  if(!asDraft) if(!$('venue').value.trim()){ msg.className='msg err'; msg.textContent='Add a venue name (it is required to go live; an event without one is held for review).'; try{ openAddon('ad-venue'); }catch(_o){} $('venue').focus(); return; }
+  if(!asDraft) if(!hasCover()){ showCoverErr('Add a cover image or video to publish: upload a flyer, paste an image link, or add a YouTube link.'); try{ $('flyerBox').scrollIntoView({block:'center',behavior:'smooth'}); $('flyerBox').focus(); }catch(_c){} return; }
   var _bl=firstBadLink();
   if(_bl){ msg.className='msg err'; msg.textContent=_bl[1]+' must start with http:// or https://'; var _el=document.getElementById(_bl[0]); if(_el && _el.focus) _el.focus(); return; }
-  var b=$('submitBtn'); b.disabled=true; b.textContent='Submitting…';
+  if(asDraft && !EDIT_SLUG && $('is_series').checked){ msg.className='msg err'; msg.textContent='A series cannot be saved as a draft. Turn off the series toggle, or publish it.'; return; }
+  if(asDraft && EDIT_SLUG && EV_STATUS!=='draft'){ msg.className='msg err'; msg.textContent='This event is already published. Use Save changes.'; return; }
+  var b=$('submitBtn'); b.disabled=true; b.textContent='Submitting…'; if(asDraft) b.textContent='Saving draft…'; var db0=$('draftBtn'); if(db0) db0.disabled=true;
   try{
     var evStartISO=$('starts_at').value?KilTz.wallToISO($('starts_at').value,curTz()):null;
     var evEndISO=$('ends_at').value?KilTz.wallToISO($('ends_at').value,curTz()):null;
-    if(evStartISO&&evEndISO&&evEndISO<=evStartISO){ b.disabled=false; b.textContent=EDIT_SLUG?'Save changes':'Create Event'; msg.className='msg err'; msg.textContent='The end time must be after the start time.'; return; }
+    if(evStartISO&&evEndISO&&evEndISO<=evStartISO){ b.disabled=false; b.textContent=submitLabel(); { var db1=$('draftBtn'); if(db1) db1.disabled=false; } msg.className='msg err'; msg.textContent='The end time must be after the start time.'; return; }
     var features=[];
     document.querySelectorAll('#features .feat').forEach(function(f){
       var nm=(f.querySelector('.f-name').value||'').trim(); if(!nm) return;
@@ -692,7 +699,7 @@ $('form').addEventListener('submit',async function(e){
       starts_at:evStartISO, cover_url:$('cover_url').value.trim()||null,
       genres:$('genres').value.trim()||null,
       show_lineup:$('show_lineup').checked, show_gallery:$('show_gallery').checked, show_feed:$('show_feed').checked,
-      status:'published',
+      status:asDraft?'draft':'published',
       /* Posh-parity extras (applied server-side by events_apply_extras) */
       ends_at:evEndISO, end_time_public:$('endEye').classList.contains('on'),
       waitlist_enabled:$('waitlist_enabled').checked, hide_guest_count:$('hide_guest_count').checked,
@@ -723,7 +730,7 @@ $('form').addEventListener('submit',async function(e){
       var showq=!!(t.querySelector('.t-showqty')&&t.querySelector('.t-showqty').checked);
       tiers.push({name:name,description:desc,price_cents:price*100,qty_total:qty,sales_start:startISO,sales_end:endISO,show_qty:showq});
     });
-    if(tierErr){ b.disabled=false; b.textContent=EDIT_SLUG?'Save changes':'Create Event'; msg.className='msg err'; msg.textContent=tierErr; return; }
+    if(tierErr){ b.disabled=false; b.textContent=submitLabel(); { var db1=$('draftBtn'); if(db1) db1.disabled=false; } msg.className='msg err'; msg.textContent=tierErr; return; }
     // Owner RPCs (supabase/migrations/20261127170000_self_serve_publish.sql) write status
     // published. Until that migration is applied on prod, fall back to the existing RPCs.
     var newSlug, newEventId=null, outStatus=null, outReason=null;
@@ -739,10 +746,11 @@ $('form').addEventListener('submit',async function(e){
         if(rs.error) throw rs.error; var ds=rs.data||{}; if(ds.error) throw new Error(ds.error);
       }
       newSlug=EDIT_SLUG;
+      if(!asDraft && EV_STATUS==='draft'){ var rp=await supa.rpc('kil_publish_draft',{ p_slug:EDIT_SLUG }); if(rp.error) throw rp.error; var dp=rp.data||{}; if(dp.error) throw new Error(dp.message||dp.error); outStatus=dp.status||outStatus; outReason=dp.review_reason||outReason; }
     } else if($('is_series').checked){
       var dates=[]; if(evStartISO) dates.push(evStartISO);
       document.querySelectorAll('#seriesDates .s-date').forEach(function(inp){ if(inp.value) dates.push(KilTz.wallToISO(inp.value,curTz())); });
-      if(dates.length<2){ b.disabled=false; b.textContent='Create Event'; msg.className='msg err'; msg.textContent='A series needs at least two dates — add another date, or turn off the series toggle.'; return; }
+      if(dates.length<2){ b.disabled=false; b.textContent=submitLabel(); { var db2=$('draftBtn'); if(db2) db2.disabled=false; } msg.className='msg err'; msg.textContent='A series needs at least two dates — add another date, or turn off the series toggle.'; return; }
       var rc2=await rpcOr('kil_publish_own_series',{ ev:ev, tiers:tiers, dates:dates }, 'create_event_series');
       if(rc2.error) throw rc2.error; var res2=rc2.data||{}; if(res2.error) throw new Error(res2.message||res2.error);
       newSlug=(res2.slugs&&res2.slugs[0])||ev.slug; outStatus=res2.status||null; outReason=(res2.in_review>0)?(res2.in_review+' of '+(res2.count||res2.in_review)+' dates need a check; open each date on your dashboard to see why'):null;
@@ -770,12 +778,13 @@ $('form').addEventListener('submit',async function(e){
     var mk=$('mktg-link'); if(mk) mk.remove();
     showDone(outStatus,outReason,!!EDIT_SLUG,$('show_on_explore').checked); $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){
-    b.disabled=false; b.textContent=EDIT_SLUG?'Save changes':'Create Event';
+    b.disabled=false; b.textContent=submitLabel(); { var db1=$('draftBtn'); if(db1) db1.disabled=false; }
     msg.className='msg err'; msg.textContent='Could not submit: '+errText(err)+'. Make sure you are signed in, then try again.';
   }
 });
 
 /* What the server actually stored. kil_publish_own_event / kil_update_own_event / the series RPC report status + review_reason; the done screen, the dashboard and this form all say the same thing. */
+function submitLabel(){ return EDIT_SLUG?(EV_STATUS==='draft'?'Publish event':'Save changes'):'Create Event'; }
 function doneCopy(status, reason, edited, listed){
   var st=String(status||'').toLowerCase();
   if(st==='published') return { icon:'🎉', h:edited?'Saved. Your event is live':"You're live", p:(listed===false?'Your event is published but unlisted. Only people who have its link can find it: it is not in Explore, the Scene or the homepage calendar. ':'Your event is published. It shows on your page, in Explore and the Scene, and on the homepage calendar. ')+'You can edit it from the dashboard. Report and takedown still apply if something breaks or is abused.', held:false };

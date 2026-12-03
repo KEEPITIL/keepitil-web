@@ -814,7 +814,7 @@ $('form').addEventListener('submit',async function(e){
     showDone(outStatus,outReason,!!EDIT_SLUG,$('show_on_explore').checked); $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){
     b.disabled=false; b.textContent=submitLabel(); { var db1=$('draftBtn'); if(db1) db1.disabled=false; }
-    msg.className='msg err'; msg.textContent='Could not submit: '+errText(err)+'. Make sure you are signed in, then try again.';
+    msg.className='msg err'; msg.textContent=submitErrorText(err);
   }
 });
 
@@ -834,6 +834,12 @@ function showDone(status, reason, edited, listed){
   if($('doneDash')) $('doneDash').style.display=c.held?'inline-block':'none';
 }
 function errText(err){ var m=String((err&&err.message)||err||'').trim().replace(/[.\s]+$/,''); return m; }
+/* The server's own refusal (cannabis guard, payouts, limits) is shown as it is. Only a lost connection or an ended session gets its own sentence. */
+function submitErrorText(err){ var m=errText(err);
+  if(/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return 'Could not reach KEEPITIL. Check your connection, then try again.';
+  if(!m) return 'Could not submit. Please try again.';
+  if(/jwt|not.?signed.?in|not_authenticated|unauthori[sz]ed|\b401\b/i.test(m)) return 'Your session has ended. Sign in again, then try again.';
+  return m+'.'; }
 init();
 </script>
 <script src="/assets/js/keepitil-ai.js?v=20261203a" defer></script>

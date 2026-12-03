@@ -93,7 +93,8 @@ async function init(){
   if(!s){ $('loading').style.display='none'; $('gate').style.display='block'; return; }
   try{ var ps=await supa.rpc('my_profile_slug'); if(ps&&!ps.error&&ps.data){ BACK='/profile?slug='+enc(ps.data)+'&tab=shows'; } }catch(e){}
   try{
-    var o=await supa.rpc('get_my_tickets'); var rows=(o&&o.data)||[];
+    var o=await supa.rpc('get_my_tickets'); if(!o||o.error) throw (o&&o.error)||new Error('no answer');   /* a failed read must not say "No tickets yet" */
+    var rows=(o&&o.data)||[];
     if(!rows.length){ $('loading').style.display='none'; $('empty').style.display='block'; return; }
     TIX=rows.map(function(x){ return {row:x, slug:(x.slug||('event-'+x.event_id)), title:(x.title||'Event')}; });
     var want=new URLSearchParams(location.search).get('e');

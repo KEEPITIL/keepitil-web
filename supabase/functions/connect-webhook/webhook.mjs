@@ -1,8 +1,10 @@
-// Stripe Connect webhook scaffold. NOT deployed by merging the site.
+// Stripe Connect webhook. NOT deployed by merging the site (KODE deploys it).
 // Deploy: supabase functions deploy connect-webhook --no-verify-jwt --project-ref ovmqtzjfpzrbzrlkxwgw
 // Required secret: STRIPE_WEBHOOK_SECRET (whsec_… from the Connect endpoint in the Stripe Dashboard).
 // Also SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, injected by Supabase.
-// Listens for account.updated and writes payouts_enabled on app_users.stripe_account_id.
+// Listens for account.updated (payouts_enabled = charges + payouts + details all true) and account.application.deauthorized (payouts_enabled = false).
+// A failed database write answers 500 so Stripe retries; it never answers 200 for a write that did not happen.
+// Test mode first: create the endpoint in Stripe TEST mode with the test whsec_; nothing here moves money.
 // Point the Stripe endpoint at https://ovmqtzjfpzrbzrlkxwgw.supabase.co/functions/v1/connect-webhook
 
 function json(body, status) {
@@ -38,21 +40,34 @@ export async function handleWebhook(req, env, fetchImpl) {
   if (!ok) return json({ error: 'bad_signature' }, 400);
   let event;
   try { event = JSON.parse(raw); } catch (e) { return json({ error: 'bad_json' }, 400); }
-  if (!event || event.type !== 'account.updated' || !event.data || !event.data.object) return json({ ok: true, ignored: true }, 200);
-  const account = event.data.object;
-  const enabled = !!(account.charges_enabled && account.payouts_enabled && account.details_submitted);
-  if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && account.id) {
+  if (!event || !event.type) return json({ ok: true, ignored: true }, 200);
+  let accountId, enabled;
+  if (event.type === 'account.updated' && event.data && event.data.object) {
+    const account = event.data.object;
+    accountId = account.id;
+    enabled = !!(account.charges_enabled && account.payouts_enabled && account.details_submitted);
+  } else if (event.type === 'account.application.deauthorized' && event.account) {
+    accountId = event.account;
+    enabled = false;
+  } else {
+    return json({ ok: true, ignored: true }, 200);
+  }
+  if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && accountId) {
     const fetchFn = fetchImpl || fetch;
-    await fetchFn(env.SUPABASE_URL + '/rest/v1/app_users?stripe_account_id=eq.' + encodeURIComponent(account.id), {
-      method: 'PATCH',
-      headers: {
-        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
-      body: JSON.stringify({ payouts_enabled: enabled }),
-    });
+    let resp;
+    try {
+      resp = await fetchFn(env.SUPABASE_URL + '/rest/v1/app_users?stripe_account_id=eq.' + encodeURIComponent(accountId), {
+        method: 'PATCH',
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({ payouts_enabled: enabled }),
+      });
+    } catch (e) { return json({ error: 'db_unreachable' }, 500); }
+    if (!resp || !resp.ok) return json({ error: 'db_write_failed' }, 500);
   }
   return json({ ok: true, payouts_enabled: enabled }, 200);
 }

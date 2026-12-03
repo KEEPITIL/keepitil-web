@@ -1,4 +1,4 @@
-// Scaffold only. See webhook.mjs. verify_jwt must be off: Stripe does not send a Supabase JWT.
+// Deployed by KODE, not by merging. See webhook.mjs. verify_jwt must be off: Stripe does not send a Supabase JWT.
 import { handleWebhook } from './webhook.mjs';
 
 Deno.serve((req: Request) => handleWebhook(req, {

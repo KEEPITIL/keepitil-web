@@ -18,7 +18,8 @@ const BLOCKS = [
 {
 "page": "connect/index.html",
 "file": "assets/js/pages/connect-roster.js",
-"hash": "b4e0ce3e1bf74341d2efe4cf9e2f42aec43565bdbc8350a7c5da2b4bf8bf0879"
+// 2026-12-03 live sweep D10: artist cards and the Get Featured card now link the final URL with its trailing slash (artistHref(); tests/internal-links-final-url.test.cjs). Was b4e0ce3e…0879.
+"hash": "aa4ccdd551055985a6c449e44d38da8849d6236ca6915495dd7b4fe6cea547e1"
 },
 {
 "page": "connect/index.html",

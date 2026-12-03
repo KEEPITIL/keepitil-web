@@ -172,13 +172,27 @@
         if (!r || r.error || !d || d.error || !Array.isArray(d.events)) return false;
         function again() { return mount(host, supa); }
         function note(btn, msg) { btn.disabled = false; btn.textContent = msg; }
+        /* fixture walk defect 5: a refused Publish used to turn the button itself into the server's sentence.
+           The button stays "Publish"; the reason shows beside it, with a link to where it is fixed. */
+        function refused(e, btn, v) {
+          btn.disabled = false; btn.textContent = 'Publish';
+          var acts = btn.parentNode; if (!acts) return;
+          var box = acts.parentNode && acts.parentNode.querySelector('.org-publish-msg');
+          if (!box) { box = doc.createElement('p'); box.className = 'org-publish-msg'; box.setAttribute('role', 'alert'); acts.parentNode.insertBefore(box, acts.nextSibling); }
+          box.textContent = '';
+          var code = v && typeof v.error === 'string' ? v.error : '';
+          box.appendChild(doc.createTextNode(((v && typeof v.message === 'string' && v.message) || 'Could not publish. Check your connection and try again.') + ' '));
+          var fix = code === 'payouts_required' ? { text: 'Set up payouts', href: '/create-event' }
+            : (/^(bad_price|bad_quantity|too_many_tiers)$/.test(code) && editHref(e)) ? { text: 'Edit tickets', href: editHref(e) } : null;
+          if (fix) { var a = doc.createElement('a'); a.className = 'org-publish-fix'; a.textContent = fix.text; a.href = fix.href; box.appendChild(a); }
+        }
         var cb = {
           admin: admin,
           onPublish: function (e, btn) {
             if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Publishing…';
             Promise.resolve(supa.rpc('kil_publish_draft', { p_slug: e.slug })).then(function (x) {
-              var v = x && x.data; if (!x || x.error || !v || v.error) { note(btn, (v && v.message) || 'Could not publish'); return; } again();
-            }, function () { note(btn, 'Could not publish'); });
+              var v = x && x.data; if (!x || x.error || !v || v.error) { refused(e, btn, v); return; } again();
+            }, function () { refused(e, btn, null); });
           },
           onDuplicate: function (e, btn) {
             if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Copying…';

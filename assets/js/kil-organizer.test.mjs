@@ -157,7 +157,7 @@ test('my events mount: Publish calls kil_publish_draft then reloads; a refusal s
   await O.mount(host, s); host.querySelector('.org-publish').click(); await new Promise((r) => setTimeout(r, 20));
   assert.ok(calls.some((c) => c[0] === 'kil_publish_draft' && c[1].p_slug === 'dr'));
   const s2 = { auth: s.auth, rpc(n, a) { if (n === 'is_admin') return Promise.resolve({ data: false }); if (n === 'kil_publish_draft') return Promise.resolve({ data: { error: 'payouts_required', message: 'Set up payouts first.' } }); return Promise.resolve({ data: { events: [EV({ id: 2, slug: 'dr', status: 'draft' })] } }); } };
-  const h2 = mk().host; await O.mount(h2, s2); const b = h2.querySelector('.org-publish'); b.click(); await new Promise((r) => setTimeout(r, 20)); assert.equal(b.textContent, 'Set up payouts first.'); assert.equal(b.disabled, false);
+  const h2 = mk().host; await O.mount(h2, s2); const b = h2.querySelector('.org-publish'); b.click(); await new Promise((r) => setTimeout(r, 20)); assert.equal(b.textContent, 'Publish', 'the button keeps its label (fixture walk defect 5)'); assert.equal(b.disabled, false); assert.match(h2.querySelector('.org-publish-msg').textContent, /^Set up payouts first\. Set up payouts$/);
 });
 test('my events mount: Duplicate calls duplicate_event with the event id', async () => {
   const { host } = mk(); const calls = []; const s = { auth: { getSession: () => Promise.resolve({ data: { session: {} } }) }, rpc(n, a) { calls.push([n, a]); if (n === 'is_admin') return Promise.resolve({ data: false }); if (n === 'duplicate_event') return Promise.resolve({ data: { event_id: 99, slug: 'copy' } }); return Promise.resolve({ data: { events: [EV({ id: 7, starts_at: '2099-01-01T00:00:00Z' })] } }); } };

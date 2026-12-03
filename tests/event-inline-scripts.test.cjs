@@ -51,6 +51,14 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   // documented later change (unlisted events link-only, 2026-11-29): the legacy ?id=NN lookup reads get_public_event (one exact row) instead of the events table, which no longer returns unlisted rows; old text put back.
   const IDRPC = /\.rpc\('get_public_event',\{p_id:\+_eid\}\)\.then\(function\(r\)\{[^\n]*\n        var row=r&&r\.data&&r\.data\[0\];\n        if\(row&&row\.slug\) location\.replace\(location\.pathname\+'\?e='\+encodeURIComponent\(row\.slug\)\);/;
   assert.match(main, IDRPC); main = main.replace(IDRPC, ".from('events').select('slug').eq('id',+_eid).eq('status','published').maybeSingle().then(function(r){\n        if(r&&r.data&&r.data.slug) location.replace(location.pathname+'?e='+encodeURIComponent(r.data.slug));");
+  // documented later change (ended events, live sweep D13, 2026-12-03): evEnded(), the "This event has ended" CTA and the seller link skipped for ended events. Old text put back.
+  const ENDED_FN = /  \/\* ENDED EVENTS \(live sweep D13[^\n]*\n[^\n]*\n[^\n]*\*\/\n  function evEnded\(startsAt, endsAt, now\)\{\n[^\n]*\n[^\n]*\n[^\n]*\n  \}\n/;
+  assert.match(main, ENDED_FN); main = main.replace(ENDED_FN, "");
+  const ENDED_SELLER = "(evEnded(row.starts_at, row.ends_at) ? '' : sellerLinkHtml(row.source_url, ev.ticket))";
+  assert.ok(main.includes(ENDED_SELLER)); main = main.replace(ENDED_SELLER, "sellerLinkHtml(row.source_url, ev.ticket)");
+  const ENDED_CTA = /    var _ended = evEnded\(ev\.startsAt, ev\.endsAt\);\n    if\(_ended\) c\+='<span class="ev-ended" role="status">This event has ended<\/span>';\n    else if\(ev\.ticket/;
+  assert.match(main, ENDED_CTA); main = main.replace(ENDED_CTA, "    if(ev.ticket");
+  assert.ok(main.includes("if(!_ended && ev.vip && ev.ticket)")); main = main.replace("if(!_ended && ev.vip && ev.ticket)", "if(ev.vip && ev.ticket)");
   assert.equal(sha(main.trim()), OLD.main);
 });
 test("the three files parse, and none can close its own <script> tag", () => {

@@ -11,7 +11,7 @@ const dash = read("dashboard.html");
 const sql = read("supabase/migrations/20261127170000_self_serve_publish.sql");
 
 test("create-event submits status published and does not describe a review queue", () => {
-  assert.match(create, /status:'published'/);
+  assert.match(create, /status:(asDraft\?'draft':)?'published'/); // drafts are the only other status the form may send
   assert.doesNotMatch(create, /status:'review'/);
   assert.doesNotMatch(create, /Nothing publishes until/);
   assert.doesNotMatch(create, /Your event is in review/);

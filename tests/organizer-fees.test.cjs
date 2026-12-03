@@ -53,7 +53,10 @@ test('organizer-funded (Joe 2026-11-27): refunds, Stripe lost fee, lost-dispute 
   const FUND = /paid by the organizer and are deducted from the organizer's payout/;
   assert.match(rendered(raw('ticket-terms.html')), FUND); assert.match(rendered(raw('terms.html')), FUND);
   assert.match(rendered(raw('create-event.html')), /Refunds, disputes and Stripe's related fees are deducted from your payout/);
-  assert.match(page, /<!-- OPEN FOR GROK \(mechanics/);
+  // 2026-12-03 live sweep D11: the OPEN FOR GROK notes moved out of the public page source into docs/organizer-fees-open-questions.md (not deployed).
+  // The mechanics question must still be recorded there, and must not come back into the page.
+  assert.match(raw('docs/organizer-fees-open-questions.md'), /OPEN FOR GROK \(mechanics/);
+  assert.doesNotMatch(page, /OPEN FOR GROK/);
   assert.doesNotMatch(rendered(page), /You pay it|offset against/);
 });
 test('cannabis (Joe): KEEPITIL does not host or sell tickets to cannabis events and points to Find My Weed, on the organizer page, Terms, Ticket Terms and create-event, each linking findmyweedapp.com', () => {

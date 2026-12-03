@@ -17,7 +17,8 @@ const BLOCKS = [
 {
 "page": "apply.html",
 "file": "assets/js/pages/apply-main.js",
-"hash": "62e3e18e6659f9c4b59da2803e6dd2bfb1a6c1ba1088e8229e675131c55025ee"
+// 2026-12-03 live sweep D2: apply-main.js gained one IIFE that carries ?next= onto the new "Create an account" link (tests/apply-signup-link.test.cjs). Was 62e3e18e…25ee.
+"hash": "d96bb60e4a24bb899524fc80b9c362ad18cb345e69095c98505a1167c6ea3c99"
 },
 {
 "page": "tickets.html",

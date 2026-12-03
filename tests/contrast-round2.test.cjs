@@ -28,3 +28,26 @@ test("vs-app.js is loaded with the current stamp", () => {
     if (e.isDirectory()) walk(p); else if (/\.html$/.test(e.name)) for (const x of fs.readFileSync(p, "utf8").matchAll(/vs-app\.js\?v=(\d+[a-z]*)/g)) stamps.add(x[1]); } })(ROOT);
   assert.deepEqual([...stamps], ["20261124b"]);
 });
+
+// 2026-12-03 live sweep D16 (added): the Connect search box had no accessible name (placeholder only), and the Find My Weed link in the
+// create-event gate had no colour rule, so it rendered default blue #0000ee on #0c0c16 (2.07:1).
+const qName = (h) => { const m = h.match(/<input\b[^>]*\bid="q"[^>]*>/); return m && (m[0].match(/\baria-label="([^"]+)"/) || [])[1]; };
+test("connect: the search input #q has an accessible name", () => {
+  assert.equal(qName(read("connect/index.html")), "Search Connect");
+  assert.equal(qName('<label class="search"><svg></svg><input id="q" type="text" placeholder="Search"/></label>'), undefined, "control: placeholder alone is not a name");
+});
+const cannabisLink = (h) => (h.match(/\.cannabis-notice a\{color:var\((--[\w-]+)\)/) || [])[1];
+test("create-event: the cannabis-notice link uses the page's brand link colour, >= 4.5:1 on the surface in each theme", () => {
+  assert.equal(cannabisLink(read("create-event.html")), "--brand");
+  assert.equal(cannabisLink(".gate-peek p{font-size:.85rem;margin:0}"), undefined, "control: no rule, no colour");
+  const low = [];
+  let n = 0;
+  for (const m of read("assets/css/tokens.css").matchAll(/(:root|\[data-theme="([\w-]+)"\])\s*\{([^}]*)\}/g)) {
+    const b = (m[3].match(/--brand:(#[0-9a-f]{6})/i) || [])[1], s = (m[3].match(/--surface:(#[0-9a-f]{6})/i) || [])[1];
+    if (b && s) { n++; if (ratio(b, s) < 4.5) low.push(m[2] || "root"); }
+  }
+  assert.ok(n >= 10, "themes found: " + n);
+  // Known, pre-existing: the July 4th overlay's --brand #1d6fe0 is 4.01:1 on its surface for ALL brand-coloured text site-wide. Brand colours are the owner's call.
+  assert.deepEqual(low, ["independence"]);
+  assert.ok(ratio("#0000ee", "#0c0c16") < 4.5, "control: the old default link blue fails");
+});

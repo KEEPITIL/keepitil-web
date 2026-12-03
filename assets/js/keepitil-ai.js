@@ -75,7 +75,7 @@
       id: 'tickets',
       kw: ['ticket','buy ticket','get ticket','ticket price','how much','purchase','ga','vip','general admission'],
       title: '🎟️ Buying Tickets',
-      text: 'KEEPITIL is a discovery and community platform — we don\'t sell tickets directly. For major festivals, buy tickets at the official event website. For smaller shows and club nights, check the event flyer for the Eventbrite or RA link, or DM the organizer on Instagram.',
+      text: 'Hosts can sell tickets right on their KEEPITIL event page; buyers pay a 5% + $0.50 service fee per order. Other listings link out to the seller. For major festivals, buy tickets at the official event website. For smaller shows and club nights, check the event flyer for the Eventbrite or RA link, or DM the organizer on Instagram.',
       links: [
         { url: 'https://keepitil.com/#events-container', label: 'Browse Events on KEEPITIL' },
         { url: 'https://www.residentadvisor.net', label: 'Resident Advisor (RA)' },
@@ -156,7 +156,7 @@
       title: '🏷️ Brand Partnerships',
       text: 'KEEPITIL connects brands with the community. Whether you\'re a clothing brand, beverage company, gear manufacturer, record label, or lifestyle brand looking to reach event-goers, artists, and organizers — this is your direct lane into the scene.\n\nBrands get profiled alongside the artists and events their audience is already following.',
       links: [
-        { url: 'https://keepitil.com/brand/', label: 'Browse Brand Directory' },
+        { url: 'https://keepitil.com/connect/?kind=brand', label: 'Browse Brand Directory' },
         { url: 'https://keepitil.com/signup', label: 'Get Listed on KEEPITIL' },
       ],
       chips: ['How to partner with organizers', 'Brand visibility tips', 'Get brand profiled', 'How artists promote brands'],
@@ -167,7 +167,7 @@
       title: '📣 Brand Strategy for SoCal Events',
       text: 'Brands that win in the SoCal music scene do it by showing up, not just writing checks:\n\n• Partner with artists who genuinely use or believe in your product\n• Sponsor events that match your brand\'s vibe and audience\n• Show up physically — activations, pop-ups, merch tables, flyers\n• Build relationships with organizers first, before asking for logo placement\n• Let community members create content — authentic beats scripted every time\n• Use KEEPITIL to identify the right artists, organizers, and events to align with\n\nThe music community rewards brands that are real. Avoid: generic decks, paid post packages that feel like ads, and mismatched audiences.',
       links: [
-        { url: 'https://keepitil.com/brand/', label: 'Brand Directory' },
+        { url: 'https://keepitil.com/connect/?kind=brand', label: 'Brand Directory' },
         { url: 'https://keepitil.com/organizer/', label: 'Find Organizers to Partner With' },
       ],
       chips: ['Find organizers', 'Artist partnerships', 'How to promote an event'],
@@ -828,7 +828,7 @@
       links:[{label:'Open Earn',url:'/earn/'},{label:'Sign up',url:'/signup'}] },
     { id:'radio', kw:['radio','music player','listen','stream','station','play music','how does radio work'],
       title:'KEEPITIL Radio',
-      text:'KEEPITIL Radio is the player in the bar at the bottom of every page. Use the arrows to change track, click the bar to expand it for the full playlist, and pick a station from the expanded view. It is free and needs no account.',
+      text:'On a computer, KEEPITIL Radio is the player in the bar at the bottom of every page. Use the arrows to change track, click the bar to expand it for the full playlist, and pick a station from the expanded view. Phones do not show the radio bar. It is free and needs no account.',
       links:[{label:'Radio on Earn',url:'/earn/'}] },
     { id:'account', kw:['sign up','signup','create an account','make an account','register','log in','login','sign in','password','my account'],
       title:'Accounts',

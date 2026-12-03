@@ -31,7 +31,8 @@ test('setShowAnyway keeps the old "return false": it shows the theme view and pr
   const log = []; const ctx = vm.createContext({ showAnyway: () => log.push('show') }); vm.runInContext(src, ctx);
   let prevented = 0; ctx.setShowAnyway({ preventDefault: () => prevented++ });
   assert.deepEqual(log, ['show']); assert.equal(prevented, 1);
-  assert.match(PAGE, /<a class="btn" href="#" data-click="setShowAnyway" data-a="\[&quot;\$e&quot;\]">Adjust theme only/);
+  // 2026-12-03 live sweep D12: the control is now a type=button <button> (no href="#"); same class, action and argument.
+  assert.match(PAGE, /<button type="button" class="btn" data-click="setShowAnyway" data-a="\[&quot;\$e&quot;\]">Adjust theme only/);
 });
 
 const INLINE = /\son(click|change|input|keydown|keyup|error|load|mouseover|mouseout|submit|focus|blur)\s*=/i;

@@ -64,6 +64,11 @@
       var r = await client.rpc('kil_event_guestlist', { p_slug: slug }); var d = (r && r.data) || {};
       if (r.error || d.error) { say((d && d.message) || 'Could not load your attendees. Check your connection and try again.', true); return; }
       guests = Array.isArray(d.guests) ? d.guests : []; say(''); $('body').hidden = false; render();
+      /* Sub-heading: the event's name, not its slug (fixture walk 2026-12-03). The slug stays if the name cannot be read. */
+      Promise.resolve(client.rpc('get_public_event', { p_slug: slug })).then(function (er) {
+        var row = er && !er.error && Array.isArray(er.data) ? er.data[0] : null;
+        if (row && typeof row.title === 'string' && row.title.trim()) $('sub').textContent = row.title.trim();
+      }).catch(function () {});
     }
     $('q').addEventListener('input', render); $('flt').addEventListener('change', render); $('reload').addEventListener('click', load);
     $('csv').addEventListener('click', function () {

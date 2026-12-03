@@ -60,6 +60,7 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
 .sum .n{font-size:1.6rem;font-weight:900;line-height:1}
 .sum .l{color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-top:4px}
 .ev{background:var(--surface,#12121c);border:1px solid var(--line,#242433);border-radius:16px;overflow:hidden;margin-bottom:14px;display:flex;gap:0;flex-wrap:wrap}
+.ev[hidden]{display:none}
 .ev-cov{width:150px;min-height:120px;object-fit:cover;background:#0a0a12;flex:0 0 150px}
 .ev-main{flex:1;min-width:240px;padding:16px 18px}
 .ev-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -374,6 +375,7 @@ async function dup(id,btn){
 async function load(){
   try{
     var r=await supa.rpc('organizer_dashboard');
+    if(!r||r.error) throw (r&&r.error)||new Error('no answer');   /* a failed read must not look like an account with no events */
     var evs=(r&&r.data)||[];
     var sold=0,rev=0,chk=0,rsv=0;
     evs.forEach(function(e){ sold+=e.sold||0; rev+=e.revenue_cents||0; chk+=e.checked_in||0; rsv+=e.rsvps||0; });

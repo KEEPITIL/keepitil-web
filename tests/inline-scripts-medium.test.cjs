@@ -23,7 +23,7 @@ const BLOCKS = [
 {
 "page": "tickets.html",
 "file": "assets/js/pages/tickets-main.js",
-"hash": "6ada471167e54f2e9c988431c3e5a140cb5466d97e5cad75b9a9399f60585a4d"
+"hash": "75eebc77123d1724226786182f23a6408f5660f27fb1e4655c7b8b1ef314219d"   /* 2026-12-03: + the get_my_tickets error check (organizer-page-fixes.test.mjs) */
 },
 {
 "page": "venue.html",

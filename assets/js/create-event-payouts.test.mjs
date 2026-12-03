@@ -92,8 +92,8 @@ test('before connect-status is deployed (404) the page behaves as today: the car
   assert.equal(on.card().querySelector('h3').textContent, 'Payouts connected ✓');
   assert.equal(on.card().querySelector('p.note').textContent, FEES);
   assert.equal(on.card().querySelector('p.note a').getAttribute('href'), '/organizer-fees');
-  assert.equal(on.statusCalls().length, 0, 'stored flag true and not back from Stripe: no call at all');
-  assert.equal(on.sent.length, 0);
+  assert.equal(on.statusCalls().length, 1, 'asked once per load, like the dashboard bar; the 404 keeps the stored card');
+  assert.equal(on.doc.getElementById('payoutsDashBtn') === null, true, 'no answer from Stripe: no "View payouts on Stripe" button that could not work');
   assert.equal(on.doc.getElementById('form').style.display, 'block'); assert.equal(on.addTier, 1, 'the rest of init still ran');
 });
 
@@ -123,9 +123,9 @@ test('a new organizer back from Stripe (?payouts=done): the card follows Stripe\
     const p = await page({ stored: true, search: '?payouts=done', status }).boot();
     assert.equal(p.card().querySelector('h3').textContent, 'Payouts connected ✓'); assert.equal(p.w.location.search, '');
   }
-  // an unrelated value is not "back from Stripe": untouched URL, and with a stored true flag no call
+  // an unrelated value is not "back from Stripe": the URL is left untouched (the usual one call per load still happens)
   const other = await page({ stored: true, search: '?payouts=1&e=x' }).boot();
-  assert.equal(other.w.location.search, '?payouts=1&e=x'); assert.equal(other.sent.length, 0);
+  assert.equal(other.w.location.search, '?payouts=1&e=x'); assert.equal(other.statusCalls().length, 1);
 });
 
 test('stored flag false, no parameter: Stripe is still asked (an organizer who finished setup elsewhere becomes connected without a webhook)', async () => {
@@ -166,8 +166,8 @@ test('"View payouts on Stripe": a tab is opened inside the click, the link is as
   assert.equal(btn.textContent, 'View payouts on Stripe'); assert.equal(btn.className, 'addtier', 'the same secondary button style as the rest of the page'); assert.equal(btn.type, 'button');
   assert.equal(p.doc.getElementById('payoutsMsg').hidden, true, 'the message line takes no room until it is needed');
   await p.click('payoutsDashBtn');
-  assert.deepEqual(p.opened, [['about:blank', '_blank', 0]], 'opened once, before anything was sent');
-  assert.equal(p.statusCalls().length, 1); assert.deepEqual(p.statusCalls()[0].body, { action: 'dashboard' });
+  assert.deepEqual(p.opened, [['about:blank', '_blank', 1]], 'opened once, inside the click, before the dashboard request was sent (the 1 is the page-load check)');
+  assert.equal(p.statusCalls().length, 2); assert.deepEqual(p.statusCalls()[1].body, { action: 'dashboard' });
   assert.equal(p.tab.location.href, 'https://connect.stripe.com/express/abc123'); assert.equal(p.tab.opener, null); assert.equal(p.tab.closed, false);
   assert.equal(btn.textContent, 'View payouts on Stripe'); assert.equal(btn.disabled, false);
   assert.equal(p.w.location.href, 'https://keepitil.com/create-event', 'the editor itself did not navigate');
@@ -183,7 +183,9 @@ test('"View payouts on Stripe": a link that is not Stripe\'s, or no answer, open
     'function not deployed': J({}, 404),
     'offline': () => Promise.reject(new TypeError('Failed to fetch')),
   };
-  for (const [name, status] of Object.entries(answers)) {
+  for (const [name, answer] of Object.entries(answers)) {
+    // the page-load check says connected (so the button is offered); only the dashboard request gets the bad answer
+    const status = (b) => (b.action === 'dashboard' ? (typeof answer === 'function' ? answer(b) : answer) : J({ state: 'connected', due: 0 }));
     const p = await page({ stored: true, status }).boot();
     await p.click('payoutsDashBtn');
     assert.equal(p.tab.closed, true, name); assert.equal(p.tab.location.href, 'about:blank', name + ': the tab never left about:blank');
@@ -202,7 +204,7 @@ test('"View payouts on Stripe": when the browser blocks the new tab the Stripe l
   assert.equal(blocked.doc.getElementById('payoutsMsg').hidden, false);
   assert.equal(blocked.w.location.href, 'https://keepitil.com/create-event', 'the editor (and an unsaved event) is not navigated away');
 
-  const lost = await page({ stored: true, status: J({ state: 'needs_action', due: 1, dashboard_url: 'https://connect.stripe.com/express/abc123' }) }).boot();
+  const lost = await page({ stored: true, status: (b) => (b.action === 'dashboard' ? J({ state: 'needs_action', due: 1, dashboard_url: 'https://connect.stripe.com/express/abc123' }) : J({ state: 'connected', due: 0 })) }).boot();
   await lost.click('payoutsDashBtn');
   assert.equal(lost.tab.closed, true, 'no dashboard for an account that is not ready');
   assert.equal(lost.text(), 'Payouts Payouts need action ' + NEEDS_ACTION + ' Finish payout setup');
@@ -226,6 +228,8 @@ test('copy: the three cards use plain sentences with no em dash, and the fee sen
   // NEGATIVE CONTROL: the dash detector sees one
   assert.equal(/—|–/.test('Stripe needs more — finish setup'), true);
   // the page functions under test are the page's own: a card function with the old boolean signature would not be found here
-  assert.match(fn, /^function payoutsPanel\(state\)\{/);
+  assert.match(fn, /^function payoutsPanel\(state, live\)\{/);
+  // the dashboard button exists only in the live (Stripe-answered) branch
+  assert.match(fn, /\(live\?'<button type="button" class="addtier" id="payoutsDashBtn">/);
   assert.throws(() => extract('payoutsPanel', HTML.replace('function payoutsPanel(', 'function payoutsCard(')), /not found/);
 });

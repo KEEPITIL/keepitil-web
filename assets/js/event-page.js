@@ -506,10 +506,13 @@
               regCapture('', false, function(){
                 if(!paid.length){ buy.textContent='✓ You’re on the list'; buy.disabled=true; return; }
                 buy.disabled=true; var old=buy.textContent; buy.textContent='Loading…';
-                fetch(URL+'/functions/v1/create-checkout',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},body:JSON.stringify({items:paid,return_base:'v31'})})
-                  .then(function(r){return r.json();})
-                  .then(function(d){ if(d&&d.url){ location.href=d.url; } else { buy.disabled=false; buy.textContent=old; alert(d&&d.error?('Tickets: '+d.error):'Could not start checkout.'); } })
-                  .catch(function(){ buy.disabled=false; buy.textContent=old; alert('Could not start checkout — please try again.'); });
+                /* The buyer's OWN session token goes to create-checkout (KilEventExtras.checkout in kil-rsvp.js): the function identifies the buyer from it and refuses the public key. */
+                var ck=(window.KilEventExtras&&KilEventExtras.checkout)?KilEventExtras.checkout({sb:sb,url:URL,key:KEY,items:paid}):Promise.resolve({error:''});
+                ck.then(function(res){
+                  if(res&&res.url){ location.href=res.url; return; }
+                  if(res&&res.needsAccount){ location.href='/apply?next='+encodeURIComponent(location.pathname+location.search); return; }
+                  buy.disabled=false; buy.textContent=old; alert(res&&res.error?('Tickets: '+res.error):'Could not start checkout. Please try again.');
+                });
               });
             });
             /* KILL SWITCH: platform_config.ticketing_enabled='0' pauses paid sales. Enforced server-side too. */

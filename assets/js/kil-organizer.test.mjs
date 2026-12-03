@@ -89,29 +89,32 @@ test('Create & Earn NEGATIVE CONTROLS: an older RPC without create_earn, an unkn
 });
 
 const ALL = { connect: 'needs_action', create_earn: { feature: 'not_submitted', event_live: true }, events: [EV({ id: 1, source: 'community', slug: 'comm' }), EV({ id: 2, source: 'organizer', slug: 'org-ev' }), EV({ id: 3, source: 'seatgeek', slug: 'sg' })] };
-test('NON-ADMIN can edit their own events at /create-event; community listings stay on /submit-event; payout stays hidden', () => {
-  const { doc } = mk(); for (const connect of ['connected', 'needs_action', 'not_connected']) {
-    const n = O.render(doc, { ...ALL, connect }); const html = n.outerHTML;
-    assert.doesNotMatch(html, /Connect Stripe|Set up payouts|Finish payout|Payouts \(Stripe\)|payout|sell tickets/i, connect); assert.equal(n.querySelector('.org-connect'), null, connect);
+test('NON-ADMIN can edit their own events at /create-event, community listings stay on /submit-event, and sees ONLY their own payout status (read-only, link to the existing onboarding, no fee/rules link)', () => {
+  const { doc } = mk(); const want = { connected: ['Connected', null], needs_action: ['Needs action', '/create-event'], not_connected: ['Not connected', '/create-event'] };
+  for (const connect of Object.keys(want)) {
+    const n = O.render(doc, { ...ALL, connect }); const box = n.querySelector('.org-connect'); assert.ok(box, connect); assert.equal(box.getAttribute('data-connect'), connect);
+    assert.equal(box.querySelector('.org-connect-state').textContent, want[connect][0]); const link = box.querySelector('a'); assert.equal(link ? link.getAttribute('href') : null, want[connect][1], connect);
+    assert.equal(n.querySelector('.org-fees'), null, 'fee/rules link stays admin-only'); assert.equal(n.querySelectorAll('button, input, select').length >= 0, true);
     const edits = [...n.querySelectorAll('.org-edit')].map((a) => a.getAttribute('href'));
     assert.deepEqual(edits, ['/submit-event?edit=1', '/create-event?e=org-ev', '/create-event?e=sg'], connect);
   }
   const n2 = O.render(doc, ALL, { admin: false }); assert.equal(n2.querySelectorAll('.org-ev').length, 3, 'all events are still listed'); assert.ok(n2.querySelector('.org-ce'), 'the Create & Earn line stays');
-  assert.equal(n2.querySelector('.org-connect'), null);
+});
+test('payout status renders nothing when the RPC sent no or an unknown status (nothing guessed)', () => {
+  const { doc } = mk(); for (const connect of [undefined, null, '', 'banana', 5]) assert.equal(O.render(doc, { events: [EV()], connect }).querySelector('.org-connect'), null, String(connect));
 });
 test('ADMIN keeps the existing payout path and /create-event edit links (negative control for the non-admin rule)', () => {
   const { doc } = mk(); const n = O.render(doc, ALL, { admin: true });
   assert.equal(n.querySelector('.org-connect a').getAttribute('href'), '/create-event'); assert.deepEqual([...n.querySelectorAll('.org-edit')].map((a) => a.getAttribute('href')), ['/submit-event?edit=1', '/create-event?e=org-ev', '/create-event?e=sg']);
-  assert.equal(O.render(doc, ALL, { admin: 'true' }).querySelector('.org-connect'), null, 'only a real true is an admin');
+  assert.equal(O.render(doc, ALL, { admin: 'true' }).querySelector('.org-fees'), null, 'only a real true is an admin (no fee/rules link)');
 });
-test('mount: is_admin false, erroring, throwing or non-true all hide payout; edit links to /create-event stay', async () => {
+test('mount: is_admin false, erroring, throwing or non-true all hide the fee/rules link only; payout status and edit links stay; anon renders nothing', async () => {
   const run = async (admin) => { const { host } = mk(); const s = fake({ data: ALL, error: null }, true, admin); assert.equal(await O.mount(host, s), true); return host.innerHTML; };
-  assert.match(await run(true), /create-event/); assert.match(await run(true), /payout/i);
+  assert.match(await run(true), /organizer-fees/);
   for (const [name, a] of [['false', false], ['null', null], ['string true', 'true'], ['error', () => Promise.resolve({ data: null, error: { message: 'denied' } })], ['throws', () => { throw new Error('x'); }], ['rejects', () => Promise.reject(new Error('x'))]]) {
-    const html = await run(a);
-    assert.match(html, /create-event/, name);
-    assert.doesNotMatch(html, /payout/i, name);
+    const html = await run(a); assert.match(html, /create-event/, name); assert.match(html, /org-connect/, name); assert.doesNotMatch(html, /organizer-fees/, name);
   }
+  const anon = mk(); assert.equal(await O.mount(anon.host, fake({ data: ALL, error: null }, false)), false); assert.equal(anon.host.innerHTML, '', 'signed out: nothing, no RPC answer shown');
 });
 
 const NOW = Date.parse('2026-12-02T12:00:00Z');

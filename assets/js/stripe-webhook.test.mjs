@@ -19,6 +19,7 @@ function fakeDeps(o = {}) {
     refund_ticket_order_row: { data: { ok: true, already: false } },
     revert_ticket_refund_row: { data: { ok: true, reverted_rows: 1 } },
     mark_ticket_dispute: { data: { ok: true, rows: 2 } },
+    kil_release_ticket_hold: { data: { ok: true, released_rows: 1 } },
   }, o.answers || {});
   return {
     calls, led, logs,
@@ -42,6 +43,8 @@ test('classify: remove_ads and VS keep v53 routing; tickets need a paid session'
   assert.equal(classify(ev('checkout.session.completed', session({ payment_status: 'unpaid' }))), 'tickets_awaiting_payment');
   assert.equal(classify(ev('checkout.session.async_payment_succeeded', session())), 'tickets');
   assert.equal(classify(ev('checkout.session.async_payment_failed', session({ payment_status: 'unpaid' }))), 'tickets_payment_failed');
+  assert.equal(classify(ev('checkout.session.expired', session({ payment_status: 'unpaid' }))), 'tickets_expired');
+  assert.equal(classify(ev('checkout.session.expired', session({ metadata: { product: 'remove_ads' } }))), 'ignore');
   assert.equal(classify(ev('charge.refunded', {})), 'charge_refunded');
   for (const t of ['charge.refund.updated', 'refund.created', 'refund.updated', 'refund.failed']) assert.equal(classify(ev(t, {})), 'refund_object');
   assert.equal(classify(ev('charge.dispute.closed', {})), 'dispute');
@@ -210,4 +213,32 @@ test('BEFORE vs AFTER on the same four events (the v53 rules are checked against
   const after = [];
   for (const c of cases) { const d = fakeDeps({ refunds: [{ id: 're_a', status: 'succeeded', amount: 2500, metadata: { order_id: '11' } }] }); await handle(c, d); after.push(names(d)); }
   assert.deepEqual(after, [[], ['refund_ticket_order_row', 'vs_refund_entry_payment'], ['revert_ticket_refund_row'], ['mark_ticket_dispute', 'refund_ticket_order', 'vs_refund_entry_payment']]);
+});
+
+const HOLD = '0b6f3c2e-9a41-4d7e-8f52-3c1d2e4f5a6b';
+test('seat holds: released after fulfilment, on session expiry and on a failed delayed payment; never on an unpaid completion', async () => {
+  const withHold = (extra) => session(Object.assign({ metadata: { event_id: '42', items: JSON.stringify([{ t: 7, q: 2, u: 2500 }]), hold_id: HOLD } }, extra || {}));
+  const d = fakeDeps();
+  await handle(ev('checkout.session.completed', withHold()), d);
+  assert.deepEqual(names(d), ['fulfill_ticket_order', 'kil_release_ticket_hold']); assert.deepEqual(d.calls[1][1], { p_hold: HOLD });
+  assert.equal(d.led[0].detail.hold, 'released');
+  const d2 = fakeDeps();
+  await handle(ev('checkout.session.completed', withHold({ payment_status: 'unpaid' })), d2);
+  assert.deepEqual(names(d2), [], 'the seats stay held while a delayed payment is pending');
+  await handle(ev('checkout.session.expired', withHold({ payment_status: 'unpaid' })), d2);
+  assert.deepEqual(names(d2), ['kil_release_ticket_hold']); assert.equal(d2.led[1].outcome, 'session_expired');
+  await handle(ev('checkout.session.async_payment_failed', withHold({ payment_status: 'unpaid' })), d2);
+  assert.deepEqual(names(d2), ['kil_release_ticket_hold', 'kil_release_ticket_hold']);
+});
+
+test('seat holds: a failed release never fails the event (the hold lapses); a malformed hold id is never sent', async () => {
+  const d = fakeDeps({ answers: { kil_release_ticket_hold: { data: null, error: { message: 'function does not exist' } } } });
+  const r = await handle(ev('checkout.session.completed', session({ metadata: { event_id: '42', items: JSON.stringify([{ t: 7, q: 1, u: 2500 }]), hold_id: HOLD } })), d);
+  assert.equal(r.status, 200); assert.equal(d.led[0].detail.hold, 'release_failed'); assert.equal(d.led[0].outcome, 'fulfilled');
+  const d2 = fakeDeps();
+  await handle(ev('checkout.session.expired', session({ metadata: { event_id: '42', hold_id: "x'; drop table" } })), d2);
+  assert.deepEqual(names(d2), []);
+  const d3 = fakeDeps();
+  await handle(ev('checkout.session.completed', session()), d3);
+  assert.deepEqual(names(d3), ['fulfill_ticket_order'], 'sessions created before v61 carry no hold');
 });

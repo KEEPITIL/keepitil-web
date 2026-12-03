@@ -1,7 +1,10 @@
--- ROLLBACK for 20261203100000_stripe_webhook_v54.sql. Redeploy stripe-webhook v53 FIRST (docs/money-build/stripe-webhook-v53/index.ts.txt):
+-- ROLLBACK for 20261203100000_stripe_webhook_v54.sql. Redeploy create-checkout v60 and stripe-webhook v53 FIRST (docs/money-build/stripe-webhook-v53/index.ts.txt):
 -- v54 calls the functions dropped here. The ledger table and the new order columns are dropped with their data; export
 -- stripe_webhook_events first if it holds anything worth keeping.
 
+drop function if exists public.kil_release_ticket_hold(uuid);
+drop function if exists public.kil_hold_tickets(jsonb, uuid, integer);
+drop table if exists public.ticket_holds;
 drop function if exists public.kil_stripe_ledger(text, text, boolean, bigint, text, jsonb);
 drop function if exists public.mark_ticket_dispute(text, text, text);
 drop function if exists public.revert_ticket_refund_row(text);

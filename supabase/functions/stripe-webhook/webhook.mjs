@@ -13,6 +13,8 @@
 //  3. Refund database errors were logged and answered 200, so Stripe never retried them. v54 answers 500 (every RPC is idempotent).
 //  4. Disputes were ignored. v54 records them on the order rows; a lost dispute releases the seats like a refund.
 //  5. Nothing recorded what Stripe sent. v54 keeps a ledger row per event id (stripe_webhook_events), including overselling alerts.
+//  6. Seat holds (create-checkout v61 puts metadata.hold_id on the session): released when the order is fulfilled, the session
+//     expires or a delayed payment fails. A release that fails is only logged: the hold lapses on its own after 35 minutes.
 
 const ok = (body) => ({ status: 200, body: body || 'ok' });
 const fail = (body) => ({ status: 500, body: body || 'error' });
@@ -52,10 +54,19 @@ export function classify(event) {
     return 'ignore';
   }
   if (type === 'checkout.session.async_payment_failed') return m.event_id ? 'tickets_payment_failed' : 'ignore';
+  if (type === 'checkout.session.expired') return m.event_id ? 'tickets_expired' : 'ignore';
   if (type === 'charge.refunded') return 'charge_refunded';
   if (REFUND_EVENTS.indexOf(type) >= 0) return 'refund_object';
   if (DISPUTE_EVENTS.indexOf(type) >= 0) return 'dispute';
   return 'ignore';
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// never fails the event: a hold that is not released lapses by itself
+async function releaseHold(s, deps) {
+  const h = s && s.metadata && s.metadata.hold_id;
+  if (typeof h !== 'string' || !UUID.test(h)) return null;
+  try { const r = await deps.rpc('kil_release_ticket_hold', { p_hold: h }); if (r && r.error) { deps.log('hold release failed'); return 'release_failed'; } return 'released'; } catch (e) { deps.log('hold release failed'); return 'release_failed'; }
 }
 
 async function rpc(deps, name, args) {
@@ -80,6 +91,7 @@ async function fulfilTickets(event, s, deps) {
   });
   if (!data || data.ok !== true) { await deps.ledger(event, 'needs_review', { reason: (data && data.error) || 'fulfil_not_ok', session: s.id, event_id: eventId }); return ok(); }
   const detail = { session: s.id, event_id: eventId, inserted: data.inserted, skipped_duplicate: data.skipped_duplicate, event_status: data.event_status };
+  const hold = await releaseHold(s, deps); if (hold) detail.hold = hold;
   // A paid order is never dropped, but two buyers can pay for the last seats at the same time: say so loudly.
   let outcome = data.event_status && data.event_status !== 'published' ? 'fulfilled_event_not_published' : 'fulfilled';
   if (data.inserted > 0) {
@@ -164,7 +176,8 @@ export async function handle(event, deps) {
     switch (kind) {
       case 'tickets': return await fulfilTickets(event, o, deps);
       case 'tickets_awaiting_payment': await deps.ledger(event, 'awaiting_payment', { session: o.id, payment_status: o.payment_status || null }); return ok();
-      case 'tickets_payment_failed': await deps.ledger(event, 'payment_failed', { session: o.id }); return ok();
+      case 'tickets_payment_failed': await deps.ledger(event, 'payment_failed', { session: o.id, hold: await releaseHold(o, deps) }); return ok();
+      case 'tickets_expired': await deps.ledger(event, 'session_expired', { session: o.id, hold: await releaseHold(o, deps) }); return ok();
       case 'charge_refunded': return await chargeRefunded(event, o, deps);
       case 'refund_object': return await refundObject(event, o, deps);
       case 'dispute': return await dispute(event, o, deps);

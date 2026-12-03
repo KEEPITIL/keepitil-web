@@ -11,6 +11,9 @@
 -- 5. mark_ticket_dispute: record a dispute on the payment's rows.
 -- 6. refund_ticket_order: unchanged behaviour, now also stamps refunded_at.
 -- 7. kil_stripe_ledger: the webhook's ledger write.
+-- 8. ticket_holds + kil_hold_tickets / kil_release_ticket_hold: seats held while a Checkout Session is open (create-checkout v61),
+--    so two buyers cannot both pay for the last seats. A hold lapses on its own (35 min, the session lives 30); the webhook
+--    releases it early when the order is fulfilled or the session expires.
 
 create table if not exists public.stripe_webhook_events (
   event_id       text primary key check (event_id ~ '^evt_[A-Za-z0-9_]{1,250}$'),
@@ -126,8 +129,74 @@ returns void language sql security definer set search_path = '' as $$
      set last_seen_at = now(), deliveries = w.deliveries + 1, outcome = excluded.outcome, detail = excluded.detail;
 $$;
 
+create table if not exists public.ticket_holds (
+  id            bigint generated always as identity primary key,
+  hold_id       uuid not null,
+  tier_id       bigint not null references public.ticket_tiers(id) on delete cascade,
+  qty           integer not null check (qty between 1 and 100),
+  buyer_user_id uuid,
+  created_at    timestamptz not null default now(),
+  expires_at    timestamptz not null,
+  released_at   timestamptz
+);
+create index if not exists ticket_holds_active_idx on public.ticket_holds (tier_id) where released_at is null;
+create index if not exists ticket_holds_hold_idx on public.ticket_holds (hold_id);
+alter table public.ticket_holds enable row level security;
+revoke all on public.ticket_holds from public, anon, authenticated;
+
+-- p_items: [{"t": tier id, "q": quantity}]. Locks the tiers in id order, counts seats sold plus seats held by other open checkouts,
+-- and either holds every capped tier of the order or holds nothing. Unlimited tiers (qty_total null) are never held.
+create or replace function public.kil_hold_tickets(p_items jsonb, p_buyer uuid, p_minutes integer default 35)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_hold uuid := gen_random_uuid(); v_exp timestamptz; it record; t record; v_held int; v_left int;
+begin
+  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 20 then
+    raise exception 'kil_hold_tickets: items[] required';
+  end if;
+  v_exp := now() + make_interval(mins => least(greatest(coalesce(p_minutes, 35), 31), 1440));
+  for it in
+    select (e->>'t')::bigint as tier_id, sum((e->>'q')::int)::int as qty
+      from jsonb_array_elements(p_items) e group by 1 order by 1
+  loop
+    if it.tier_id is null or it.qty is null or it.qty < 1 or it.qty > 100 then raise exception 'kil_hold_tickets: bad item'; end if;
+    select tt.id, tt.name, tt.qty_total, tt.qty_sold into t from public.ticket_tiers tt where tt.id = it.tier_id for update;
+    if not found then
+      delete from public.ticket_holds where hold_id = v_hold;
+      return jsonb_build_object('ok', false, 'error', 'tier_not_found', 'tier', it.tier_id);
+    end if;
+    if t.qty_total is null then continue; end if;
+    -- the same buyer starting checkout again replaces their own earlier hold on this tier (only if the new hold succeeds)
+    select coalesce(sum(h.qty), 0) into v_held from public.ticket_holds h
+     where h.tier_id = t.id and h.released_at is null and h.expires_at > now() and h.hold_id <> v_hold
+       and (p_buyer is null or h.buyer_user_id is distinct from p_buyer);
+    v_left := t.qty_total - coalesce(t.qty_sold, 0) - v_held;
+    if v_left < it.qty then
+      delete from public.ticket_holds where hold_id = v_hold;
+      return jsonb_build_object('ok', false, 'error', case when v_left <= 0 then 'sold_out' else 'not_enough' end,
+                                'tier', t.id, 'name', t.name, 'remaining', greatest(v_left, 0));
+    end if;
+    if p_buyer is not null then
+      update public.ticket_holds set released_at = now()
+       where tier_id = t.id and buyer_user_id = p_buyer and released_at is null and hold_id <> v_hold;
+    end if;
+    insert into public.ticket_holds (hold_id, tier_id, qty, buyer_user_id, expires_at) values (v_hold, t.id, it.qty, p_buyer, v_exp);
+  end loop;
+  return jsonb_build_object('ok', true, 'hold', v_hold, 'expires_at', v_exp);
+end $$;
+
+create or replace function public.kil_release_ticket_hold(p_hold uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  update public.ticket_holds set released_at = now() where hold_id = p_hold and released_at is null;
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', true, 'released_rows', n);
+end $$;
+
 revoke all on function public.refund_ticket_order_row(bigint, text, text, integer) from public, anon, authenticated;
 revoke all on function public.revert_ticket_refund_row(text) from public, anon, authenticated;
 revoke all on function public.mark_ticket_dispute(text, text, text) from public, anon, authenticated;
 revoke all on function public.refund_ticket_order(text, text) from public, anon, authenticated;
 revoke all on function public.kil_stripe_ledger(text, text, boolean, bigint, text, jsonb) from public, anon, authenticated;
+revoke all on function public.kil_hold_tickets(jsonb, uuid, integer) from public, anon, authenticated;
+revoke all on function public.kil_release_ticket_hold(uuid) from public, anon, authenticated;

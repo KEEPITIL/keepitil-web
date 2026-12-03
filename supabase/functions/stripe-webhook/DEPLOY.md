@@ -16,25 +16,27 @@
 | refund RPC error | logged, answered 200 (never retried) | answered 500 so Stripe retries (all RPCs idempotent) |
 | error text in responses | raw error strings | short codes only; details stay in the function logs |
 | every event | nothing kept | one row per event id in `stripe_webhook_events` (outcome, detail, delivery count; oversold tiers flagged) |
+| seat holds (sessions from create-checkout v61 carry `metadata.hold_id`) | n/a | hold released after fulfilment, on `checkout.session.expired` and on `async_payment_failed`; a failed release is only logged (holds lapse after 35 min) |
 
 Unchanged on purpose: signature verification (Stripe SDK, same secret), the wifi-remote `remove_ads` licence branch and the VS entry-fee branch (same code, plus a ledger row).
 
 ## Order of operations (KODE)
-1. Backup, then apply `supabase/migrations/20261203100000_stripe_webhook_v54.sql` (DRAFT; rollback file next to it). v53 keeps working with it applied.
+1. Backup, then apply `supabase/migrations/20261203100000_stripe_webhook_v54.sql` (DRAFT; rollback file next to it). v53 and create-checkout v60 keep working with it applied.
+   It also creates `ticket_holds` + `kil_hold_tickets` / `kil_release_ticket_hold`, which create-checkout v61 (keepitil.github.io, `.github/internal/supabase/functions/create-checkout`) uses to hold seats while a buyer pays. Deploy v61 only after this migration AND v54.
 2. Read-only checks after the migration:
    - `select count(*) from public.stripe_webhook_events;` → 0
-   - `select proname from pg_proc where proname in ('refund_ticket_order_row','revert_ticket_refund_row','mark_ticket_dispute','kil_stripe_ledger');` → 4 rows
+   - `select proname from pg_proc where proname in ('refund_ticket_order_row','revert_ticket_refund_row','mark_ticket_dispute','kil_stripe_ledger','kil_hold_tickets','kil_release_ticket_hold');` → 6 rows
    - `select has_function_privilege('authenticated', 'public.refund_ticket_order_row(bigint,text,text,integer)', 'execute');` → false
 3. Deploy (verify_jwt stays OFF, Stripe sends no Supabase JWT):
    `supabase functions deploy stripe-webhook --no-verify-jwt --project-ref ovmqtzjfpzrbzrlkxwgw`
    Secrets are the ones v53 already uses: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (plus `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, injected).
-4. In the Stripe Dashboard webhook endpoint for this function, ADD these events (Joe or whoever holds the dashboard): `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`. Keep `checkout.session.completed`, `charge.refunded`, `charge.refund.updated`. Without the new events v54 behaves like v53 minus its bugs; with them it also handles delayed payments, failed refunds and disputes.
+4. In the Stripe Dashboard webhook endpoint for this function, ADD these events (Joe or whoever holds the dashboard): `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`. Keep `checkout.session.completed`, `charge.refunded`, `charge.refund.updated`. Without the new events v54 behaves like v53 minus its bugs; with them it also handles delayed payments, failed refunds and disputes.
 5. Verify in TEST mode first (a test-mode endpoint pointed at the same function with the test secret, or the Stripe CLI `stripe trigger checkout.session.completed` against a test deployment), then watch `stripe_webhook_events` for the first live events: outcomes should be `fulfilled`, `refunded_*`, `ignored`; anything `needs_review` or `oversold` goes to Joe.
 
 ## Rollback
-Redeploy v53 from the snapshot (copy it to `index.ts` without its first four comment lines, remove `webhook.mjs`, deploy with `--no-verify-jwt`), THEN run the rollback SQL. Rows refunded per-row by v54 stay refunded.
+Redeploy create-checkout v60 (if v61 was deployed), then v53 from the snapshot (copy it to `index.ts` without its first four comment lines, remove `webhook.mjs`, deploy with `--no-verify-jwt`), THEN run the rollback SQL. Rows refunded per-row by v54 stay refunded.
 
 ## Known limits (follow-ups, not in this PR)
 - The door scanner does not refuse a ticket whose payment is disputed; it only shows `paid` vs other statuses. Disputed rows are recorded (`disputed_at`, `dispute_status`) for that follow-up.
-- Overselling is detected and flagged, not prevented: create-checkout has no seat holds yet (planned in create-checkout v61).
+- Overselling: prevented once create-checkout v61 holds seats (the holds live in this migration); until then it is detected and flagged `oversold`. A delayed payment that completes after its hold lapsed can still oversell, which is why v61 offers cards (and wallets) only.
 - `remove_ads` and VS sessions still act on `checkout.session.completed` without a `payment_status` check, as in v53 (their checkout settings are outside this PR).

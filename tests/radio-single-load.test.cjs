@@ -16,6 +16,10 @@ test('NEGATIVE CONTROL: a page with no radio tag still gets the radio injected o
   assert.strictEqual(run('<head></head><body></body>'), 1);
 });
 test('real event page carries one static radio tag', () => {
-  const ev = fs.readFileSync(path.join(__dirname, '..', 'event/lcd-soundsystem/index.html'), 'utf8');
+  // Any prerendered event page will do: the set rotates as past events are pruned, so a hard-coded slug breaks.
+  const evDir = path.join(__dirname, '..', 'event');
+  const slug = fs.readdirSync(evDir).sort().find((d) => fs.existsSync(path.join(evDir, d, 'index.html')));
+  assert.ok(slug, 'at least one prerendered event page exists');
+  const ev = fs.readFileSync(path.join(evDir, slug, 'index.html'), 'utf8');
   assert.strictEqual((ev.match(/keepitil-radio\.js/g) || []).length, 1);
 });

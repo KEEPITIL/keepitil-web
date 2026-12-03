@@ -214,12 +214,21 @@
   }
 
   var ONBOARD = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/functions/v1/connect-onboard';
+  /* Stripe's answer through connect-status (kil-payouts.js) when it is loaded and answers; otherwise the stored flag, as before.
+     The stored flag only knows connected / not_connected; 'needs_action' can only come from Stripe. */
   function payoutState(supa, session) {
     var uid = session && session.user && session.user.id;
     if (!uid || !supa.from) return Promise.resolve('not_connected');
-    return Promise.resolve(supa.from('app_users').select('payouts_enabled').eq('id', uid).maybeSingle()).then(function (q) {
-      return q && q.data && q.data.payouts_enabled ? 'connected' : 'not_connected';
-    }, function () { return 'not_connected'; });
+    var stored = function () {
+      return Promise.resolve(supa.from('app_users').select('payouts_enabled').eq('id', uid).maybeSingle()).then(function (q) {
+        return q && q.data && q.data.payouts_enabled ? 'connected' : 'not_connected';
+      }, function () { return 'not_connected'; });
+    };
+    var P = root.KilPayouts;
+    if (!P || !P.status) return stored();
+    return Promise.resolve().then(function () { return P.status({ sb: supa }); }).then(function (st) {
+      return st && (st.state === 'connected' || st.state === 'needs_action' || st.state === 'not_connected') ? st.state : stored();
+    }, stored);
   }
   function mount(host, supa) {
     if (!host || !supa || !supa.auth || !supa.rpc) return Promise.resolve(false);
@@ -257,6 +266,6 @@
     }).catch(function () { return false; });
   }
 
-  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel, csvCell: csvCell };
+  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel, csvCell: csvCell, payoutState: payoutState };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilCreator = api;
 })(typeof window !== 'undefined' ? window : globalThis);

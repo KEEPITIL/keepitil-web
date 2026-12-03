@@ -40,6 +40,33 @@
     var t = e.ends_at ? Date.parse(e.ends_at) : (e.starts_at ? Date.parse(e.starts_at) + 12 * 3600 * 1000 : NaN);
     return (!isNaN(t) && t < (now == null ? Date.now() : now)) ? 'past' : 'live';
   }
+  /* SHARE: one public link per live event + a few tracked variants (utm_* is already counted by kil_record_event_hit) + a QR. */
+  var PRESETS = [['', 'Direct link'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['email', 'Email'], ['text', 'Text / DM'], ['poster', 'Poster QR']];
+  function shareUrl(slug, preset) {
+    var u = 'https://keepitil.com/event?e=' + encodeURIComponent(slug);
+    if (preset) u += '&utm_source=' + encodeURIComponent(preset) + '&utm_medium=' + (preset === 'poster' ? 'qr' : preset === 'email' ? 'email' : 'social') + '&utm_campaign=share';
+    return u;
+  }
+  function sharePanel(doc, e) {
+    var box = el(doc, 'div', 'org-sharebox'); box.hidden = true;
+    var sel = el(doc, 'select', 'org-share-sel'); sel.setAttribute('aria-label', 'Where will you share it?');
+    PRESETS.forEach(function (p) { var o = el(doc, 'option', '', p[1]); o.value = p[0]; sel.appendChild(o); });
+    var inp = el(doc, 'input', 'org-share-url'); inp.type = 'text'; inp.readOnly = true; inp.setAttribute('aria-label', 'Event link');
+    var cp = el(doc, 'button', 'org-share-copy', 'Copy link'); cp.type = 'button';
+    var qr = el(doc, 'div', 'org-share-qr'); qr.setAttribute('aria-label', 'QR code for the event link');
+    function refresh() {
+      var url = shareUrl(e.slug, sel.value); inp.value = url; qr.textContent = '';
+      var g = doc.defaultView && doc.defaultView.qrcode;
+      if (typeof g === 'function') { try { var q = g(0, 'M'); q.addData(url); q.make(); var im = doc.createElement('img'); im.src = q.createDataURL(4, 8); im.width = 160; im.height = 160; im.alt = 'QR code for ' + url; qr.appendChild(im); } catch (x) { qr.textContent = ''; } }
+    }
+    sel.addEventListener('change', refresh);
+    cp.addEventListener('click', function () {
+      var done = function () { cp.textContent = 'Copied'; setTimeout(function () { cp.textContent = 'Copy link'; }, 1500); };
+      try { var nav = doc.defaultView.navigator; if (nav.clipboard && nav.clipboard.writeText) { nav.clipboard.writeText(inp.value).then(done, function () { inp.select(); }); } else { inp.select(); } } catch (x) { inp.select(); }
+    });
+    box.appendChild(sel); box.appendChild(inp); box.appendChild(cp); box.appendChild(qr); box.refresh = refresh;
+    return box;
+  }
   function money(cents) { var n = Math.max(0, parseInt(cents, 10) || 0) / 100; return '$' + (n % 1 ? n.toFixed(2) : String(n)); }
   function num(v) { return Math.max(0, parseInt(v, 10) || 0); }
   function metrics(e) {
@@ -118,6 +145,9 @@
       if (own && st === 'published') {
         var gl = el(doc, 'a', 'org-guests', 'Guests'); gl.href = '/guests.html?e=' + encodeURIComponent(e.slug); acts.appendChild(gl);
         var dr = el(doc, 'a', 'org-door', 'Door'); dr.href = '/door.html'; acts.appendChild(dr);
+        var sb = el(doc, 'button', 'org-share', 'Share'); sb.type = 'button'; sb.setAttribute('aria-expanded', 'false'); var sp = sharePanel(doc, e);
+        sb.addEventListener('click', function () { sp.hidden = !sp.hidden; sb.setAttribute('aria-expanded', sp.hidden ? 'false' : 'true'); if (!sp.hidden) sp.refresh(); });
+        acts.appendChild(sb); main.appendChild(sp);
       }
       if (own && opts && opts.onDuplicate) { var du = el(doc, 'button', 'org-dup', 'Duplicate'); du.type = 'button'; du.addEventListener('click', function () { opts.onDuplicate(e, du); }); acts.appendChild(du); }
       main.appendChild(acts); row.appendChild(main); wrap.appendChild(row);
@@ -160,6 +190,6 @@
     }).catch(function () { return false; });
   }
 
-  var api = { render: render, mount: mount, editHref: editHref, bucket: bucket, metrics: metrics, CONNECT: CONNECT, CE: CE };
+  var api = { render: render, mount: mount, editHref: editHref, bucket: bucket, metrics: metrics, shareUrl: shareUrl, CONNECT: CONNECT, CE: CE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilOrganizer = api;
 })(typeof window !== 'undefined' ? window : globalThis);

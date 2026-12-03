@@ -10,6 +10,7 @@ const { execSync } = require('node:child_process');
 const ROOT = process.env.LD_ROOT || path.resolve(__dirname, '..');
 const PINS = [   // append-only: [stamp, sha1 of keepitil-shell.js with LF line endings]
   ['20261129a', '7fee8c2fbd5d456359fab385ca2cff22297f003b'],
+  ['20261203a', '282405c83c663adbc06b691241ac7362629668c2'],   // SW update() rejection caught (live sweep D17)
 ];
 const hash = () => crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 

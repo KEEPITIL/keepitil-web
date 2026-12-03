@@ -417,7 +417,7 @@
          Asking every registration to update forces that one to re-check now rather than on its
          own schedule. */
       navigator.serviceWorker.getRegistrations().then(function(rs){
-        rs.forEach(function(r){ try{ r.update(); }catch(e){} });
+        rs.forEach(function(r){ try{ var u=r.update(); if(u&&u.catch) u.catch(function(){}); }catch(e){} });   /* update() REJECTS (InvalidStateError) when the worker is mid-install: try/catch cannot see a rejection (live sweep D17) */
       }).catch(function(){});
     }
   }catch(e){}

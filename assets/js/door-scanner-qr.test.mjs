@@ -4,7 +4,7 @@
 // NEGATIVE CONTROLS are marked NC.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -260,7 +260,8 @@ test('NC: ONE flipped byte, an appended comment, or a CRLF conversion of the ven
   const flipped = Buffer.from(orig); flipped[1000] ^= 1; writeFileSync(join(dir, 'a.js'), flipped);
   writeFileSync(join(dir, 'b.js'), Buffer.concat([orig, Buffer.from('\n//x')]));
   writeFileSync(join(dir, 'c.js'), orig.toString('utf8').replace(/\n/g, '\r\n'));
-  for (const f of ['a.js', 'b.js', 'c.js']) assert.equal(verifyVendored(join(dir, f)), false, f);
+  try { for (const f of ['a.js', 'b.js', 'c.js']) assert.equal(verifyVendored(join(dir, f)), false, f); }
+  finally { rmSync(dir, { recursive: true, force: true }); }
 });
 test('vendored jsQR provenance files: Apache-2.0 LICENSE text, README names package, exact version, source, publish date, tarball integrity', () => {
   const lic = read('assets/js/vendor/jsqr/LICENSE'); assert.match(lic, /Apache License\s+Version 2\.0, January 2004/); assert.match(lic, /TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION/);

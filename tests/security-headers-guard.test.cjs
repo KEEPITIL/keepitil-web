@@ -3,7 +3,9 @@
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), cp = require("node:child_process");
 const ROOT = path.join(__dirname, "..");
 const files = cp.execSync('git ls-files "*.html" "*.js" "*.mjs"', { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean)
-  .filter((f) => !/^(app|apps)\//.test(f) && !/(^|\/)(tests?|node_modules)\//.test(f) && !/\.test\.(c|m)?js$/.test(f) && !/\.min\.js$/.test(f) && !/^games\/[^/]+\/play\//.test(f) && !/^assets\/js\/vendor\//.test(f));
+  .filter((f) => !/^(app|apps)\//.test(f) && !/(^|\/)(tests?|node_modules)\//.test(f) && !/\.test\.(c|m)?js$/.test(f) && !/\.min\.js$/.test(f) && !/^games\/[^/]+\/play\//.test(f) && !/^assets\/js\/vendor\//.test(f)
+  // door.html is the one page that needs the camera (QR scanning); the policy proposal must carve it out with camera=(self) there.
+  && f !== "assets/js/kil-door-scanner.js");
 const BANNED = [/navigator\.geolocation/, /getUserMedia\s*\(/, /new\s+PaymentRequest\s*\(/, /navigator\.usb\b/, /navigator\.serial\b/, /navigator\.bluetooth\b/];
 test("shipped site code does not use features the proposed Permissions-Policy denies", () => {
   const hits = [];

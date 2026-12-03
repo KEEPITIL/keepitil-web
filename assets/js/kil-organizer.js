@@ -85,12 +85,16 @@
     var h = el(doc, 'div', 'head2', 'Your events'); if (events.length) h.appendChild(el(doc, 'span', 'ct', String(events.length)));
     wrap.appendChild(h);
 
-    if (admin) {   /* payout status + the link to the existing flow: team accounts only */
+    /* PAYOUT STATUS: read-only, the signed-in user's OWN status (the RPC keys it to auth.uid()), with a link to the EXISTING onboarding. Shown only when the RPC really sent a status:
+       an older RPC without it renders nothing rather than guessing. The fee/rules link stays with team accounts. */
+    if (admin || (data && CONNECT[data.connect])) {   /* team accounts keep the old fallback (unknown = not connected) */
       var c = CONNECT[data && data.connect] || CONNECT.not_connected;
       var cn = el(doc, 'div', 'org-connect'); cn.setAttribute('data-connect', CONNECT[data && data.connect] ? data.connect : 'not_connected');
       cn.appendChild(el(doc, 'strong', '', 'Payouts (Stripe): ')); cn.appendChild(el(doc, 'span', 'org-connect-state', c.label)); cn.appendChild(el(doc, 'span', 'org-connect-note', ' ' + c.note));
       if (c.link) { var a = el(doc, 'a', 'org-connect-link', c.link.text); a.href = c.link.href; cn.appendChild(doc.createTextNode(' ')); cn.appendChild(a); }
       wrap.appendChild(cn);
+    }
+    if (admin) {
       var fp = el(doc, 'p', 'org-fees', ''); var fl = el(doc, 'a', 'org-fees-link', 'Fees, payouts and rules'); fl.href = '/organizer-fees'; fp.appendChild(fl); wrap.appendChild(fp);
     }
 

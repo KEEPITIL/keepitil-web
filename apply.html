@@ -55,6 +55,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
 .btn-login:disabled{opacity:.6;cursor:default;}
 .login-err{color:#ff5c5c;font-size:.82rem;margin:11px 0 0;min-height:1em;line-height:1.4;}
 .forgot{display:inline-block;margin-top:16px;padding:4px 0;min-height:24px;box-sizing:border-box;font-size:.82rem;}
+button.forgot{background:none;border:0;color:var(--blue);font-family:inherit;line-height:inherit;cursor:pointer;}
 .portal-note{display:none;margin-top:14px;font-size:.82rem;color:var(--grey);}
 .divider{display:flex;align-items:center;gap:12px;color:var(--grey);font-size:.72rem;letter-spacing:.1em;margin:22px 0 18px;}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--dark3);}
@@ -151,7 +152,7 @@ footer a{margin:0 5px;}
       <input type="password" id="password" placeholder="Password" aria-label="Password" autocomplete="current-password"/>
       <button class="btn-login" id="login-btn">LOG IN</button>
       <div class="login-err" id="err"></div>
-      <a href="#" class="forgot" id="forgot-link">Forgot password?</a>
+      <button type="button" class="forgot" id="forgot-link">Forgot password?</button>
       <a href="/profile" class="portal-note" id="portal-note">You're already signed in — go to your profile &rarr;</a>
       <div style="display:flex;align-items:center;gap:12px;margin:18px 0 4px;color:var(--grey,#8a8a99);font-size:.78rem;letter-spacing:.05em"><span style="flex:1;height:1px;background:rgba(255,255,255,.12)"></span>OR<span style="flex:1;height:1px;background:rgba(255,255,255,.12)"></span></div>
       <div class="social-login" style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
@@ -166,7 +167,7 @@ footer a{margin:0 5px;}
       <input type="email" id="reset-email" placeholder="Your email" aria-label="Your email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"/>
       <button class="btn-login" id="reset-btn">SEND RESET LINK</button>
       <div class="login-err" id="reset-msg" style="color:var(--blue)"></div>
-      <a href="#" class="forgot" id="back-link">&larr; Back to log in</a>
+      <button type="button" class="forgot" id="back-link">&larr; Back to log in</button>
     </div>
   </div>
 </main>

@@ -12,6 +12,7 @@
 <link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
 <script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
 <script src="/assets/js/kil-tz.js?v=h08f986b9"></script>
+<script src="/assets/js/kil-payouts.js?v=he7edae4e"></script>
 <style>
 /* ── Posh-parity single-page live editor (Founder 2026-07-17): the page IS the event —
    inline title, stacked add-on sections, sticky right rail. KEEPITIL tokens/copy only. ── */
@@ -506,21 +507,53 @@ async function prefillEdit(){
 }
 
 async function startPayouts(btn){
+  var label=btn?btn.textContent:'';   /* "Set up payouts" or "Finish payout setup": put back the button's own label on failure */
   try{
     if(btn){ btn.disabled=true; btn.textContent='Opening Stripe…'; }
     var r=await supa.auth.getSession(); var s=r&&r.data?r.data.session:null; if(!s) return;
     /* NOTE: no 'apikey' header — connect-onboard's CORS allow-list is authorization+content-type only; adding apikey trips the preflight ("Failed to fetch"). The user JWT in Authorization is sufficient for the function. */
     var resp=await fetch(SUPA_URL+'/functions/v1/connect-onboard',{method:'POST',headers:{'Authorization':'Bearer '+s.access_token}});
     var d=await resp.json();
-    if(d&&d.url){ location.href=d.url; } else { if(btn){btn.disabled=false;btn.textContent='Set up payouts';} alert(d&&d.error?('Payouts: '+d.error):'Could not start payout setup.'); }
-  }catch(e){ if(btn){btn.disabled=false;btn.textContent='Set up payouts';} alert('Could not start payout setup.'); }
+    if(d&&d.url){ location.href=d.url; } else { if(btn){btn.disabled=false;btn.textContent=label;} alert(d&&d.error?('Payouts: '+d.error):'Could not start payout setup.'); }
+  }catch(e){ if(btn){btn.disabled=false;btn.textContent=label;} alert('Could not start payout setup.'); }
 }
-function payoutsPanel(connected){
-  var wrap=document.createElement('div'); wrap.className='card'; wrap.style.marginTop='0';
-  if(connected){ wrap.innerHTML='<div class="tier-badge">Payouts</div><h3>Payouts connected &#10003;</h3><p class="note">You can sell tickets. Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable. <a href="/organizer-fees">Fees, payouts and rules</a>.</p>'; }
+/* ONE payouts card, three states: 'connected' | 'needs_action' | 'not_connected'. Called again with Stripe's answer, it repaints the same card in place.
+   live = the state came from connect-status (Stripe). Only then is "View payouts on Stripe" offered: before connect-status is deployed it could not work. */
+function payoutsPanel(state, live){
+  var wrap=document.getElementById('payoutsCard'), fresh=!wrap;
+  if(fresh){ wrap=document.createElement('div'); wrap.className='card'; wrap.id='payoutsCard'; wrap.style.marginTop='0'; }
+  if(state==='connected'){ wrap.innerHTML='<div class="tier-badge">Payouts</div><h3>Payouts connected &#10003;</h3><p class="note">You can sell tickets. Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable. <a href="/organizer-fees">Fees, payouts and rules</a>.</p>'+(live?'<button type="button" class="addtier" id="payoutsDashBtn">View payouts on Stripe</button><p class="note" id="payoutsMsg" role="status" style="margin:10px 0 0" hidden></p>':''); }
+  else if(state==='needs_action'){ wrap.innerHTML='<div class="tier-badge">Payouts</div><h3>Payouts need action</h3><p class="note">Stripe needs a little more information before you can sell tickets.</p><button type="button" class="addtier" id="payoutsBtn">Finish payout setup</button>'; }
   else { wrap.innerHTML='<div class="tier-badge">Payouts</div><h3>Set up payouts to sell tickets</h3><p class="note">Connect a Stripe account (about 2 minutes) so paid ticket money lands in your bank. Free events don\'t need this.</p><button type="button" class="addtier" id="payoutsBtn">Set up payouts</button>'; }
-  var rail=document.querySelector('.rail'); rail.insertBefore(wrap, rail.firstChild);
+  if(fresh){ var rail=document.querySelector('.rail'); rail.insertBefore(wrap, rail.firstChild); }
   var pb=document.getElementById('payoutsBtn'); if(pb) pb.addEventListener('click',function(){ startPayouts(pb); });
+  var db=document.getElementById('payoutsDashBtn'); if(db){ if(window.KilPayouts) db.addEventListener('click',function(){ payoutsDashboard(db); }); else db.remove(); }
+}
+/* Stripe is the source of truth for "can sell tickets". connect-status asks Stripe on the server and stores the flag; this only repaints the card from its answer.
+   Asked once per page load (like the dashboard bar), so a stored "connected" is re-checked too and the Stripe dashboard button can be offered. No answer (function not
+   deployed, offline) = the card stays as the stored flag painted it, without that button. */
+async function refreshPayouts(stored){
+  var P=window.KilPayouts; if(!P) return;
+  var search=location.search;
+  if(P.returned(search)){ try{ var clean=P.withoutParam(location.href); if(clean) history.replaceState(history.state,'',clean); }catch(e){} }
+  var st=await P.status({sb:supa,url:SUPA_URL,key:SUPA_KEY});
+  if(st) payoutsPanel(P.view(stored,st), true);
+}
+/* "View payouts on Stripe": asks connect-status for a one-time Express dashboard link and opens it in a new tab. The tab is opened inside the click (a tab opened
+   after the wait would be blocked) and pointed at Stripe when the link arrives. Only an https stripe.com link is ever used (KilPayouts.status drops anything else). */
+async function payoutsDashboard(btn){
+  var P=window.KilPayouts, msg=document.getElementById('payoutsMsg'), label=btn.textContent, tab=null;
+  if(!P) return;
+  btn.disabled=true; btn.textContent='Opening Stripe…'; if(msg){ msg.textContent=''; msg.hidden=true; }
+  try{ tab=window.open('about:blank','_blank'); }catch(e){ tab=null; }
+  var st=await P.status({sb:supa,url:SUPA_URL,key:SUPA_KEY,action:'dashboard'});
+  btn.disabled=false; btn.textContent=label;
+  var url=st&&st.dashboardUrl;
+  if(url&&tab){ try{ tab.opener=null; }catch(e){} tab.location.href=url; return; }
+  if(tab){ try{ tab.close(); }catch(e){} }
+  if(url&&msg){ var a=document.createElement('a'); a.href=url; a.target='_blank'; a.rel='noopener noreferrer'; a.textContent='Open your Stripe payouts'; msg.appendChild(a); msg.hidden=false; return; }   /* the new tab was blocked: one link to click */
+  if(st&&st.state!=='connected'){ payoutsPanel(st.state, true); return; }   /* Stripe no longer says connected: show the real state */
+  if(msg){ msg.textContent='Could not open Stripe just now. Try again in a moment.'; msg.hidden=false; }
 }
 async function init(){
   if(!supa){ $('gate').style.display='block'; return; }
@@ -534,7 +567,8 @@ async function init(){
   /* An account with no claimed profile has the auto handle user_<id>; show the profile name they chose when there is one (the value stays the account handle: it is the owner key). */
   if(/^user_[0-9a-f]{12}$/.test(MY_HANDLE||'')){ try{ var _ps=await supa.rpc('my_profile_slug'); if(_ps&&!_ps.error&&_ps.data){ os.options[0].textContent='@'+_ps.data; } }catch(e){} }
   $('form').style.display='block'; addTier();
-  payoutsPanel(payok);
+  payoutsPanel(payok?'connected':'not_connected');
+  refreshPayouts(payok).catch(function(){});   /* not awaited: the form does not wait for Stripe */
   if(EDIT_SLUG){ await prefillEdit(); }
 }
 

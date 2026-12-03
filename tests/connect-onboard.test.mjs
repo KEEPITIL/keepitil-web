@@ -22,7 +22,8 @@ test('onboarding returns the Stripe account link and does not put the secret in 
   const calls = [];
   const fetchImpl = async (url, init) => {
     calls.push(String(url));
-    if (String(url).includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'user-1' }), { status: 200 });
+    // The user id is a uuid (as Supabase Auth returns it): the next version refuses any other shape before it puts the id in a URL. The fixture was 'user-1'.
+    if (String(url).includes('/auth/v1/user')) return new Response(JSON.stringify({ id: '6f1c2f0e-3b1a-4c8e-9d2a-0a1b2c3d4e5f' }), { status: 200 });
     if (String(url).includes('/rest/v1/app_users?id=eq.')) return new Response(JSON.stringify([{ stripe_account_id: '' }]), { status: 200 });
     if (String(url).endsWith('/v1/accounts')) return new Response(JSON.stringify({ id: 'acct_123' }), { status: 200 });
     if (String(url).includes('/rest/v1/app_users?id=eq.') && init && init.method === 'PATCH') return new Response(null, { status: 204 });

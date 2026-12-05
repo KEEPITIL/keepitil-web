@@ -16,7 +16,8 @@
 // Answers (JSON):
 //   200 { state: 'not_connected' }                          no stored account: no Stripe call, no write
 //   200 { state: 'not_connected', stale: true }             the stored account is not this platform's (flag forced to false)
-//   200 { state: 'connected' | 'needs_action', due, disabled_reason [, dashboard_url] }
+//   200 { state: 'connected' | 'needs_action', due, disabled_reason [, dashboard_url] [, summary] }
+//       body { action: 'summary' } adds summary = { available, pending, payouts[<=5] } read from Stripe for the caller's own account (G14)
 //   401 { error: 'not_authenticated' }                      no session, a bad session, or an anonymous session
 //   502 { error: 'stripe_unavailable' }                     Stripe 401 / 429 / 5xx / network / unreadable body: NOTHING is written
 //   502 { error: 'write_failed' | 'lookup_failed' | 'auth_unavailable' }
@@ -54,6 +55,26 @@ export function isStaleAccount(status, body) {
   return (status === 403 || status === 404) && STALE_CODES.indexOf(code) >= 0;
 }
 
+const CUR_RE = /^[a-z]{3}$/;
+const PAYOUT_STATES = ['paid', 'pending', 'in_transit', 'canceled', 'failed'];
+const money = (list) => (Array.isArray(list) ? list : [])
+  .filter((m) => m && Number.isInteger(m.amount) && CUR_RE.test(String(m.currency || '')))
+  .slice(0, 6).map((m) => ({ amount: m.amount, currency: m.currency }));
+// Stripe balance + payouts list -> only amounts, currencies, payout status and dates. No ids, bank details, descriptors or Stripe text.
+export function payoutSummary(balance, payouts) {
+  if (!balance || balance.object !== 'balance' || !payouts || payouts.object !== 'list' || !Array.isArray(payouts.data)) return null;
+  return {
+    available: money(balance.available),
+    pending: money(balance.pending),
+    payouts: payouts.data.filter((p) => p && p.object === 'payout' && Number.isInteger(p.amount) && CUR_RE.test(String(p.currency || '')))
+      .slice(0, 5).map((p) => ({
+        amount: p.amount, currency: p.currency,
+        status: PAYOUT_STATES.indexOf(p.status) >= 0 ? p.status : 'pending',
+        arrival: Number.isInteger(p.arrival_date) ? p.arrival_date : null,
+      })),
+  };
+}
+
 export async function handleStatus(req, env, fetchImpl) {
   const cors = corsHeaders(req);
   const json = function (body, status) {
@@ -70,7 +91,7 @@ export async function handleStatus(req, env, fetchImpl) {
 
     // The only thing read from the request body is the optional action. A missing or unreadable body means "no action".
     let action = '';
-    try { const b = JSON.parse((await req.text()) || '{}'); if (b && b.action === 'dashboard') action = 'dashboard'; } catch (e) { action = ''; }
+    try { const b = JSON.parse((await req.text()) || '{}'); if (b && (b.action === 'dashboard' || b.action === 'summary')) action = b.action; } catch (e) { action = ''; }
 
     // 1. Who is calling: resolved by Supabase Auth from the caller's own token.
     let user = null;
@@ -146,6 +167,18 @@ export async function handleStatus(req, env, fetchImpl) {
         });
         if (res.ok) { const link = await res.json(); const url = stripeUrl(link && link.url); if (url) answer.dashboard_url = url; }
       } catch (e) { /* no link this time */ }
+    }
+    // 5. Optional (G14): read-only balance + the last 5 payouts of the caller's OWN connected account (Stripe-Account = the stored id from
+    //    step 2, never the request). Two GETs, nothing is created or moved. Either one failing leaves the whole summary out.
+    if (action === 'summary') {
+      try {
+        const h = { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'Stripe-Account': accountId };
+        const [bal, pay] = await Promise.all([
+          fetchFn(STRIPE_API + '/v1/balance', { headers: h }),
+          fetchFn(STRIPE_API + '/v1/payouts?limit=5', { headers: h }),
+        ]);
+        if (bal.ok && pay.ok) { const s = payoutSummary(await bal.json(), await pay.json()); if (s) answer.summary = s; }
+      } catch (e) { /* no summary this time */ }
     }
     return json(answer, 200);
   } catch (e) {

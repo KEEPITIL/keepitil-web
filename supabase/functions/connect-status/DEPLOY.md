@@ -62,3 +62,15 @@ The pages treat a missing function (404) as "no answer" and fall back to the sto
 
 - `connect-onboard` (this repo holds the NEXT version, also not deployed by merging). Its return URL moves to `/create-event?payouts=done`, where the page calls `connect-status`.
 - `connect-webhook` (`account.updated`) is still held. `connect-status` does not need it: the pages pull the state when the organizer comes back from Stripe.
+
+## G14 (2026-12-05): read-only payouts summary. REDEPLOY NEEDED (Joe / Muse PASS: it touches the live Stripe key)
+
+- A body of `{ "action": "summary" }` adds `summary = { available, pending, payouts[<=5] }` to the answer.
+- It makes two GETs: `/v1/balance` and `/v1/payouts?limit=5`. Both send `Stripe-Account` set to the caller's own stored `stripe_account_id`, never anything from the request.
+- Nothing is created, changed or moved. No secret or schema change.
+- The answer carries only amounts, currencies, payout status and arrival date. No payout ids, bank details, descriptors or Stripe error text.
+- If either GET fails, the summary is left out and the state answer is unchanged.
+- **Backward compatible:**
+  - The deployed v2 ignores the unknown action. The dashboard then shows no Payouts panel, which is the state of the site today.
+  - Deploying this file is the only step that switches the panel on.
+- Tests: `assets/js/connect-status.test.mjs` (19, including the response leak scan over the new answers).

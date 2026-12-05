@@ -22,8 +22,34 @@
   function parse(d) {
     if (!d || typeof d !== 'object' || STATES.indexOf(d.state) < 0) return null;
     var due = typeof d.due === 'number' && d.due > 0 && isFinite(d.due) ? Math.floor(d.due) : 0;
-    return { state: d.state, due: due, dashboardUrl: d.state === 'connected' ? stripeUrl(d.dashboard_url) : null };
+    var out = { state: d.state, due: due, dashboardUrl: d.state === 'connected' ? stripeUrl(d.dashboard_url) : null };
+    var sum = d.state !== 'not_connected' ? parseSummary(d.summary) : null;
+    if (sum) out.summary = sum;
+    return out;
   }
+  /* G14: { available, pending, payouts } from connect-status (action 'summary') -> the same shape, every field re-checked; null when unusable */
+  var PAYOUT_STATES = ['paid', 'pending', 'in_transit', 'canceled', 'failed'];
+  function money(list) {
+    return (Array.isArray(list) ? list : []).filter(function (m) { return m && typeof m.amount === 'number' && isFinite(m.amount) && Math.floor(m.amount) === m.amount && /^[a-z]{3}$/.test(String(m.currency || '')); })
+      .slice(0, 6).map(function (m) { return { amount: m.amount, currency: m.currency }; });
+  }
+  function parseSummary(s) {
+    if (!s || typeof s !== 'object' || !Array.isArray(s.payouts)) return null;
+    return {
+      available: money(s.available), pending: money(s.pending),
+      payouts: s.payouts.filter(function (p) { return money([p]).length === 1; }).slice(0, 5).map(function (p) {
+        return { amount: p.amount, currency: p.currency, status: PAYOUT_STATES.indexOf(p.status) >= 0 ? p.status : 'pending', arrival: typeof p.arrival === 'number' && isFinite(p.arrival) ? p.arrival : null };
+      })
+    };
+  }
+  /* 1234, 'usd' -> '$12.34'; zero-decimal currencies (jpy, krw, …) are not divided */
+  var ZERO_DEC = ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'];
+  function fmtMoney(amount, currency) {
+    var c = String(currency || 'usd').toLowerCase(), v = ZERO_DEC.indexOf(c) >= 0 ? amount : amount / 100;
+    try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: c.toUpperCase() }).format(v); } catch (e) { return v.toFixed(2) + ' ' + c.toUpperCase(); }
+  }
+  /* payout status -> plain words */
+  var PAYOUT_WORDS = { paid: 'Paid', pending: 'Pending', in_transit: 'On the way', canceled: 'Canceled', failed: 'Failed' };
 
   function status(opts) {
     var o = opts || {};
@@ -42,7 +68,7 @@
           return Promise.resolve(f(base + '/functions/v1/connect-status', {
             method: 'POST',
             headers: { Authorization: 'Bearer ' + token, apikey: key, 'Content-Type': 'application/json' },
-            body: JSON.stringify(o.action === 'dashboard' ? { action: 'dashboard' } : {})
+            body: JSON.stringify(o.action === 'dashboard' || o.action === 'summary' ? { action: o.action } : {})
           })).then(function (res) {
             if (!res || !res.ok) return null;
             return Promise.resolve(res.json()).then(parse);
@@ -75,6 +101,6 @@
     } catch (e) { return null; }
   }
 
-  var api = { status: status, parse: parse, stripeUrl: stripeUrl, view: view, returned: returned, shouldCheck: shouldCheck, withoutParam: withoutParam, STATES: STATES };
+  var api = { status: status, parse: parse, parseSummary: parseSummary, fmtMoney: fmtMoney, PAYOUT_WORDS: PAYOUT_WORDS, stripeUrl: stripeUrl, view: view, returned: returned, shouldCheck: shouldCheck, withoutParam: withoutParam, STATES: STATES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilPayouts = api;
 })(typeof window !== 'undefined' ? window : globalThis);

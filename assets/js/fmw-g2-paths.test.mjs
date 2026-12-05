@@ -1,6 +1,6 @@
 // Find My Weed launch blocker G-2: /findmyweed moves to /app/findmyweed/.
 //   - the old entry points (findmyweed.html serves /findmyweed and /findmyweed.html; findmyweed/index.html serves
-//     /findmyweed/) are noindex redirect stubs to /app/findmyweed/;
+//     /findmyweed/) are noindex redirect stubs, since 2026-12-04 straight to https://findmyweedapp.com/ (one hop);
 //   - the old marketing page lives at app/findmyweed/for-business/index.html with its title and a new canonical;
 //   - nothing deployed links to /findmyweed any more (the /findmyweed-join, -directory, -explore, -sample pages are
 //     separate files and stay);
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const TARGET = '/app/findmyweed/';
+const TARGET = 'https://findmyweedapp.com/';
 const OLD_TITLE = 'List Your Business \u00b7 Find My Weed';   // the page title (Grok 2026-11-24: "List Your Business · Find My Weed"; it was "Cannabis Marketing by KEEPITIL")
 const STUBS = ['findmyweed.html', 'findmyweed/index.html'];
 const BUSINESS = 'app/findmyweed/for-business/index.html';
@@ -38,7 +38,7 @@ export function stubProblems(html) {
     if (c !== '0;url=' + TARGET) p.push('meta refresh is "' + c + '", expected "0;url=' + TARGET + '"');
   }
   const canon = tags(html, /<link\b[^>]*rel\s*=\s*"canonical"[^>]*>/gi);
-  if (canon.length !== 1 || attr(canon[0], 'href') !== 'https://keepitil.com' + TARGET) p.push('canonical must be https://keepitil.com' + TARGET);
+  if (canon.length !== 1 || attr(canon[0], 'href') !== TARGET) p.push('canonical must be ' + TARGET);
   const robots = tags(html, /<meta\b[^>]*name\s*=\s*"robots"[^>]*>/gi);
   if (robots.length !== 1 || !/\bnoindex\b/i.test(attr(robots[0], 'content') || '')) p.push('missing robots noindex');
   const js = html.match(/location\.replace\(\s*"([^"]*)"/) || html.match(/kil-redirect\.js[^>]*data-to="([^"]*)"/);   // the redirect is the shared kil-redirect.js with data-to since the CSP migration
@@ -128,8 +128,8 @@ test('negative control: stub checker rejects a stub without noindex, a wrong tar
   const good = read(STUBS[0]);
   assert.deepEqual(stubProblems(good), []);
   assert.notDeepEqual(stubProblems(good.replace(/<meta name="robots"[^>]*>/, '')), []);
-  assert.notDeepEqual(stubProblems(good.replace('0;url=/app/findmyweed/', '0;url=/findmyweed-join')), []);
+  assert.notDeepEqual(stubProblems(good.replace('0;url=https://findmyweedapp.com/', '0;url=/app/findmyweed/')), [], 'the old two-hop target is refused');
   assert.notDeepEqual(stubProblems(good.replace('0;url=', '5;url=')), []);
-  assert.notDeepEqual(stubProblems(good.replace('https://keepitil.com/app/findmyweed/"', 'https://keepitil.com/findmyweed"')), []);
-  assert.notDeepEqual(stubProblems(good.replace('data-to="/app/findmyweed/"', 'data-to="/"')), []);
+  assert.notDeepEqual(stubProblems(good.replace('<link rel="canonical" href="https://findmyweedapp.com/"', '<link rel="canonical" href="https://keepitil.com/app/findmyweed/"')), []);
+  assert.notDeepEqual(stubProblems(good.replace('data-to="https://findmyweedapp.com/"', 'data-to="/app/findmyweed/"')), []);
 });

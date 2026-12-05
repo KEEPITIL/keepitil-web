@@ -99,3 +99,15 @@ test('NEGATIVE CONTROLS: the checks refuse a page that is not a stub, a wrong ta
   assert.equal(good.replace(/robots/, 'x').includes('<meta name="robots" content="noindex">'), false);
   assert.equal(good.includes('<link rel="canonical" href="https://findmyweedapp.com/delivery/">'), false);
 });
+
+test('nothing sends search engines or visitors through the old copy: sitemap.xml and robots.txt drop it, the root findmyweed stubs go to findmyweedapp.com in one hop', () => {
+  const OLD = /keepitil\.com\/app\/findmyweed|["'=]\/app\/findmyweed/;
+  for (const f of ['sitemap.xml', 'robots.txt', 'findmyweed.html', 'findmyweed/index.html', 'findmyweed-sample.html', 'findmyweed-explore.html']) {
+    const h = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    assert.doesNotMatch(h, OLD, f);
+  }
+  for (const f of ['findmyweed.html', 'findmyweed/index.html']) assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /data-to="https:\/\/findmyweedapp\.com\/"/, f);
+  // NEGATIVE CONTROL: the lines this PR removed are caught
+  assert.match('Sitemap: https://keepitil.com/app/findmyweed/sitemap.xml', OLD);
+  assert.match('<meta http-equiv="refresh" content="0;url=/app/findmyweed/">', OLD);
+});

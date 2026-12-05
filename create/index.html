@@ -154,6 +154,7 @@ footer a{color:var(--brand-2)}
 #createHub .ch-card span{font-size:.84rem;line-height:1.4;color:var(--ink2)}
 #createHub .ch-card.pri{background:linear-gradient(135deg,rgba(124,58,237,.9),rgba(168,85,247,.85));border-color:transparent}
 #createHub .ch-card.pri span{color:#f1e9ff}
+#createHub .ch-row>li.ch-wide{grid-column:1/-1}   /* the event wizard door spans the row on desktop; the other six keep their 3 x 2 grid */
 @media(max-width:860px){
   #createHub{padding:14px 16px 4px}
   #createHub .ch-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:6px}
@@ -209,9 +210,13 @@ footer a{color:var(--brand-2)}
        competitions were live. -->
   <section id="createHub" aria-labelledby="createHubTitle">
     <h2 id="createHubTitle">MAKE SOMETHING</h2>
-    <p class="ch-lead">Add your event, run your listings, enter a competition or post your work.</p>
+    <p class="ch-lead">Create and sell your own event, add a listing, enter a competition or post your work.</p>
+    <!-- Joe's KEEPITIL Website Finish Plan (2026-12-05): the Create-an-event flow lives on Create (the one layout change the plan allows).
+         The wizard is /create-event: tickets or RSVP, tiers, promo codes, save as a draft, then publish. Signed out, it asks you to log in
+         and comes back. "Add a listing" stays for shows that only need a calendar listing that links out to tickets. -->
     <ul class="ch-row">
-      <li><a class="ch-card pri" href="/submit-event" data-kt="create_hub_add_event"><b>Add your event</b><span>Put your show on the KEEPITIL calendar. Free, and reviewed before it goes live.</span></a></li>
+      <li class="ch-wide"><a class="ch-card pri" href="/create-event" data-kt="create_hub_create_event"><b>Create an event</b><span>Sell tickets or take RSVPs on KEEPITIL. Set up tiers and promo codes, save a draft, then publish when it is ready.</span></a></li>
+      <li><a class="ch-card" href="/submit-event" data-kt="create_hub_add_event"><b>Add a listing</b><span>Put a show on the KEEPITIL calendar with a link to its tickets. Free, and reviewed before it goes live.</span></a></li>
       <li><a class="ch-card" href="/dashboard" data-kt="create_hub_manage"><b>Manage your events</b><span>See your events and listings and where each one is in review.</span></a></li>
       <li><a class="ch-card" href="#vs-app" data-kt="create_hub_compete"><b>Enter a competition</b><span>Open calls for music, art and more. Winners earn rewards on EARN.</span></a></li>
       <li><a class="ch-card" href="/profile?create=feed" data-kt="create_hub_post"><b>Post to the feed</b><span>Share your work with the KEEPITIL community.</span></a></li>

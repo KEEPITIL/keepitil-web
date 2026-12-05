@@ -174,6 +174,7 @@ test('catalog only references paths that exist in this repo', () => {
   const urls = catalogUrls(cat);
   assert.ok(urls.length >= 10, 'expected the catalog to carry icons and links');
   for (const u of urls) {
+    if (/^https:\/\/findmyweedapp\.com\//.test(u)) continue;   // Find My Weed lives only on its own site (Joe 2026-12-04); its card points straight there
     assert.match(u, /^\/(?!\/)/, `catalog URL is not a root-relative keepitil.com path: ${u}`);
     assert.ok(pathExists(u), `catalog path does not exist in the repo: ${u} -> ${path.relative(ROOT, resolveLocal(u) || '')}`);
   }
@@ -318,7 +319,7 @@ test('Kai Tarako is listed and visible; Soon tiles kept for Kingdom Wars, PokaSn
   }
 });
 
-test('Find My Weed: catalog entry is hidden until launch, age-labelled 21+ (18+ medical where legal), and links only under /app/findmyweed/', () => {
+test('Find My Weed: catalog entry is hidden until launch, age-labelled 21+ (18+ medical where legal), and links only to https://findmyweedapp.com/ (no hop)', () => {
   const L = storeLogic();
   const cat = JSON.parse(read(CATALOG));
   const fmw = cat.items.find((i) => i.id === 'findmyweed');
@@ -340,8 +341,12 @@ test('Find My Weed: catalog entry is hidden until launch, age-labelled 21+ (18+ 
   assert.match(read(SCRIPT), /el\('span', 'adult', item\.ageLabel/, 'badge comes from the catalog ageLabel');
   assert.ok(!cat.items.some((i) => i.kids && i.ageLabel), 'no age label on kids content');
   assert.match(read(SCRIPT), /text: 'For adults'/, 'search heading is For adults');
-  assert.equal(fmw.href, '/app/findmyweed/');
-  for (const u of catalogUrls(fmw)) assert.ok(u.startsWith('/app/findmyweed/'), `FMW references ${u}`);
+  assert.equal(fmw.href, 'https://findmyweedapp.com/');
+  for (const u of catalogUrls(fmw)) assert.ok(u.startsWith('https://findmyweedapp.com/'), `FMW references ${u}`);
+  // store.js lets ONLY findmyweedapp.com through besides site paths: a launched card links straight there; look-alikes stay refused
+  const sp = vm.runInNewContext('(' + read(SCRIPT).match(/function safePath\(p\) \{[\s\S]*?\n  \}/)[0] + ')');
+  assert.equal(sp('https://findmyweedapp.com/'), 'https://findmyweedapp.com/');
+  for (const bad of ['https://findmyweedapp.com.evil.example/', 'http://findmyweedapp.com/', 'https://evil.example/', '//findmyweedapp.com/', 'javascript:alert(1)']) assert.equal(sp(bad), null, 'CONTROL: refused ' + bad);
 
   // Hidden: never rendered, not even by search.
   assert.ok(!ids(L.visibleItems(cat)).includes('findmyweed'));

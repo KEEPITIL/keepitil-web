@@ -1,4 +1,0 @@
-# Launched (site.json "prelaunch": false).
-User-agent: *
-Allow: /
-Sitemap: https://findmyweedapp.com/sitemap.xml

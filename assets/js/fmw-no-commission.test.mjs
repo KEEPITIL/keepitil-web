@@ -45,7 +45,7 @@ function fmwFiles() {
 
 test('no commission / %-of-orders wording in any FMW copy', () => {
   const files = fmwFiles();
-  for (const f of ['app/findmyweed/index.html', 'app/findmyweed/js/copy.js', 'app/findmyweed/for-business/index.html', 'findmyweed-sample.html', 'findmyweed.html']) {
+  for (const f of ['findmyweed-sample.html', 'findmyweed-explore.html']) {   // 2026-12-04: the old app/findmyweed copy and the /findmyweed stubs are deleted (Find My Weed lives only at findmyweedapp.com)
     assert.ok(files.includes(f), 'scanned: ' + f);
   }
   for (const f of files) assert.deepEqual(commissionHits(fs.readFileSync(path.join(ROOT, f), 'utf8')), [], f);

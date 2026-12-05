@@ -12,7 +12,7 @@ const CLAIM = /\bclaim(?:ed)?\s+(?:this|your|my|the|a|it\b|now\b)|\bclaim\s+(?:f
 function ownFmwPages() { return fs.readdirSync(ROOT).filter((f) => /^findmyweed.*\.html$/.test(f)); }
 
 test('keepitil-web\'s own Find My Weed pages (findmyweed*.html) carry no "claim" prompt', () => {
-  const pages = ownFmwPages(); assert.ok(pages.length >= 3, 'control: the pages were found');
+  const pages = ownFmwPages(); assert.ok(pages.length >= 2, 'control: the pages were found (explore + sample; the findmyweed.html stub was deleted 2026-12-04)');
   for (const f of pages) { const t = fs.readFileSync(path.join(ROOT, f), 'utf8'); const m = CLAIM.exec(t); assert.equal(m, null, f + ' still says: ' + (m && t.slice(Math.max(0, m.index - 30), m.index + 50))); }
 });
 

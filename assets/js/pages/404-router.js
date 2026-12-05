@@ -155,13 +155,14 @@
     if(CLEAN_URL_PAGES.indexOf(one)>=0) return go('/'+one+'.html'+q);
   }
 
-  /* FIND MY WEED moved to https://findmyweedapp.com (2026-12-04): /app/findmyweed/ was an old copy of it. Every page there is a redirect stub; a
-     missing /app/findmyweed/* address goes to the same path there too (keeping ?query and #hash), where Find My Weed's own 404 answers if it
-     does not exist. Without JS the "Back to Find My Weed" panel below links there. Every other missing path is untouched. */
-  if(seg[0]==='app' && seg[1]==='findmyweed'){
+  /* FIND MY WEED lives only at https://findmyweedapp.com (Joe 2026-12-04): keepitil.com has no Find My Weed pages, and every link here points
+     straight there. This is ONLY for old outside bookmarks: a /app/findmyweed/* (or older /findmyweed, /findmyweed.html, /findmyweed/*) address
+     goes to the same path on findmyweedapp.com (keeping ?query and #hash), where Find My Weed's own 404 answers if it does not exist. Without JS
+     the "Back to Find My Weed" panel below links there. Every other missing path is untouched. */
+  if((seg[0]==='app' && seg[1]==='findmyweed') || seg[0]==='findmyweed' || seg[0]==='findmyweed.html'){
     document.documentElement.setAttribute('data-fmw','1');
     document.title='Page not found — Find My Weed';
-    var fp=p.replace(/^\/app\/findmyweed(?=\/|$)/,'').replace(/\/index\.html$/,'/').replace(/\.html$/,'');
+    var fp=p.replace(/^(\/app)?\/findmyweed(\.html)?(?=\/|$)/,'').replace(/\/index\.html$/,'/').replace(/\.html$/,'');
     return go('https://findmyweedapp.com'+(fp||'/')+q);
   }
 

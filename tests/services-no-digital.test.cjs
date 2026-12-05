@@ -22,9 +22,30 @@ test('shop-hub.js only fills cards already on the page (it cannot add one back f
   assert.doesNotMatch(js, /createElement\(['"]article/);
 });
 
+// G16 (2026-12-05): the same two products were still sold on /artists (Stripe links) and promised on /shop (download FAQ + Downloads button).
+const LINKS = /buy\.stripe\.com\/14A3cv74p3vs68t9W51440f|buy\.stripe\.com\/9B6eVd2O94zw68t9W51440h/;
+const NAMED = /lyric[\s-]visual|rollout[\s-]kit|release-rollout-kit/i;
+test('/artists no longer sells the Lyric Visual Pack or the Release Rollout Kit; the other artist cards stay', () => {
+  const h = raw('artists.html');
+  assert.doesNotMatch(h, NAMED); assert.ok(!LINKS.test(h), 'neither Stripe payment link remains');
+  for (const plan of ['Release Graphics Pack', 'SoundCloud Audit']) assert.ok(h.includes(plan) || h.includes(plan.replace('Release ', '')), plan);
+});
+test('/shop has no download FAQ, no Downloads collection button, and its JSON-LD still parses', () => {
+  const h = raw('shop/index.html');
+  assert.doesNotMatch(h, NAMED); assert.doesNotMatch(h, /data-collection="downloads"|When do I get my download|and downloads/);
+  assert.doesNotThrow(() => JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]));
+});
+test('offers.json and /about carry no digital product', () => {
+  const o = JSON.parse(raw('assets/data/offers.json'));
+  assert.deepEqual(o.offers.filter((x) => x.category === 'download' || NAMED.test(x.id + x.name)), []);
+  assert.deepEqual(o.collections.filter((c) => c.id === 'downloads'), []);
+  assert.doesNotMatch(raw('about.html'), /rollout kits|Services &amp; Downloads/);
+});
 test('NEGATIVE CONTROL: the old cards trip the guard', () => {
   assert.match('<article class="offer" data-offer="lyric-visual-pack">', DIGITAL);
   assert.match('<p class="kicker">Download</p><h2>Release Rollout Kit</h2>', DIGITAL);
   assert.match('content="KEEPITIL services and digital products for artists"', DIGITAL);
   assert.doesNotMatch('<article class="offer" data-offer="soundcloud-audit"><p class="kicker">Service</p>', DIGITAL);
+  assert.match('<div class="plan">Lyric Visual Pack</div>', NAMED); assert.match('<p>The Release Rollout Kit download link is in your order email</p>', NAMED);
+  assert.ok(LINKS.test('https://buy.stripe.com/9B6eVd2O94zw68t9W51440h'));
 });

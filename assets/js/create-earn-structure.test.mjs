@@ -36,7 +36,7 @@ export function sectionOf(html, id) {
   return m ? m[0] : '';
 }
 
-export function hubProblems(html) {
+export function hubProblems(html, wizard = read('create-event.html')) {
   const p = [];
   const hub = sectionOf(html, 'createHub');
   if (!hub) return ['no #createHub section'];
@@ -46,9 +46,11 @@ export function hubProblems(html) {
     if (!hrefs.includes(need)) p.push('missing door ' + need);
   }
   for (const h of hrefs) if (!h.startsWith('#') && !servedFile(h)) p.push('dead link ' + h);
-  /* /create-event is team-only today (rpc is_admin bounces members to /submit-event); a public
-     door to it would be a loop. */
-  if (hrefs.some((h) => h.startsWith('/create-event'))) p.push('public door to team-only /create-event');
+  /* /create-event was team-only until 2026-11-27 (rpc is_admin bounced members to /submit-event), so a public door to it was a loop.
+     d5702cd4f opened it to any signed-in account, and Joe's finish plan (2026-12-05) puts the event wizard on Create. The rule now:
+     the hub MUST have the wizard door, and the wizard must not bounce members (no is_admin gate). */
+  if (!hrefs.includes('/create-event')) p.push('missing door /create-event');
+  if (hrefs.includes('/create-event') && /is_admin/.test(wizard)) p.push('public door to team-only /create-event');
   return p;
 }
 
@@ -70,7 +72,7 @@ export function earnProblems(html) {
   return p;
 }
 
-test('CREATE: one hub above the competitions with working doors (add, manage, compete, post)', () => {
+test('CREATE: one hub above the competitions with working doors (create, add, manage, compete, post)', () => {
   assert.deepEqual(hubProblems(CREATE), []);
 });
 
@@ -109,8 +111,10 @@ test('CREATE hub hides on a competition view and comes back on the list (pushSta
 test('negative controls: old Create (no hub) and old Earn (CREATE section + chip) fail', () => {
   const oldCreate = CREATE.replace(/<section id="createHub"[\s\S]*?<\/section>/, '');
   assert.deepEqual(hubProblems(oldCreate), ['no #createHub section']);
-  const loop = CREATE.replace('href="/submit-event"', 'href="/create-event"');
-  assert.ok(hubProblems(loop).includes('public door to team-only /create-event'));
+  const gated = read('create-event.html').replace('<script', "<script>sb.rpc('is_admin')</script><script");
+  assert.ok(hubProblems(CREATE, gated).includes('public door to team-only /create-event'));
+  const noWizard = CREATE.replace(/href="\/create-event"/g, 'href="/submit-event"');
+  assert.ok(hubProblems(noWizard).includes('missing door /create-event'));
   const dead = CREATE.replace('href="/artists"', 'href="/no-such-page"');
   assert.ok(hubProblems(dead).includes('dead link /no-such-page'));
   const oldEarn = EARN.replace('<h2>CREATOR REWARDS</h2>', '<h2>CREATE</h2>')

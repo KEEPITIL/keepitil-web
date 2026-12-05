@@ -94,3 +94,52 @@ test('promo migration is owner-only and the hit beacon is not a reader', () => {
   assert.doesNotMatch(sql, /grant select on public\.event_promo_codes/);
   assert.doesNotMatch(sql, /grant select on public\.event_link_hits/);
 });
+
+test('G15 email attendees: hidden until the server counts; confirm tap; sends subject + body for THIS slug; maps errors', async () => {
+  const doc = mk();
+  const sent = [];
+  let answer = { ok: true, sent: 2, failed: 0 };
+  let count = { error: 'x' };
+  const n = C.render(doc, [EV], {
+    countRecipients: (slug) => Promise.resolve(slug === 'big-night' ? count : {}),
+    emailAttendees: (p) => { sent.push(p); return Promise.resolve(answer); },
+  });
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  await tick();
+  const box = n.querySelector('.cr-mail');
+  assert.equal(box.hidden, true, 'no migration yet (count RPC errors) -> the form stays hidden');
+  count = { ok: true, recipients: 2 };
+  const n2 = C.render(doc, [EV], { countRecipients: () => Promise.resolve(count), emailAttendees: (p) => { sent.push(p); return Promise.resolve(answer); } });
+  await tick();
+  const b2 = n2.querySelector('.cr-mail');
+  assert.equal(b2.hidden, false); assert.match(b2.querySelector('.cr-note').textContent, /^2 attendees with an email address/);
+  const subj = b2.querySelector('.cr-mail-subj'), body = b2.querySelector('.cr-mail-body'), btn = b2.querySelector('button'), msg = b2.querySelector('.cr-msg');
+  btn.click(); assert.match(msg.textContent, /subject of 3 to 120/); assert.equal(sent.length, 0);
+  subj.value = 'Doors at 9'; body.value = '<b>Bring</b> your ticket';
+  btn.click(); assert.equal(sent.length, 0, 'first tap only arms'); assert.equal(btn.textContent, 'Tap again to send');
+  btn.click(); await tick(); await tick();
+  assert.deepEqual(sent, [{ slug: 'big-night', subject: 'Doors at 9', body: '<b>Bring</b> your ticket' }]);
+  assert.equal(msg.textContent, 'Sent to 2 people.'); assert.equal(subj.value, '');
+  assert.equal(b2.querySelector('b'), null, 'the message never becomes HTML in the dashboard');
+  answer = { error: 'rate_limited', message: 'x' };
+  subj.value = 'Doors at 9'; body.value = 'Bring your ticket please'; btn.click(); btn.click(); await tick(); await tick();
+  assert.match(msg.textContent, /today's limit/);
+  answer = { error: 'weird' }; btn.click(); btn.click(); await tick(); await tick();
+  assert.equal(msg.textContent, 'Could not send. Please try again.');
+});
+
+test('G15 sendAttendeeEmail: POSTs JSON with the user token to the attendee-email function only; failures become { error }', async () => {
+  const calls = [];
+  const f = (u, o) => { calls.push([u, o]); return Promise.resolve({ json: () => Promise.resolve({ ok: true, sent: 1 }) }); };
+  assert.deepEqual(await C.sendAttendeeEmail(f, 'tok', { slug: 's', subject: 'Hey you', body: 'b'.repeat(10) }), { ok: true, sent: 1 });
+  assert.equal(calls[0][0], 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/functions/v1/attendee-email');
+  assert.equal(calls[0][1].headers.Authorization, 'Bearer tok'); assert.deepEqual(JSON.parse(calls[0][1].body), { slug: 's', subject: 'Hey you', body: 'bbbbbbbbbb' });
+  assert.deepEqual(await C.sendAttendeeEmail(f, '', {}), { error: 'not_authenticated' });
+  assert.deepEqual(await C.sendAttendeeEmail(() => Promise.resolve({ json: () => Promise.reject(new Error('html')) }), 't', {}), { error: 'server' });
+  assert.equal(C.emailCheck('Hi', 'long enough body'), 'bad_subject'); assert.equal(C.emailCheck('Hello', 'short'), 'bad_body'); assert.equal(C.emailCheck('Hello', 'long enough body'), '');
+});
+
+test('NEGATIVE CONTROL: without an emailAttendees handler there is no email form at all', () => {
+  const n = C.render(mk(), [EV], {});
+  assert.equal(n.querySelector('.cr-mail'), null);
+});

@@ -45,21 +45,22 @@
    never shipped, so installed phones drop cached page HTML and shell code once more. Kai Tarako keeps its own
    worker and kai-tarako-* caches (scope app/kaitarako/).
    Previous on main: kil-pwa-v110-20261121a / kil-pages-v47 / kil-assets-v41 / kil-code-v90 (bumped 2026-11-25 with the removal of the Google font rules: evicts the cached gstatic fonts and the old HTML that linked them) */
-/* BUMPED 2026-11-25 for the shell offset (#392: keepitil-shell.js?v=20261203a on every page + the main min-height rule): PAGES and CODE are renamed so `activate` evicts cached page
+/* BUMPED 2026-11-25 for the shell offset (#392: keepitil-shell.js?v=20261205a on every page + the main min-height rule): PAGES and CODE are renamed so `activate` evicts cached page
    HTML that still names the old ?v=, and the old shell. The worker's install only precaches the icons, offline page and manifest (cache.add of fixed URLs, no shell or page HTML), so there
    is no install-time fetch of the shell that the HTTP cache could serve stale; pages and code are fetched at request time, network-first (code) and stale-while-revalidate (pages).
    Previous: kil-pages-v48 / kil-code-v91 */
 /* BUMPED 2026-11-27 for the CSP migration: /offline.html now loads kil-actions.js + kil-common-actions.js (its Try again button used an inline handler, which a strict
    script-src would block). They are precached by exact URL below so the page still works with the network off, and PRECACHE entries are now fetched with cache:'reload'
    so an install can never store a copy the HTTP cache (or the CDN) was still holding stale. Previous: kil-pwa-v111-20261125a */
-/* BUMPED 2026-11-27 for self-serve /create-event (keepitil-shell.js?v=20261203a): PAGES and CODE renamed so installed phones drop HTML that still pointed Event at /submit-event. Previous: kil-pwa-v112-20261127a / kil-pages-v49 / kil-code-v92 */
+/* BUMPED 2026-11-27 for self-serve /create-event (keepitil-shell.js?v=20261205a): PAGES and CODE renamed so installed phones drop HTML that still pointed Event at /submit-event. Previous: kil-pwa-v112-20261127a / kil-pages-v49 / kil-code-v92 */
 /* BUMPED 2026-11-28 so phones drop page HTML that still named the previous shell stamp after the scrollbar fix. Previous: kil-pwa-v113-20261127b / kil-pages-v50 / kil-code-v93 */
 /* BUMPED 2026-11-29 for the Install button and the shell stamp 20261129a (keepitil-shell.js changed under an unchanged ?v= and sat in browsers for up to 4 h). Previous: kil-pwa-v114-20261128a / kil-pages-v51 / kil-code-v94 */
 /* BUMPED 2026-12-03 for the shell stamp 20261203a (SW update() rejection caught, live sweep D17). Previous: kil-pwa-v115-20261129a / kil-pages-v52 / kil-code-v95 */
-var VERSION = 'kil-pwa-v116-20261203a';
-var PAGES = 'kil-pages-v53';
+/* BUMPED 2026-12-05 for the shell stamp 20261205a (footer Login -> Profile when signed in, G13). Previous: kil-pwa-v116-20261203a / kil-pages-v53 / kil-code-v96 */
+var VERSION = 'kil-pwa-v117-20261205a';
+var PAGES = 'kil-pages-v54';
 var ASSETS = 'kil-assets-v42';
-var CODE = 'kil-code-v96';
+var CODE = 'kil-code-v97';
 var KEEP = [VERSION, PAGES, ASSETS, CODE];
 var PAGE_LIMIT = 40;
 var PRECACHE = [

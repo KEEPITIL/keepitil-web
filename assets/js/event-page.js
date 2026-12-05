@@ -423,6 +423,7 @@
           try{ if(window.KilEventExtras) KilEventExtras.time(ev); }catch(_kt){}   /* event-extras: start time + zone next to the date */
           try{ if(window.KilRsvp && !ev.cancelled) window.KilRsvp.mount(document.getElementById('ev-rsvp'),{ev:ev,sb:sb,going:document.getElementById('ev-going'),track:function(k,slug){ try{ Promise.resolve(sb.rpc('kil_track',{p_kind:'event',p_target_slug:slug,p_event_type:'rsvp'})).catch(function(){}); }catch(_t){} }}); }catch(_rs){}   /* one-tap RSVP: never blocks the page */
           try{ evLanding(sb, x); }catch(_el){}   /* about + share + venue + more-like-this */
+          try{ if(window.KilReportEvent) KilReportEvent.mount(document.getElementById('sec-share'),{ev:ev,sb:sb}); }catch(_rp){}   /* report this event: under Share */
           try{ if(window.KilEventExtras) KilEventExtras.heart(sb, ev); }catch(_kh){}   /* event-extras: save heart */
           /* organizer on-site announcements (public read) */
           sb.from('event_announcements').select('title,body,active,created_at').eq('event_slug',ev.slug).eq('active',true).order('created_at',{ascending:false}).then(function(ar){

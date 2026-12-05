@@ -288,6 +288,7 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
 <style>#tab-events.org-on #listings{display:none} .org-connect{margin:10px 0 14px;padding:12px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.04);font-size:.9rem;line-height:1.5} .org-connect-state{font-weight:800} .org-connect-link{color:var(--brand,#00b4ff);font-weight:700} .org-reason{margin-top:6px;font-size:.85rem;color:#ffb86b} .org-counts{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:.9rem;font-weight:700} .org-ce{list-style:none;margin:0 0 14px;padding:10px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;font-size:.9rem;line-height:1.7} .org-ce-link{color:var(--brand,#00b4ff);font-weight:700} .org-ce-pool{color:var(--muted,#aab2e0)} .org-empty{color:var(--muted,#aab2e0)} .org-empty a,.org-edit{color:var(--brand,#00b4ff)} .org-ev a.ev-title{color:inherit;text-decoration:underline;text-underline-offset:2px} .cr-tools{margin-top:18px} .cr-card{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:14px;margin:0 0 12px} .cr-title{margin:0 0 8px;font-size:1rem} .cr-k{margin:12px 0 4px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#aab2e0)} .cr-link,.cr-built{word-break:break-all;color:var(--brand,#00b4ff)} .cr-row{display:flex;flex-wrap:wrap;gap:8px} .cr-field{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--muted,#aab2e0)} .cr-field input{background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:8px;color:inherit;padding:8px} .cr-btn{margin:8px 8px 0 0;background:transparent;border:1px solid rgba(255,255,255,.25);color:inherit;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer} .cr-codes{margin:8px 0 0;padding-left:18px} .cr-msg,.cr-stats,.cr-empty,.cr-note{color:var(--muted,#aab2e0)} .org-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px} .org-tab{min-height:40px;padding:8px 16px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:transparent;color:var(--muted,#aab2e0);font:inherit;font-weight:800;font-size:.88rem;cursor:pointer} .org-tab:hover{color:var(--text,#fff);border-color:var(--brand,#00b4ff)} .org-tab.on{background:var(--brand,#00b4ff);border-color:var(--brand,#00b4ff);color:#04121b} .org-tab:focus-visible{outline:2px solid var(--brand,#00b4ff);outline-offset:2px} .org-ev .ev-main{min-width:0} .org-sharebox{max-width:100%;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;padding:12px;border:1px solid rgba(255,255,255,.14);border-radius:12px} .org-share-sel,.org-share-url{min-height:40px;padding:8px 10px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:var(--bg,#0a0a0f);color:inherit;font:inherit;font-size:.88rem} .org-share-url{flex:1 1 220px;min-width:0;width:100%;box-sizing:border-box} .org-share-copy{min-height:40px;padding:8px 14px;border:1px solid var(--brand,#00b4ff);border-radius:8px;background:transparent;color:var(--brand,#00b4ff);font:inherit;font-weight:800;cursor:pointer} .org-share-qr{flex:0 0 100%} .org-share-qr img{display:block;background:#fff;padding:8px;border-radius:8px}</style>
 <script src="/assets/js/vendor/qrcode.js?v=h4c79be16"></script>
 <script src="/assets/js/kil-organizer.js?v=h3c99c33f"></script>
+<script src="/assets/js/kil-listing-review.js?v=hc1ca0ca7"></script>
 <script src="/assets/js/kil-payouts.js?v=he7edae4e"></script>
 <script src="/assets/js/kil-creator.js?v=ha8351999"></script>
 <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
@@ -343,7 +344,7 @@ var CARD_STATUS={ published:'Live', review:'In review', draft:'Draft', cancelled
 function card(d){
   var st=(d.status||'draft').toLowerCase();
   var cov=d.cover?'<img class="ev-cov" src="'+esc(d.cover)+'" alt="" data-fb="hide">':'<div class="ev-cov"></div>';
-  return '<div class="ev">'+cov+
+  return '<div class="ev" data-slug="'+esc(d.slug)+'">'+cov+
     '<div class="ev-main">'+
       '<div class="ev-top"><span class="ev-title">'+esc(d.title||'Untitled')+'</span><span class="ev-badge '+st+'">'+esc(CARD_STATUS[st]||st)+'</span></div>'+
       (st==='review'?'<div class="org-reason">Not public yet. Held for review'+(d.review_reason?': '+esc(d.review_reason):'')+'. Edit the event and save it again to re-check it. If nothing is holding it, it goes live right then.</div>':'')+
@@ -394,7 +395,9 @@ async function load(){
       '<div class="sum"><div class="n">'+chk+'</div><div class="l">Checked in</div></div>'+
       '<div class="sum"><div class="n">'+money(rev)+'</div><div class="l">Revenue</div></div>';
     $('list').innerHTML = evs.length ? evs.map(card).join('')
-      : '<div class="empty"><h2>No hosted events yet</h2><p>Create your event. It goes live as soon as you submit it.</p><a class="btn prim" href="/create-event">+ Create Event</a></div>';
+      : '<div class="empty"><h2>No hosted events yet</h2><p><span data-lr-copy="Create your event. Its page works by direct link right away, and it is listed on Discover after KEEPITIL reviews it.">Create your event. It goes live as soon as you submit it.</span></p><a class="btn prim" href="/create-event">+ Create Event</a></div>';
+    /* KEEPITIL review (DRAFT SQL 20261205160000): a line under each event waiting for KEEPITIL. Before the SQL nothing changes. */
+    try{ if(window.KilListingReview && supa) KilListingReview.decorate($('list'), supa); }catch(_lr){}
   }catch(e){ $('list').innerHTML='<div class="empty"><h2>Couldn’t load</h2><p>Please refresh.</p></div>'; }
 }
 

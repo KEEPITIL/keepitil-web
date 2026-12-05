@@ -32,7 +32,7 @@ function createWorker(initialCaches = []) {
 
 test('activation only removes obsolete main-site kil-* caches', async () => {
   const current = [
-    'kil-pwa-v116-20261203a', 'kil-pages-v53', 'kil-assets-v42', 'kil-code-v96',
+    'kil-pwa-v117-20261205a', 'kil-pages-v54', 'kil-assets-v42', 'kil-code-v97',
   ];
   const otherApps = [
     'kwars-v88', 'kwars1-v88', 'tuitea-release-20261023',
@@ -81,15 +81,15 @@ test('cache names: PAGES and CODE changed for the shell restamp, and the name is
   const src = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
   const names = (s) => ({ pages: (s.match(/var PAGES = '([^']+)'/) || [])[1], code: (s.match(/var CODE = '([^']+)'/) || [])[1] });
   const n = names(src);
-  assert.equal(n.pages, 'kil-pages-v53'); assert.equal(n.code, 'kil-code-v96');
-  assert.notEqual(n.pages, 'kil-pages-v52'); assert.notEqual(n.code, 'kil-code-v95');
+  assert.equal(n.pages, 'kil-pages-v54'); assert.equal(n.code, 'kil-code-v97');
+  assert.notEqual(n.pages, 'kil-pages-v53'); assert.notEqual(n.code, 'kil-code-v96');
   assert.match(src, /var KEEP = \[VERSION, PAGES, ASSETS, CODE\];/);
   assert.deepEqual([...src.matchAll(/caches\.open\(([A-Za-z_]+)\)/g)].map((m) => m[1]).filter((v) => !['VERSION', 'PAGES', 'ASSETS', 'CODE'].includes(v)), [], 'every caches.open uses a named constant');
-  assert.ok(!/kil-pages-v(?:4\d|5[0-2])'|kil-code-v(?:8\d|9[0-5])'/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'no old cache name outside comments');
+  assert.ok(!/kil-pages-v(?:4\d|5[0-3])'|kil-code-v(?:8\d|9[0-6])'/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'no old cache name outside comments');
   assert.ok(!/cache\.add\([^)]*shell|cache\.add\([^)]*\.html/i.test(src), 'install does not fetch the shell or page HTML (so no HTTP-cache staleness at install)');
 });
-test('NEGATIVE CONTROL: the previous names (v52 / v95) would be flagged, and an install that precaches the shell would be', () => {
-  const old = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').replace("kil-pages-v53", "kil-pages-v52").replace("kil-code-v96", "kil-code-v95");
-  assert.match(old, /var PAGES = 'kil-pages-v52'/); assert.match(old, /var CODE = 'kil-code-v95'/);
+test('NEGATIVE CONTROL: the previous names (v53 / v96) would be flagged, and an install that precaches the shell would be', () => {
+  const old = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').replace("kil-pages-v54", "kil-pages-v53").replace("kil-code-v97", "kil-code-v96");
+  assert.match(old, /var PAGES = 'kil-pages-v53'/); assert.match(old, /var CODE = 'kil-code-v96'/);
   assert.ok(/cache\.add\([^)]*shell/i.test("cache.add('/keepitil-shell.js')"));
 });

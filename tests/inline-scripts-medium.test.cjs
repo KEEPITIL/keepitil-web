@@ -23,7 +23,7 @@ const BLOCKS = [
 {
 "page": "tickets.html",
 "file": "assets/js/pages/tickets-main.js",
-"hash": "75eebc77123d1724226786182f23a6408f5660f27fb1e4655c7b8b1ef314219d"   /* 2026-12-03: + the get_my_tickets error check (organizer-page-fixes.test.mjs) */
+"hash": "bba8093efdcde62292b5c70743a9f103aa4f4faa2c900a752ffb32f9f7e3d66d"   /* 2026-12-05 G11: no BUY TICKETS once the show is over (g11-g13-small-fixes.test.cjs). Was 75eebc77…219d (2026-12-03: + the get_my_tickets error check, organizer-page-fixes.test.mjs) */
 },
 {
 "page": "venue.html",

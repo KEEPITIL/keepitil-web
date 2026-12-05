@@ -831,7 +831,8 @@ function doneCopy(status, reason, edited, listed){
 function showDone(status, reason, edited, listed){
   var c=doneCopy(status,reason,edited,listed);
   if($('doneIcon')) $('doneIcon').textContent=c.icon; if($('doneH')) $('doneH').textContent=c.h; if($('doneP')) $('doneP').textContent=c.p;
-  if($('doneDash')) $('doneDash').style.display=c.held?'inline-block':'none';
+  /* G12: every outcome links back to My events (the dashboard's first panel), live ones included. */
+  if($('doneDash')){ $('doneDash').style.display='inline-block'; $('doneDash').textContent=c.held?'Go to my dashboard':'Manage it in My events'; }
 }
 function errText(err){ var m=String((err&&err.message)||err||'').trim().replace(/[.\s]+$/,''); return m; }
 /* The server's own refusal (cannabis guard, payouts, limits) is shown as it is. Only a lost connection or an ended session gets its own sentence. */
@@ -843,6 +844,6 @@ function submitErrorText(err){ var m=errText(err);
 init();
 </script>
 <script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
-<script src="/keepitil-shell.js?v=20261203a" defer></script>
+<script src="/keepitil-shell.js?v=20261205a" defer></script>
 </body>
 </html>

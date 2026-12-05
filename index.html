@@ -2687,12 +2687,23 @@ function buildRecent(){
   if(!evs.length)evs=EVENTS.filter(function(e){return e.date.slice(0,7)===activeMonth&&inGenre(e);});
   var _recentEl=document.getElementById('evx-recent'); if(_recentEl){_recentEl.innerHTML=evs.length?evs.slice(0,14).map(function(e){return flyer(e);}).join(''):'<div class="evx-empty">Nothing new.</div>';}
 }
+/* lead = KEEPITIL events (on-site page), then other non-API listings; filler = API events. Stable: start-time order is kept inside each group. */
+function railOrder(events){
+  var own=[], other=[], filler=[];
+  (events||[]).forEach(function(ev){ (ev&&ev.api ? filler : (ev&&ev.keepitil ? own : other)).push(ev); });
+  return { lead: own.concat(other), filler: filler };
+}
 function dayRow(day,mk,i){
   var p=parts(day.date);var dt=new Date(Date.UTC(p.y,p.m-1,p.day));var used=false;
-  var cards=day.events.map(function(ev){var sp=ev.pick&&!used;if(sp)used=true;return flyer(ev,sp);}).join('');
-  /* ── ONE SPONSORED CARD, AFTER THE LAST REAL EVENT (Founder 2026-09-06) ─────────────
-     Appended, never inserted: the event cards keep their order and their count, and the
-     sponsor is always last in the rail. It asks the shell for markup and passes it the
+  var ro=railOrder(day.events);
+  var draw=function(list){return list.map(function(ev){var sp=ev.pick&&!used;if(sp)used=true;return flyer(ev,sp);}).join('');};
+  var cards=draw(ro.lead), filler=draw(ro.filler);
+  /* FEED ORDER (Joe's KEEPITIL Website Finish Plan, 2026-12-05): in each day rail, KEEPITIL and organizer events first, then
+     other listed events (community, RA), then the ONE sponsor card, then the API filler (SeatGeek). Before this the sponsor sat after
+     the last card, so on a 342-event day it was card 343, and organizer events were mixed into the filler by start time.
+     The sponsor rules below are unchanged: one per day with events, never the same brand on adjacent rows. */
+  /* ── ONE SPONSORED CARD PER DAY (Founder 2026-09-06; its place moved by the finish plan above) ──
+     The event cards keep their count. It asks the shell for markup and passes it the
      .evx-flyer class, so it inherits this rail's width, 2:3 ratio, gap and scrolling
      rather than declaring its own and drifting from the event cards later.
      SAFEGUARD: a day with no events gets no card - a rail holding only an advert is not a
@@ -2711,6 +2722,7 @@ function dayRow(day,mk,i){
       SPON_N++;
     }catch(e){}
   }
+  cards += filler;                              /* API filler after the sponsor (Joe's finish plan 2026-12-05) */
   return '<section class="evx-day" id="evx-day-'+mk+'-'+i+'">'
     /* The count moved OUT of .evx-daycol and into .evx-datecol (Founder 2026-08-19):
          ROW 1 = date · day · month · number of events        ROW 2 = the cards
@@ -3131,7 +3143,8 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
         state:e.state||'',county:e.county||'',   /* 2026-08-18: drives the location filter */
         genre:g||'KEEPITIL',gcat:_cl.gcat,ecat:_cl.ecat,img:(window.KilImgHost?window.KilImgHost.clean(e.cover_url||e.img||''):(e.cover_url||e.img||'')),
         ticket:(e.source_url&&!internal)?e.source_url:('/event?e='+encodeURIComponent(e.slug||'')),
-        price:'Tickets',pick:!!e.featured,keepitil:internal,slug:e.slug,owner:e.owner_handle||''};
+        price:'Tickets',pick:!!e.featured,keepitil:internal,slug:e.slug,owner:e.owner_handle||'',
+        api:/^(seatgeek|ticketmaster)$/i.test(String(e.source||''))};   /* API filler: drawn after the sponsor card in each day rail (railOrder) */
     });
   }
 
@@ -3160,7 +3173,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
        1,000-row cap: 5 days deep, starting with events that had already happened. Now: from 2 h ago (an event that just started still
        shows), ordered by start, read in pages of 1,000 (up to EVX_MAX_PAGES) so later months are not cut off. tests/home-events-query.test.cjs */
     var EVX_PAGE=1000, EVX_MAX_PAGES=6;
-    function evxPage(from){ return _sb.from('events').select('slug,title,starts_at,tz,venue,city,state,county,genres,cover_url,source_url,featured,owner_handle').eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gte('starts_at',new Date(Date.now()-2*3600*1000).toISOString()).order('starts_at',{ascending:true}).order('id',{ascending:true}).range(from,from+EVX_PAGE-1); }
+    function evxPage(from){ return _sb.from('events').select('slug,title,starts_at,tz,venue,city,state,county,genres,cover_url,source_url,featured,owner_handle,source').eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gte('starts_at',new Date(Date.now()-2*3600*1000).toISOString()).order('starts_at',{ascending:true}).order('id',{ascending:true}).range(from,from+EVX_PAGE-1); }
     function evxAll(){
       var rows=[];
       function next(i){ return Promise.resolve(evxPage(i*EVX_PAGE)).then(function(r){

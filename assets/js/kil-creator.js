@@ -221,6 +221,8 @@
       var stats = el(doc, 'p', 'cr-stats', 'Traffic: loading…');
       card.appendChild(stats);
       if (hnd.loadTraffic) Promise.resolve(hnd.loadTraffic(slug)).then(function (t) { paintTraffic(stats, t); }, function () { stats.textContent = 'Traffic: unavailable.'; });
+      /* Sales (kil-sales.js, DRAFT SQL 20261205180000): gross / net, a per-day graph, views -> saves -> orders, the orders list. Hidden until the RPC answers. */
+      if (hnd.mountSales) { var sales = el(doc, 'div', 'cr-sales'); sales.hidden = true; card.appendChild(sales); hnd.mountSales(sales, slug); }
       card.appendChild(attendeesBlock(doc, slug, hnd, ev.tz || 'America/Los_Angeles'));
       wrap.appendChild(card);
     });
@@ -314,6 +316,7 @@
           saveCode: function (p) { return supa.rpc('kil_upsert_promo_code', { p_event_id: p.eventId, p_code: p.code, p_percent: p.percent, p_active: p.active }); },
           loadCodes: function (id) { return Promise.resolve(supa.rpc('kil_list_promo_codes', { p_event_id: id })).then(rowsOf); },
           loadTraffic: function (slug) { return Promise.resolve(supa.rpc('kil_event_traffic', { p_slug: slug })).then(function (res) { return (res && res.data) || {}; }); },
+          mountSales: function (slot, slug) { return root.KilSales && root.KilSales.mount ? root.KilSales.mount(slot, supa, slug) : Promise.resolve(false); },
           loadCustomers: function (slug) { return Promise.resolve(supa.rpc('kil_event_customers', { p_slug: slug })).then(function (res) { var d = res && res.data; return Array.isArray(d) ? d : []; }); },
           countRecipients: function (slug) { return Promise.resolve(supa.rpc('kil_attendee_email_count', { p_slug: slug })).then(function (res) { return (res && res.data) || {}; }); },
           emailAttendees: function (p) { return sendAttendeeEmail(root.fetch, session.access_token, p); }

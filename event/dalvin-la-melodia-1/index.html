@@ -154,6 +154,9 @@
   .tcard.free .tpr{color:var(--brand-2);}
   .tix-terms{font-size:.72rem;color:var(--grey);margin-top:12px;}
   .tix-terms a{color:var(--brand-2);}
+  .ev-policy{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:14px 0 0;font-size:.85rem;color:#d7dee6;}
+  .ev-policy[hidden]{display:none;}
+  .ev-policy .pol-online{color:var(--brand-2);font-weight:700;}
   /* one-tap RSVP (assets/js/kil-rsvp.js) */
   .rsvp{margin-top:12px}
   .rsvp-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 12px} .rsvp-row .rsvp,.rsvp-row .going{margin-top:0}
@@ -273,6 +276,7 @@
           <span class="genre" id="ev-genre" style="display:inline-block;">soul</span>
           <div class="going" id="ev-going" style="display:none"></div>
           <div class="rsvp" id="ev-rsvp" style="display:none"></div>
+          <div class="ev-policy" id="ev-policy" hidden></div>   <!-- age / refund policy + online link (kil-event-policies.js; nothing until the DRAFT SQL is applied) -->
           <p class="desc" id="ev-desc" style="display:none"></p>
         </div>
         <div class="tixcard" id="sec-tickets" style="display:none">
@@ -326,7 +330,8 @@
 <script src="/assets/js/vendor/qrcode.js?v=h4c79be16"></script>
 <script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
 <script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
-<script src="/assets/js/event-page.js?v=h0838dd6e"></script>
+<script src="/assets/js/kil-event-policies.js?v=h0c92d4f4"></script>
+<script src="/assets/js/event-page.js?v=h2469e69f"></script>
 <script src="/assets/js/keepitil-ai.js?v=20261127c" defer></script>
 <script src="/keepitil-shell.js?v=20261205a" defer></script>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>

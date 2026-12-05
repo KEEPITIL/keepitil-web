@@ -41,7 +41,7 @@ test("Black Friday leftovers are gone: no early-access script, lead line or seas
   assert.doesNotMatch(e, /EARLY ACCESS ends with the sale/);
   assert.doesNotMatch(e, /getElementById\('early'\)/);
   assert.doesNotMatch(e, /early access/i);
-  assert.match(e, /Ways to earn with KEEPITIL: partner programmes and creator rewards\./);
+  assert.match(e, /Ways to earn with KEEPITIL: partner programmes\./); /* creator rewards removed 2026-12-05 (Joe) */
   assert.doesNotMatch(read("kil-seasons.js"), /black-friday/);
   assert.doesNotMatch(read("index.html"), /'black-friday'/);
   assert.match(read("kil-seasons.js"), /'thanksgiving'/, "other seasons are untouched");

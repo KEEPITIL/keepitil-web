@@ -4,7 +4,7 @@
 // create and earn page fully restructured to make sense of what the brand is."
 //
 // CREATE = where you make something (an event listing, a competition entry, a post).
-// EARN   = how you earn (partner programmes, creator rewards; the early-access section was removed 2026-11-25, owner order).
+// EARN   = how you earn (partner programmes; the early-access section was removed 2026-11-25 and creator rewards 2026-12-05, owner order).
 // Every door on either page must point at a file this repo actually serves.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,11 +59,12 @@ export function earnProblems(html) {
   const m = markup(html);
   if (/<h2>\s*CREATE\s*<\/h2>/.test(m)) p.push('Earn still has a section titled CREATE');
   if (/data-k="create"/.test(m)) p.push('Earn still has a Create chip');
-  const order = ['earn', 'create', 'games'].map((id) => m.indexOf('<section id="' + id + '"'));
+  const order = ['earn', 'games'].map((id) => m.indexOf('<section id="' + id + '"'));
   if (order.some((i) => i < 0)) p.push('missing section: ' + order.join(','));
-  else if (order.some((v, i) => i && v < order[i - 1])) p.push('sections out of order (partners, rewards, games)');
+  else if (order.some((v, i) => i && v < order[i - 1])) p.push('sections out of order (partners, games)');
+  if (/<section id="create"/.test(m)) p.push('the removed creator rewards section is back');
   if (/<section id="early"/.test(m)) p.push('the removed early-access section is back');
-  for (const id of ['create']) {
+  for (const id of ['earn', 'games']) {
     for (const [, h] of sectionOf(html, id).matchAll(/<a [^>]*href="([^"]+)"/g)) {
       if (!h.startsWith('#') && !/^https?:/.test(h) && !servedFile(h)) p.push('dead link ' + h);
     }
@@ -76,10 +77,10 @@ test('CREATE: one hub above the competitions with working doors (create, add, ma
   assert.deepEqual(hubProblems(CREATE), []);
 });
 
-test('EARN: partners, rewards, games; no early-access section, no Create section or chip; no dead links', () => {
+test('EARN: partners, games; no early-access or rewards section, no Create section or chip; no dead links', () => {
   assert.deepEqual(earnProblems(EARN), []);
   // NEGATIVE CONTROLS: the checker catches the removed section and its link coming back
-  assert.ok(earnProblems(EARN.replace('<section id="create">', '<section id="early"><a href="/early-access.html">x</a></section>\n<section id="create">')).some((x) => /early-access section is back/.test(x)));
+  assert.ok(earnProblems(EARN.replace('<section id="games">', '<section id="early"><a href="/early-access.html">x</a></section>\n<section id="games">')).some((x) => /early-access section is back/.test(x)));
   assert.ok(earnProblems(EARN.replace('</main>', '<a href="/early-access.html">x</a></main>')).some((x) => /link to the removed/.test(x)));
 });
 
@@ -117,10 +118,10 @@ test('negative controls: old Create (no hub) and old Earn (CREATE section + chip
   assert.ok(hubProblems(noWizard).includes('missing door /create-event'));
   const dead = CREATE.replace('href="/artists"', 'href="/no-such-page"');
   assert.ok(hubProblems(dead).includes('dead link /no-such-page'));
-  const oldEarn = EARN.replace('<h2>CREATOR REWARDS</h2>', '<h2>CREATE</h2>')
-    .replace('<button data-k="rewards">Rewards</button>', '<button data-k="create">Create</button>');
+  const oldEarn = EARN.replace('<section id="games">', '<section id="create"><div class="sh"><h2>CREATE</h2></div></section>\n<section id="games">')
+    .replace('<button data-k="partners">Partners</button>', '<button data-k="partners">Partners</button><button data-k="create">Create</button>');
   const e = earnProblems(oldEarn);
-  assert.ok(e.includes('Earn still has a section titled CREATE') && e.includes('Earn still has a Create chip'), e.join('; '));
+  assert.ok(e.includes('Earn still has a section titled CREATE') && e.includes('Earn still has a Create chip') && e.includes('the removed creator rewards section is back'), e.join('; '));
   assert.equal(servedFile('/submit-event'), 'submit-event.html');
   assert.equal(servedFile('/venues/'), 'venues/index.html');
   assert.equal(servedFile('/nope'), null);

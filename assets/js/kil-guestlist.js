@@ -45,10 +45,39 @@
           var b = doc.createElement('button'); b.type = 'button'; b.className = 'btn' + (g.checked_in_at ? ' ghost' : ' on'); b.textContent = g.checked_in_at ? 'Undo check-in' : 'Check in';
           b.setAttribute('aria-label', (g.checked_in_at ? 'Undo check-in for ' : 'Check in ') + (g.name || g.email || 'guest'));
           b.addEventListener('click', function () { toggle(g, b); }); li.appendChild(b);
+          if (refundsOn && !g.checked_in_at) li.appendChild(refundControl(g));
         }
         ul.appendChild(li);
       });
       $('none').hidden = shown.length > 0;
+    }
+    /* REFUNDS: OFF unless the page passes refunds:true AND the server function is switched on (it is not: it moves real money, Joe decides). Two clicks: Refund, then Confirm. The ticket amount only; the service fee is not refunded. */
+    var refundsOn = deps.refunds === true;
+    function refundControl(g) {
+      var wrap = doc.createElement('span'); wrap.className = 'refund';
+      var b = doc.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = 'Refund'; b.setAttribute('aria-label', 'Refund ' + (g.name || g.email || 'this order'));
+      b.addEventListener('click', function () {
+        wrap.textContent = '';
+        var q = doc.createElement('span'); q.className = 'meta'; q.textContent = 'Refund this order? The ticket price goes back to the buyer; the service fee is not refunded. This cannot be undone. ';
+        var yes = doc.createElement('button'); yes.type = 'button'; yes.className = 'btn on'; yes.textContent = 'Confirm refund';
+        var no = doc.createElement('button'); no.type = 'button'; no.className = 'btn ghost'; no.textContent = 'Cancel';
+        no.addEventListener('click', function () { wrap.replaceWith(refundControl(g)); });
+        yes.addEventListener('click', function () { doRefund(g, yes, no, wrap); });
+        wrap.appendChild(q); wrap.appendChild(yes); wrap.appendChild(no);
+      });
+      wrap.appendChild(b); return wrap;
+    }
+    async function doRefund(g, yes, no, wrap) {
+      yes.disabled = true; no.disabled = true;
+      try {
+        var s = await client.auth.getSession(); var tok = s && s.data && s.data.session && s.data.session.access_token;
+        if (!tok) { say('Sign in again to refund an order.', true); yes.disabled = false; no.disabled = false; return; }
+        var f = deps.fetch || win.fetch.bind(win);
+        var resp = await f((deps.refundUrl || (deps.url + '/functions/v1/organizer-refund')), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ order_id: g.id, confirm: true }) });
+        var j = await resp.json().catch(function () { return {}; });
+        if (!resp.ok || !j || j.ok !== true) { say((j && j.message) || 'The refund was not sent. Nothing was charged back. Try again or email info@keepitil.com.', true); yes.disabled = false; no.disabled = false; return; }
+        wrap.textContent = 'Refund sent. This order shows as refunded when Stripe confirms.'; say('');
+      } catch (e) { say('The refund was not sent. Check your connection and try again.', true); yes.disabled = false; no.disabled = false; }
     }
     async function toggle(g, b) {
       b.disabled = true;

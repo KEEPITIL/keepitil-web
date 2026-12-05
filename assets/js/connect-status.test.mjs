@@ -22,6 +22,12 @@ const stripeErr = (status, code) => J({ error: { type: 'invalid_request_error', 
 const account = (over) => Object.assign({ id: ACCT, object: 'account', charges_enabled: true, payouts_enabled: true, details_submitted: true, requirements: { currently_due: [], disabled_reason: null } }, over || {});
 
 // One fake backend per test. row = the caller's app_users row (null = no row). stripe / login = what Stripe answers (a Response, or a function that may throw).
+const BAL = { object: 'balance', available: [{ amount: 1234, currency: 'usd', source_types: { card: 1234 } }], pending: [{ amount: 55, currency: 'usd' }], livemode: true };
+const PAYS = { object: 'list', has_more: false, data: [
+  { id: 'po_SECRETID1', object: 'payout', amount: 5000, currency: 'usd', status: 'paid', arrival_date: 1764892800, destination: 'ba_BANKSECRET', statement_descriptor: RAW, failure_message: RAW },
+  { id: 'po_SECRETID2', object: 'payout', amount: 700, currency: 'usd', status: 'weird_new_state', arrival_date: 'x' },
+  { id: 'po_bad', object: 'payout', amount: 1.5, currency: 'usd', status: 'paid' },
+] };
 function world(o) {
   const w = { calls: [], row: o.row === undefined ? { handle: 'ray', stripe_account_id: ACCT, payouts_enabled: false } : o.row };
   w.fetch = async (url, init) => {
@@ -46,6 +52,8 @@ function world(o) {
     }
     if (u === 'https://api.stripe.com/v1/accounts/' + ACCT && method === 'GET') return typeof o.stripe === 'function' ? o.stripe() : (o.stripe || J(account()));
     if (u === 'https://api.stripe.com/v1/accounts/' + ACCT + '/login_links' && method === 'POST') return typeof o.login === 'function' ? o.login() : (o.login || J({ object: 'login_link', url: 'https://connect.stripe.com/express/abc123' }));
+    if (u === 'https://api.stripe.com/v1/balance' && method === 'GET') return typeof o.balance === 'function' ? o.balance() : (o.balance || J(BAL));
+    if (u === 'https://api.stripe.com/v1/payouts?limit=5' && method === 'GET') return typeof o.payouts === 'function' ? o.payouts() : (o.payouts || J(PAYS));
     throw new Error('unexpected fetch in test: ' + method + ' ' + u);
   };
   w.writes = () => w.calls.filter((c) => c.method !== 'GET' && c.url.startsWith(SUPA + '/rest/'));
@@ -337,6 +345,46 @@ test('an unexpected exception answers a generic 500, not the exception text', as
   const w = world({ row: { handle: 'ray', stripe_account_id: ACCT, payouts_enabled: true }, stripe: () => ({ status: 200, ok: true, json: async () => boom }) });
   const r = await call(w);
   assert.equal(r.status, 500); assert.deepEqual(r.body, { error: 'server_error' });
+});
+
+
+test('G14 summary: read-only GETs with Stripe-Account = the STORED account; only amounts, currencies, status and dates come back', async () => {
+  const w = world({ row: { handle: 'ray', stripe_account_id: ACCT, payouts_enabled: true } });
+  const r = await call(w, { body: { action: 'summary', account: 'acct_SOMEONEELSE' } });
+  assert.equal(r.status, 200); assert.equal(r.body.state, 'connected');
+  assert.deepEqual(r.body.summary, {
+    available: [{ amount: 1234, currency: 'usd' }], pending: [{ amount: 55, currency: 'usd' }],
+    payouts: [{ amount: 5000, currency: 'usd', status: 'paid', arrival: 1764892800 }, { amount: 700, currency: 'usd', status: 'pending', arrival: null }],
+  });
+  const sc = w.stripeCalls();
+  assert.deepEqual(sc.map((c) => c.method + ' ' + c.url).sort(), ['GET https://api.stripe.com/v1/accounts/' + ACCT, 'GET https://api.stripe.com/v1/balance', 'GET https://api.stripe.com/v1/payouts?limit=5']);
+  for (const c of sc.filter((c) => !c.url.includes('/accounts/'))) assert.equal(c.headers['Stripe-Account'], ACCT, 'the account comes from the caller row, never the body');
+  assert.equal(w.writes().length, 0, 'nothing written');
+  assert.doesNotMatch(r.text, /po_|ba_|SECRET|source_types|destination/);
+});
+test('G14 summary: a needs_action account still gets its balance; no action = no balance calls; a Stripe failure leaves summary out but keeps the state', async () => {
+  const na = world({ stripe: J(account({ payouts_enabled: false, requirements: { currently_due: ['x'], disabled_reason: null } })) });
+  const a = await call(na, { body: { action: 'summary' } });
+  assert.equal(a.body.state, 'needs_action'); assert.ok(a.body.summary);
+  const plain = world({});
+  const b = await call(plain, { body: {} });
+  assert.equal(b.body.summary, undefined); assert.equal(plain.stripeCalls().length, 1);
+  const down = world({ payouts: () => { throw new Error('boom'); } });
+  const c = await call(down, { body: { action: 'summary' } });
+  assert.equal(c.status, 200); assert.equal(c.body.state, 'connected'); assert.equal(c.body.summary, undefined);
+  const err = world({ balance: stripeErr(403, 'permission_denied') });
+  const d = await call(err, { body: { action: 'summary' } });
+  assert.equal(d.status, 200); assert.equal(d.body.summary, undefined);
+  const odd = world({ balance: J({ object: 'nope' }) });
+  assert.equal((await call(odd, { body: { action: 'summary' } })).body.summary, undefined);
+});
+test('G14 summary: no stored account or a stale one never asks Stripe for a balance', async () => {
+  const none = world({ row: { handle: 'ray', stripe_account_id: null, payouts_enabled: false } });
+  const a = await call(none, { body: { action: 'summary' } });
+  assert.deepEqual(a.body, { state: 'not_connected' }); assert.equal(none.stripeCalls().length, 0);
+  const stale = world({ stripe: stripeErr(404, 'resource_missing') });
+  const b = await call(stale, { body: { action: 'summary' } });
+  assert.equal(b.body.stale, true); assert.equal(stale.stripeCalls().length, 1);
 });
 
 test('LEAKS: no response body from any test above holds the Stripe key, the service key, the anon key, the caller token, the account id or Stripe\'s raw text', () => {

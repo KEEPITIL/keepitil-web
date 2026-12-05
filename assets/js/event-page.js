@@ -407,6 +407,7 @@
           if(x.status==='cancelled'){ ev.cancelled=true; document.body.classList.add('ev-cancelled'); document.title='Cancelled: '+document.title;
             var _an=$('ev-ann'); if(_an){ _an.insertAdjacentHTML('afterbegin','<div class="ev-cancelled-banner" role="status"><b>This event has been cancelled.</b> Ask the organizer about refunds or a new date.</div>'); } }
           if(x.slug){ ev.slug=x.slug; }  /* canonicalize slug so lineup/social/tickets resolve even when the URL slug differs */
+          try{ if(window.KilEventPolicies && !x.is_external) window.KilEventPolicies.load(sb, ev.slug, $('ev-policy')); }catch(_po){}   /* age / refund policy above Buy (finish plan 2026-12-05) */
           ev.title=x.title||ev.title; ev.venue=x.venue||ev.venue; ev.city=x.city||ev.city;
           ev.date=localDate(x.starts_at,x.tz)||ev.date; ev.genre=x.genres||ev.genre;
           ev.tz=x.tz||ev.tz;   /* event-extras (2026-11-28): the zone the start time is shown in */

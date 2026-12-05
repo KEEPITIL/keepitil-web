@@ -49,3 +49,15 @@ test('NEGATIVE CONTROL: the old cards trip the guard', () => {
   assert.match('<div class="plan">Lyric Visual Pack</div>', NAMED); assert.match('<p>The Release Rollout Kit download link is in your order email</p>', NAMED);
   assert.ok(LINKS.test('https://buy.stripe.com/9B6eVd2O94zw68t9W51440h'));
 });
+
+// 12-05 (after #584): the Terms of Service no longer list the removed packs or promise "digital packs".
+test('terms.html no longer names the Lyric Visual Pack, the Release Rollout Kit, or digital packs; the remaining artist services stay listed', () => {
+  const h = raw('terms.html');
+  assert.doesNotMatch(h, NAMED); assert.doesNotMatch(h, /lyric visuals|rollout|digital packs/i);
+  assert.match(h, /\(launch, strategy, graphics and audit packs, and monthly social media management\)/);
+  assert.match(h, /graphics and written deliverables are delivered digitally/);
+});
+test('NEGATIVE CONTROL: the old terms sentence is caught by the same check', () => {
+  const old = 'Artist services sold at keepitil.com/artists (launch, strategy, graphics, lyric visuals, audit and rollout-kit packs, and monthly social media management)';
+  assert.match(old, /lyric visuals|rollout|digital packs/i);
+});

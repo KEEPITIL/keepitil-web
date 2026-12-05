@@ -117,6 +117,9 @@
       var card = el(doc, 'article', 'cr-card'); card.setAttribute('data-event', String(id == null ? '' : id));
       card.appendChild(el(doc, 'h3', 'cr-title', ev.title || 'Untitled'));
       if (!slugOk(slug)) { card.appendChild(el(doc, 'p', 'cr-note', 'This event has no public link yet.')); wrap.appendChild(card); return; }
+      /* fixture walk defect 12: only a live event has a public page. Older answers without a status keep the old behaviour. */
+      var st = ev.status == null ? 'published' : String(ev.status).toLowerCase();
+      if (st !== 'published' && st !== 'sold_out') { card.appendChild(el(doc, 'p', 'cr-note', st === 'draft' ? 'Publish this draft to get its public link, a promoter link and promo codes.' : 'This event is not public, so it has no link to share.')); wrap.appendChild(card); return; }
       var url = publicUrl(slug);
       card.appendChild(el(doc, 'p', 'cr-k', 'Public link'));
       var link = el(doc, 'a', 'cr-link', url); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';

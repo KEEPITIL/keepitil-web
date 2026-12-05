@@ -36,9 +36,12 @@ test('NEGATIVE CONTROL: a sitemap without the listings fails the first check', (
   assert.ok(want.length > 100 && want.filter((u) => !new Set(static3).has(u)).length > 0);
 });
 
-test('the ROOT robots.txt names the app sitemap (a crawler starting at keepitil.com/robots.txt must find it), exactly once', () => {
+// 2026-12-04: Find My Weed moved to https://findmyweedapp.com and /app/findmyweed/ is only redirects, so the ROOT robots.txt no longer names
+// the old copy's sitemap (findmyweedapp.com serves its own).
+test('the ROOT robots.txt does NOT name the old copy\'s sitemap; the KEEPITIL sitemaps stay', () => {
   const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
-  assert.equal((robots.match(/^Sitemap: https:\/\/keepitil\.com\/app\/findmyweed\/sitemap\.xml$/gm) || []).length, 1);
-  assert.doesNotMatch('Sitemap: https://keepitil.com/sitemap.xml\n', /findmyweed/, 'NEGATIVE CONTROL: the old two-line file does not name it');
+  assert.doesNotMatch(robots, /app\/findmyweed/);
+  assert.match('Sitemap: https://keepitil.com/app/findmyweed/sitemap.xml\n', /app\/findmyweed/, 'NEGATIVE CONTROL: the removed line is caught');
   assert.match(robots, /^Sitemap: https:\/\/keepitil\.com\/sitemap\.xml$/m, 'the existing sitemaps stay');
+  assert.match(robots, /^Sitemap: https:\/\/keepitil\.com\/sitemap-events\.xml$/m);
 });

@@ -44,7 +44,7 @@ const BLOCKS = [
 {
 "page": "404.html",
 "file": "assets/js/pages/404-router.js",
-"hash": "c210bde48afefd2e43ca3743612f35b482ed93b1f8044a27e163220553f2accd"
+"hash": "d9335d77e325d836204854a3d223400a79120460432a53af928ba554a5019030"
 },
 {
 "page": "404.html",
@@ -78,10 +78,10 @@ test("connect: the COMMUNITY comment and its script are both still in place, the
   assert.match(h, /<!-- COMMUNITY: its own tag\.[\s\S]*?-->\n<script src="\/assets\/js\/pages\/connect-main\.js\?v=h[0-9a-f]{8}"><\/script>/);
   assert.ok(h.indexOf("keepitil-shell.js") < h.indexOf("connect-main.js"));
 });
-test("404.html: the clean-URL router stays a parser-blocking external script in <head> (it uses document.write on the redirect fallback) and the reveal script still comes after the page body", () => {
+test("404.html: the clean-URL router stays a parser-blocking external script in <head> (it redirects before the page draws) and the reveal script still comes after the page body", () => {
   const h = read("404.html");
   const r = h.indexOf("404-router.js"), rv = h.indexOf("404-reveal.js");
   assert.ok(r > 0 && r < h.indexOf("</head>"), "router in <head>"); assert.ok(rv > h.indexOf("<body"), "reveal script after the body starts");
   assert.doesNotMatch(h.match(/<script src="[^"]*404-router\.js[^"]*"[^>]*>/)[0], /\b(async|defer)\b/);
-  assert.match(read("assets/js/pages/404-router.js"), /document\.write\(/);
+  assert.match(read("assets/js/pages/404-router.js"), /location\.replace\(/);   // 2026-12-04: the Find My Weed branch redirects to findmyweedapp.com instead of document.write-ing the old copy's 404
 });

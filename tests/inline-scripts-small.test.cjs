@@ -4,8 +4,8 @@ const test = require("node:test"), assert = require("node:assert/strict"), fs = 
 const ROOT = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8"), sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const executableInline = (html) => [...html.matchAll(/<script((?:\s[^>]*)?)>([\s\S]*?)<\/script>/g)].filter((m) => !/\ssrc=/.test(m[1]) && !/type="(application\/(ld\+)?json|importmap|speculationrules)"/.test(m[1]));
 const ORIG = {
-"findmyweed.html": "location.replace(\"/app/findmyweed/\" + location.search + location.hash);",
-"findmyweed/index.html": "location.replace(\"/app/findmyweed/\" + location.search + location.hash);",
+"findmyweed.html": "location.replace(\"https://findmyweedapp.com/\" + location.search + location.hash);",   // 2026-12-04: one hop to Find My Weed's own site (the old one-liner went to /app/findmyweed/, now itself a redirect)
+"findmyweed/index.html": "location.replace(\"https://findmyweedapp.com/\" + location.search + location.hash);",
 "for-artists/index.html": "window.location.replace(\"https://keepitil.com/shop/\");",
 "privacy/index.html": "window.location.replace(\"https://keepitil.com/privacy\");",
 "terms/index.html": "window.location.replace(\"https://keepitil.com/terms\");",
@@ -68,10 +68,11 @@ test("the seven redirect stubs: the shared file sends every visitor exactly wher
     for (const [s, h] of [["", ""], ["?x=1&y=2", "#frag"], ["?q=a%20b", ""]]) assert.deepEqual(runRedirect(shared, a, s, h), runRedirect(ORIG[p], {}, s, h), p + " " + s + h);
   }
 });
-test("kil-redirect.js refuses anything that is not a site path or an https://keepitil.com/ URL (control: javascript:, protocol-relative, other hosts)", () => {
+test("kil-redirect.js refuses anything that is not a site path, an https://keepitil.com/ or an https://findmyweedapp.com/ URL (control: javascript:, protocol-relative, other hosts, look-alikes)", () => {
   const shared = read("assets/js/kil-redirect.js");
-  for (const to of ["javascript:alert(1)", "//evil.example/x", "https://evil.example/", "http://keepitil.com/", "data:text/html,x", "", "keepitil.com/x"]) assert.deepEqual(runRedirect(shared, { "data-to": to }, "?a", "#b"), [], to);
+  for (const to of ["javascript:alert(1)", "//evil.example/x", "https://evil.example/", "http://keepitil.com/", "data:text/html,x", "", "keepitil.com/x", "http://findmyweedapp.com/", "https://findmyweedapp.com.evil.example/", "https://evilfindmyweedapp.com/", "//findmyweedapp.com/"]) assert.deepEqual(runRedirect(shared, { "data-to": to }, "?a", "#b"), [], to);
   assert.deepEqual(runRedirect(shared, { "data-to": "/x/", "data-keep": "search" }, "?a=1", "#b"), ["/x/?a=1"]); assert.deepEqual(runRedirect(shared, { "data-to": "https://keepitil.com/p", "data-keep": "hash" }, "?a", "#b"), ["https://keepitil.com/p#b"]);
+  assert.deepEqual(runRedirect(shared, { "data-to": "https://findmyweedapp.com/", "data-keep": "search,hash" }, "?a=1", "#b"), ["https://findmyweedapp.com/?a=1#b"]);
   assert.deepEqual(runRedirect(shared, {}, "", ""), []);
   assert.deepEqual(vm.runInNewContext(shared, { location: { replace() { throw new Error("no"); } }, document: {} }), undefined);   // no currentScript: nothing happens
 });

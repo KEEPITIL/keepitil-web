@@ -296,5 +296,5 @@ test('scope: door.html is not referenced by any other page, nav, script or sitem
   const skip = new Set(['.git', 'node_modules', 'docs', 'db', 'tests', 'build-service', 'supabase']);
   const hits = [];
   (function walk(d) { for (const n of readdirSync(d)) { if (skip.has(n)) continue; const f = join(d, n); const st = statSync(f); if (st.isDirectory()) walk(f); else if (/\.(html|js|xml|json|webmanifest|txt)$/.test(n) && !/door/.test(relative(ROOT, f).replace(/vendor/, '')) && statSync(f).size < 2e6) { if (/door\.html|\/door(["'?#\s)]|$)/.test(readFileSync(f, 'utf8').replace(/Door scanner|door scanner/g, ''))) hits.push(relative(ROOT, f)); } } })(ROOT);
-  assert.deepEqual(hits.filter((h) => !/\.test\./.test(h)), ['assets/js/kil-guestlist.js', 'assets/js/kil-organizer.js', 'create-event.html', 'guests.html'].sort(), 'only door.html itself and the host-only links (event editor, guest list, My events cards) may refer to /door');
+  assert.deepEqual(hits.filter((h) => !/\.test\./.test(h)), ['assets/js/kil-guestlist.js', 'assets/js/kil-organizer.js', 'create-event.html', 'dashboard.html', 'guests.html'].sort(), 'only door.html itself and the host-only links (event editor, guest list, My events cards, the signed-in dashboard stats cards) may refer to /door');
 });

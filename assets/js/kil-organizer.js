@@ -133,7 +133,9 @@
       var top = el(doc, 'div', 'ev-top');
       var title = el(doc, 'span', 'ev-title', e.title || 'Untitled');
       if (st === 'published' && slugOk(e.slug)) { title = el(doc, 'a', 'ev-title', e.title || 'Untitled'); title.href = '/event?e=' + encodeURIComponent(e.slug); }
-      top.appendChild(title); top.appendChild(el(doc, 'span', 'ev-badge ' + st.replace(/[^a-z]/g, ''), STATUS[st] || st));
+      /* fixture walk defect 11: a published event that already ended reads "Past", not "Live" (the server keeps status = published) */
+      var shown = (bk === 'past' && (st === 'published' || st === 'sold_out')) ? 'past' : st;
+      top.appendChild(title); top.appendChild(el(doc, 'span', 'ev-badge ' + shown.replace(/[^a-z]/g, ''), STATUS[shown] || shown));
       main.appendChild(top);
       main.appendChild(el(doc, 'div', 'ev-meta', when(e.starts_at) + (e.venue ? ' · ' + e.venue : '') + (e.city ? ' · ' + e.city : '')));
       if (st === 'review' && e.review_reason) main.appendChild(el(doc, 'div', 'org-reason', 'Held for review: ' + e.review_reason));
@@ -149,9 +151,9 @@
       if (own && st === 'published') {
         var gl = el(doc, 'a', 'org-guests', 'Guests'); gl.href = '/guests.html?e=' + encodeURIComponent(e.slug); acts.appendChild(gl);
         var dr = el(doc, 'a', 'org-door', 'Door'); dr.href = '/door.html'; acts.appendChild(dr);
-        var sb = el(doc, 'button', 'org-share', 'Share'); sb.type = 'button'; sb.setAttribute('aria-expanded', 'false'); var sp = sharePanel(doc, e);
+        if (bk !== 'past') { var sb = el(doc, 'button', 'org-share', 'Share'); sb.type = 'button'; sb.setAttribute('aria-expanded', 'false'); var sp = sharePanel(doc, e);
         sb.addEventListener('click', function () { sp.hidden = !sp.hidden; sb.setAttribute('aria-expanded', sp.hidden ? 'false' : 'true'); if (!sp.hidden) sp.refresh(); });
-        acts.appendChild(sb); main.appendChild(sp);
+        acts.appendChild(sb); main.appendChild(sp); }
       }
       if (own && opts && opts.onDuplicate) { var du = el(doc, 'button', 'org-dup', 'Duplicate'); du.type = 'button'; du.addEventListener('click', function () { opts.onDuplicate(e, du); }); acts.appendChild(du); }
       main.appendChild(acts); row.appendChild(main); wrap.appendChild(row);
@@ -170,7 +172,9 @@
       return Promise.all([Promise.resolve(supa.rpc('get_my_organizer_events')), adminP]).then(function (both) {
         var r = both[0], admin = both[1], d = r && r.data;
         if (!r || r.error || !d || d.error || !Array.isArray(d.events)) return false;
-        function again() { return mount(host, supa); }
+        /* fixture walk defect 10: the stats cards and Promote list on the same page listen for this and reload, so the two lists never disagree */
+        function changed() { try { var w = doc.defaultView; if (w && typeof w.CustomEvent === 'function') w.dispatchEvent(new w.CustomEvent('kil:events-changed', { detail: { from: 'my-events' } })); } catch (x) { /* nothing to tell */ } }
+        function again() { changed(); return mount(host, supa); }
         function note(btn, msg) { btn.disabled = false; btn.textContent = msg; }
         /* fixture walk defect 5: a refused Publish used to turn the button itself into the server's sentence.
            The button stays "Publish"; the reason shows beside it, with a link to where it is fixed. */

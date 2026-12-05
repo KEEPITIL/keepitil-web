@@ -90,13 +90,13 @@
       var u   = encodeURIComponent(url);
       sh.innerHTML =
           '<button type="button" id="ev-copy">🔗 Copy link</button>'
-        + '<a href="https://x.com/intent/tweet?text='+txt+'&url='+u+'" target="_blank" rel="noopener">Post on X</a>'
-        + '<a href="https://www.facebook.com/sharer/sharer.php?u='+u+'" target="_blank" rel="noopener">Facebook</a>'
-        + '<a href="https://wa.me/?text='+txt+'%20'+u+'" target="_blank" rel="noopener">WhatsApp</a>';
+        + '<a href="https://x.com/intent/tweet?text='+txt+'&url='+u+'" target="_blank" rel="noopener noreferrer">Post on X</a>'
+        + '<a href="https://www.facebook.com/sharer/sharer.php?u='+u+'" target="_blank" rel="noopener noreferrer">Facebook</a>'
+        + '<a href="https://wa.me/?text='+txt+'%20'+u+'" target="_blank" rel="noopener noreferrer">WhatsApp</a>';
       /* ADD TO CALENDAR: .ics built here + a Google Calendar link, from the event's own time and venue (assets/js/kil-calendar.js). Ended events get neither. */
       try{ if(window.KilCalendar && window.KilCalendar.upcoming(row)){
         var gUrl=window.KilCalendar.googleUrl(row,url);
-        sh.insertAdjacentHTML('afterbegin','<button type="button" id="ev-ics">📅 Add to calendar</button><a id="ev-gcal" href="'+esc(gUrl)+'" target="_blank" rel="noopener">Google Calendar</a>');
+        sh.insertAdjacentHTML('afterbegin','<button type="button" id="ev-ics">📅 Add to calendar</button><a id="ev-gcal" href="'+esc(gUrl)+'" target="_blank" rel="noopener noreferrer">Google Calendar</a>');
         $('ev-ics').onclick=function(){
           var blob=new Blob([window.KilCalendar.ics(row,url)],{type:'text/calendar;charset=utf-8'});
           var a=document.createElement('a'); a.href=window.URL.createObjectURL(blob); a.download=(String(row.slug||'event').replace(/[^a-z0-9._-]/gi,'')||'event')+'.ics';
@@ -128,7 +128,7 @@
       if(vb){
         vb.innerHTML = '<div class="evv"><div><div class="nm">'+esc2(row.venue)+'</div>'
           + '<div class="ct">'+esc2([row.city,row.state].filter(Boolean).join(', '))+'</div>'
-          + '<a class="map" href="https://www.google.com/maps/search/?api=1&query='+q+'" target="_blank" rel="noopener">View on map ↗</a>'
+          + '<a class="map" href="https://www.google.com/maps/search/?api=1&query='+q+'" target="_blank" rel="noopener noreferrer">View on map ↗</a>'
           + '</div></div>';
         if(vsec) vsec.style.display='';
       }
@@ -562,7 +562,7 @@
         if(m.media_url && m.kind==='image') media='<div class="fp-media"><img src="'+esc(m.media_url)+'" alt="" loading="lazy" data-fb="hide-parent"></div>';
         else if(m.media_url && m.kind==='video') media='<div class="fp-media"><video src="'+esc(m.media_url)+'" controls preload="metadata"></video></div>';
         var body;
-        if(kind==='blog'){ body='<div class="fp-title">'+esc(m.title||'Untitled')+'</div>'+(m.source_url?'<a class="fp-read" href="'+esc(m.source_url)+'" target="_blank" rel="noopener">Read →</a>':''); }
+        if(kind==='blog'){ body='<div class="fp-title">'+esc(m.title||'Untitled')+'</div>'+(m.source_url?'<a class="fp-read" href="'+esc(m.source_url)+'" target="_blank" rel="noopener noreferrer">Read →</a>':''); }
         else { body='<div class="fp-text">'+esc(m.title||'')+'</div>'; }
         return '<div class="fpost">'+
           '<div class="fp-head"><div class="fp-av">'+ini+'</div><div><div class="fp-who">'+whoLink+'</div><div class="fp-meta">'+(when?('<span>'+esc(when)+'</span>'):'')+'<span class="fp-badge '+kind+'">'+label+'</span></div></div></div>'+

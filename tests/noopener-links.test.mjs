@@ -13,12 +13,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Only the git metadata, installed packages, vendored/minified libraries and this tests/ tree (which holds
 // deliberately bad fixtures) are skipped: everything else, including app/ pages, is scanned.
 const SKIP_DIR = /^(\.git|node_modules|tests)$|(^|\/)(vendor|node_modules)$/;
-const SKIP_FILE = /\.min\.js$/;
+const SKIP_FILE = /\.min\.js$|\.test\.(mjs|cjs|js)$/;   // test files quote bad links on purpose
 
 // Files allowed to violate the policy, each with the reason. Every other published page and script is scanned.
 // The test at the bottom fails when an entry is already clean, so this list cannot rot: delete the entry once fixed.
 export const PENDING = {
-  'event.html': 'draft PR #77 edits event.html and already conflicts with main there: fix after #77 is rebased/merged (7 anchors: share links, map, ticket/VIP buttons, source link)',
+  'assets/js/event-page.js': 'the Buy Tickets / Book VIP buttons link to ev.ticket, which may be an affiliate (sponsored, keep Referer) or a plain organizer link: needs a per-link rule before either rel is right (2 anchors; share, map, calendar and blog links are fixed)',
+  'create-event.html': 'payoutsDashboard() opens about:blank inside the click and points it at Stripe after an async call, so it needs the tab handle (noopener would return null); it clears tab.opener before navigating',
 };
 
 // ---- link policy -------------------------------------------------------------------------------

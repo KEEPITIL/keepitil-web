@@ -26,6 +26,9 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   let main = body("event-page");
   const shim = main.slice(0, main.indexOf("})();\n") + 6); assert.match(shim, /kil-prerender-slug/); main = main.slice(shim.length);
   main = main.replace(/function canonFor\(slug\)\{ return window\.__kilPrerenderSlug \? [^\n]*?\/\* prerendered pages canonicalise[^\n]*?\*\//, "function canonFor(slug){ return 'https://keepitil.com/event?e='+encodeURIComponent(slug||''); }").replace("slug:g('e')||window.__kilPrerenderSlug||'',", "slug:g('e'),");
+  // documented later change (link rel policy, 2026-12-05): six share / calendar / map / blog links gained noreferrer when tests/*.mjs joined CI; put the old rel back here
+  const REL6 = /rel="noopener noreferrer">(Post on X|Facebook|WhatsApp|Google Calendar|View on map \u2197|Read \u2192)<\/a>/g;
+  assert.equal((main.match(REL6) || []).length, 6); main = main.replace(REL6, 'rel="noopener">$1</a>');
   // documented later change (buyer-paid ticket service fee, 2026-11-27): three additions to the page script, removed here so the rest is still proven byte-identical
   const FEE_FN = /  \/\* TICKET SERVICE FEE \(buyer-paid, Joe\)[^\n]*\*\/\n  function kilServiceFee\(sub\)\{[^\n]*\}\n  \/\* Order-summary fee line \(Grok 2026-11-29\)[^\n]*\*\/\n  function kilFeeSummary\(sub\)\{[^\n]*\}\n/;
   assert.match(main, FEE_FN); main = main.replace(FEE_FN, "");

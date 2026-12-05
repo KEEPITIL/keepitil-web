@@ -13,6 +13,7 @@
 <script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
 <script src="/assets/js/kil-tz.js?v=h08f986b9"></script>
 <script src="/assets/js/kil-payouts.js?v=h711d7963"></script>
+<script src="/assets/js/kil-event-policies.js?v=h0c92d4f4"></script>
 <style>
 /* ── Posh-parity single-page live editor (Founder 2026-07-17): the page IS the event —
    inline title, stacked add-on sections, sticky right rail. KEEPITIL tokens/copy only. ── */
@@ -207,6 +208,17 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
             <div class="ad-body"><input id="venue" placeholder="Venue name / area (required: an event without one is held for review)" aria-required="true"/></div></div>
           <div class="addon" id="ad-genres"><button type="button" class="ad-btn">＋ Add Genres</button>
             <div class="ad-body"><input id="genres" placeholder="Techno, Melodic, House…"/></div></div>
+          <!-- Finish plan 2026-12-05: age policy, refund policy, online link. Hidden until the server has get_event_policies (DRAFT SQL 20261205140000). -->
+          <div class="addon" id="ad-pol" hidden><button type="button" class="ad-btn">＋ Add Age, Refund Policy &amp; Online Link</button>
+            <div class="ad-body">
+              <label for="age_policy">Age policy</label>
+              <select id="age_policy"><option value="">Not set</option><option value="all_ages">All ages</option><option value="18_plus">18+</option><option value="21_plus">21+</option></select>
+              <label for="refund_policy">Refund policy</label>
+              <select id="refund_policy"><option value="">Not set</option><option value="none">No refunds</option><option value="7_days">Refunds up to 7 days before the event</option><option value="24_hours">Refunds up to 24 hours before the event</option></select>
+              <label for="online_url">Online link <span style="text-transform:none;font-weight:600">(optional, shown on the public event page)</span></label>
+              <input id="online_url" type="url" inputmode="url" placeholder="https://… livestream or meeting link"/>
+              <div class="note" style="margin-top:8px">Buyers see these above the Buy button. The KEEPITIL service fee is non-refundable. Online only? Enter "Online" as the venue name.</div>
+            </div></div>
         </div>
 
         <div class="card">
@@ -339,6 +351,9 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 var SUPA_URL='https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
 var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ';
 var supa=window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY):null;
+/* Policies block (age, refund, online link): shown only when the server can store it (get_event_policies exists). */
+var POL_ON=false;
+if(supa && window.KilEventPolicies){ KilEventPolicies.supported(supa).then(function(ok){ if(!ok) return; POL_ON=true; var b=document.getElementById('ad-pol'); if(b) b.hidden=false; }); }
 function $(id){return document.getElementById(id);}
 var MY_HANDLE=null, RSVP_MODE=false, HAS_PW=false;
 
@@ -475,6 +490,8 @@ async function prefillEdit(){
     $('city').value=ev.city||''; if(ev.city && ev.city!=='Los Angeles') openAddon('ad-loc');
     $('cover_url').value=ev.cover_url||''; paintFlyer(ev.cover_url||'');
     $('genres').value=ev.genres||''; if(ev.genres) openAddon('ad-genres');
+    if(ev.age_policy) $('age_policy').value=ev.age_policy; if(ev.refund_policy) $('refund_policy').value=ev.refund_policy; if(ev.online_url) $('online_url').value=ev.online_url;
+    if(ev.age_policy||ev.refund_policy||ev.online_url) openAddon('ad-pol');
     if(ev.tz && KilTz.known(ev.tz)){ setTz(ev.tz,true); } else { setTz(KilTz.defaultTz(ev.city,deviceTz()),true); }
     var toLocal=function(v){ return v?KilTz.isoToWall(v,curTz()):''; };
     if(ev.starts_at){ $('starts_at').value=toLocal(ev.starts_at); }
@@ -713,6 +730,7 @@ $('form').addEventListener('submit',async function(e){
   if(!title){ msg.className='msg err'; msg.textContent='Name your event (click the big title at the top).'; return; }
   if(!asDraft) if(!$('venue').value.trim()){ msg.className='msg err'; msg.textContent='Add a venue name (it is required to go live; an event without one is held for review).'; try{ openAddon('ad-venue'); }catch(_o){} $('venue').focus(); return; }
   if(!asDraft) if(!hasCover()){ showCoverErr('Add a cover image or video to publish: upload a flyer, paste an image link, or add a YouTube link.'); try{ $('flyerBox').scrollIntoView({block:'center',behavior:'smooth'}); $('flyerBox').focus(); }catch(_c){} return; }
+  if(POL_ON && $('online_url').value.trim() && !KilEventPolicies.httpsUrl($('online_url').value)){ msg.className='msg err'; msg.textContent='The online link must be one https:// address.'; try{ openAddon('ad-pol'); }catch(_o){} $('online_url').focus(); return; }
   var _bl=firstBadLink();
   if(_bl){ msg.className='msg err'; msg.textContent=_bl[1]+' must start with http:// or https://'; var _el=document.getElementById(_bl[0]); if(_el && _el.focus) _el.focus(); return; }
   if(asDraft && !EDIT_SLUG && $('is_series').checked){ msg.className='msg err'; msg.textContent='A series cannot be saved as a draft. Turn off the series toggle, or publish it.'; return; }
@@ -742,6 +760,7 @@ $('form').addEventListener('submit',async function(e){
       spotify_url:$('spotify_url').value.trim()||null, youtube_url:$('youtube_url').value.trim()||null,
       title_font:$('title_font').value||null, accent_color:$('accent_color').value||null,
       features:features, gallery:gallery };
+    if(POL_ON){ var _pol=KilEventPolicies.fromForm($('age_policy'),$('refund_policy'),$('online_url')); ev.age_policy=_pol.age_policy; ev.refund_policy=_pol.refund_policy; ev.online_url=_pol.online_url; }   /* only once the SQL is applied */
     /* password: send only on change/remove — blank + previously-set = keep */
     if($('pw_enable').checked){ var pw=$('ev_password').value; if(pw){ ev.password_clear=pw; } else if(!HAS_PW){ /* enabled but empty & none set: ignore */ } }
     else if(HAS_PW){ ev.password_clear=''; }

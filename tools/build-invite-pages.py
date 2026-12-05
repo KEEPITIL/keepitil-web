@@ -26,8 +26,7 @@ APPS = [
          icon='/app/wifi-remote/invite/icon-256.png', apple='6790006312', web='/', bg='#101827', accent='#5EC8FF'),
     dict(dir='invite', name='KEEPITIL', full='KEEPITIL', icon='/icon-512.png',
          apple=None, web='/', bg='#0B0B0F', accent='#00E5FF'),
-    dict(dir='app/findmyweed/invite', name='Find My Weed', full='Find My Weed',
-         icon='/app/findmyweed/icons/icon.svg', apple=None, web='/app/findmyweed/', bg='#0F1A12', accent='#7BD88F'),
+    # Find My Weed (2026-12-04) moved to https://findmyweedapp.com: app/findmyweed/invite/ is a redirect stub like every page there, not generated here.
     dict(dir='app/kaitarako/invite', name='Kai Tarako', full='Kai Tarako',
          icon='/app/kaitarako/icon-512.png', apple=None, web='/app/kaitarako/', bg='#2B2118', accent='#FFC857'),
 ]

@@ -95,22 +95,6 @@ for (const f of STUBS) {
   });
 }
 
-test('for-business exists with the old page title and its own canonical', () => {
-  assert.ok(fs.existsSync(path.join(ROOT, BUSINESS)), BUSINESS + ' is missing');
-  assert.deepEqual(businessProblems(read(BUSINESS)), []);
-});
-
-test('launch: for-business is indexable (M201-1 noindex removed), and the checker rejects a noindex page', () => {
-  const html = read(BUSINESS);
-  assert.doesNotMatch(html, /<meta\b[^>]*name="robots"/, 'no robots meta: indexable by default');
-  // NEGATIVE CONTROLS: the old pre-launch noindex,nofollow, noindex alone and nofollow alone are each refused
-  const has = (h) => businessProblems(h).some((x) => /indexable at launch/.test(x));
-  const canon = '<link rel="canonical" href="https://keepitil.com/app/findmyweed/for-business/">';
-  for (const c of ['noindex,nofollow', 'noindex', 'nofollow']) assert.ok(has(html.replace(canon, canon + '\n<meta name="robots" content="' + c + '">')), c + ' is caught');
-  assert.equal(has(html.replace(canon, canon + '\n<meta name="robots" content="index,follow">')), false, 'CONTROL: an explicit index,follow passes');
-  assert.equal(has(html), false, 'CONTROL: the real page passes');
-});
-
 test('no deployed file links to /findmyweed', () => {
   const hits = [];
   let n = 0;
@@ -148,13 +132,4 @@ test('negative control: stub checker rejects a stub without noindex, a wrong tar
   assert.notDeepEqual(stubProblems(good.replace('0;url=', '5;url=')), []);
   assert.notDeepEqual(stubProblems(good.replace('https://keepitil.com/app/findmyweed/"', 'https://keepitil.com/findmyweed"')), []);
   assert.notDeepEqual(stubProblems(good.replace('data-to="/app/findmyweed/"', 'data-to="/"')), []);
-});
-
-test('negative control: business checker rejects a wrong title, a relative link, a missing canonical, base after CSP', () => {
-  const good = read(BUSINESS);
-  assert.notDeepEqual(businessProblems(good.replace(OLD_TITLE, 'Something else')), []);
-  assert.notDeepEqual(businessProblems(good.replace('</body>', '<img src="keepitil-mark.png"></body>')), []);
-  assert.notDeepEqual(businessProblems(good.replace(/<link rel="canonical"[^>]*>/, '')), []);
-  assert.notDeepEqual(businessProblems(good.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="base-uri \'none\'"><base href="/">')), []);
-  assert.deepEqual(businessProblems(good.replace('<head>', '<head><base href="/"><meta http-equiv="Content-Security-Policy" content="base-uri \'none\'">')), []);
 });

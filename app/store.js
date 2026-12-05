@@ -7,9 +7,10 @@
 
   var TABS = ['today', 'apps', 'games', 'search'];
 
-  // Only root-relative same-site paths are allowed ("/x", never "//host" or "https:").
+  // Only root-relative same-site paths are allowed ("/x", never "//host" or "https:"), plus Find My Weed's own site: it lives only at
+  // https://findmyweedapp.com (Joe 2026-12-04), so its card links and its icon point straight there.
   function safePath(p) {
-    return typeof p === 'string' && /^\/(?!\/)[^\s"'<>\\]*$/.test(p) ? p : null;
+    return typeof p === 'string' && /^(?:\/(?!\/)|https:\/\/findmyweedapp\.com\/)[^\s"'<>\\]*$/.test(p) ? p : null;
   }
 
   // ---- Pure catalog logic: no DOM. the /app/ test in assets/js loads this file in node:vm and

@@ -44,7 +44,7 @@ const BLOCKS = [
 {
 "page": "404.html",
 "file": "assets/js/pages/404-router.js",
-"hash": "d9335d77e325d836204854a3d223400a79120460432a53af928ba554a5019030"
+"hash": "f060ebab8f355371d0bb76445f9e48c5a7f717150e06357fc9783f33906d2a5a"
 },
 {
 "page": "404.html",

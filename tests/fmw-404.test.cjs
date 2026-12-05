@@ -1,6 +1,7 @@
 'use strict';
 // node --test tests/fmw-404.test.cjs
-// Find My Weed moved to https://findmyweedapp.com (2026-12-04): a missing /app/findmyweed/* address redirects to the SAME path there
+// Find My Weed lives only at https://findmyweedapp.com (2026-12-04; keepitil.com has no FMW pages). For old outside bookmarks only, a missing
+// /app/findmyweed/* (or /findmyweed, /findmyweed.html, /findmyweed/*) address redirects to the SAME path there
 // (query and hash kept); without JS the "Back to Find My Weed" panel links there. Every other unmatched path keeps the KEEPITIL panel.
 // Runs the real router script from 404.html against a stub location/document.
 const assert = require('node:assert/strict');
@@ -42,6 +43,11 @@ test('a missing FMW page redirects to the same path on findmyweedapp.com (query 
     ['/app/findmyweed/deep/er/page/', 'https://findmyweedapp.com/deep/er/page'],
     ['/app/findmyweed/sub/index.html', 'https://findmyweedapp.com/sub/'],
     ['/app/findmyweed', 'https://findmyweedapp.com/'],
+    // the older /findmyweed entry points (their stubs were deleted 2026-12-04)
+    ['/findmyweed', 'https://findmyweedapp.com/'],
+    ['/findmyweed/', 'https://findmyweedapp.com/'],
+    ['/findmyweed.html', 'https://findmyweedapp.com/'],
+    ['/findmyweed/about.html', 'https://findmyweedapp.com/about'],
   ];
   for (const [p, want] of cases) {
     const r = run(p);
@@ -52,7 +58,7 @@ test('a missing FMW page redirects to the same path on findmyweedapp.com (query 
   const r = run('/app/findmyweed/x', { search: '?a=1', hash: '#top' });
   assert.deepEqual(r.replaced, ['https://findmyweedapp.com/x?a=1#top']);
   // NEGATIVE CONTROL: a path that only starts with the same letters is not FMW
-  assert.deepEqual(run('/app/findmyweedx/page').replaced, []);
+  for (const p of ['/app/findmyweedx/page', '/findmyweedx', '/findmyweed-guide', '/x/findmyweed']) assert.deepEqual(run(p).replaced, [], p);
 });
 
 test('the no-JS FMW panel links to the Find My Weed home on findmyweedapp.com', () => {

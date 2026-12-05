@@ -4,8 +4,6 @@ const test = require("node:test"), assert = require("node:assert/strict"), fs = 
 const ROOT = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8"), sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const executableInline = (html) => [...html.matchAll(/<script((?:\s[^>]*)?)>([\s\S]*?)<\/script>/g)].filter((m) => !/\ssrc=/.test(m[1]) && !/type="(application\/(ld\+)?json|importmap|speculationrules)"/.test(m[1]));
 const ORIG = {
-"findmyweed.html": "location.replace(\"https://findmyweedapp.com/\" + location.search + location.hash);",   // 2026-12-04: one hop to Find My Weed's own site (the old one-liner went to /app/findmyweed/, now itself a redirect)
-"findmyweed/index.html": "location.replace(\"https://findmyweedapp.com/\" + location.search + location.hash);",
 "for-artists/index.html": "window.location.replace(\"https://keepitil.com/shop/\");",
 "privacy/index.html": "window.location.replace(\"https://keepitil.com/privacy\");",
 "terms/index.html": "window.location.replace(\"https://keepitil.com/terms\");",
@@ -26,8 +24,8 @@ const ORIG = {
 "discover/los-angeles/techno/index.html": "\nwindow.KIL_DISCOVER = {\n  kind: 'events',\n  city: 'los-angeles',\n  cityExact: ['Los Angeles', 'LA'],\n  cityName: 'Los Angeles',\n  state: 'CA',\n  view: 'genre',\n  genre: 'techno',\n  genreLabel: 'Techno',\n  cityHref: '/discover/los-angeles/',\n  fallbackTz: 'America/Los_Angeles'\n};\n",
 "discover/los-angeles/this-weekend/index.html": "\nwindow.KIL_DISCOVER = {\n  kind: 'events',\n  city: 'los-angeles',\n  cityExact: ['Los Angeles', 'LA'],\n  cityName: 'Los Angeles',\n  state: 'CA',\n  view: 'weekend',\n  genre: '',\n  genreLabel: '',\n  cityHref: '/discover/los-angeles/',\n  fallbackTz: 'America/Los_Angeles'\n};\n"
 };
-const VERBATIM = [{"page": "join/auth/index.html", "file": "assets/js/pages/join-auth-main.js", "hash": "a837fd7df8fd808056d0e9818dd0452faaa951bbb5933897338ca263f772a1f8"}, {"page": "join/index.html", "file": "assets/js/pages/join-main.js", "hash": "636e98b7da17a3ec2a23cbb3ccf8dc10dac37ae28a7fc317b555c44cd68708bc"}, {"page": "reset-password.html", "file": "assets/js/pages/reset-password-main.js", "hash": "061db521e3d6ff1cf029ca355504f6320358358c963f024eaf5d6fb160983521"}, {"page": "radio-tuner/index.html", "file": "assets/js/pages/radio-tuner-main.js", "hash": "28851b5686699b9317acca4d6fe657d2fe496568f9fe4b2629492e19a44d709c"}, {"page": "support/index.html", "file": "assets/js/pages/support-main.js", "hash": "5264f5fdacbdad42ff83e0fdc1b2bf07872a4d6eab7aed35ceec62eddfcc48a1"}, {"page": "games/kbeats/index.html", "file": "assets/js/pages/kbeats-index-main.js", "hash": "8aadcc4cb28e5ab6f16bd9e01615354d76e1d291b924b655cf7b919ee8203306"}];   // [name, file, sha256 of main's inline block text, outer newlines trimmed]
-const REDIRECTS = ["findmyweed.html", "findmyweed/index.html", "for-artists/index.html", "privacy/index.html", "terms/index.html", "get-featured/index.html", "tuiteaapp/index.html"];
+const VERBATIM = [{"page": "join/auth/index.html", "file": "assets/js/pages/join-auth-main.js", "hash": "a837fd7df8fd808056d0e9818dd0452faaa951bbb5933897338ca263f772a1f8"}, {"page": "join/index.html", "file": "assets/js/pages/join-main.js", "hash": "636e98b7da17a3ec2a23cbb3ccf8dc10dac37ae28a7fc317b555c44cd68708bc"}, {"page": "reset-password.html", "file": "assets/js/pages/reset-password-main.js", "hash": "061db521e3d6ff1cf029ca355504f6320358358c963f024eaf5d6fb160983521"}, {"page": "radio-tuner/index.html", "file": "assets/js/pages/radio-tuner-main.js", "hash": "28851b5686699b9317acca4d6fe657d2fe496568f9fe4b2629492e19a44d709c"}, {"page": "support/index.html", "file": "assets/js/pages/support-main.js", "hash": "b86cced8330ee6bd832c4d4d21afc5ed22d3adaf0359711416d00cd67df30e07"}, {"page": "games/kbeats/index.html", "file": "assets/js/pages/kbeats-index-main.js", "hash": "8aadcc4cb28e5ab6f16bd9e01615354d76e1d291b924b655cf7b919ee8203306"}];   // [name, file, sha256 of main's inline block text, outer newlines trimmed]
+const REDIRECTS = ["for-artists/index.html", "privacy/index.html", "terms/index.html", "get-featured/index.html", "tuiteaapp/index.html"];
 const GATES = ["games/13/index.html", "games/kwars/index.html", "games/kwars1/index.html", "games/pokasnap/index.html", "games/pokasnap/play/index.html", "games/pokasnap/test/index.html"];
 const KBEATS = { "games/kbeats/artist/index.html": "artist", "games/kbeats/track/index.html": "track", "games/kbeats/challenge/index.html": "challenge", "games/kbeats/leaderboards/index.html": "leaderboards" };
 const DISCOVER = Object.keys(ORIG).filter((p) => p.startsWith("discover/"));
@@ -61,18 +59,17 @@ function runRedirect(code, scriptAttrs, search, hash) {
   const cs = { getAttribute: (k) => (k in scriptAttrs ? scriptAttrs[k] : null) };
   vm.runInNewContext(code, { location: loc, window: { location: loc }, document: { currentScript: cs } }); return calls;
 }
-test("the seven redirect stubs: the shared file sends every visitor exactly where the old inline one-liner did (with and without ?query#hash)", () => {
+test("the redirect stubs (the two /findmyweed ones were deleted 2026-12-04: Find My Weed lives only at findmyweedapp.com): the shared file sends every visitor exactly where the old inline one-liner did (with and without ?query#hash)", () => {
   const shared = read("assets/js/kil-redirect.js");
   for (const p of REDIRECTS) {
     const a = attrs(tagOf(p, "kil-redirect\\.js"));
     for (const [s, h] of [["", ""], ["?x=1&y=2", "#frag"], ["?q=a%20b", ""]]) assert.deepEqual(runRedirect(shared, a, s, h), runRedirect(ORIG[p], {}, s, h), p + " " + s + h);
   }
 });
-test("kil-redirect.js refuses anything that is not a site path, an https://keepitil.com/ or an https://findmyweedapp.com/ URL (control: javascript:, protocol-relative, other hosts, look-alikes)", () => {
+test("kil-redirect.js refuses anything that is not a site path or an https://keepitil.com/ URL (control: javascript:, protocol-relative, other hosts, look-alikes)", () => {
   const shared = read("assets/js/kil-redirect.js");
-  for (const to of ["javascript:alert(1)", "//evil.example/x", "https://evil.example/", "http://keepitil.com/", "data:text/html,x", "", "keepitil.com/x", "http://findmyweedapp.com/", "https://findmyweedapp.com.evil.example/", "https://evilfindmyweedapp.com/", "//findmyweedapp.com/"]) assert.deepEqual(runRedirect(shared, { "data-to": to }, "?a", "#b"), [], to);
+  for (const to of ["javascript:alert(1)", "//evil.example/x", "https://evil.example/", "http://keepitil.com/", "data:text/html,x", "", "keepitil.com/x", "https://findmyweedapp.com/", "http://findmyweedapp.com/", "https://findmyweedapp.com.evil.example/", "https://evilfindmyweedapp.com/", "//findmyweedapp.com/"]) assert.deepEqual(runRedirect(shared, { "data-to": to }, "?a", "#b"), [], to);
   assert.deepEqual(runRedirect(shared, { "data-to": "/x/", "data-keep": "search" }, "?a=1", "#b"), ["/x/?a=1"]); assert.deepEqual(runRedirect(shared, { "data-to": "https://keepitil.com/p", "data-keep": "hash" }, "?a", "#b"), ["https://keepitil.com/p#b"]);
-  assert.deepEqual(runRedirect(shared, { "data-to": "https://findmyweedapp.com/", "data-keep": "search,hash" }, "?a=1", "#b"), ["https://findmyweedapp.com/?a=1#b"]);
   assert.deepEqual(runRedirect(shared, {}, "", ""), []);
   assert.deepEqual(vm.runInNewContext(shared, { location: { replace() { throw new Error("no"); } }, document: {} }), undefined);   // no currentScript: nothing happens
 });

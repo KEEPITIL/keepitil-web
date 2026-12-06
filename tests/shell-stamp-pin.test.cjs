@@ -12,6 +12,7 @@ const PINS = [   // append-only: [stamp, sha1 of keepitil-shell.js with LF line 
   ['20261129a', '7fee8c2fbd5d456359fab385ca2cff22297f003b'],
   ['20261203a', '282405c83c663adbc06b691241ac7362629668c2'],   // SW update() rejection caught (live sweep D17)
   ['20261205a', '826b916bd01854cb29286c565e16628d04d870b6'],   // footer Login -> Profile when signed in (G13)
+  ['20261205b', '0fcf335dd5ce173cde1a4f389bc25b71f45fef4f'],   // flat chat button (no gradient/shadow/pulse) + desktop legal links 24px (checklist 10, 12)
 ];
 const hash = () => crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 

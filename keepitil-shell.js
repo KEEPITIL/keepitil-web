@@ -1687,9 +1687,13 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     /* W12 (done checklist item 12, 2026-12-05): desktop legal links measured 15-20px tall at 1366.
        Desktop-only on purpose: the <=860px legal rule (34px, display:flex) and the coarse-pointer
        44px rule must keep winning on phones. */
-    +'@media(min-width:861px){#v3-footer .v3-foot-legal a{display:inline-flex;align-items:center;min-height:24px}}'
+    +'@media(min-width:861px){#v3-footer .v3-foot-legal a,#v3-footer .v3-foot-legal button.kil-install-link{display:inline-flex;align-items:center;min-height:24px}}'
+    /* W12b (same item, 2026-12-05): the footer Install control is a <button>, so none of the legal-link
+       rules reached it; it measured 15-21px at 1366 AND 390. Phones get the 34px the legal links have. */
+    +'@media(max-width:860px){#v3-footer .v3-foot-legal button.kil-install-link{min-height:34px;display:inline-flex;align-items:center;justify-content:center}}'
     +'@media(pointer:coarse){'
     +  '#v3-footer .v3-foot-legal a{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
+    +  '#v3-footer .v3-foot-legal button.kil-install-link{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
     +  '#v3-footer .v3-foot-about a.v3-foot-brand{min-height:44px;box-sizing:border-box;padding:10px 0;margin:-5px 0}'
     +  '#kil-top{width:44px;height:44px}'
     +'}'

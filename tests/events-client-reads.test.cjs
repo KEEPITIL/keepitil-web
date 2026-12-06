@@ -34,7 +34,7 @@ test("CHO open/find <title> filters unlisted events in its REST query", () => {
 });
 
 test("event.html carries the current shell stamp (the generated pages follow it)", () => {
-  assert.match(read("event.html"), /keepitil-shell\.js\?v=20261205a/);
+  assert.match(read("event.html"), /keepitil-shell\.js\?v=20261205b/);
 });
 
 test("the single-event read by id uses get_public_event, not the events table", () => {

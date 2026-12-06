@@ -1395,7 +1395,11 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        against a 375 viewport. 8px puts the whole badge on screen with room to spare.
        ⚠ overflow MUST be visible. It was hidden, which clipped the badge against the button's
        own border-radius, and that is the clipping the badge fix is about. */
-    +'#kilo-btn{right:8px!important;left:auto!important;top:auto!important;bottom:calc(var(--kil-bnav-h,56px) + var(--kil-mbar-h,0px) + 5px)!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:linear-gradient(135deg,#00b4ff,#22e39b)!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}'
+    +'#kilo-btn{right:8px!important;left:auto!important;top:auto!important;bottom:calc(var(--kil-bnav-h,56px) + var(--kil-mbar-h,0px) + 5px)!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:#00b4ff!important;box-shadow:none!important;animation:none!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}'
+    /* W10 flat brand (done checklist item 10, 2026-12-05): no gradient, shadow or pulse on the chat
+       controls. keepitil-ai.js paints a gradient send button and a pulsing box-shadow; the shell owns
+       the look, so it is flattened here and ai.js (own manual stamp) stays untouched. */
+    +'#kilo-send{background:#00b4ff!important;box-shadow:none!important}'
 /* Founder-tuned 2026-08-22 in the floating-button editor: 40px button, 20px glyph. */
     /* .kilo-mark added 2026-08-31: the glyph is the KEEPITIL mark now, painted through a
        CSS mask on a span rather than an <svg>. It belongs in the same rule so the shell
@@ -1680,6 +1684,10 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'#v3-footer .v3-foot-social a{min-width:24px;min-height:24px;align-items:center;justify-content:center}'
     +'#v3-footer .v3-foot-about a.v3-foot-brand{min-height:24px;box-sizing:border-box;padding-top:2px;padding-bottom:2px}'
     +'#v3shell-nav .v3s-links a{display:inline-flex;align-items:center;min-height:24px}'
+    /* W12 (done checklist item 12, 2026-12-05): desktop legal links measured 15-20px tall at 1366.
+       Desktop-only on purpose: the <=860px legal rule (34px, display:flex) and the coarse-pointer
+       44px rule must keep winning on phones. */
+    +'@media(min-width:861px){#v3-footer .v3-foot-legal a{display:inline-flex;align-items:center;min-height:24px}}'
     +'@media(pointer:coarse){'
     +  '#v3-footer .v3-foot-legal a{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
     +  '#v3-footer .v3-foot-about a.v3-foot-brand{min-height:44px;box-sizing:border-box;padding:10px 0;margin:-5px 0}'

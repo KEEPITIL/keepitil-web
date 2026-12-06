@@ -11,7 +11,7 @@ const dir = process.env.KIL_PGLITE;
 let PGlite = null;
 if (dir) { PGlite = (await import(pathToFileURL(path.join(dir, 'dist', 'index.js')).href)).PGlite; }
 const skip = PGlite ? false : 'set KIL_PGLITE to the @electric-sql/pglite package directory';
-const UP = rd('20261205120000_attendee_email.sql'), RB = rd('20261205120000_attendee_email.rollback.sql');
+const UP = rd('20261205120000_attendee_email.sql'), RB = rd('20261205120000_attendee_email.rollback.sql'), PRE = rd('20261205120000_attendee_email.PRECHECK.sql');
 const A = '11111111-1111-1111-1111-111111111111', B = '22222222-2222-2222-2222-222222222222';
 const STANDIN = `
   create schema auth;
@@ -123,4 +123,30 @@ test('rollback removes every table and function the migration added', { skip }, 
 test('NEGATIVE CONTROL: without the migration there is no send path at all', { skip }, async () => {
   const db = new PGlite(); await db.exec(STANDIN);
   await assert.rejects(prep(db, A, 'night'), /does not exist/);
+});
+
+/* PRECHECK (added 2026-12-05 for Muse's PASS). It ran on keepitil-prod read-only the same day: 9/9 match = true.
+   Here: it only reads, and its shape checks hold on the stand-in. The three md5 rows pin the PROD helper bodies, which the stand-in does
+   not copy, so they are excluded on the stand-in and were checked on prod instead. */
+const MD5_ROWS = /^kil_(err|event_id_for_slug|row_owned)\(/;
+async function precheck(db) { return (await db.query(PRE)).rows; }
+test('PRECHECK is read-only: no write, DDL or grant statement anywhere in it', () => {
+  const code = PRE.replace(/--[^\n]*/g, '');
+  assert.doesNotMatch(code, /\b(insert|update|delete|truncate|create|drop|alter|grant|revoke|copy|vacuum|comment\s+on|set\s+role)\b/i);
+  assert.match(code.trim(), /^select\b/i);
+});
+test('PRECHECK: every structural row is true on the pre-migration stand-in', { skip }, async () => {
+  const db = new PGlite(); await db.exec(STANDIN);
+  await db.exec(`alter table public.event_orders add constraint event_orders_status_check check (status = any (array['pending'::text, 'paid'::text, 'checked_in'::text, 'refunded'::text, 'cancelled'::text]))`);
+  const rows = await precheck(db);
+  assert.equal(rows.length, 9);
+  assert.deepEqual(rows.filter((r) => !MD5_ROWS.test(r.check_name) && r.match !== true).map((r) => r.check_name), []);
+});
+test('NEGATIVE CONTROL: after the migration, or with a checked_in order, the PRECHECK says no', { skip }, async () => {
+  const db = new PGlite(); await db.exec(STANDIN); await db.exec(UP);
+  const after = Object.fromEntries((await precheck(db)).map((r) => [r.check_name, r.match]));
+  assert.equal(after['no organizer_email_sends / organizer_email_optouts tables yet'], false);
+  assert.equal(after['none of the five new functions exist yet'], false);
+  await db.exec(`insert into public.event_orders (event_id, qty, status, buyer_email) values (1, 1, 'checked_in', 'in@x.test')`);
+  assert.equal(Object.fromEntries((await precheck(db)).map((r) => [r.check_name, r.match]))['no order uses status checked_in (check-in keeps status paid)'], false);
 });

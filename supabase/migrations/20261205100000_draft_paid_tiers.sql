@@ -1,4 +1,5 @@
--- DRAFT: NOT APPLIED. KODE applies to keepitil-prod after Muse PASS, a fresh backup and the PRECHECK. Rollback: 20261205100000_draft_paid_tiers.rollback.sql
+-- APPLIED 2026-12-05 to keepitil-prod by KODE after Muse PASS (migration row version 20261205100000, merged as 2e2479dc). Live md5(prosrc):
+-- kil_publish_own_event 71ed7ca6c65b1627f3ef16ac7b8bdc15, kil_update_own_event f6385ba841d0612894f9dd051ecdfd17 (both equal this file). Rollback: 20261205100000_draft_paid_tiers.rollback.sql
 -- G4 (gap list 2026-12-05, fixture walk defect 4): a host without payouts could not even SAVE A DRAFT that has a paid tier ("Set up payouts before you sell paid tickets"),
 -- so the Posh order (build the paid event first, connect Stripe after) failed. Two one-line changes, nothing else:
 --   kil_publish_own_event: payouts_required is ignored when the form sends status = 'draft' (kil_insert_event stores it as a draft).

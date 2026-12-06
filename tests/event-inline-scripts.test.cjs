@@ -75,6 +75,9 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   // documented later change (event policies, finish plan 2026-12-05): one hook line paints the age / refund policy above Buy (assets/js/kil-event-policies.js). Removed here so the rest is still proven byte-identical.
   const POL = /          try\{ if\(window\.KilEventPolicies && !x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\); \}catch\(_po\)\{\}[^\n]*\n/;
   assert.match(main, POL); main = main.replace(POL, "");
+  // documented later change (report an event, 2026-12-05): one hook mounts KilReportEvent (assets/js/kil-report-event.js) under Share. Removed here so the rest is still proven byte-identical.
+  const REPORT_HOOK = /          try\{ if\(window\.KilReportEvent\) KilReportEvent\.mount\(document\.getElementById\('sec-share'\),\{ev:ev,sb:sb\}\); \}catch\(_rp\)\{\}[^\n]*\n/;
+  assert.match(main, REPORT_HOOK); main = main.replace(REPORT_HOOK, "");
   assert.equal(sha(main.trim()), OLD.main);
 });
 test("the three files parse, and none can close its own <script> tag", () => {

@@ -12,8 +12,9 @@
 <link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
 <script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
 <script src="/assets/js/kil-tz.js?v=h08f986b9"></script>
-<script src="/assets/js/kil-payouts.js?v=he7edae4e"></script>
+<script src="/assets/js/kil-payouts.js?v=h711d7963"></script>
 <script src="/assets/js/kil-event-policies.js?v=h0c92d4f4"></script>
+<script src="/assets/js/kil-listing-review.js?v=hc1ca0ca7"></script>
 <style>
 /* ── Posh-parity single-page live editor (Founder 2026-07-17): the page IS the event —
    inline title, stacked add-on sections, sticky right rail. KEEPITIL tokens/copy only. ── */
@@ -127,14 +128,14 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
   <!-- not-logged-in gate -->
   <div class="gate" id="gate" style="display:none">
     <h1>Log in to create an event</h1>
-    <p>You'll need a KEEPITIL account. Your event goes live as soon as you submit it. You can edit it any time. If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why.</p>
+    <p>You'll need a KEEPITIL account. <span data-lr-copy="Your event is listed on Discover after KEEPITIL reviews it; its page works by direct link right away.">Your event goes live as soon as you submit it.</span> You can edit it any time. If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why.</p>
     <div class="gate-peek" id="gate-peek">
       <h2>What you'll fill in</h2>
       <ul>
         <li><b>Required:</b> an event name, a start date and time, a venue name, and a cover image or video.</li>
         <li><b>Optional:</b> where it is (city, area), a description, lineup, a Spotify song link, a password for a private event, and ticket tiers.</li>
       </ul>
-      <p>It goes live as soon as you submit it. If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why. You can come back and edit it any time. Name, date, venue and links are checked first. Report and takedown still apply if something breaks or is abused.</p>
+      <p><span data-lr-copy="It is listed on Discover after KEEPITIL reviews it; its page works by direct link right away.">It goes live as soon as you submit it.</span> If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why. You can come back and edit it any time. Name, date, venue and links are checked first. Report and takedown still apply if something breaks or is abused.</p>
       <p class="cannabis-notice">KEEPITIL does not host or sell tickets to cannabis events. Cannabis events and businesses belong on <a href="https://findmyweedapp.com" rel="noopener">Find My Weed</a>.</p>
     </div>
     <a class="btn primary" href="/apply?next=%2Fcreate-event">Log in to create your event</a>
@@ -312,7 +313,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
           <button type="button" class="submit" id="draftBtn" style="margin-top:10px;background:transparent;border:1px solid var(--line,rgba(255,255,255,.28));color:inherit;font-weight:700">Save as draft</button>
           <div class="hint" id="draftHint">A draft is private. Only you can see it. Publish it from here or from your dashboard when you are ready.</div>
           <div class="msg" id="msg"></div>
-          <div class="hint">By submitting you agree to the <a href="/terms">Terms</a>. It goes live right away if it passes the checks (name, date, venue, not a duplicate); otherwise it is held for review and this page says why. You can edit it any time.</div>
+          <div class="hint">By submitting you agree to the <a href="/terms">Terms</a>. <span data-lr-copy="Its page works by direct link once it passes the checks (name, date, venue, not a duplicate), and it is listed on Discover after KEEPITIL reviews it; if a check fails it is held and this page says why.">It goes live right away if it passes the checks (name, date, venue, not a duplicate); otherwise it is held for review and this page says why.</span> You can edit it any time.</div>
         </div>
         <div class="card" id="doorCard" style="display:none">
           <h3>Run your door</h3>
@@ -830,7 +831,10 @@ $('form').addEventListener('submit',async function(e){
     }catch(e){}
     /* Marketing link removed 2026-08-26: /campaigns.html does not exist. */
     var mk=$('mktg-link'); if(mk) mk.remove();
-    showDone(outStatus,outReason,!!EDIT_SLUG,$('show_on_explore').checked); $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
+    showDone(outStatus,outReason,!!EDIT_SLUG,$('show_on_explore').checked);
+    /* KEEPITIL review (DRAFT SQL 20261205160000): a published event that waits for KEEPITIL says so. Before the SQL, mine() is ok:false and nothing changes. */
+    try{ if(window.KilListingReview && String(outStatus||'')==='published') KilListingReview.afterPublish(supa, newSlug, $('show_on_explore').checked, !!EDIT_SLUG, { icon:$('doneIcon'), h:$('doneH'), p:$('doneP') }); }catch(_lr){}
+    $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){
     b.disabled=false; b.textContent=submitLabel(); { var db1=$('draftBtn'); if(db1) db1.disabled=false; }
     msg.className='msg err'; msg.textContent=submitErrorText(err);
@@ -861,6 +865,8 @@ function submitErrorText(err){ var m=errText(err);
   if(/jwt|not.?signed.?in|not_authenticated|unauthori[sz]ed|\b401\b/i.test(m)) return 'Your session has ended. Sign in again, then try again.';
   return m+'.'; }
 init();
+/* the "goes live as soon as you submit it" sentences switch to the reviewed wording once KEEPITIL review is on (kil_my_listing_reviews answers) */
+try{ if(supa && window.KilListingReview) KilListingReview.mine(supa).then(function(r){ if(r.ok) KilListingReview.gateCopy(document); }); }catch(_lr){}
 </script>
 <script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
 <script src="/keepitil-shell.js?v=20261205a" defer></script>

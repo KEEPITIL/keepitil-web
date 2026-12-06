@@ -220,3 +220,45 @@ test('dashboard, end to end with the real KilPayouts: the Promote bar shows what
 });
 
 test('no test in this file reached the real network', () => { assert.deepEqual(realFetchCalls, []); });
+
+test('G14 status({ action: "summary" }): asks for the summary and passes on only checked amounts, currencies, statuses and dates', async () => {
+  const sum = { available: [{ amount: 1234, currency: 'usd' }, { amount: '9', currency: 'usd' }], pending: [{ amount: 55, currency: 'USD<' }],
+    payouts: [{ amount: 5000, currency: 'usd', status: 'paid', arrival: 1764892800, id: 'po_x' }, { amount: 1, currency: 'usd', status: '<b>', arrival: 'x' }, { amount: 2.5, currency: 'usd' }] };
+  const f = fetchWith(J({ state: 'connected', due: 0, summary: sum }));
+  const out = await P.status({ sb: sbWith(session()), url: URL_, key: ANON, fetch: f, action: 'summary' });
+  assert.deepEqual(JSON.parse(f.calls[0].init.body), { action: 'summary' });
+  assert.deepEqual(out.summary, { available: [{ amount: 1234, currency: 'usd' }], pending: [],
+    payouts: [{ amount: 5000, currency: 'usd', status: 'paid', arrival: 1764892800 }, { amount: 1, currency: 'usd', status: 'pending', arrival: null }] });
+  const g = fetchWith(J({ state: 'connected', due: 0 }));
+  assert.equal((await P.status({ sb: sbWith(session()), url: URL_, key: ANON, fetch: g, action: 'summary' })).summary, undefined, 'an older connect-status: no summary');
+  const h = fetchWith(J({ state: 'not_connected', summary: sum }));
+  assert.equal((await P.status({ sb: sbWith(session()), url: URL_, key: ANON, fetch: h })).summary, undefined, 'never a summary for an unconnected account');
+  const k = fetchWith(J({}));
+  await P.status({ sb: sbWith(session()), url: URL_, key: ANON, fetch: k, action: 'other' });
+  assert.deepEqual(JSON.parse(k.calls[0].init.body), {}, 'unknown actions are not forwarded');
+});
+
+test('G14 fmtMoney: cents to dollars, zero-decimal currencies untouched', () => {
+  assert.equal(P.fmtMoney(1234, 'usd'), '$12.34'); assert.equal(P.fmtMoney(0, 'usd'), '$0.00'); assert.equal(P.fmtMoney(500, 'jpy'), '¥500');
+});
+
+test('G14 dashboard payouts panel: hidden until a summary arrives, then balance + payouts as text; never for not_connected', async () => {
+  globalThis.KilPayouts = P;
+  const doc = new JSDOM('<!doctype html><div></div>').window.document;
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const sum = { available: [{ amount: 1234, currency: 'usd' }], pending: [], payouts: [{ amount: 5000, currency: 'usd', status: 'in_transit', arrival: 1764892800 }] };
+  const n = C.render(doc, [], { connect: 'connected', loadPayouts: () => Promise.resolve(sum) });
+  const box = n.querySelector('.cr-payouts'); assert.equal(box.hidden, true);
+  await tick(); await tick();
+  assert.equal(box.hidden, false);
+  assert.equal(box.querySelector('.cr-pay-bal').textContent, 'Available: $12.34 · Not yet available: $0.00');
+  assert.equal(box.querySelector('li').textContent, 'Dec 5, 2025 · $50.00 · On the way');
+  const empty = C.render(doc, [], { connect: 'connected', loadPayouts: () => Promise.resolve({ available: [], pending: [], payouts: [] }) });
+  await tick(); await tick(); assert.match(empty.querySelector('.cr-payouts').textContent, /No payouts yet/);
+  const none = C.render(doc, [], { connect: 'connected', loadPayouts: () => Promise.resolve(null) });
+  await tick(); await tick(); assert.equal(none.querySelector('.cr-payouts').hidden, true, 'no summary (older function, or Stripe down): nothing shown');
+  let asked = 0;
+  const nc = C.render(doc, [], { connect: 'not_connected', loadPayouts: () => { asked++; return Promise.resolve(sum); } });
+  assert.equal(nc.querySelector('.cr-payouts'), null); assert.equal(asked, 0, 'NEGATIVE CONTROL: not connected never asks Stripe for a balance');
+  delete globalThis.KilPayouts;
+});

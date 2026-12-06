@@ -23,14 +23,20 @@ test('send button: solid blue, no shadow', () => {
   assert.ok(flat(r[0]), r[0]);
 });
 test('desktop footer legal links are at least 24px, and only at >=861px', () => {
-  assert.match(S, /'@media\(min-width:861px\)\{#v3-footer \.v3-foot-legal a\{display:inline-flex;align-items:center;min-height:24px\}\}'/);
+  assert.match(S, /'@media\(min-width:861px\)\{#v3-footer \.v3-foot-legal a,#v3-footer \.v3-foot-legal button\.kil-install-link\{display:inline-flex;align-items:center;min-height:24px\}\}'/);
   // the phone rules still win below 861px: the 34px rule and the coarse-pointer 44px rule are untouched
   assert.ok(rulesFor(S, '#v3-footer .v3-foot-legal a').some((r) => /min-height:34px/.test(r)));
   assert.ok(rulesFor(S, '#v3-footer .v3-foot-legal a').some((r) => /min-height:44px/.test(r)));
+  assert.ok(rulesFor(S, '#v3-footer .v3-foot-legal button.kil-install-link').some((r) => /min-height:44px/.test(r)));
+});
+test('the footer Install <button> gets the same targets: 24px desktop, 34px phone, 44px coarse pointer (W12b)', () => {
+  assert.match(S, /'@media\(max-width:860px\)\{#v3-footer \.v3-foot-legal button\.kil-install-link\{min-height:34px;/);
+  const old = "'@media(min-width:861px){#v3-footer .v3-foot-legal a{display:inline-flex;align-items:center;min-height:24px}}'";
+  assert.doesNotMatch(old, /button\.kil-install-link/, 'negative control: the first W12 rule never reached the button');
 });
 test('NEGATIVE CONTROL: the old gradient rule and a shell without the legal rule would both fail', () => {
   const old = "'#kilo-btn{right:8px!important;border-radius:50%!important;background:linear-gradient(135deg,#00b4ff,#22e39b)!important;display:flex!important}'";
   assert.ok(!flat(rulesFor(old, '#kilo-btn')[0]));
-  const noLegal = S.replace(/'@media\(min-width:861px\)\{#v3-footer \.v3-foot-legal a\{[^}]*\}\}'/, "''");
+  const noLegal = S.replace(/'@media\(min-width:861px\)\{#v3-footer \.v3-foot-legal a,[^{]*\{[^}]*\}\}'/, "''");
   assert.doesNotMatch(noLegal, /@media\(min-width:861px\)\{#v3-footer \.v3-foot-legal a/);
 });

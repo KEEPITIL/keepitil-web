@@ -39,7 +39,8 @@ const BLOCKS = [
 {
 "page": "earn/index.html",
 "file": "assets/js/pages/earn-main.js",
-"hash": "3dec10777c9d8d8ad75b75824a2915f6b88104abb3d5748b25e03625237e6964"
+// 2026-12-05 Joe: creator rewards removed from /earn (competitions rail, Rewards chip key, REWARDS info row; assets/js/creator-rewards-removed.test.mjs). Was 3dec1077…6964.
+"hash": "510b39806b483ef9cb53fa0d670c603f6fe75f0e54429248cd0c2bf2160e69b6"
 },
 {
 "page": "404.html",

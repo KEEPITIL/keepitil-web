@@ -1,6 +1,6 @@
--- DRAFT: NOT APPLIED. Needs Muse PASS, a sha256-verified dump, and the PRECHECK beside it (20261205180000_event_sales.PRECHECK.sql, read-only, every
--- row true). Rollback beside it (20261205180000_event_sales.rollback.sql). KODE applies. Read-only: this adds ONE function and changes no data,
--- no table, no policy and no existing function.
+-- APPLIED 2026-12-05 to keepitil-prod by KODE after Muse PASS (09:30 PT; migration row version 20261205180000, merged as eeac4f32). Live
+-- md5(prosrc) of kil_event_sales 7853ad8b62f94d48cef958c745c788fb equals this file; EXECUTE for authenticated only. Rollback beside it
+-- (20261205180000_event_sales.rollback.sql). Read-only: this adds ONE function and changes no data, no table, no policy and no existing function.
 --
 -- ORGANIZER DASHBOARD: SALES (Joe's KEEPITIL Website Finish Plan 2026-12-05: "organizer dashboard ... sales graph, gross / net, views -> saves ->
 -- purchases funnel", KODE: "my events, tickets sold, gross/net, orders, attendee list + CSV export, check-in list, promo codes").

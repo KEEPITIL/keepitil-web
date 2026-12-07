@@ -92,6 +92,12 @@ async function fulfilTickets(event, s, deps) {
   if (!data || data.ok !== true) { await deps.ledger(event, 'needs_review', { reason: (data && data.error) || 'fulfil_not_ok', session: s.id, event_id: eventId }); return ok(); }
   const detail = { session: s.id, event_id: eventId, inserted: data.inserted, skipped_duplicate: data.skipped_duplicate, event_status: data.event_status };
   const hold = await releaseHold(s, deps); if (hold) detail.hold = hold;
+  // R12: the buyer's ticket email (ticket-email.mjs), only for rows THIS delivery inserted, so a Stripe retry never sends it twice.
+  // Off unless index.ts passes deps.ticketEmail (TICKET_EMAIL_ENABLED). Its outcome goes in the ledger; it never fails the event.
+  if (data.inserted > 0 && Array.isArray(data.qr_tokens) && data.qr_tokens.length && typeof deps.ticketEmail === 'function') {
+    try { detail.email = await deps.ticketEmail({ session: s.id, event_id: eventId, to: (s.customer_details && s.customer_details.email) || s.customer_email || null, qr_tokens: data.qr_tokens }); }
+    catch (e) { detail.email = 'failed'; deps.log('ticket email failed'); }
+  }
   // A paid order is never dropped, but two buyers can pay for the last seats at the same time: say so loudly.
   let outcome = data.event_status && data.event_status !== 'published' ? 'fulfilled_event_not_published' : 'fulfilled';
   if (data.inserted > 0) {
@@ -168,6 +174,7 @@ async function dispute(event, d, deps) {
 }
 
 // deps: rpc(name, args) -> {data, error}; paymentIntent(id) -> PaymentIntent|null; listRefunds(chargeId) -> Refund[]|null;
+//       ticketEmail(ctx) -> Promise<outcome> (optional; R12, ticket-email.mjs)
 //       tiers(ids) -> Promise<[{id, qty_total, qty_sold}]>; ledger(event, outcome, detail) -> Promise (never throws); log(msg)
 export async function handle(event, deps) {
   const kind = classify(event);

@@ -675,7 +675,9 @@
         '<div class="kr-tk kr-tk-cur" id="kr-tk-cur">'+
           '<img class="kr-tkart" id="kr-art" alt="" aria-hidden="true"/>'+
           '<span class="kr-tkmeta">'+
-            '<span class="kr-tkt" id="kil-track">Loading…</span>'+
+            /* live walk KIL-W14 (2026-12-07): the bar used to say "Loading…" for the 10 s before the deferred mount. It now starts on
+               LIVE READY, the same honest pre-gesture label paintPlay() uses; the first real title replaces it. */
+            '<span class="kr-tkt" id="kil-track">LIVE READY</span>'+
             '<span class="kr-tkp" id="kr-nowpl"></span>'+
           '</span>'+
         '</div>'+

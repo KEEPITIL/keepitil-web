@@ -688,6 +688,11 @@ window.KIL_NOT_FOUND = function(opts){
 
   /* noindex,follow — the page should drop out of the index while its links stay crawlable, so
      a wrong URL still passes authority to the real destinations below. */
+  /* live walk KIL-W15 (2026-12-07): event.html and profile.html ship a static <meta name="robots" content="index,follow">.
+     Appending a second meta left that one first, so readers that take the first robots tag (and the walk's check) still
+     saw index,follow on a not-found profile or event. Every robots meta the page already has now says noindex,follow too. */
+  var _rb = document.querySelectorAll('meta[name="robots"]:not([data-kil-404])');
+  for(var _ri=0; _ri<_rb.length; _ri++) _rb[_ri].setAttribute('content','noindex,follow');
   if(!document.querySelector('meta[name="robots"][data-kil-404]')){
     var m = document.createElement('meta');
     m.name = 'robots';

@@ -1,4 +1,6 @@
--- DRAFT (NEXUSMAC 2026-12-05). NOT APPLIED. Apply only after Muse PASS: run 20261205140000_event_policies.PRECHECK.sql first (it must return 4 rows, all match = true).
+-- APPLIED to keepitil-prod: verified 2026-12-07 by NEXUSMAC (read-only pg_proc), live md5(prosrc) equals this file for every function it defines:
+--   events_apply_extras 9acb1eaf55c19c414ddfe4ac3400b98f, get_event_for_edit 81e9963f5e5089ae6871b720f5a8c006, get_event_policies 9ceef343492cfd7e41bc901d9a754fbc.
+--   Migration row version 20261205140000 (event_policies). Do NOT apply again. Rollback: 20261205140000_event_policies.rollback.sql
 -- Joe's KEEPITIL Website Finish Plan (2026-12-05), Create-an-event wizard: "venue or online link ... age policy, refund policy", and on the attendee side
 -- "refund policy shown before checkout". Adds three optional organizer-set fields to events, writes them through the existing events_apply_extras
 -- (used by kil_insert_event, kil_update_own_event, update_event, update_series, create_event_series, create_event_with_tiers), returns them to the owner's

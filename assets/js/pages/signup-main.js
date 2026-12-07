@@ -27,9 +27,10 @@ function signUp(){
   if(!supa){ say('Loading — try again in a moment.'); return; }
   var email=($('email').value||'').trim(), pw=$('pw').value||'', pw2=$('pw2').value||'';
   say('');
-  if(!email||email.indexOf('@')<0){ say('Enter a valid email.'); return; }
-  if(pw.length<8){ say('Password must be at least 8 characters.'); return; }
-  if(pw!==pw2){ say('Passwords do not match.'); return; }
+  /* live walk KIL-W17 (2026-12-07): after an empty press focus stayed on the button; it now moves to the field that needs fixing */
+  if(!email||email.indexOf('@')<0){ say('Enter a valid email.'); $('email').focus(); return; }
+  if(pw.length<8){ say('Password must be at least 8 characters.'); $('pw').focus(); return; }
+  if(pw!==pw2){ say('Passwords do not match.'); $('pw2').focus(); return; }
   var b=$('signup-btn'); b.disabled=true; b.textContent='CREATING…';
   supa.auth.signUp({email:email,password:pw}).then(function(r){
     if(r&&r.error){

@@ -18,7 +18,8 @@ const BLOCKS = [
 "page": "apply.html",
 "file": "assets/js/pages/apply-main.js",
 // 2026-12-03 live sweep D2: apply-main.js gained one IIFE that carries ?next= onto the new "Create an account" link (tests/apply-signup-link.test.cjs). Was 62e3e18e…25ee.
-"hash": "d96bb60e4a24bb899524fc80b9c362ad18cb345e69095c98505a1167c6ea3c99"
+// 2026-12-07 live walk KIL-W17: an empty or invalid press focuses the field to fix (tests/auth-empty-submit-focus.test.cjs). Was d96bb60e…3c99.
+"hash": "c672680eaeefd524a366a20b09053dc890cb1132a7acf135d869062d3ec9fca0"
 },
 {
 "page": "tickets.html",
@@ -38,7 +39,8 @@ const BLOCKS = [
 {
 "page": "signup.html",
 "file": "assets/js/pages/signup-main.js",
-"hash": "0f8864d076a86b758364fb8561646ae41006d2c66f7df1ee5d452a533f051c2c"
+// 2026-12-07 live walk KIL-W17: an empty or invalid press focuses the field to fix (tests/auth-empty-submit-focus.test.cjs). Was 0f8864d0…1c2c.
+"hash": "addd99948a5bec98ec8b4001b5061aaf7d34babdf2bea73e47017c124929f1f9"
 },
 {
 "page": "kode/app.html",

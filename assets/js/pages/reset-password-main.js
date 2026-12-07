@@ -22,8 +22,9 @@
 
   $('save').onclick=function(){
     var pw=$('pw').value||'', pw2=$('pw2').value||'';
-    if(pw.length<8){ setMsg('Password must be at least 8 characters.',true); return; }
-    if(pw!==pw2){ setMsg('Passwords do not match.',true); return; }
+    /* live walk KIL-W17 (2026-12-07): focus moves to the field that needs fixing, not left on the button */
+    if(pw.length<8){ setMsg('Password must be at least 8 characters.',true); $('pw').focus(); return; }
+    if(pw!==pw2){ setMsg('Passwords do not match.',true); $('pw2').focus(); return; }
     if(!sb){ setMsg('Reset is being set up — try again shortly.',true); return; }
     setMsg('Saving…');
     sb.auth.updateUser({password:pw}).then(function(r){
@@ -34,7 +35,7 @@
 
   $('send').onclick=function(){
     var email=$('email').value||'';
-    if(!email){ setMsg('Enter your email.',true); return; }
+    if(!email){ setMsg('Enter your email.',true); $('email').focus(); return; }   /* KIL-W17 */
     if(!sb){ setMsg('Reset is being set up — try again shortly.',true); return; }
     setMsg('Sending…');
     sb.auth.resetPasswordForEmail(email,{redirectTo:'https://keepitil.com/reset-password'}).then(function(r){

@@ -19,5 +19,5 @@ union all
 select 'payout guard trigger enabled on app_users', exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid where t.tgrelid = 'public.app_users'::regclass
   and p.proname = 'kil_block_payout_columns' and t.tgenabled <> 'D' and not t.tgisinternal)
 union all
-select 'mark_payouts_enabled is service_role only', not has_function_privilege('authenticated', 'public.mark_payouts_enabled()', 'execute')
+select 'mark_payouts_enabled not callable by anon or authenticated', not has_function_privilege('authenticated', 'public.mark_payouts_enabled()', 'execute')
   and not has_function_privilege('anon', 'public.mark_payouts_enabled()', 'execute');

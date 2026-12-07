@@ -5,7 +5,7 @@
 -- VERIFIED-ORGANIZER BADGE (keepitil-web-remaining.md R7; Joe's finish plan: "organizer public page + verification badge").
 --   get_organizer_verified(p_handle) -> boolean   true when the member behind a handle has finished Stripe payouts onboarding:
 --     app_users.payouts_enabled is true AND app_users.stripe_account_id is set. Both columns are written only by the Stripe Connect webhook
---     (service_role): trigger kil_block_payout_columns refuses any change by anon/authenticated, and mark_payouts_enabled() is service_role only.
+--     (server key): trigger kil_block_payout_columns refuses any change by anon/authenticated, and mark_payouts_enabled() is server-only.
 --     So a member cannot make themselves "verified".
 --   Which member: a profile slug that is in profile_owners belongs to THAT owner only (so nobody can borrow a profile's slug as their app handle and
 --   lend it their badge); any other handle is matched to app_users.handle (case-insensitive, unique index app_users_handle_lower), which is what
@@ -33,6 +33,6 @@ as $function$
 $function$;
 
 revoke all on function public.get_organizer_verified(text) from public;
-grant execute on function public.get_organizer_verified(text) to anon, authenticated, service_role;
+grant execute on function public.get_organizer_verified(text) to anon, authenticated;
 
 commit;

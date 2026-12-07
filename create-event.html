@@ -128,7 +128,8 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
   <!-- not-logged-in gate -->
   <div class="gate" id="gate" style="display:none">
     <h1>Log in to create an event</h1>
-    <p>You'll need a KEEPITIL account. <span data-lr-copy="Your event is listed on Discover after KEEPITIL reviews it; its page works by direct link right away.">Your event goes live as soon as you submit it.</span> You can edit it any time. If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why.</p>
+    <!-- live walk KIL-W11 (2026-12-07): the "goes live" and "if a check fails" sentences are said once, in the panel below, not twice -->
+    <p>You'll need a KEEPITIL account.</p>
     <div class="gate-peek" id="gate-peek">
       <h2>What you'll fill in</h2>
       <ul>
@@ -869,6 +870,6 @@ init();
 try{ if(supa && window.KilListingReview) KilListingReview.mine(supa).then(function(r){ if(r.ok) KilListingReview.gateCopy(document); }); }catch(_lr){}
 </script>
 <script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
-<script src="/keepitil-shell.js?v=20261205a" defer></script>
+<script src="/keepitil-shell.js?v=20261207a" defer></script>
 </body>
 </html>

@@ -9,7 +9,7 @@ const rnd = (x) => Math.floor(x + 0.5);
 const svc = (bps, flat) => (c) => rnd(c * bps / 10000) + flat;
 const usd = (c) => '$' + Math.floor(c / 100) + '.' + String(c % 100).padStart(2, '0');
 const page = raw('organizer-fees.html');
-const rows = (section) => { const s = page.split(section)[1] || ''; const tb = s.slice(s.indexOf('<tbody>'), s.indexOf('</tbody>')); return [...tb.matchAll(/<tr><td>(\$[\d.]+)<\/td><td>(\$[\d.]+)<\/td><td>(\$[\d.]+)<\/td><td>(\$[\d.]+)<\/td><td>(\$[\d.]+)<\/td><\/tr>/g)].map((m) => m.slice(1)); };
+const rows = (section) => { const s = page.split(section)[1] || ''; const tb = s.slice(s.indexOf('<tbody>'), s.indexOf('</tbody>')); return [...tb.matchAll(/<tr><td[^>]*>(\$[\d.]+)<\/td><td[^>]*>(\$[\d.]+)<\/td><td[^>]*>(\$[\d.]+)<\/td><td[^>]*>(\$[\d.]+)<\/td><td[^>]*>(\$[\d.]+)<\/td><\/tr>/g)].map((m) => m.slice(1)); };
 // Stripe applies its rate to the FULL amount charged (ticket + service fee), so its share is computed on c + f; the operational fee is the remainder.
 const expected = (fee, stripeBps) => [1000, 2500, 5000].map((c) => { const f = fee(c), st = rnd((c + f) * stripeBps / 10000) + 30; return [usd(c), usd(f), usd(st), usd(f - st), usd(c + f)]; });
 const onTicketOnly = (fee, stripeBps) => [1000, 2500, 5000].map((c) => { const f = fee(c), st = rnd(c * stripeBps / 10000) + 30; return [usd(c), usd(f), usd(st), usd(f - st), usd(c + f)]; });

@@ -78,6 +78,9 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   // documented later change (report an event, 2026-12-05): one hook mounts KilReportEvent (assets/js/kil-report-event.js) under Share. Removed here so the rest is still proven byte-identical.
   const REPORT_HOOK = /          try\{ if\(window\.KilReportEvent\) KilReportEvent\.mount\(document\.getElementById\('sec-share'\),\{ev:ev,sb:sb\}\); \}catch\(_rp\)\{\}[^\n]*\n/;
   assert.match(main, REPORT_HOOK); main = main.replace(REPORT_HOOK, "");
+  // documented later change (verified-organizer badge R7, 2026-12-07): one call in the HOST bar line draws the Verified pill (assets/js/kil-verified.js), plus its comment. Removed here so the rest is still proven byte-identical.
+  const VERIFIED = " try{ if(window.KilVerified) window.KilVerified.mount(_hb,sb,x.owner_handle); }catch(_kv){}";
+  assert.ok(main.includes(VERIFIED)); main = main.replace(VERIFIED, "").replace("   /* R7: Verified pill when the host's Stripe payouts are set up */", "");
   assert.equal(sha(main.trim()), OLD.main);
 });
 test("the three files parse, and none can close its own <script> tag", () => {

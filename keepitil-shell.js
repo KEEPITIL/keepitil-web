@@ -688,6 +688,11 @@ window.KIL_NOT_FOUND = function(opts){
 
   /* noindex,follow — the page should drop out of the index while its links stay crawlable, so
      a wrong URL still passes authority to the real destinations below. */
+  /* live walk KIL-W15 (2026-12-07): event.html and profile.html ship a static <meta name="robots" content="index,follow">.
+     Appending a second meta left that one first, so readers that take the first robots tag (and the walk's check) still
+     saw index,follow on a not-found profile or event. Every robots meta the page already has now says noindex,follow too. */
+  var _rb = document.querySelectorAll('meta[name="robots"]:not([data-kil-404])');
+  for(var _ri=0; _ri<_rb.length; _ri++) _rb[_ri].setAttribute('content','noindex,follow');
   if(!document.querySelector('meta[name="robots"][data-kil-404]')){
     var m = document.createElement('meta');
     m.name = 'robots';
@@ -920,8 +925,19 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           b.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); });
           document.body.appendChild(b);
           /* Passive listener — this fires on every scroll frame and must never block it. */
-          var tick=function(){ b.classList.toggle('on', (window.scrollY||document.documentElement.scrollTop||0) > 400); };
+          /* live walk KIL-W21 (2026-12-07): scrolled to the bottom at 1280, the square sat on the last footer line and hid
+             "KEEPITIL LLC ..." (and the address on /privacy). Its size and spot stay as tuned on 2026-08-22; it now steps
+             out of view while it overlaps the page's last <footer>, and comes back as soon as you scroll up off it. */
+          var overFoot=function(){
+            var fs=document.getElementsByTagName('footer'); if(!fs.length) return false;
+            /* offsetTop/Left of a fixed element are viewport coordinates WITHOUT its transform: the hidden state slides 16px,
+               and measuring that would flip the answer at the edge (flicker). */
+            var fr=fs[fs.length-1].getBoundingClientRect(), t=b.offsetTop, l=b.offsetLeft, h=b.offsetHeight, w=b.offsetWidth;
+            return h>0 && fr.height>0 && fr.top<t+h && fr.bottom>t && fr.left<l+w && fr.right>l;
+          };
+          var tick=function(){ b.classList.toggle('on', (window.scrollY||document.documentElement.scrollTop||0) > 400 && !overFoot()); };
           window.addEventListener('scroll',tick,{passive:true});
+          window.addEventListener('resize',tick,{passive:true});
           tick();
         }catch(e){}
       };
@@ -1395,7 +1411,11 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        against a 375 viewport. 8px puts the whole badge on screen with room to spare.
        ⚠ overflow MUST be visible. It was hidden, which clipped the badge against the button's
        own border-radius, and that is the clipping the badge fix is about. */
-    +'#kilo-btn{right:8px!important;left:auto!important;top:auto!important;bottom:calc(var(--kil-bnav-h,56px) + var(--kil-mbar-h,0px) + 5px)!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:linear-gradient(135deg,#00b4ff,#22e39b)!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}'
+    +'#kilo-btn{right:8px!important;left:auto!important;top:auto!important;bottom:calc(var(--kil-bnav-h,56px) + var(--kil-mbar-h,0px) + 5px)!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:#00b4ff!important;box-shadow:none!important;animation:none!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}'
+    /* W10 flat brand (done checklist item 10, 2026-12-05): no gradient, shadow or pulse on the chat
+       controls. keepitil-ai.js paints a gradient send button and a pulsing box-shadow; the shell owns
+       the look, so it is flattened here and ai.js (own manual stamp) stays untouched. */
+    +'#kilo-send{background:#00b4ff!important;box-shadow:none!important}'
 /* Founder-tuned 2026-08-22 in the floating-button editor: 40px button, 20px glyph. */
     /* .kilo-mark added 2026-08-31: the glyph is the KEEPITIL mark now, painted through a
        CSS mask on a span rather than an <svg>. It belongs in the same rule so the shell
@@ -1680,8 +1700,16 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'#v3-footer .v3-foot-social a{min-width:24px;min-height:24px;align-items:center;justify-content:center}'
     +'#v3-footer .v3-foot-about a.v3-foot-brand{min-height:24px;box-sizing:border-box;padding-top:2px;padding-bottom:2px}'
     +'#v3shell-nav .v3s-links a{display:inline-flex;align-items:center;min-height:24px}'
+    /* W12 (done checklist item 12, 2026-12-05): desktop legal links measured 15-20px tall at 1366.
+       Desktop-only on purpose: the <=860px legal rule (34px, display:flex) and the coarse-pointer
+       44px rule must keep winning on phones. */
+    +'@media(min-width:861px){#v3-footer .v3-foot-legal a,#v3-footer .v3-foot-legal button.kil-install-link{display:inline-flex;align-items:center;min-height:24px}}'
+    /* W12b (same item, 2026-12-05): the footer Install control is a <button>, so none of the legal-link
+       rules reached it; it measured 15-21px at 1366 AND 390. Phones get the 34px the legal links have. */
+    +'@media(max-width:860px){#v3-footer .v3-foot-legal button.kil-install-link{min-height:34px;display:inline-flex;align-items:center;justify-content:center}}'
     +'@media(pointer:coarse){'
     +  '#v3-footer .v3-foot-legal a{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
+    +  '#v3-footer .v3-foot-legal button.kil-install-link{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
     +  '#v3-footer .v3-foot-about a.v3-foot-brand{min-height:44px;box-sizing:border-box;padding:10px 0;margin:-5px 0}'
     +  '#kil-top{width:44px;height:44px}'
     +'}'

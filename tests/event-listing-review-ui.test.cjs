@@ -100,7 +100,8 @@ test('admin queue: non-admins see "team only" and the queue is never asked; befo
 test('wiring: the wizard, dashboard and admin page load the module; every "goes live" sentence has its reviewed wording; calls are guarded', () => {
   for (const html of [WIZ, DASH, ADMIN]) assert.match(html, /<script src="\/assets\/js\/kil-listing-review\.js\?v=h[0-9a-f]{8}"><\/script>/);
   const spans = (html) => [...html.matchAll(/<span data-lr-copy="([^"]+)">([^<]+)<\/span>/g)].map((m) => ({ alt: m[1], now: m[2] }));
-  assert.equal(spans(WIZ).length, 3); assert.equal(spans(DASH).length, 1);
+  // documented later change (live walk KIL-W11, 2026-12-07): the gate lede stopped repeating the panel's sentence, so the wizard has 2 spans, not 3
+  assert.equal(spans(WIZ).length, 2); assert.equal(spans(DASH).length, 1);
   for (const s of spans(WIZ).concat(spans(DASH))) { assert.match(s.now, /goes live/); assert.match(s.alt, /after KEEPITIL reviews it/); assert.doesNotMatch(s.alt, /goes live as soon/); }
   assert.match(WIZ, /if\(window\.KilListingReview && String\(outStatus\|\|''\)==='published'\) KilListingReview\.afterPublish\(supa, newSlug,/);
   assert.match(WIZ, /KilListingReview\.mine\(supa\)\.then\(function\(r\)\{ if\(r\.ok\) KilListingReview\.gateCopy\(document\); \}\);/);

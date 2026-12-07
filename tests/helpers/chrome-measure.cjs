@@ -39,9 +39,12 @@ async function measure(urlPath, width, expr, { overlays = {}, height = 900, sett
     await send('Page.navigate', { url: base + urlPath }, sessionId);
     for (let i = 0; i < 100 && !events.some((e) => e.method === 'Page.loadEventFired'); i++) await new Promise((r) => setTimeout(r, 100));
     await new Promise((r) => setTimeout(r, settleMs));
-    const out = await send('Runtime.evaluate', { expression: '(' + expr + ')', returnByValue: true, awaitPromise: true }, sessionId);
-    if (out.exceptionDetails) throw new Error('page expression failed: ' + JSON.stringify(out.exceptionDetails).slice(0, 300));
-    ws.close(); return out.result.value;
+    const evaluate = async (e) => { const out = await send('Runtime.evaluate', { expression: '(' + e + ')', returnByValue: true, awaitPromise: true }, sessionId);
+      if (out.exceptionDetails) throw new Error('page expression failed: ' + JSON.stringify(out.exceptionDetails).slice(0, 300)); return out.result.value; };
+    // expr may be a function: it gets { evaluate, screenshot } and drives several steps (screenshot(clip) returns a PNG data: URL).
+    const screenshot = async (clip) => 'data:image/png;base64,' + (await send('Page.captureScreenshot', { format: 'png', clip: Object.assign({ scale: 1 }, clip) }, sessionId)).data;
+    const value = typeof expr === 'function' ? await expr({ evaluate, screenshot }) : await evaluate(expr);
+    ws.close(); return value;
   } finally { ch.kill('SIGKILL'); srv.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* Chrome may still hold files */ } }
 }
 module.exports = { SKIP, measure, ROOT };

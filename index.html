@@ -1841,7 +1841,10 @@
           <span class="kil-sr-only">KEEPITIL — discover events, connect with creators, and share culture</span>
           <span class="accent" aria-hidden="true"><span class="typewriter" id="typewriter">DISCOVER</span></span>
         </h1>
-        <p class="hero-sub-static" style="font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:.18em;color:var(--white);margin-bottom:28px;opacity:.5;">CREATE LOUD. LIVE LOUDER. KEEPITIL.</p>
+        <!-- live walk KIL-W19 (2026-12-07): the tagline was white at 50% opacity straight on the season backdrop, and the neon logo outline
+             runs through it (measured: ~10% of the pixels under it are bright). Full opacity on a dark translucent backing keeps it >= 4.5:1
+             over any backdrop (even pure white under the backing gives ~9.8:1). -->
+        <p class="hero-sub-static" style="font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:.18em;color:var(--white);margin-bottom:28px;opacity:1;display:inline-block;background:rgba(10,10,15,.8);padding:4px 14px;border-radius:10px;">CREATE LOUD. LIVE LOUDER. KEEPITIL.</p>
         <div class="hero-anim" id="hero-anim" aria-hidden="true"></div>
         <!-- §D1: the mid-page Culture · Radio · Scene · VS rail is REMOVED. I added it in K4
              because Explore's own body reached neither Radio nor VS; the bottom nav carries

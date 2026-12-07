@@ -17,8 +17,11 @@ async function boot(extra, fetchImpl) {
   const f = fetchImpl || (async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
   await G.boot(Object.assign({ win: dom.window, client, url: 'https://x.supabase.co', fetch: async (u, i) => { calls.push([u, i]); return f(u, i); } }, extra)); return { doc: dom.window.document, calls };
 }
-test('OFF: the page as shipped (no refunds flag) has no Refund control and guests.html does not enable it', async () => {
-  const { doc } = await boot({}); assert.equal(doc.querySelectorAll('.refund').length, 0); assert.doesNotMatch(html, /refunds\s*:\s*true/);
+test('OFF by default: with no refunds flag the module draws no Refund control', async () => {
+  const { doc } = await boot({}); assert.equal(doc.querySelectorAll('.refund').length, 0);
+});
+test('LIVE (owner approved live refunds 2026-12-05): guests.html boots the guest list with refunds: true', () => {
+  assert.match(html, /KilGuestList\.boot\(\{[^}]*\brefunds\s*:\s*true\b/);
 });
 test('ON: only unchecked PAID orders get Refund (not checked-in orders, not RSVPs); nothing is sent until Confirm', async () => {
   const { doc, calls } = await boot({ refunds: true }); assert.equal(doc.querySelectorAll('.refund').length, 1);

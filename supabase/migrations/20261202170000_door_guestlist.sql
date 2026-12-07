@@ -1,4 +1,6 @@
--- DRAFT: NOT APPLIED. KODE applies to keepitil-prod after a fresh backup. Rollback: 20261202170000_door_guestlist.rollback.sql
+-- APPLIED to keepitil-prod: verified 2026-12-07 by NEXUSMAC (read-only pg_proc), live md5(prosrc) equals this file for every function it defines:
+--   event_checkin_scan dad4dc540c823341b7982cdb0aae49ae, kil_event_guestlist 858f78f3de4247cbe2dfb64c2a24082c, kil_event_set_checkin 51a97d75ecdb5c99e58dab22aaa9b1c8.
+--   No migration row has version 20261202170000 (it went in under a later row). Do NOT apply again. Rollback: 20261202170000_door_guestlist.rollback.sql
 --
 -- DOOR + GUEST LIST (step 2 of Joe's event-control plan).
 --  1. event_checkin_scan: the door check decided "is this your event" by app_users.handle = events.owner_handle only. The same rule as the rest of the host tools is

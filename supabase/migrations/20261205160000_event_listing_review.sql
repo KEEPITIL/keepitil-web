@@ -1,5 +1,8 @@
--- DRAFT: NOT APPLIED. Needs Muse PASS, a sha256-verified dump, and the PRECHECK beside it (20261205160000_event_listing_review.PRECHECK.sql,
--- read-only, every row true). Rollback beside it (20261205160000_event_listing_review.rollback.sql). KODE applies.
+-- APPLIED to keepitil-prod: verified 2026-12-07 by NEXUSMAC (read-only pg_proc), live md5(prosrc) equals this file for every function it defines:
+--   events_listing_gate af46ce7ccf1b926bcdf88f0466aaf6ae, trg_event_publish_fanout 70ffbcb7fa3da32f04799617f35cdfa7, get_agent_promo_events 32896fb182aad9272a5df2fb0c5ad499,
+--   get_profile_events 96d2dc07958612f6d8d1dc6547cc2833, kil_admin_listing_queue 8fb27c6e74ca64027ea124c5d95e6f81, kil_admin_review_listing d1bf7d839a5e00d7d74edd526ce618e5,
+--   kil_my_listing_reviews 93d5ef9e44db1cf0bd24ce47b54b05b3, kil_request_listing_review 83bbb580cdce9df7b1453bd4c26bf17c.
+--   Migration row version 20261205160000 (event_listing_review). Do NOT apply again. Rollback: 20261205160000_event_listing_review.rollback.sql
 --
 -- KEEPITIL REVIEW BEFORE PUBLIC LISTING (Joe's KEEPITIL Website Finish Plan 2026-12-05: "KEEPITIL review gate before public listing (existing
 -- 'reviewed before it goes live' promise stays)"; KODE 2026-12-05: option (b), KEEPITIL approval).

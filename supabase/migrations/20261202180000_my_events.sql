@@ -1,4 +1,6 @@
--- DRAFT: NOT APPLIED. KODE applies to keepitil-prod after a fresh backup. Rollback: 20261202180000_my_events.rollback.sql
+-- APPLIED to keepitil-prod: verified 2026-12-07 by NEXUSMAC (read-only pg_proc), live md5(prosrc) equals this file for every function it defines:
+--   kil_insert_event a7693433918c55ff20ad6a83c9fa5745, get_my_organizer_events 65af47492179e201b662580dabfee6d7, kil_publish_draft 958af39434dbac8af6e384a20aa08615.
+--   No migration row has version 20261202180000 (it went in under a later row). Do NOT apply again. Rollback: 20261202180000_my_events.rollback.sql
 --
 -- MY EVENTS (step 3 of Joe's event-control plan).
 --  1. get_my_organizer_events(): SAME keys as before, plus ends_at, tz, cover_url, checked_in (people on checked-in paid orders), sales_cents (paid tickets x tier price, before fees,

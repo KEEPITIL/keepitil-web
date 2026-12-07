@@ -8,6 +8,7 @@
 import Stripe from "npm:stripe@16";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { classify, handle } from "./webhook.mjs";
+import { makeTicketEmailSender } from "./ticket-email.mjs";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function generateCode(): string {
@@ -145,6 +146,19 @@ Deno.serve(async (req) => {
       },
       ledger,
       log: (msg: string) => console.error(msg),
+      // R12 buyer ticket email: OFF unless the secret TICKET_EMAIL_ENABLED is exactly "true" (and RESEND_API_KEY is set). See ticket-email.mjs.
+      ticketEmail: makeTicketEmailSender(
+        { TICKET_EMAIL_ENABLED: Deno.env.get("TICKET_EMAIL_ENABLED") || "", RESEND_API_KEY: Deno.env.get("RESEND_API_KEY") || "" },
+        fetch,
+        async (eventId: number, tokens: string[]) => {
+          const { data: ev } = await supabase.from("events").select("title,slug,starts_at,tz,venue,city").eq("id", eventId).maybeSingle();
+          const { data: rows } = await supabase.from("event_orders").select("qr_token,qty,tier_id").eq("event_id", eventId).in("qr_token", tokens);
+          const tierIds = [...new Set((rows || []).map((r: { tier_id: number | null }) => r.tier_id).filter((x: number | null) => x != null))];
+          const { data: tiers } = tierIds.length ? await supabase.from("ticket_tiers").select("id,name").in("id", tierIds) : { data: [] };
+          const name = new Map((tiers || []).map((t: { id: number; name: string }) => [t.id, t.name]));
+          return { event: ev, tickets: (rows || []).map((r: { qr_token: string; qty: number; tier_id: number | null }) => ({ qr_token: r.qr_token, qty: r.qty, tier_name: r.tier_id != null ? name.get(r.tier_id) || null : null })) };
+        },
+      ),
     });
     return new Response(res.body, { status: res.status });
   } catch (e) {

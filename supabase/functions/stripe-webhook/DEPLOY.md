@@ -40,3 +40,12 @@ Redeploy create-checkout v60 (if v61 was deployed), then v53 from the snapshot (
 - The door scanner does not refuse a ticket whose payment is disputed; it only shows `paid` vs other statuses. Disputed rows are recorded (`disputed_at`, `dispute_status`) for that follow-up.
 - Overselling: prevented once create-checkout v61 holds seats (the holds live in this migration); until then it is detected and flagged `oversold`. A delayed payment that completes after its hold lapsed can still oversell, which is why v61 offers cards (and wallets) only.
 - `remove_ads` and VS sessions still act on `checkout.session.completed` without a `payment_status` check, as in v53 (their checkout settings are outside this PR).
+
+## R12: buyer ticket email (DRAFT, 2026-12-07)
+Nothing emailed a buyer before this (checked on keepitil-prod 2026-12-07: v56 sends no email, no trigger on `event_orders`, no SQL sender). A guest buyer without an account had no way to see the ticket they paid for.
+- `ticket-email.mjs` builds the email: event, date in the event time zone, place, and each ticket row's tier, admit count, door code (`KIL-` + `qr_token`, the same payload /tickets shows) and a QR drawn as an HTML table. There is no image and no third-party QR host. A "View your tickets" link goes to /tickets.
+- `webhook.mjs` asks for it only when `fulfill_ticket_order` INSERTED rows, so a Stripe retry never sends it twice. Resend also gets an idempotency key per session and token set. The outcome goes in the ledger detail as `email`. A failed email never fails the order.
+- **OFF until the secret `TICKET_EMAIL_ENABLED=true` is set.** It also needs `RESEND_API_KEY`. From: `KEEPITIL Tickets <noreply@keepitil.com>`, the sender the auth emails use.
+- No migration needed: `fulfill_ticket_order` already returns `qr_tokens` for the inserted rows.
+- Deploy is KODE's, after Muse PASS. Turning the secret on is Joe's call.
+- Tests: `tests/ticket-email.test.mjs`. `qrcode.mjs` is a byte-for-byte copy of `assets/js/vendor/qrcode.js` plus one export line, because the edge function cannot import from `assets/`.

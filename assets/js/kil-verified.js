@@ -4,6 +4,7 @@
    client, nothing is drawn and nothing is thrown, so the page never depends on it.
      KilVerified.mount(el, sb, handle)                -> Promise<boolean>   pill appended INSIDE el (event page: the HOST bar)
      KilVerified.mount(el, sb, handle, {after:true})  -> Promise<boolean>   pill placed right AFTER el (profile: under the h1, whose text is rewritten)
+     KilVerified.autoProfile(window)                  -> runs once on load: the profile page's pill (see below)
    Calling mount again never stacks a second pill. node --test tests/verified-badge.test.cjs */
 (function (root) {
   'use strict';
@@ -41,7 +42,17 @@
       return true;
     }, function () { return false; });
   }
-  var api = { mount: mount, CLS: CLS, TIP: TIP };
+  /* PROFILE: profile.html loads this file right AFTER assets/js/pages/profile-main.js (which stays byte-identical, tests/profile-inline-scripts.test.cjs),
+     whose top-level SB (the Supabase client) and PROFILE_SLUG are page globals by then. Any other page has no #pfName, so this does nothing there. */
+  function autoProfile(win) {
+    try {
+      var d = win && win.document, h1 = d && d.getElementById('pfName');
+      if (!h1 || !win.SB || typeof win.PROFILE_SLUG !== 'string' || !win.PROFILE_SLUG) return Promise.resolve(false);
+      return mount(h1, win.SB, win.PROFILE_SLUG, { after: true });
+    } catch (e) { return Promise.resolve(false); }
+  }
+  var api = { mount: mount, autoProfile: autoProfile, CLS: CLS, TIP: TIP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.KilVerified = api;
+  if (root.document) autoProfile(root);
 })(typeof window !== 'undefined' ? window : globalThis);

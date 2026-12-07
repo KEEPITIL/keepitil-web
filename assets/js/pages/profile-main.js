@@ -386,7 +386,6 @@ function goMyTix(i){ var t=MY_TIX[i]; if(!t)return; location.href='/tickets?e='+
 function loadMyEvents(){
   var wrap=document.getElementById('myev-wrap'); if(wrap)wrap.style.display='none';  /* my events now live in the unified events feed */
   if(!SB){ return; }
-  try{ if(window.KilVerified) window.KilVerified.mount(document.getElementById('pfName'),SB,PROFILE_SLUG,{after:true}); }catch(_kv){}   /* R7: Verified pill under the name when payouts are set up */
   SB.rpc('get_profile_events',{p_handle:PROFILE_SLUG}).then(function(r){
     MY_EVENTS=(r&&!r.error&&r.data)?r.data:[];
     renderShows();

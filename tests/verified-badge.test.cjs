@@ -42,12 +42,25 @@ test('NEGATIVE CONTROL: a copy that accepts any truthy answer draws a pill for t
   const loose = SRC.replace('r.data === true', '!!r.data'); assert.notEqual(loose, SRC);
   const w = load(loose), el = w.document.getElementById('ev-host'); assert.equal(await w.KilVerified.mount(el, sb({ data: 'true' }), 'x'), true);
 });
-test('wired: the event page mounts it on the HOST bar with the host handle; the profile mounts it under the name; both pages load the script before their page code', () => {
+test('wired: the event page mounts it on the HOST bar with the host handle; the profile pill mounts on load from the page globals, after profile-main.js', () => {
   assert.match(R('assets/js/event-page.js'), /_hb\.style\.display='flex'; try\{ if\(window\.KilVerified\) window\.KilVerified\.mount\(_hb,sb,x\.owner_handle\); \}catch\(_kv\)\{\}/);
-  assert.match(R('assets/js/pages/profile-main.js'), /window\.KilVerified\.mount\(document\.getElementById\('pfName'\),SB,PROFILE_SLUG,\{after:true\}\)/);
-  for (const [f, page] of [['event.html', '/assets/js/event-page.js'], ['profile.html', '/assets/js/pages/profile-main.js']]) {
-    const h = R(f), a = h.indexOf('<script src="/assets/js/kil-verified.js?v=h'), b = h.indexOf('<script src="' + page);
-    assert.ok(a > 0 && a < b, f + ': kil-verified.js loads before the page code');
-  }
+  assert.doesNotMatch(R('assets/js/pages/profile-main.js'), /KilVerified/, 'profile-main.js stays byte-identical (tests/profile-inline-scripts.test.cjs): the profile pill mounts from kil-verified.js itself');
+  const ev = R('event.html'), a = ev.indexOf('<script src="/assets/js/kil-verified.js?v=h'), b = ev.indexOf('<script src="/assets/js/event-page.js');
+  assert.ok(a > 0 && a < b, 'event.html: kil-verified.js loads before the page code that calls it');
+  const pr = R('profile.html'), c = pr.indexOf('<script src="/assets/js/pages/profile-main.js'), d = pr.indexOf('<script src="/assets/js/kil-verified.js?v=h');
+  assert.ok(c > 0 && d > c, 'profile.html: kil-verified.js loads AFTER profile-main.js, whose SB and PROFILE_SLUG it reads');
   assert.doesNotMatch(SRC, /innerHTML|setAttribute\('style'|fetch\(|localStorage/, 'DOM built with text nodes and CSSOM only');
+});
+test('autoProfile: on the profile page (#pfName + SB + PROFILE_SLUG globals) it mounts under the name with the slug; NEGATIVE CONTROLS: no h1, no client, no slug, an event page: nothing', async () => {
+  const calls = [];
+  const w = load(); w.SB = sb({ data: true }, calls); w.PROFILE_SLUG = 'night-owl';
+  assert.equal(await w.KilVerified.autoProfile(w), true); assert.equal(JSON.stringify(calls), JSON.stringify([['get_organizer_verified', { p_handle: 'night-owl' }]]));
+  assert.equal(w.document.getElementById('pfName').nextElementSibling.className, 'kil-verified');
+  for (const [k, v] of [['SB', null], ['PROFILE_SLUG', ''], ['PROFILE_SLUG', 42]]) { const x = load(); x.SB = sb({ data: true }); x.PROFILE_SLUG = 'a'; x[k] = v; assert.equal(await x.KilVerified.autoProfile(x), false, k); assert.equal(x.document.querySelector('.kil-verified'), null); }
+  const e = new JSDOM('<div id="ev-host"></div>', { runScripts: 'outside-only' }).window; e.SB = sb({ data: true }); e.PROFILE_SLUG = 'a'; e.eval(SRC); assert.equal(await e.KilVerified.autoProfile(e), false, 'no #pfName: not the profile page');
+});
+test('autoProfile runs by itself when the file loads after the page globals exist (the profile.html order)', async () => {
+  const dom = new JSDOM('<h1 id="pfName">N</h1><div id="pfHandle"></div>', { runScripts: 'outside-only' }); const w = dom.window;
+  w.SB = { rpc: () => Promise.resolve({ data: true }) }; w.PROFILE_SLUG = 'night-owl'; w.eval(SRC);
+  await new Promise((r) => setTimeout(r, 20)); assert.equal(w.document.querySelectorAll('.kil-verified').length, 1);
 });

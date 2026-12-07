@@ -72,8 +72,54 @@
       if (hnd && hnd.exportCsv) hnd.exportCsv(slug, text); else downloadCsv(doc, slug + '-attendees.csv', text);
     });
     box.appendChild(search); box.appendChild(filter); box.appendChild(exp); box.appendChild(table);
+    if (hnd && hnd.emailAttendees) box.appendChild(emailBlock(doc, slug, hnd));
     if (hnd && hnd.loadCustomers) Promise.resolve(hnd.loadCustomers(slug)).then(function (rows) { all = Array.isArray(rows) ? rows : []; draw(); }, function () { draw(); });
     else draw();
+    return box;
+  }
+
+  /* G15: email this event's attendees (paid tickets + RSVPs) through the attendee-email function. One email per person, each with
+     an unsubscribe link; the server decides who, how often (3 a day per event, 10 a day per organizer) and checks ownership. */
+  var EMAIL_ERR = {
+    not_enabled: 'Emailing attendees is not switched on yet.', not_configured: 'Email is not set up yet.',
+    not_authenticated: 'Sign in again, then send.', forbidden: 'This is not your event.', rate_limited: 'You have reached today\'s limit. Try again tomorrow.',
+    no_recipients: 'Nobody to email yet: no attendee has an email address.', bad_subject: 'Write a subject of 3 to 120 characters.',
+    bad_body: 'Write a message of 10 to 5,000 characters.', too_many: 'Over 2,000 attendees: email info@keepitil.com and we will send it for you.'
+  };
+  function emailCheck(subject, body) {
+    var s = String(subject || '').replace(/[\r\n]+/g, ' ').trim(), b = String(body || '').trim();
+    if (s.length < 3 || s.length > 120) return 'bad_subject';
+    if (b.length < 10 || b.length > 5000) return 'bad_body';
+    return '';
+  }
+  function emailBlock(doc, slug, hnd) {
+    var box = el(doc, 'div', 'cr-mail');
+    box.appendChild(el(doc, 'p', 'cr-k', 'Email attendees'));
+    var count = el(doc, 'p', 'cr-note', 'Goes to people with a ticket or RSVP for this event, one email each, with an unsubscribe link.');
+    var subj = el(doc, 'input'); subj.type = 'text'; subj.className = 'cr-mail-subj'; subj.maxLength = 120; subj.placeholder = 'Subject'; subj.setAttribute('aria-label', 'Email subject');
+    var body = el(doc, 'textarea'); body.className = 'cr-mail-body'; body.maxLength = 5000; body.rows = 5; body.placeholder = 'Message (doors, parking, set times…)'; body.setAttribute('aria-label', 'Email message');
+    var send = el(doc, 'button', 'cr-btn', 'Send to attendees'); send.type = 'button';
+    var msg = el(doc, 'p', 'cr-msg', ''); msg.setAttribute('role', 'status');
+    var armed = false;
+    send.addEventListener('click', function () {
+      var bad = emailCheck(subj.value, body.value);
+      if (bad) { msg.textContent = EMAIL_ERR[bad]; armed = false; send.textContent = 'Send to attendees'; return; }
+      if (!armed) { armed = true; send.textContent = 'Tap again to send'; msg.textContent = 'This emails every attendee now. Tap again to send.'; return; }
+      armed = false; send.disabled = true; send.textContent = 'Sending…'; msg.textContent = '';
+      Promise.resolve(hnd.emailAttendees({ slug: slug, subject: subj.value, body: body.value })).then(function (r) {
+        send.disabled = false; send.textContent = 'Send to attendees';
+        if (r && r.ok) { var n = parseInt(r.sent, 10) || 0; msg.textContent = 'Sent to ' + n + (n === 1 ? ' person.' : ' people.') + (r.failed ? ' ' + r.failed + ' did not go out.' : ''); subj.value = ''; body.value = ''; return; }
+        msg.textContent = (r && EMAIL_ERR[r.error]) || 'Could not send. Please try again.';
+      }, function () { send.disabled = false; send.textContent = 'Send to attendees'; msg.textContent = 'Could not send. Please try again.'; });
+    });
+    box.appendChild(count); box.appendChild(subj); box.appendChild(body); box.appendChild(send); box.appendChild(msg);
+    /* hidden until the server answers the count: before the G15 migration is applied the RPC does not exist, and the form stays out of sight */
+    if (hnd.countRecipients) box.hidden = true;
+    if (hnd.countRecipients) Promise.resolve(hnd.countRecipients(slug)).then(function (r) {
+      var n = r && r.ok ? parseInt(r.recipients, 10) || 0 : -1;
+      if (n >= 0) box.hidden = false;
+      if (n >= 0) count.textContent = (n === 1 ? '1 attendee' : n + ' attendees') + ' with an email address. One email each, with an unsubscribe link.';
+    }, function () {});
     return box;
   }
 
@@ -271,6 +317,14 @@
       return st && (st.state === 'connected' || st.state === 'needs_action' || st.state === 'not_connected') ? st.state : stored();
     }, stored);
   }
+  var ATTENDEE_EMAIL = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/functions/v1/attendee-email';
+  /* -> the function's JSON ({ ok, sent, failed } or { error, message }); a network failure or a non-JSON answer -> { error: 'server' } */
+  function sendAttendeeEmail(fetchFn, token, p) {
+    if (!token || !fetchFn) return Promise.resolve({ error: 'not_authenticated' });
+    return Promise.resolve(fetchFn(ATTENDEE_EMAIL, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: p.slug, subject: p.subject, body: p.body }) }))
+      .then(function (res) { return res.json(); })
+      .then(function (d) { return d && typeof d === 'object' ? d : { error: 'server' }; }, function () { return { error: 'server' }; });
+  }
   function mount(host, supa) {
     if (!host || !supa || !supa.auth || !supa.rpc) return Promise.resolve(false);
     var doc = host.ownerDocument;
@@ -300,7 +354,9 @@
           loadCodes: function (id) { return Promise.resolve(supa.rpc('kil_list_promo_codes', { p_event_id: id })).then(rowsOf); },
           loadTraffic: function (slug) { return Promise.resolve(supa.rpc('kil_event_traffic', { p_slug: slug })).then(function (res) { return (res && res.data) || {}; }); },
           mountSales: function (slot, slug) { return root.KilSales && root.KilSales.mount ? root.KilSales.mount(slot, supa, slug) : Promise.resolve(false); },
-          loadCustomers: function (slug) { return Promise.resolve(supa.rpc('kil_event_customers', { p_slug: slug })).then(function (res) { var d = res && res.data; return Array.isArray(d) ? d : []; }); }
+          loadCustomers: function (slug) { return Promise.resolve(supa.rpc('kil_event_customers', { p_slug: slug })).then(function (res) { var d = res && res.data; return Array.isArray(d) ? d : []; }); },
+          countRecipients: function (slug) { return Promise.resolve(supa.rpc('kil_attendee_email_count', { p_slug: slug })).then(function (res) { return (res && res.data) || {}; }); },
+          emailAttendees: function (p) { return sendAttendeeEmail(root.fetch, session.access_token, p); }
         };
         host.textContent = '';
         host.appendChild(render(doc, evs, handlers));
@@ -309,6 +365,6 @@
     }).catch(function () { return false; });
   }
 
-  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel, csvCell: csvCell, payoutState: payoutState, payoutsDate: payoutsDate };
+  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel, csvCell: csvCell, payoutState: payoutState, payoutsDate: payoutsDate, emailCheck: emailCheck, sendAttendeeEmail: sendAttendeeEmail };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilCreator = api;
 })(typeof window !== 'undefined' ? window : globalThis);

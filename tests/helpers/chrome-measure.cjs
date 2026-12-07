@@ -13,7 +13,7 @@ function serve(overlays = {}) {
     let u = decodeURIComponent(q.url.split('?')[0]); if (u.endsWith('/')) u += 'index.html';
     const ov = overlays[u] != null ? u : overlays[u + '.html'] != null ? u + '.html' : null;
     if (ov) { r.writeHead(200, { 'content-type': TYPES[path.extname(ov)] || 'text/html' }); return r.end(overlays[ov]); }
-    let f = path.join(ROOT, u); if (!fs.existsSync(f) && fs.existsSync(f + '.html')) f += '.html';
+    let f = path.join(ROOT, u); if ((!fs.existsSync(f) || fs.statSync(f).isDirectory()) && fs.existsSync(f + '.html')) f += '.html';   // like GitHub Pages: /privacy is privacy.html even beside privacy/
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
   });

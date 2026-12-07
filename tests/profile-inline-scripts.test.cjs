@@ -50,7 +50,13 @@ test("profile.html: no executable inline script; the six scripts are referenced 
 });
 test("every moved script is byte-identical to the inline block it replaced (sha256 of main's block)", () => {
   for (const [name, file, hash] of BLOCKS) {
-    const t = read(file).replace(/^\/\*[\s\S]*?\*\/\n/, "").replace(/^\n+|\n+$/g, "");
+    let t = read(file).replace(/^\/\*[\s\S]*?\*\/\n/, "").replace(/^\n+|\n+$/g, "");
+    if (name === "main") {
+      // documented later change (live walk KIL-W02, 2026-12-07): evPostPast() and three edits in eventCardHtml mark a past event post "Past" with no ticket
+      // button. Each [new, old] pair is put back so the rest is still proven byte-identical.
+      const W02 = [["/* live walk KIL-W02 (2026-12-07): an event post whose event is over says Past and has no ticket button. Same rule as the event page's evEnded():\n   the end time, else start + 2 h; a date-only value (no time) counts as over 36 h after its midnight UTC, so it is never \"past\" during its own day in the US. */\nfunction evPostPast(e,now){ var raw=e&&(e.starts_at||e.date); if(!raw) return false; var s=new Date(raw); if(isNaN(s)) return false; var t=now||new Date();\n  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(String(raw))) return t.getTime()>s.getTime()+36*3600*1000;\n  var en=e.ends_at?new Date(e.ends_at):null; if(!en||isNaN(en)||en<=s) en=new Date(s.getTime()+2*3600*1000); return en<=t; }\n", ""], [" var past=evPostPast(e);\n  return '<div class=\"pf-card fbcard evpost'+(past?' ev-past':'')+'\"", "\n  return '<div class=\"pf-card fbcard evpost\""], ["+(past?'<b style=\"color:#fff\">Past</b>'+(when?' · ':''):'')+(when?esc(when):'')", "+(when?esc(when):'')"], ["    +(past?'<div style=\"padding:8px 15px 4px\"><div style=\"text-align:center;border:1px solid var(--line,rgba(255,255,255,.14));color:var(--muted,#9aa0b0);font-weight:700;padding:10px;border-radius:10px\">This event has ended</div></div>'\n      :'<div style=\"padding:8px 15px 4px\"><a href=\"'+esc(url)+'\"'+tgt+' style=\"display:block;text-align:center;background:var(--brand,#00b4ff);color:#04121b;font-weight:800;letter-spacing:.05em;padding:11px;border-radius:10px;text-decoration:none\">🎟 '+(ext?'Get Tickets ↗':'Get Tickets')+'</a></div>')", "    +'<div style=\"padding:8px 15px 4px\"><a href=\"'+esc(url)+'\"'+tgt+' style=\"display:block;text-align:center;background:var(--brand,#00b4ff);color:#04121b;font-weight:800;letter-spacing:.05em;padding:11px;border-radius:10px;text-decoration:none\">🎟 '+(ext?'Get Tickets ↗':'Get Tickets')+'</a></div>'"]];
+      for (const [n, o] of W02) { assert.equal(t.split(n).length, 2, "KIL-W02 edit is where it was documented: " + n.slice(0, 60)); t = t.replace(n, o); }
+    }
     assert.equal(sha(t), hash, name + " (" + file + ")");
   }
 });

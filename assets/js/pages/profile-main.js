@@ -1566,14 +1566,15 @@ function eventCardHtml(e,pid){
   var ext=!!e.is_external; var url=e.ticket_url||('/event?e='+encodeURIComponent(e.slug||''));
   var img=KH(e.cover)||'/assets/images/blog-default-744.webp';   // 31 KB copy of blog-default.jpg for this 372px card (the jpg is 232 KB); onerror below falls back to the jpg
   var when=''; try{var dt=new Date(e.date); if(!isNaN(dt)) when=dt.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});}catch(x){}
-  var tgt=ext?' target="_blank" rel="noopener noreferrer"':'';
-  return '<div class="pf-card fbcard evpost" data-pid="'+esc(pid)+'" style="overflow:hidden">'
+  var tgt=ext?' target="_blank" rel="noopener noreferrer"':''; var past=evPostPast(e);
+  return '<div class="pf-card fbcard evpost'+(past?' ev-past':'')+'" data-pid="'+esc(pid)+'" style="overflow:hidden">'
     +'<a href="'+esc(url)+'"'+tgt+' style="text-decoration:none;display:block">'
       +'<div style="position:relative;aspect-ratio:16/9;background:#0a0a0f"><img src="'+esc(img)+'" alt="'+esc(e.title||'Event')+'" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block" data-fb="src" data-fb-src="/assets/images/blog-default.jpg">'
         +'<span style="position:absolute;top:10px;left:10px;background:'+(ext?'rgba(0,0,0,.7)':'rgba(0,224,164,.95)')+';color:'+(ext?'#fff':'#06120a')+';font:800 .58rem Inter,sans-serif;letter-spacing:.09em;padding:3px 9px;border-radius:6px">'+(ext?'EXTERNAL':'KEEPITIL EVENT')+'</span></div>'
       +'<div style="padding:12px 15px 6px"><div style="font-family:var(--font-head,Inter);font-weight:800;font-size:1.15rem;letter-spacing:.02em;color:#fff;line-height:1.15">'+esc(e.title||'Event')+'</div>'
-        +'<div style="color:var(--muted,#9aa0b0);font-size:.82rem;margin-top:5px">'+(when?esc(when):'')+(e.venue?(when?' · ':'')+esc(e.venue):'')+(e.city?' · '+esc(e.city):'')+'</div></div></a>'
-    +'<div style="padding:8px 15px 4px"><a href="'+esc(url)+'"'+tgt+' style="display:block;text-align:center;background:var(--brand,#00b4ff);color:#04121b;font-weight:800;letter-spacing:.05em;padding:11px;border-radius:10px;text-decoration:none">🎟 '+(ext?'Get Tickets ↗':'Get Tickets')+'</a></div>'
+        +'<div style="color:var(--muted,#9aa0b0);font-size:.82rem;margin-top:5px">'+(past?'<b style="color:#fff">Past</b>'+(when?' · ':''):'')+(when?esc(when):'')+(e.venue?(when?' · ':'')+esc(e.venue):'')+(e.city?' · '+esc(e.city):'')+'</div></div></a>'
+    +(past?'<div style="padding:8px 15px 4px"><div style="text-align:center;border:1px solid var(--line,rgba(255,255,255,.14));color:var(--muted,#9aa0b0);font-weight:700;padding:10px;border-radius:10px">This event has ended</div></div>'
+      :'<div style="padding:8px 15px 4px"><a href="'+esc(url)+'"'+tgt+' style="display:block;text-align:center;background:var(--brand,#00b4ff);color:#04121b;font-weight:800;letter-spacing:.05em;padding:11px;border-radius:10px;text-decoration:none">🎟 '+(ext?'Get Tickets ↗':'Get Tickets')+'</a></div>')
     +'<div class="fb-actions" style="display:flex;align-items:center;gap:4px;padding:4px 10px 10px">'
       +'<button class="fba fba-like" data-kil-act="like" data-pid="'+esc(pid)+'" title="Like"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.9-9.3-9C1.2 8 3 4.5 6.4 4.5c2.2 0 3.6 1.2 4.4 2.6.2.4.9.4 1.1 0 .8-1.4 2.2-2.6 4.4-2.6 3.4 0 5.2 3.5 3.7 7-1.8 4.1-8 9-8 9z"/></svg><b></b></button>'
       +'<button class="fba fba-resh" data-kil-act="reshare" data-pid="'+esc(pid)+'" title="Reshare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><b></b></button>'
@@ -1627,6 +1628,11 @@ document.addEventListener('click',function(e){
   else if(act==='share') fbShare(KIL_SHARE_ORIGIN+'/profile?slug='+encodeURIComponent(b.getAttribute('data-slug')||''));
   else if(act==='menu') postMenu(pid,b.getAttribute('data-src')||'',parseInt(b.getAttribute('data-idx'),10)||0,{stopPropagation:function(){},currentTarget:b,target:b});
 },true);
+/* live walk KIL-W02 (2026-12-07): an event post whose event is over says Past and has no ticket button. Same rule as the event page's evEnded():
+   the end time, else start + 2 h; a date-only value (no time) counts as over 36 h after its midnight UTC, so it is never "past" during its own day in the US. */
+function evPostPast(e,now){ var raw=e&&(e.starts_at||e.date); if(!raw) return false; var s=new Date(raw); if(isNaN(s)) return false; var t=now||new Date();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(String(raw))) return t.getTime()>s.getTime()+36*3600*1000;
+  var en=e.ends_at?new Date(e.ends_at):null; if(!en||isNaN(en)||en<=s) en=new Date(s.getTime()+2*3600*1000); return en<=t; }
 function openPost(src,idx){
   var html='';
   if(src==='collab'){ var c=COLLAB_POSTS[idx]; if(!c)return;

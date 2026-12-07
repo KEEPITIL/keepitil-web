@@ -178,6 +178,23 @@ hr{border:0;border-top:1px solid var(--line);margin:42px 0}
   box-shadow:0 20px 60px rgba(0,0,0,.45);padding:30px 0 34px;margin-top:26px}
 .artpanel .art,.artpanel .src-wrap,.artpanel .support .box{max-width:none;padding-left:22px;padding-right:22px}
 .artpanel .foot-note{border-top-color:rgba(30,15,60,.14)}
+/* a11y contrast (axe, 2026-11-24): grey and blue text on the light panel was 2.5-3.3:1; sources/footnote that sit outside the panel are light on the dark page */
+.fig figcaption{color:#5a5372}
+.art a.inline{color:#004fa3;border-bottom-color:rgba(0,79,163,.45)}
+.l-sc{color:#a63b00;border-color:#a63b00}
+.listen>a,.listen a{color:#a63b00}
+.foot-note{color:#c9c3d9}
+.artpanel .foot-note{color:#5a5372}
+.src-wrap h2{color:#fff}
+.src-wrap .src-list li{color:#c9c3d9}
+.src-wrap a.inline{color:#6aa9ff;border-bottom-color:rgba(106,169,255,.45)}
+.artpanel .src-wrap h2{color:#160f24}
+.artpanel .src-wrap .src-list li{color:#544c6b}
+.artpanel .src-wrap a.inline{color:#004fa3;border-bottom-color:rgba(0,79,163,.45)}
+/* live walk KIL-W20 (2026-12-07): the artist pages never got the 2026-11-24 block above (the scan only read top-level article folders), so the
+   "Quotes are ..." footnote stayed #8b839e on the panel (2.55:1); and the kicker pill is light (#f2eefb) but its text was lilac #c9b8ff (1.56:1).
+   The kicker goes back to the brand purple the base .kick rule already uses (~5.0:1 on the pill). */
+.artlead .kick{color:var(--blue2)}
 /* The panel already provides the space above the first line via its own padding. Without this
    the lead paragraph adds its 22px `.art p` top margin on top of that — 52px of dead space
    above the opening sentence, and visibly more than the gap under the last one.
@@ -326,6 +343,6 @@ hr{border:0;border-top:1px solid var(--line);margin:42px 0}
 <script src="/assets/js/kil-actions.js"></script>
 <script src="/assets/js/pages/article-share-43b4acfc.js"></script>
 <script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
-<script src="/keepitil-shell.js?v=20261205c" defer></script>
+<script src="/keepitil-shell.js?v=20261207a" defer></script>
 </body>
 </html>

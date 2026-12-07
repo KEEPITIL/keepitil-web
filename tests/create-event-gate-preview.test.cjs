@@ -20,7 +20,10 @@ test("the gate lists what you will fill in and still has the login button with ?
   assert.match("<b>Required:</b> name, where it is<", /<b>Required:<\/b>[^<]*where/i, "control: the old wording put them under the basics");
   assert.match(gate, /<a class="btn primary" href="\/apply\?next=%2Fcreate-event">Log in to create your event<\/a>/);
   assert.match(gate, /It goes live as soon as you submit it\./);
-  assert.match(gate, /Your event goes live as soon as you submit it\./);
+  // live walk KIL-W11 (2026-12-07): the lede no longer repeats the panel; each sentence is said exactly once in the gate
+  const shown = gate.replace(/<!--[\s\S]*?-->/g, "").replace(/<span data-lr-copy="[^"]*">([^<]*)<\/span>/g, "$1").replace(/<[^>]+>/g, " ");
+  for (const s of ["goes live as soon as you submit it", "If a check fails (no venue, a date in the past, a duplicate) it is held for review", "edit it any time"]) assert.equal(shown.split(s).length - 1, 1, "said once: " + s);
+  assert.match(gate, /<p>You'll need a KEEPITIL account\.<\/p>/);
   assert.doesNotMatch(gate, /Nothing publishes until the KEEPITIL team approves it/);
   assert.doesNotMatch(gate, /Members submit an event for review/);
   assert.doesNotMatch(gate, /Free members can list events/, "the old claim: non-admins are sent to /submit-event for review");
@@ -37,4 +40,10 @@ test("the gate is scoped exactly: it ends before the form (negative control: the
   assert.ok(!gate.includes("<form") && !gate.includes("Starts *"), "no form text inside the gate");
   const loose = (html.match(/<div class="gate" id="gate"[\s\S]*?<\/div>\s*<\/div>/) || [""])[0];
   assert.ok(loose.includes("<form"), "the control: the old regex did reach the form");
+});
+test("NEGATIVE CONTROL (KIL-W11): the old lede repeated two sentences of the panel", () => {
+  const old = gate.replace("<p>You'll need a KEEPITIL account.</p>", "<p>You'll need a KEEPITIL account. <span data-lr-copy=\"x\">Your event goes live as soon as you submit it.</span> You can edit it any time. If a check fails (no venue, a date in the past, a duplicate) it is held for review and we tell you why.</p>");
+  const shown = old.replace(/<span data-lr-copy="[^"]*">([^<]*)<\/span>/g, "$1");
+  assert.equal(shown.split("goes live as soon as you submit it").length - 1, 2);
+  assert.equal(shown.split("If a check fails (no venue, a date in the past, a duplicate) it is held for review").length - 1, 2);
 });

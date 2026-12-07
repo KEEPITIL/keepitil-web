@@ -688,6 +688,11 @@ window.KIL_NOT_FOUND = function(opts){
 
   /* noindex,follow — the page should drop out of the index while its links stay crawlable, so
      a wrong URL still passes authority to the real destinations below. */
+  /* live walk KIL-W15 (2026-12-07): event.html and profile.html ship a static <meta name="robots" content="index,follow">.
+     Appending a second meta left that one first, so readers that take the first robots tag (and the walk's check) still
+     saw index,follow on a not-found profile or event. Every robots meta the page already has now says noindex,follow too. */
+  var _rb = document.querySelectorAll('meta[name="robots"]:not([data-kil-404])');
+  for(var _ri=0; _ri<_rb.length; _ri++) _rb[_ri].setAttribute('content','noindex,follow');
   if(!document.querySelector('meta[name="robots"][data-kil-404]')){
     var m = document.createElement('meta');
     m.name = 'robots';
@@ -920,8 +925,19 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           b.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); });
           document.body.appendChild(b);
           /* Passive listener — this fires on every scroll frame and must never block it. */
-          var tick=function(){ b.classList.toggle('on', (window.scrollY||document.documentElement.scrollTop||0) > 400); };
+          /* live walk KIL-W21 (2026-12-07): scrolled to the bottom at 1280, the square sat on the last footer line and hid
+             "KEEPITIL LLC ..." (and the address on /privacy). Its size and spot stay as tuned on 2026-08-22; it now steps
+             out of view while it overlaps the page's last <footer>, and comes back as soon as you scroll up off it. */
+          var overFoot=function(){
+            var fs=document.getElementsByTagName('footer'); if(!fs.length) return false;
+            /* offsetTop/Left of a fixed element are viewport coordinates WITHOUT its transform: the hidden state slides 16px,
+               and measuring that would flip the answer at the edge (flicker). */
+            var fr=fs[fs.length-1].getBoundingClientRect(), t=b.offsetTop, l=b.offsetLeft, h=b.offsetHeight, w=b.offsetWidth;
+            return h>0 && fr.height>0 && fr.top<t+h && fr.bottom>t && fr.left<l+w && fr.right>l;
+          };
+          var tick=function(){ b.classList.toggle('on', (window.scrollY||document.documentElement.scrollTop||0) > 400 && !overFoot()); };
           window.addEventListener('scroll',tick,{passive:true});
+          window.addEventListener('resize',tick,{passive:true});
           tick();
         }catch(e){}
       };

@@ -22,9 +22,10 @@ function signIn(){
   if(!supa){ $('err').textContent='Sign-in is loading — try again in a moment.'; return; }
   var id=($('login-id').value||'').trim(), pw=$('password').value||'';
   $('err').textContent='';
-  if(!id){ $('err').textContent='Enter your email.'; return; }
-  if(id.indexOf('@')<1){ $('err').textContent='Log in with your email address.'; return; }
-  if(!pw){ $('err').textContent='Enter your password.'; return; }
+  /* live walk KIL-W17 (2026-12-07): after an empty press focus stayed on the button; it now moves to the field that needs fixing */
+  if(!id){ $('err').textContent='Enter your email.'; $('login-id').focus(); return; }
+  if(id.indexOf('@')<1){ $('err').textContent='Log in with your email address.'; $('login-id').focus(); return; }
+  if(!pw){ $('err').textContent='Enter your password.'; $('password').focus(); return; }
   var b=$('login-btn'); b.disabled=true; b.textContent='LOGGING IN…';
   var email=id;
   Promise.resolve().then(function(){
@@ -102,7 +103,7 @@ $('back-link').addEventListener('click',function(e){ e.preventDefault(); $('rese
 $('reset-btn').addEventListener('click',function(){
   if(!supa) return;
   var email=($('reset-email').value||'').trim(), msg=$('reset-msg');
-  if(!email){ msg.style.color='#ff5c5c'; msg.textContent='Enter your email.'; return; }
+  if(!email){ msg.style.color='#ff5c5c'; msg.textContent='Enter your email.'; $('reset-email').focus(); return; }   /* KIL-W17 */
   /* ⚠ WAS /portal.html (route cleanup 2026-08-31) — a page that does not exist and returns
      404. Anyone who asked to reset their password got the email, clicked the link, and landed
      on an error page with the recovery token in the URL and no form to use it, so password

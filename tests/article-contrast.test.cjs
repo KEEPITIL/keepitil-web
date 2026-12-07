@@ -2,7 +2,9 @@
 // outside the panel were dark ink on the dark page. Run: node --test tests/article-contrast.test.cjs
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const ROOT = path.resolve(__dirname, "..");
-const dirs = fs.readdirSync(path.join(ROOT, "article")).filter((d) => fs.existsSync(path.join(ROOT, "article", d, "index.html")));
+// live walk KIL-W20 (2026-12-07): the scan read only top-level article folders, so the 11 article/artist/* pages never got this block. It reads both now.
+const dirs = fs.readdirSync(path.join(ROOT, "article")).filter((d) => fs.existsSync(path.join(ROOT, "article", d, "index.html")))
+  .concat(fs.readdirSync(path.join(ROOT, "article", "artist")).map((d) => "artist/" + d).filter((d) => fs.existsSync(path.join(ROOT, "article", d, "index.html"))));
 const pages = dirs.map((d) => ({ d, html: fs.readFileSync(path.join(ROOT, "article", d, "index.html"), "utf8") })).filter((p) => p.html.includes("--ink3:#8b839e"));
 const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };

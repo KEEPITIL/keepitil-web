@@ -34,6 +34,8 @@ ul{padding-left:22px}
 a{color:var(--brand)}
 .note{background:color-mix(in srgb,var(--brand) 8%,var(--surface));border:1px dashed color-mix(in srgb,var(--brand) 40%,var(--line));border-radius:var(--radius,14px);padding:16px 18px;margin:var(--sp-4,32px) 0;font-size:.9rem}
 table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:.95rem}th,td{border:1px solid var(--line,rgba(255,255,255,.14));padding:8px 10px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:color-mix(in srgb,var(--brand) 10%,var(--surface))}.tw{overflow-x:auto}
+/* phones (live walk KIL-W01, 2026-12-07): the worked-example tables were 441px in a 350px box, cut mid-number with "Buyer pays" off screen. Under 560px each row stacks as a card: label left, amount right. */
+@media (max-width:560px){table.stack,table.stack tbody,table.stack tr{display:block;width:100%}table.stack thead{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}table.stack tr{border:1px solid var(--line,rgba(255,255,255,.14));border-radius:12px;margin:0 0 10px;overflow:hidden}table.stack td,table.stack td:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border:0;border-top:1px solid var(--line,rgba(255,255,255,.14));text-align:right}table.stack td:first-child{border-top:0;background:color-mix(in srgb,var(--brand) 10%,var(--surface));font-weight:700}table.stack td::before{content:attr(data-label);text-align:left;color:var(--muted);font-weight:600}}
 </style>
 
 <link rel="canonical" href="https://keepitil.com/organizer-fees"/>
@@ -64,10 +66,10 @@ table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:.95rem}th
 <p><strong>Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable.</strong></p>
 <p>At checkout the buyer pays <strong>your ticket price plus a service fee of 5% + $0.50 per order</strong>. The fee is shown to the buyer before they pay. <strong>You receive the full ticket price you set</strong>: no fee is taken out of your ticket money. Refunds, disputes and Stripe's Connect charges are the exception: they are deducted from your payouts (section 3). Free and RSVP tickets are never charged and carry no fee.</p>
 <p>The service fee has two lines, so you can see where it goes:</p>
-<div class="tw"><table>
+<div class="tw"><table class="stack">
 <thead><tr><th>Line</th><th>Stripe processing fee</th><th>KEEPITIL operational fee</th><th>Total service fee</th></tr></thead>
 <tbody>
-<tr><td>Card</td><td>2.9% + 30&cent;</td><td>2.1% + 20&cent;</td><td><strong>5% + 50&cent;</strong></td></tr>
+<tr><td data-label="Line">Card</td><td data-label="Stripe processing fee">2.9% + 30&cent;</td><td data-label="KEEPITIL operational fee">2.1% + 20&cent;</td><td data-label="Total service fee"><strong>5% + 50&cent;</strong></td></tr>
 </tbody></table></div>
 <ul>
 <li>The $0.50 is charged once for each <strong>order</strong>, however many tickets are in it. The 5% is on the total of the paid tickets in the order.</li>
@@ -77,20 +79,20 @@ table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:.95rem}th
 </ul>
 
 <h3>Worked examples: one ticket, domestic card</h3>
-<div class="tw"><table>
+<div class="tw"><table class="stack">
 <thead><tr><th>Ticket price (you receive)</th><th>Service fee</th><th>Stripe processing fee</th><th>KEEPITIL operational fee</th><th>Buyer pays</th></tr></thead>
 <tbody>
-<tr><td>$10.00</td><td>$1.00</td><td>$0.62</td><td>$0.38</td><td>$11.00</td></tr>
-<tr><td>$25.00</td><td>$1.75</td><td>$1.08</td><td>$0.67</td><td>$26.75</td></tr>
-<tr><td>$50.00</td><td>$3.00</td><td>$1.84</td><td>$1.16</td><td>$53.00</td></tr>
+<tr><td data-label="Ticket price (you receive)">$10.00</td><td data-label="Service fee">$1.00</td><td data-label="Stripe processing fee">$0.62</td><td data-label="KEEPITIL operational fee">$0.38</td><td data-label="Buyer pays">$11.00</td></tr>
+<tr><td data-label="Ticket price (you receive)">$25.00</td><td data-label="Service fee">$1.75</td><td data-label="Stripe processing fee">$1.08</td><td data-label="KEEPITIL operational fee">$0.67</td><td data-label="Buyer pays">$26.75</td></tr>
+<tr><td data-label="Ticket price (you receive)">$50.00</td><td data-label="Service fee">$3.00</td><td data-label="Stripe processing fee">$1.84</td><td data-label="KEEPITIL operational fee">$1.16</td><td data-label="Buyer pays">$53.00</td></tr>
 </tbody></table></div>
 <h3>Worked examples: one ticket, international card</h3>
-<div class="tw"><table>
+<div class="tw"><table class="stack">
 <thead><tr><th>Ticket price (you receive)</th><th>Service fee</th><th>Stripe processing fee*</th><th>KEEPITIL operational fee</th><th>Buyer pays</th></tr></thead>
 <tbody>
-<tr><td>$10.00</td><td>$1.00</td><td>$0.78</td><td>$0.22</td><td>$11.00</td></tr>
-<tr><td>$25.00</td><td>$1.75</td><td>$1.48</td><td>$0.27</td><td>$26.75</td></tr>
-<tr><td>$50.00</td><td>$3.00</td><td>$2.63</td><td>$0.37</td><td>$53.00</td></tr>
+<tr><td data-label="Ticket price (you receive)">$10.00</td><td data-label="Service fee">$1.00</td><td data-label="Stripe processing fee*">$0.78</td><td data-label="KEEPITIL operational fee">$0.22</td><td data-label="Buyer pays">$11.00</td></tr>
+<tr><td data-label="Ticket price (you receive)">$25.00</td><td data-label="Service fee">$1.75</td><td data-label="Stripe processing fee*">$1.48</td><td data-label="KEEPITIL operational fee">$0.27</td><td data-label="Buyer pays">$26.75</td></tr>
+<tr><td data-label="Ticket price (you receive)">$50.00</td><td data-label="Service fee">$3.00</td><td data-label="Stripe processing fee*">$2.63</td><td data-label="KEEPITIL operational fee">$0.37</td><td data-label="Buyer pays">$53.00</td></tr>
 </tbody></table></div>
 <p>*On an international card Stripe charges 2.9% + 30&cent; plus 1.5%, so more of the same service fee goes to Stripe and less is left as KEEPITIL's operational fee. The buyer's total is the same. Stripe's amounts here are worked out the way Stripe charges them: on the full amount the buyer pays (ticket price plus service fee). KEEPITIL's operational fee is what is left of the service fee.</p>
 

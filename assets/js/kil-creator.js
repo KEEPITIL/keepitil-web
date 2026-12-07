@@ -109,6 +109,7 @@
     var wrap = el(doc, 'section', 'cr-tools'); wrap.setAttribute('aria-label', 'Promote your events');
     wrap.appendChild(el(doc, 'div', 'head2', 'Promote'));
     wrap.appendChild(connectBar(doc, (hnd && hnd.connect) || 'not_connected', hnd && hnd.connectPayouts));
+    if (hnd && hnd.loadPayouts && hnd.connect && hnd.connect !== 'not_connected') wrap.appendChild(payoutsBlock(doc, hnd.loadPayouts));
     var list = Array.isArray(events) ? events : [];
     if (!list.length) { wrap.appendChild(el(doc, 'p', 'cr-empty', 'Create an event to get a share link, a promoter link, and a promo code.')); return wrap; }
     list.forEach(function (ev) {
@@ -117,6 +118,9 @@
       var card = el(doc, 'article', 'cr-card'); card.setAttribute('data-event', String(id == null ? '' : id));
       card.appendChild(el(doc, 'h3', 'cr-title', ev.title || 'Untitled'));
       if (!slugOk(slug)) { card.appendChild(el(doc, 'p', 'cr-note', 'This event has no public link yet.')); wrap.appendChild(card); return; }
+      /* fixture walk defect 12: only a live event has a public page. Older answers without a status keep the old behaviour. */
+      var st = ev.status == null ? 'published' : String(ev.status).toLowerCase();
+      if (st !== 'published' && st !== 'sold_out') { card.appendChild(el(doc, 'p', 'cr-note', st === 'draft' ? 'Publish this draft to get its public link, a promoter link and promo codes.' : 'This event is not public, so it has no link to share.')); wrap.appendChild(card); return; }
       var url = publicUrl(slug);
       card.appendChild(el(doc, 'p', 'cr-k', 'Public link'));
       var link = el(doc, 'a', 'cr-link', url); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
@@ -172,6 +176,8 @@
       var stats = el(doc, 'p', 'cr-stats', 'Traffic: loading…');
       card.appendChild(stats);
       if (hnd.loadTraffic) Promise.resolve(hnd.loadTraffic(slug)).then(function (t) { paintTraffic(stats, t); }, function () { stats.textContent = 'Traffic: unavailable.'; });
+      /* Sales (kil-sales.js, DRAFT SQL 20261205180000): gross / net, a per-day graph, views -> saves -> orders, the orders list. Hidden until the RPC answers. */
+      if (hnd.mountSales) { var sales = el(doc, 'div', 'cr-sales'); sales.hidden = true; card.appendChild(sales); hnd.mountSales(sales, slug); }
       card.appendChild(attendeesBlock(doc, slug, hnd, ev.tz || 'America/Los_Angeles'));
       wrap.appendChild(card);
     });
@@ -186,6 +192,38 @@
       var pct = Math.max(0, parseInt(r.percent_off, 10) || 0);
       list.appendChild(el(doc, 'li', '', String(r.code || '') + ' · ' + pct + '% off · ' + (r.active ? 'on' : 'off')));
     });
+  }
+  /* G14: read-only payouts view. Balance + last 5 payouts of the organizer's OWN Stripe account, read on the server by connect-status
+     (action 'summary'). Hidden until a summary arrives: an older connect-status without the action, or any failure, shows nothing. */
+  function payoutsDate(sec) {
+    if (typeof sec !== 'number' || !isFinite(sec)) return '';
+    try { return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(sec * 1000)); } catch (e) { return ''; }
+  }
+  function moneyList(P, list) {
+    var parts = (Array.isArray(list) ? list : []).map(function (m) { return P.fmtMoney(m.amount, m.currency); });
+    return parts.length ? parts.join(' + ') : P.fmtMoney(0, 'usd');
+  }
+  function paintPayouts(box, P, sum) {
+    var doc = box.ownerDocument;
+    box.textContent = '';
+    box.appendChild(el(doc, 'p', 'cr-k', 'Payouts'));
+    box.appendChild(el(doc, 'p', 'cr-pay-bal', 'Available: ' + moneyList(P, sum.available) + ' · Not yet available: ' + moneyList(P, sum.pending)));
+    if (!sum.payouts.length) { box.appendChild(el(doc, 'p', 'cr-note', 'No payouts yet. Ticket money goes to your bank on Stripe\'s payout schedule.')); return; }
+    var ul = el(doc, 'ul', 'cr-pay-list');
+    sum.payouts.forEach(function (p) {
+      ul.appendChild(el(doc, 'li', '', [payoutsDate(p.arrival) || '—', P.fmtMoney(p.amount, p.currency), P.PAYOUT_WORDS[p.status] || 'Pending'].join(' · ')));
+    });
+    box.appendChild(ul);
+  }
+  function payoutsBlock(doc, load) {
+    var box = el(doc, 'div', 'cr-payouts'); box.hidden = true;
+    var P = root.KilPayouts;
+    if (!P || !P.fmtMoney) return box;
+    Promise.resolve().then(load).then(function (sum) {
+      if (!sum || !Array.isArray(sum.payouts)) return;
+      paintPayouts(box, P, sum); box.hidden = false;
+    }, function () {});
+    return box;
   }
   function connectBar(doc, status, onConnect) {
     var known = status === 'connected' || status === 'needs_action' ? status : 'not_connected';
@@ -214,12 +252,24 @@
   }
 
   var ONBOARD = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/functions/v1/connect-onboard';
+  /* Stripe's answer through connect-status (kil-payouts.js) when it is loaded and answers; otherwise the stored flag, as before.
+     The stored flag only knows connected / not_connected; 'needs_action' can only come from Stripe. */
+  var lastSummary = null;
   function payoutState(supa, session) {
     var uid = session && session.user && session.user.id;
     if (!uid || !supa.from) return Promise.resolve('not_connected');
-    return Promise.resolve(supa.from('app_users').select('payouts_enabled').eq('id', uid).maybeSingle()).then(function (q) {
-      return q && q.data && q.data.payouts_enabled ? 'connected' : 'not_connected';
-    }, function () { return 'not_connected'; });
+    var stored = function () {
+      return Promise.resolve(supa.from('app_users').select('payouts_enabled').eq('id', uid).maybeSingle()).then(function (q) {
+        return q && q.data && q.data.payouts_enabled ? 'connected' : 'not_connected';
+      }, function () { return 'not_connected'; });
+    };
+    var P = root.KilPayouts;
+    if (!P || !P.status) return stored();
+    /* one call: the state AND (G14) the read-only payouts summary, kept for the panel so the dashboard asks connect-status once */
+    return Promise.resolve().then(function () { return P.status({ sb: supa, action: 'summary' }); }).then(function (st) {
+      lastSummary = (st && st.summary) || null;
+      return st && (st.state === 'connected' || st.state === 'needs_action' || st.state === 'not_connected') ? st.state : stored();
+    }, stored);
   }
   function mount(host, supa) {
     if (!host || !supa || !supa.auth || !supa.rpc) return Promise.resolve(false);
@@ -233,6 +283,7 @@
         if (!evs) return false;
         var handlers = {
           connect: both[1],
+          loadPayouts: function () { return lastSummary; },
           connectPayouts: function (btn) {
             btn.disabled = true; btn.textContent = 'Opening Stripe…';
             var token = session.access_token;
@@ -248,6 +299,7 @@
           saveCode: function (p) { return supa.rpc('kil_upsert_promo_code', { p_event_id: p.eventId, p_code: p.code, p_percent: p.percent, p_active: p.active }); },
           loadCodes: function (id) { return Promise.resolve(supa.rpc('kil_list_promo_codes', { p_event_id: id })).then(rowsOf); },
           loadTraffic: function (slug) { return Promise.resolve(supa.rpc('kil_event_traffic', { p_slug: slug })).then(function (res) { return (res && res.data) || {}; }); },
+          mountSales: function (slot, slug) { return root.KilSales && root.KilSales.mount ? root.KilSales.mount(slot, supa, slug) : Promise.resolve(false); },
           loadCustomers: function (slug) { return Promise.resolve(supa.rpc('kil_event_customers', { p_slug: slug })).then(function (res) { var d = res && res.data; return Array.isArray(d) ? d : []; }); }
         };
         host.textContent = '';
@@ -257,6 +309,6 @@
     }).catch(function () { return false; });
   }
 
-  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel, csvCell: csvCell };
+  var api = { render: render, mount: mount, publicUrl: publicUrl, trackingUrl: trackingUrl, codeOk: codeOk, cleanUtm: cleanUtm, toCsv: toCsv, atLabel: atLabel, csvCell: csvCell, payoutState: payoutState, payoutsDate: payoutsDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilCreator = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,10 +26,13 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   let main = body("event-page");
   const shim = main.slice(0, main.indexOf("})();\n") + 6); assert.match(shim, /kil-prerender-slug/); main = main.slice(shim.length);
   main = main.replace(/function canonFor\(slug\)\{ return window\.__kilPrerenderSlug \? [^\n]*?\/\* prerendered pages canonicalise[^\n]*?\*\//, "function canonFor(slug){ return 'https://keepitil.com/event?e='+encodeURIComponent(slug||''); }").replace("slug:g('e')||window.__kilPrerenderSlug||'',", "slug:g('e'),");
+  // documented later change (link rel policy, 2026-12-05): six share / calendar / map / blog links gained noreferrer when tests/*.mjs joined CI; put the old rel back here
+  const REL6 = /rel="noopener noreferrer">(Post on X|Facebook|WhatsApp|Google Calendar|View on map \u2197|Read \u2192)<\/a>/g;
+  assert.equal((main.match(REL6) || []).length, 6); main = main.replace(REL6, 'rel="noopener">$1</a>');
   // documented later change (buyer-paid ticket service fee, 2026-11-27): three additions to the page script, removed here so the rest is still proven byte-identical
-  const FEE_FN = /  \/\* TICKET SERVICE FEE \(buyer-paid, Joe\)[^\n]*\*\/\n  function kilServiceFee\(sub\)\{[^\n]*\}\n/;
+  const FEE_FN = /  \/\* TICKET SERVICE FEE \(buyer-paid, Joe\)[^\n]*\*\/\n  function kilServiceFee\(sub\)\{[^\n]*\}\n  \/\* Order-summary fee line \(Grok 2026-11-29\)[^\n]*\*\/\n  function kilFeeSummary\(sub\)\{[^\n]*\}\n/;
   assert.match(main, FEE_FN); main = main.replace(FEE_FN, "");
-  const FEE_TAX = "var fee=kilServiceFee(sub); $('tf-tax').textContent=sub>0?('Service fee '+money(fee)+' · Total '+money(sub+fee)):'Service fee 5% + $0.50 per order';";
+  const FEE_TAX = "var feeLine=kilFeeSummary(sub), taxEl=$('tf-tax'); taxEl.textContent=feeLine; taxEl.hidden=!feeLine;";
   assert.ok(main.includes(FEE_TAX)); main = main.replace(FEE_TAX, "$('tf-tax').textContent='Tax $0.00 · fees included';");
   const FEE_NOTE = /if\(tt\)\{ if\(!\$\('tix-fee'\)\)\{[^\n]*?tt\.parentNode\.insertBefore\(fl,tt\); \} tt\.style\.display=''; \} \}/;
   assert.match(main, FEE_NOTE); main = main.replace(FEE_NOTE, "if(tt) tt.style.display=''; }");
@@ -51,6 +54,30 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   // documented later change (unlisted events link-only, 2026-11-29): the legacy ?id=NN lookup reads get_public_event (one exact row) instead of the events table, which no longer returns unlisted rows; old text put back.
   const IDRPC = /\.rpc\('get_public_event',\{p_id:\+_eid\}\)\.then\(function\(r\)\{[^\n]*\n        var row=r&&r\.data&&r\.data\[0\];\n        if\(row&&row\.slug\) location\.replace\(location\.pathname\+'\?e='\+encodeURIComponent\(row\.slug\)\);/;
   assert.match(main, IDRPC); main = main.replace(IDRPC, ".from('events').select('slug').eq('id',+_eid).eq('status','published').maybeSingle().then(function(r){\n        if(r&&r.data&&r.data.slug) location.replace(location.pathname+'?e='+encodeURIComponent(r.data.slug));");
+  // documented later change (ended events, live sweep D13, 2026-12-03): evEnded(), the "This event has ended" CTA and the seller link skipped for ended events. Old text put back.
+  const ENDED_FN = /  \/\* ENDED EVENTS \(live sweep D13[^\n]*\n[^\n]*\n[^\n]*\*\/\n  function evEnded\(startsAt, endsAt, now\)\{\n[^\n]*\n[^\n]*\n[^\n]*\n  \}\n/;
+  assert.match(main, ENDED_FN); main = main.replace(ENDED_FN, "");
+  const ENDED_SELLER = "(evEnded(row.starts_at, row.ends_at) ? '' : sellerLinkHtml(row.source_url, ev.ticket))";
+  assert.ok(main.includes(ENDED_SELLER)); main = main.replace(ENDED_SELLER, "sellerLinkHtml(row.source_url, ev.ticket)");
+  const ENDED_CTA = /    var _ended = evEnded\(ev\.startsAt, ev\.endsAt\);\n    if\(_ended\) c\+='<span class="ev-ended" role="status">This event has ended<\/span>';\n    else if\(ev\.ticket/;
+  assert.match(main, ENDED_CTA); main = main.replace(ENDED_CTA, "    if(ev.ticket");
+  assert.ok(main.includes("if(!_ended && ev.vip && ev.ticket)")); main = main.replace("if(!_ended && ev.vip && ev.ticket)", "if(ev.vip && ev.ticket)");
+  // documented later change (tier times in the event zone, fixture walk defect 6, 2026-12-03): fmtDT(ms,tz) formats in the event's zone and names it; both callers pass ev.tz. Old text put back.
+  const OLD_FMTDT = "  function fmtDT(ms){ if(!ms) return ''; var d=new Date(ms); var h=d.getHours(), m=d.getMinutes(), ap=h>=12?'PM':'AM'; h=h%12||12; return MON[d.getMonth()]+' '+d.getDate()+', '+h+(m?(':'+String(m).padStart(2,'0')):'')+' '+ap; }\n";
+  const NEW_FMTDT = /  function fmtDT\(ms,tz\)\{[^\n]*fixture walk defect 6[^\n]*\n/;
+  assert.match(main, NEW_FMTDT); main = main.replace(NEW_FMTDT, OLD_FMTDT);
+  assert.ok(main.includes("fmtDT(ss,ev.tz)") && main.includes("fmtDT(se,ev.tz)")); main = main.replace("fmtDT(ss,ev.tz)", "fmtDT(ss)").replace("fmtDT(se,ev.tz)", "fmtDT(se)");
+  // documented later change (paid checkout, 2026-12-03): the Buy button hands the order to KilEventExtras.checkout (assets/js/kil-rsvp.js), which sends the buyer's OWN session token to create-checkout.
+  // The old block sent the public key as the bearer, and the function refuses that with "Create a free KEEPITIL account" for every signed-in buyer. Old text put back so the rest is still proven byte-identical.
+  const CK_NEW = "                /* The buyer's OWN session token goes to create-checkout (KilEventExtras.checkout in kil-rsvp.js): the function identifies the buyer from it and refuses the public key. */\n                var ck=(window.KilEventExtras&&KilEventExtras.checkout)?KilEventExtras.checkout({sb:sb,url:URL,key:KEY,items:paid}):Promise.resolve({error:''});\n                ck.then(function(res){\n                  if(res&&res.url){ location.href=res.url; return; }\n                  if(res&&res.needsAccount){ location.href='/apply?next='+encodeURIComponent(location.pathname+location.search); return; }\n                  buy.disabled=false; buy.textContent=old; alert(res&&res.error?('Tickets: '+res.error):'Could not start checkout. Please try again.');\n                });\n";
+  const CK_OLD = "                fetch(URL+'/functions/v1/create-checkout',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},body:JSON.stringify({items:paid,return_base:'v31'})})\n                  .then(function(r){return r.json();})\n                  .then(function(d){ if(d&&d.url){ location.href=d.url; } else { buy.disabled=false; buy.textContent=old; alert(d&&d.error?('Tickets: '+d.error):'Could not start checkout.'); } })\n                  .catch(function(){ buy.disabled=false; buy.textContent=old; alert('Could not start checkout — please try again.'); });\n";
+  assert.ok(main.includes(CK_NEW)); main = main.replace(CK_NEW, CK_OLD);
+  // documented later change (event policies, finish plan 2026-12-05): one hook line paints the age / refund policy above Buy (assets/js/kil-event-policies.js). Removed here so the rest is still proven byte-identical.
+  const POL = /          try\{ if\(window\.KilEventPolicies && !x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\); \}catch\(_po\)\{\}[^\n]*\n/;
+  assert.match(main, POL); main = main.replace(POL, "");
+  // documented later change (report an event, 2026-12-05): one hook mounts KilReportEvent (assets/js/kil-report-event.js) under Share. Removed here so the rest is still proven byte-identical.
+  const REPORT_HOOK = /          try\{ if\(window\.KilReportEvent\) KilReportEvent\.mount\(document\.getElementById\('sec-share'\),\{ev:ev,sb:sb\}\); \}catch\(_rp\)\{\}[^\n]*\n/;
+  assert.match(main, REPORT_HOOK); main = main.replace(REPORT_HOOK, "");
   assert.equal(sha(main.trim()), OLD.main);
 });
 test("the three files parse, and none can close its own <script> tag", () => {

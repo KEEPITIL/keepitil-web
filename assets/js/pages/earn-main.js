@@ -370,65 +370,9 @@ function submitAirplay(){
   .catch(function(e){ console.error('[earn] airplay submit failed', e); msg.textContent='Could not send that — try again.'; });
 }
 
-/* ── CREATE competition cards (Founder 2026-08-21) ─────────────────────────────────────
-   The eight entries here used to be a hard-coded array of competitions that do not exist —
-   "Song of the Month", "Beat Battle" and so on, every one of them labelled "Open soon". This
-   now reads vs_competitions, so the rail shows the SAME seven Q4 competitions /create shows and
-   cannot invent one or miss one. Same 2:3 card shape as the homepage and CREATE. */
-(function(){
-  var grid = document.getElementById('earnGrid');
-  if(!grid) return;
-  function esc(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-
-  function paint(rows){
-    if(!rows || !rows.length){
-      /* BROKEN != EMPTY — an empty rail with no explanation reads as a dead page. */
-      grid.innerHTML = '<div class="disc" style="flex:0 0 auto;max-width:80vw;padding:14px 2px">'
-        + 'No competitions are open right now. <a href="/create/" style="color:var(--brand)">See CREATE →</a></div>';
-      var c1=document.getElementById('eC'); if(c1) c1.textContent='0';
-      return;
-    }
-    grid.innerHTML = rows.map(function(c){
-      var closes=''; try{ var dt=new Date(c.submissions_close_at); if(!isNaN(dt)) closes='Closes '+dt.toLocaleDateString([],{month:'short',day:'numeric'}); }catch(e){}
-      var free = !c.entry_fee_cents;
-      var cover=window.KilSafeHtml?KilSafeHtml.safeMediaUrl(c.cover_url):'';
-      var art = cover
-        ? '<div class="card-img" style="height:auto;aspect-ratio:2/3;margin:-16px -16px 12px;background:#15131f"><img src="'+esc(cover)+'" alt="" loading="lazy" decoding="async" style="display:block;width:100%;height:100%;object-fit:cover"></div>'
-        : '<div class="card-img" style="background:linear-gradient(150deg,#ff2e88,#a06bff)">🏆</div>';
-      return '<a class="card station" href="/create/?view=enter&c='+encodeURIComponent(c.id)+'">'
-        + art
-        + '<div class="g">'+esc(c.title)+'</div>'
-        + '<div class="s">'+esc(c.season_label||'CREATE')+'</div>'
-        + '<span class="chip'+(free?'':' soon')+'">'+(free?'FREE TO ENTER':'$'+(c.entry_fee_cents/100).toFixed(2))+'</span>'
-        + (closes?'<div class="meta">'+esc(closes)+'</div>':'')
-        + '</a>';
-    }).join('');
-    var el=document.getElementById('eC'); if(el) el.textContent=String(rows.length);
-  }
-
-  /* Read-only, anon-safe: published competitions are public on /create already. */
-  /* ⚠ SELECT ONLY COLUMNS THAT EXIST. PostgREST answers 400 for an unknown column, and a 400
-     here lands in the "no competitions" branch — so a typo looks exactly like an empty season.
-     vs_competitions has NO `category` column (it has category_id, and the joined name just
-     repeats the title anyway); asking for it is what kept this rail empty. season_label is the
-     useful subtitle: "Q4 2026". */
-  var URL_ = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/rest/v1/vs_competitions'
-    + '?select=id,title,season_label,cover_url,entry_fee_cents,submissions_close_at,status'
-    + '&status=eq.published&order=submissions_close_at.asc';
-  var KEY_ = window.KIL_EARN_KEY || '';
-
-  /* A plain fetch rather than the Supabase SDK: this page needs exactly one public read, and
-     pulling the whole client in for that would cost more than the request. The anon key is the
-     same publishable key every other page already ships in its HTML. */
-  fetch(URL_, { headers: { apikey: KEY_, Authorization: 'Bearer ' + KEY_ } })
-    .then(function(r){
-      /* Say WHY, in the console, rather than letting a 400 masquerade as an empty season. */
-      if(!r.ok){ console.error('[earn] competitions request failed', r.status, URL_); return null; }
-      return r.json();
-    })
-    .then(function(rows){ paint(rows); })
-    .catch(function(e){ console.error('[earn] competitions failed to load', e); paint(null); });
-})();
+/* CREATOR REWARDS rail REMOVED (Joe 2026-12-05: "on keepitil remove creater rewards and creator
+   events"). Its vs_competitions read and the #eC "Rewards open" counter went with it; the
+   competitions stay in the DB and on /create. */
 
 /* ---- Creator Services ---- */
 var SERVICES=[['Add my song','🎵',160,'Get your track considered for a station','Free · reviewed'],
@@ -483,8 +427,8 @@ radStats();
    Segments show/hide whole sections. The station search and the Radio / Playlists chips went
    with those sections (Joe 2026-11-20). */
 (function(){
-  /* Chip key -> section id (2026-11-22). Section ids stay 'earn' and 'create' so old #hash links still land. */
-  var SEC={partners:'earn',rewards:'create'};
+  /* Chip key -> section id (2026-11-22). The Rewards chip and its #create section were removed 2026-12-05 (Joe). */
+  var SEC={partners:'earn'};
   var seg=document.getElementById('radSeg');
   if(!seg) return;
   var key='all';
@@ -520,8 +464,7 @@ radStats();
   /* RADIO and PLAYLISTS rows removed with their sections (Joe 2026-11-20). Index-matched to the
      article.hye order in HOW YOU EARN, which lost the same two articles. */
   var MAP = [
-    ['earn',      'PARTNERS'],
-    ['create',    'REWARDS']
+    ['earn',      'PARTNERS']
   ];
   var hye = document.getElementById('howyouearn');
   if(!hye) return;

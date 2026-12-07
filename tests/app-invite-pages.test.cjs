@@ -14,7 +14,7 @@ const PAGES = [
   ['games/kmob/invite', '6822852714', '/games/kmob/'],
   ['app/wifi-remote/invite', '6790006312', '/'],
   ['invite', null, '/'],
-  ['app/findmyweed/invite', null, '/app/findmyweed/'],
+  // app/findmyweed/invite: Find My Weed moved to findmyweedapp.com (2026-12-04); that page is a redirect stub (tests/fmw-moved.test.cjs)
   ['app/kaitarako/invite', null, '/app/kaitarako/'],
 ];
 

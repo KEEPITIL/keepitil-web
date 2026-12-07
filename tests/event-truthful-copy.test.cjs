@@ -43,7 +43,10 @@ test('venue is required to go live: labelled, and checked before anything is sen
 test('every place that promises "live" also says what holds an event back', () => {
   const held = /held for review/g;
   assert.ok((create.match(held) || []).length >= 4, 'gate, peek, hint and done screen all mention the hold');
-  assert.match(create, /It goes live as soon as you submit it\. If a check fails \(no venue, a date in the past, a duplicate\) it is held for review/);
+  // documented later change (finish plan 2026-12-05, KEEPITIL review gate): the "goes live" sentences sit in <span data-lr-copy="...">, which swaps them for the
+  // reviewed wording only once DRAFT SQL 20261205160000 is applied (tests/event-listing-review-ui.test.cjs). The text shown today is unchanged.
+  const shown = create.replace(/<span data-lr-copy="[^"]*">([^<]*)<\/span>/g, '$1');
+  assert.match(shown, /It goes live as soon as you submit it\. If a check fails \(no venue, a date in the past, a duplicate\) it is held for review/);
 });
 test('the dashboard card shows "In review" with the reason, not the raw word', () => {
   assert.match(dash, /var CARD_STATUS=\{ published:'Live', review:'In review'/);

@@ -17,4 +17,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test assets/js/*.test.mjs tests/*.cjs tests/auth-send-email.test.mjs
+      - run: node --test assets/js/*.test.mjs tests/*.cjs tests/*.mjs
+        env:
+          KIL_PGLITE: ${{ github.workspace }}/node_modules/@electric-sql/pglite   # the *.pglite.test.mjs SQL proofs skip without it

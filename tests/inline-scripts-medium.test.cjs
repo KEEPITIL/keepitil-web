@@ -17,12 +17,13 @@ const BLOCKS = [
 {
 "page": "apply.html",
 "file": "assets/js/pages/apply-main.js",
-"hash": "62e3e18e6659f9c4b59da2803e6dd2bfb1a6c1ba1088e8229e675131c55025ee"
+// 2026-12-03 live sweep D2: apply-main.js gained one IIFE that carries ?next= onto the new "Create an account" link (tests/apply-signup-link.test.cjs). Was 62e3e18e…25ee.
+"hash": "d96bb60e4a24bb899524fc80b9c362ad18cb345e69095c98505a1167c6ea3c99"
 },
 {
 "page": "tickets.html",
 "file": "assets/js/pages/tickets-main.js",
-"hash": "6ada471167e54f2e9c988431c3e5a140cb5466d97e5cad75b9a9399f60585a4d"
+"hash": "bba8093efdcde62292b5c70743a9f103aa4f4faa2c900a752ffb32f9f7e3d66d"   /* 2026-12-05 G11: no BUY TICKETS once the show is over (g11-g13-small-fixes.test.cjs). Was 75eebc77…219d (2026-12-03: + the get_my_tickets error check, organizer-page-fixes.test.mjs) */
 },
 {
 "page": "venue.html",

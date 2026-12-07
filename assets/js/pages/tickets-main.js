@@ -25,6 +25,8 @@ function render(){
   if(door){ var qrDraw=qrcode(0,'M'); qrDraw.addData(door); qrDraw.make(); qr=qrDraw.createDataURL(6,0); }
   var loc=[e.venue,e.city].filter(Boolean).join(', ');
   var maps=loc?('<a href="https://www.google.com/maps/search/?api=1&query='+enc(loc)+'" target="_blank" rel="noopener noreferrer">'+esc(loc)+' ↗</a>'):'—';
+  /* G11: no BUY TICKETS once the show is over. Same rule as event-page.js evEnded(); get_my_tickets has no ends_at, so over = 2 h after the start. Unknown start = not over. */
+  var past=!!e.starts_at && !isNaN(new Date(e.starts_at)) && new Date(e.starts_at).getTime() + 2*3600*1000 < Date.now();
   var dt=fmtDate(e.starts_at,e.tz)+(fmtTime(e.starts_at,e.tz)?(' · '+fmtTime(e.starts_at,e.tz)):'');
   /* expandable picker — only the tickets this buyer holds FOR THIS EVENT */
   var sameTix=TIX.map(function(tk,i){return {tk:tk,i:i};}).filter(function(o){return o.tk.row.event_id===e.event_id;});
@@ -53,7 +55,7 @@ function render(){
       '</div>'+
       '<div class="tp-col">'+
         '<div class="infocard">'+
-          '<a class="buymore" href="/event?e='+enc(x.slug)+'">BUY TICKETS</a>'+
+          (past?'':'<a class="buymore" href="/event?e='+enc(x.slug)+'">BUY TICKETS</a>')+
           '<h1>'+esc(e.title||'Event')+'</h1>'+
           '<div class="irow"><span class="k">Date</span><span class="v">'+esc(dt)+'</span></div>'+
           '<div class="irow"><span class="k">Venue</span><span class="v">'+esc(e.venue||'—')+'</span></div>'+
@@ -93,7 +95,8 @@ async function init(){
   if(!s){ $('loading').style.display='none'; $('gate').style.display='block'; return; }
   try{ var ps=await supa.rpc('my_profile_slug'); if(ps&&!ps.error&&ps.data){ BACK='/profile?slug='+enc(ps.data)+'&tab=shows'; } }catch(e){}
   try{
-    var o=await supa.rpc('get_my_tickets'); var rows=(o&&o.data)||[];
+    var o=await supa.rpc('get_my_tickets'); if(!o||o.error) throw (o&&o.error)||new Error('no answer');   /* a failed read must not say "No tickets yet" */
+    var rows=(o&&o.data)||[];
     if(!rows.length){ $('loading').style.display='none'; $('empty').style.display='block'; return; }
     TIX=rows.map(function(x){ return {row:x, slug:(x.slug||('event-'+x.event_id)), title:(x.title||'Event')}; });
     var want=new URLSearchParams(location.search).get('e');

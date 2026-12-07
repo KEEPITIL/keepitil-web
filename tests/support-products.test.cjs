@@ -28,7 +28,8 @@ test("Kai Tarako and Find My Weed are web, with their own entry", () => {
   assert.match(note("kaitarako"), /web/);
   assert.match(note("fmw"), /web/);
   assert.ok(LINKS.kaitarako.some((l) => l[1] === "/app/kaitarako/"));
-  assert.ok(LINKS.fmw.some((l) => l[1] === "/app/findmyweed/"));
+  assert.ok(LINKS.fmw.some((l) => l[1] === "https://findmyweedapp.com/"), "Find My Weed opens on its own site, no hop");
+  assert.ok(!LINKS.fmw.some((l) => /\/app\/findmyweed/.test(l[1])), "nothing points at the old keepitil.com copy");
 });
 test("every product has links and short names resolve", () => {
   for (const p of PRODUCTS) assert.ok(LINKS[p.id] && LINKS[p.id].length, p.id);

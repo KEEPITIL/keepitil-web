@@ -90,7 +90,7 @@ test('every shell nav surface renders from DESTINATIONS, so none can add a sixth
 });
 
 test('/shop/ stays reachable from the footer (a link, not a tab)', () => {
-  assert.match(SHELL, /\+'<a href="\/shop\/">Shop<\/a>'\s*\n\s*\+'<a href="\/apply">Login<\/a><\/nav>'/);
+  assert.match(SHELL, /\+'<a href="\/shop\/">Shop<\/a>'\s*\n\s*\+'<a href="\/apply"(?: id="v3-foot-login")?>Login<\/a><\/nav>'/);
 });
 
 test('no shared nav JS defines a Shop tab', () => {

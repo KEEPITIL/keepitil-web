@@ -81,6 +81,8 @@ function kilNext(){
   }catch(e){ return ''; }
 }
 $('login-btn').addEventListener('click',signIn);
+/* New visitors sign up on /signup; keep a safe ?next= so they still land where they were going. */
+(function(){ var s=$('signup-link'), n=kilNext(); if(s&&n) s.href='/signup?next='+encodeURIComponent(n); })();
 /* Social sign-in (Google / Apple). Works once the provider is enabled in Supabase Auth.
    Until then it shows a friendly message instead of a raw error. */
 function oauth(provider){

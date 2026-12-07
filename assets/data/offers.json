@@ -55,12 +55,6 @@
       "name": "Services",
       "path": "/collections/services",
       "utmContent": "services"
-    },
-    {
-      "id": "downloads",
-      "name": "Downloads",
-      "path": "/collections/downloads",
-      "utmContent": "downloads"
     }
   ],
   "offers": [
@@ -99,23 +93,6 @@
       "needs": "Cover art you own, the release title, and the release date.",
       "notes": "",
       "url": "https://www.illestratedlifestyle.com/products/release-graphics-pack",
-      "status": "live"
-    },
-    {
-      "id": "release-rollout-kit",
-      "name": "Release Rollout Kit",
-      "category": "download",
-      "price": 19,
-      "utmContent": "rollout-kit",
-      "bullets": [
-        "7-day launch plan PDF",
-        "Download link in your order email",
-        "Available right after checkout"
-      ],
-      "delivery": "The download link is in your order email. No shipping.",
-      "needs": "",
-      "notes": "No guarantee of streams or placements.",
-      "url": "https://www.illestratedlifestyle.com/products/release-rollout-kit",
       "status": "live"
     }
   ]

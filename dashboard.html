@@ -60,6 +60,7 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
 .sum .n{font-size:1.6rem;font-weight:900;line-height:1}
 .sum .l{color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-top:4px}
 .ev{background:var(--surface,#12121c);border:1px solid var(--line,#242433);border-radius:16px;overflow:hidden;margin-bottom:14px;display:flex;gap:0;flex-wrap:wrap}
+.ev[hidden]{display:none}
 .ev-cov{width:150px;min-height:120px;object-fit:cover;background:#0a0a12;flex:0 0 150px}
 .ev-main{flex:1;min-width:240px;padding:16px 18px}
 .ev-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -284,9 +285,13 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
   </div>
 </main>
 
-<style>#tab-events.org-on #listings{display:none} .org-connect{margin:10px 0 14px;padding:12px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.04);font-size:.9rem;line-height:1.5} .org-connect-state{font-weight:800} .org-connect-link{color:var(--brand,#00b4ff);font-weight:700} .org-reason{margin-top:6px;font-size:.85rem;color:#ffb86b} .org-counts{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:.9rem;font-weight:700} .org-ce{list-style:none;margin:0 0 14px;padding:10px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;font-size:.9rem;line-height:1.7} .org-ce-link{color:var(--brand,#00b4ff);font-weight:700} .org-ce-pool{color:var(--muted,#aab2e0)} .org-empty{color:var(--muted,#aab2e0)} .org-empty a,.org-edit{color:var(--brand,#00b4ff)} .org-ev a.ev-title{color:inherit;text-decoration:underline;text-underline-offset:2px} .cr-tools{margin-top:18px} .cr-card{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:14px;margin:0 0 12px} .cr-title{margin:0 0 8px;font-size:1rem} .cr-k{margin:12px 0 4px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#aab2e0)} .cr-link,.cr-built{word-break:break-all;color:var(--brand,#00b4ff)} .cr-row{display:flex;flex-wrap:wrap;gap:8px} .cr-field{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--muted,#aab2e0)} .cr-field input{background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:8px;color:inherit;padding:8px} .cr-btn{margin:8px 8px 0 0;background:transparent;border:1px solid rgba(255,255,255,.25);color:inherit;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer} .cr-codes{margin:8px 0 0;padding-left:18px} .cr-msg,.cr-stats,.cr-empty,.cr-note{color:var(--muted,#aab2e0)}</style>
-<script src="/assets/js/kil-organizer.js?v=hb72ea89b"></script>
-<script src="/assets/js/kil-creator.js?v=h443b6471"></script>
+<style>#tab-events.org-on #listings{display:none} .org-connect{margin:10px 0 14px;padding:12px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.04);font-size:.9rem;line-height:1.5} .org-connect-state{font-weight:800} .org-connect-link{color:var(--brand,#00b4ff);font-weight:700} .org-reason{margin-top:6px;font-size:.85rem;color:#ffb86b} .org-counts{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:.9rem;font-weight:700} .org-ce{list-style:none;margin:0 0 14px;padding:10px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;font-size:.9rem;line-height:1.7} .org-ce-link{color:var(--brand,#00b4ff);font-weight:700} .org-ce-pool{color:var(--muted,#aab2e0)} .org-empty{color:var(--muted,#aab2e0)} .org-empty a,.org-edit{color:var(--brand,#00b4ff)} .org-ev a.ev-title{color:inherit;text-decoration:underline;text-underline-offset:2px} .cr-tools{margin-top:18px} .cr-card{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:14px;margin:0 0 12px} .cr-title{margin:0 0 8px;font-size:1rem} .cr-k{margin:12px 0 4px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#aab2e0)} .cr-link,.cr-built{word-break:break-all;color:var(--brand,#00b4ff)} .cr-row{display:flex;flex-wrap:wrap;gap:8px} .cr-field{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--muted,#aab2e0)} .cr-field input{background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:8px;color:inherit;padding:8px} .cr-btn{margin:8px 8px 0 0;background:transparent;border:1px solid rgba(255,255,255,.25);color:inherit;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer} .cr-codes{margin:8px 0 0;padding-left:18px} .cr-msg,.cr-stats,.cr-empty,.cr-note{color:var(--muted,#aab2e0)} .cr-payouts{margin:0 0 14px;padding:12px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px} .cr-pay-bal{margin:0;font-weight:700} .cr-pay-list{margin:8px 0 0;padding-left:18px;font-size:.9rem;color:var(--muted,#aab2e0)} .org-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px} .org-tab{min-height:40px;padding:8px 16px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:transparent;color:var(--muted,#aab2e0);font:inherit;font-weight:800;font-size:.88rem;cursor:pointer} .org-tab:hover{color:var(--text,#fff);border-color:var(--brand,#00b4ff)} .org-tab.on{background:var(--brand,#00b4ff);border-color:var(--brand,#00b4ff);color:#04121b} .org-tab:focus-visible{outline:2px solid var(--brand,#00b4ff);outline-offset:2px} .org-ev .ev-main{min-width:0} .org-sharebox{max-width:100%;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;padding:12px;border:1px solid rgba(255,255,255,.14);border-radius:12px} .org-share-sel,.org-share-url{min-height:40px;padding:8px 10px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:var(--bg,#0a0a0f);color:inherit;font:inherit;font-size:.88rem} .org-share-url{flex:1 1 220px;min-width:0;width:100%;box-sizing:border-box} .org-share-copy{min-height:40px;padding:8px 14px;border:1px solid var(--brand,#00b4ff);border-radius:8px;background:transparent;color:var(--brand,#00b4ff);font:inherit;font-weight:800;cursor:pointer} .org-share-qr{flex:0 0 100%} .org-share-qr img{display:block;background:#fff;padding:8px;border-radius:8px} .sl-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .sl-n{border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px} .sl-n b{display:block;font-size:1.05rem} .sl-n span{font-size:.72rem;color:var(--muted,#aab2e0)} .sl-fee{font-size:.78rem;margin-top:6px} .sl-graph{width:100%;height:120px;display:block} .sl-bar{fill:var(--brand,#00b4ff)} .sl-funnel{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 18px} .sl-orders{margin:8px 0 0;padding-left:18px;font-size:.85rem} @media(max-width:520px){.sl-nums{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
+<script src="/assets/js/vendor/qrcode.js?v=h4c79be16"></script>
+<script src="/assets/js/kil-organizer.js?v=h3c99c33f"></script>
+<script src="/assets/js/kil-listing-review.js?v=hc1ca0ca7"></script>
+<script src="/assets/js/kil-payouts.js?v=h711d7963"></script>
+<script src="/assets/js/kil-sales.js?v=h750d2fa7"></script>
+<script src="/assets/js/kil-creator.js?v=ha8681384"></script>
 <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
 <script>
@@ -340,7 +345,7 @@ var CARD_STATUS={ published:'Live', review:'In review', draft:'Draft', cancelled
 function card(d){
   var st=(d.status||'draft').toLowerCase();
   var cov=d.cover?'<img class="ev-cov" src="'+esc(d.cover)+'" alt="" data-fb="hide">':'<div class="ev-cov"></div>';
-  return '<div class="ev">'+cov+
+  return '<div class="ev" data-slug="'+esc(d.slug)+'">'+cov+
     '<div class="ev-main">'+
       '<div class="ev-top"><span class="ev-title">'+esc(d.title||'Untitled')+'</span><span class="ev-badge '+st+'">'+esc(CARD_STATUS[st]||st)+'</span></div>'+
       (st==='review'?'<div class="org-reason">Not public yet. Held for review'+(d.review_reason?': '+esc(d.review_reason):'')+'. Edit the event and save it again to re-check it. If nothing is holding it, it goes live right then.</div>':'')+
@@ -353,9 +358,9 @@ function card(d){
       '</div>'+
       '<div class="ev-acts">'+
         '<a href="/create-event?e='+encodeURIComponent(d.slug)+'">Edit</a>'+
-        '<a class="scan" href="/dashboard">Door scanner</a>'+
+        (st==='published'||st==='sold_out'?'<a class="scan" href="/door.html">Door scanner</a>':'')+
         (st==='published'?'<a href="/event?e='+encodeURIComponent(d.slug)+'">View</a>':'')+
-        '<a href="/dashboard?e='+encodeURIComponent(d.slug)+'">Promote</a>'+
+        (st==='published'||st==='sold_out'?'<a href="#creator-tools">Promote</a>':'')+
         '<button data-click="dup" data-a="'+esc(JSON.stringify([d.event_id,"$el"]))+'">Duplicate</button>'+
       '</div>'+
     '</div>'+
@@ -365,13 +370,22 @@ function card(d){
 async function dup(id,btn){
   if(btn){btn.disabled=true;btn.textContent='Duplicating…';}
   try{ var r=await supa.rpc('duplicate_event',{p_event_id:id});
-    if(r&&r.data&&r.data.slug){ load(); } else { if(btn){btn.disabled=false;btn.textContent='Duplicate';} alert(r&&r.data&&r.data.error==='publish_limit'?'You can publish up to 10 events per day, copies included. Try again tomorrow or email info@keepitil.com.':'Could not duplicate.'); }
+    if(r&&r.data&&r.data.slug){ eventsChanged(true); } else { if(btn){btn.disabled=false;btn.textContent='Duplicate';} alert(r&&r.data&&r.data.error==='publish_limit'?'You can publish up to 10 events per day, copies included. Try again tomorrow or email info@keepitil.com.':'Could not duplicate.'); }
   }catch(e){ if(btn){btn.disabled=false;btn.textContent='Duplicate';} }
 }
+
+/* fixture walk defect 10: My events, the stats cards and the Promote list are three views of the same events; after any change all three reload. */
+function eventsChanged(fromCards){
+  load();
+  try{ if(window.KilCreator && supa) KilCreator.mount($('creator-tools'), supa); }catch(e){}
+  try{ if(fromCards && window.KilOrganizer && supa) KilOrganizer.mount($('org-view'), supa); }catch(e){}
+}
+window.addEventListener('kil:events-changed', function(){ eventsChanged(false); });
 
 async function load(){
   try{
     var r=await supa.rpc('organizer_dashboard');
+    if(!r||r.error) throw (r&&r.error)||new Error('no answer');   /* a failed read must not look like an account with no events */
     var evs=(r&&r.data)||[];
     var sold=0,rev=0,chk=0,rsv=0;
     evs.forEach(function(e){ sold+=e.sold||0; rev+=e.revenue_cents||0; chk+=e.checked_in||0; rsv+=e.rsvps||0; });
@@ -382,7 +396,9 @@ async function load(){
       '<div class="sum"><div class="n">'+chk+'</div><div class="l">Checked in</div></div>'+
       '<div class="sum"><div class="n">'+money(rev)+'</div><div class="l">Revenue</div></div>';
     $('list').innerHTML = evs.length ? evs.map(card).join('')
-      : '<div class="empty"><h2>No hosted events yet</h2><p>Create your event. It goes live as soon as you submit it.</p><a class="btn prim" href="/create-event">+ Create Event</a></div>';
+      : '<div class="empty"><h2>No hosted events yet</h2><p><span data-lr-copy="Create your event. Its page works by direct link right away, and it is listed on Discover after KEEPITIL reviews it.">Create your event. It goes live as soon as you submit it.</span></p><a class="btn prim" href="/create-event">+ Create Event</a></div>';
+    /* KEEPITIL review (DRAFT SQL 20261205160000): a line under each event waiting for KEEPITIL. Before the SQL nothing changes. */
+    try{ if(window.KilListingReview && supa) KilListingReview.decorate($('list'), supa); }catch(_lr){}
   }catch(e){ $('list').innerHTML='<div class="empty"><h2>Couldn’t load</h2><p>Please refresh.</p></div>'; }
 }
 
@@ -417,7 +433,8 @@ async function buildAdminTabs(){
     if($('agentPick')) $('agentPick').innerHTML=opt;
     if($('kAgent')) $('kAgent').innerHTML='<option value="">All agents (shared)</option>'+opt;
   }
-  nav.innerHTML=tabs.map(function(t,i){return '<button data-tab="'+t[0]+'"'+(i===0?' class="on"':'')+' data-click="showTab" data-a="'+esc(JSON.stringify([''+(t[0])]))+'">'+t[1]+'</button>';}).join('');
+  var shownP=document.querySelector('.panel.on'), shown=shownP?shownP.id.replace('tab-',''):tabs[0][0];   /* fixture walk defect 8 */
+  nav.innerHTML=tabs.map(function(t,i){return '<button data-tab="'+t[0]+'"'+(t[0]===shown?' class="on"':'')+' data-click="showTab" data-a="'+esc(JSON.stringify([''+(t[0])]))+'">'+t[1]+'</button>';}).join('');
   nav.style.display = tabs.length>1 ? 'flex' : 'none';
 }
 /* combined tabs: FEED = daily posts + social queue; Crew & Brain = agents + knowledge bank + assisted learning */
@@ -1328,7 +1345,7 @@ async function init(){
 init();
 </script>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>
-<script src="/assets/js/keepitil-ai.js?v=20261127c" defer></script>
-<script src="/keepitil-shell.js?v=20261129a" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
+<script src="/keepitil-shell.js?v=20261205c" defer></script>
 </body>
 </html>

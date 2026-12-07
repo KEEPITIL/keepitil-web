@@ -1,0 +1,45 @@
+// keepitil-shell.js is served with cache-control max-age=14400 under a hand-written ?v= stamp. Change the file without changing the stamp and returning visitors keep the OLD shell for up to 4 h (the Install button did, 2026-11-29).
+// So the file's content hash is pinned here next to its stamp. To change keepitil-shell.js: pick a NEW stamp, replace it on every page (git grep -l "keepitil-shell.js?v=" | xargs sed -i ...), bump the sw.js cache names, and APPEND the new [stamp, hash] below.
+// Run: node --test tests/shell-stamp-pin.test.cjs
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execSync } = require('node:child_process');
+const ROOT = process.env.LD_ROOT || path.resolve(__dirname, '..');
+const PINS = [   // append-only: [stamp, sha1 of keepitil-shell.js with LF line endings]
+  ['20261129a', '7fee8c2fbd5d456359fab385ca2cff22297f003b'],
+  ['20261203a', '282405c83c663adbc06b691241ac7362629668c2'],   // SW update() rejection caught (live sweep D17)
+  ['20261205a', '826b916bd01854cb29286c565e16628d04d870b6'],   // footer Login -> Profile when signed in (G13)
+  ['20261205b', '0fcf335dd5ce173cde1a4f389bc25b71f45fef4f'],   // flat chat button (no gradient/shadow/pulse) + desktop legal links 24px (checklist 10, 12)
+  ['20261205c', '6e8bca9e6aa89c8cb05be56f085a78da14fa1ab5'],   // footer Install button tap target 24/34/44px (checklist 12, W12b)
+];
+const hash = () => crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
+
+test('the last pin is the current keepitil-shell.js (changed the file? add a pin with a NEW stamp)', () => {
+  assert.equal(hash(), PINS[PINS.length - 1][1], 'keepitil-shell.js changed: choose a new stamp, update every page, bump sw.js, append [stamp, hash] to PINS');
+});
+test('stamps in PINS are unique, so a changed file can never keep its old stamp', () => {
+  const stamps = PINS.map((p) => p[0]);
+  assert.equal(new Set(stamps).size, stamps.length);
+});
+test('every page that loads the shell uses the pinned stamp, and no other stamp survives', () => {
+  const want = PINS[PINS.length - 1][0];
+  const out = execSync('git grep -ho "keepitil-shell.js?v=[A-Za-z0-9]*" -- "*.html"', { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  assert.ok(out.length > 20, 'found the references (' + out.length + ')');
+  assert.deepEqual([...new Set(out)], ['keepitil-shell.js?v=' + want]);
+});
+test('negative control: a changed file would not match the pin', () => {
+  const h = hash();
+  assert.notEqual(crypto.createHash('sha1').update('x' + fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8')).digest('hex'), h);
+});
+test('the event generator emits the pinned stamp (it reads event.html, nothing hard-coded), so the next prerender push cannot write an old stamp back', async () => {
+  const { renderEventPage } = await import(path.join(ROOT, 'scripts/build-event-pages.mjs'));
+  const tpl = fs.readFileSync(path.join(ROOT, 'event.html'), 'utf8');
+  const out = renderEventPage(tpl, { slug: 'sample-show-20270101', title: 'Sample Show', venue: 'The Venue', city: 'Long Beach', starts_at: '2027-01-02T04:00:00+00:00', tz: 'America/Los_Angeles' });
+  const want = 'keepitil-shell.js?v=' + PINS[PINS.length - 1][0];
+  assert.ok(out.includes(want), 'generated event page carries ' + want);
+  const gen = fs.readFileSync(path.join(ROOT, 'scripts/build-event-pages.mjs'), 'utf8');
+  assert.doesNotMatch(gen, /keepitil-shell\.js\?v=/, 'the generator hard-codes no stamp');
+});

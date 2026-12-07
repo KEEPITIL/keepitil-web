@@ -7,7 +7,7 @@
 
 One static page per app: the app icon, the app name, "You're invited to join for free.", and three
 buttons in order Apple / Google / Web. A store button is a link only while that store listing is
-live; otherwise it is a disabled "Coming soon" (no app has a Google Play listing yet). No scripts,
+live; otherwise it is not drawn at all (2026-11-29: no "Coming soon" buttons; no app has a Google Play listing, so no Google button). No scripts,
 no redirects, no external requests. TUITEA's page (app/tuitea/invite/) is hand-made and not
 generated here. Re-run after editing APPS:  python3 tools/build-invite-pages.py
 """
@@ -26,8 +26,7 @@ APPS = [
          icon='/app/wifi-remote/invite/icon-256.png', apple='6790006312', web='/', bg='#101827', accent='#5EC8FF'),
     dict(dir='invite', name='KEEPITIL', full='KEEPITIL', icon='/icon-512.png',
          apple=None, web='/', bg='#0B0B0F', accent='#00E5FF'),
-    dict(dir='app/findmyweed/invite', name='Find My Weed', full='Find My Weed',
-         icon='/app/findmyweed/icons/icon.svg', apple=None, web='/app/findmyweed/', bg='#0F1A12', accent='#7BD88F'),
+    # Find My Weed (2026-12-04) moved to https://findmyweedapp.com: app/findmyweed/invite/ is a redirect stub like every page there, not generated here.
     dict(dir='app/kaitarako/invite', name='Kai Tarako', full='Kai Tarako',
          icon='/app/kaitarako/icon-512.png', apple=None, web='/app/kaitarako/', bg='#2B2118', accent='#FFC857'),
 ]
@@ -89,9 +88,7 @@ PAGE = '''<!DOCTYPE html>
   <h1>{name}</h1>
   <p class="lead">You're invited to join for free.</p>
   <div class="actions">
-    {apple_btn}
-    <span class="btn disabled" role="link" aria-disabled="true">{g_android}Google<small>Coming soon</small></span>
-    <a class="btn secondary" href="{web}">{g_web}Web</a>
+    {apple_btn}<a class="btn secondary" href="{web}">{g_web}Web</a>
   </div>
   <p class="note">{full} by KEEPITIL</p>
   <p class="legal">Apple and the Apple logo are trademarks of Apple Inc. Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.</p>
@@ -106,7 +103,7 @@ def page(a):
         apple = f'<a class="btn primary" href="https://apps.apple.com/app/id{a["apple"]}">{GLYPH["apple"]}Apple</a>'
         itunes = f'<meta name="apple-itunes-app" content="app-id={a["apple"]}">\n'
     else:
-        apple = f'<span class="btn disabled" role="link" aria-disabled="true">{GLYPH["apple"]}Apple<small>Coming soon</small></span>'
+        apple = ''   # no listing yet: no button (never a disabled "Coming soon" one)
         itunes = ''
     return PAGE.format(title=f"You're invited to join {e['full']} for free", itunes=itunes, apple_btn=apple,
                        g_android=GLYPH['android'], g_web=GLYPH['web'], **e)

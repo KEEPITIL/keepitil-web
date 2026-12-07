@@ -1,5 +1,5 @@
 /*
- * CSP migration, the remaining single inline handlers outside the articles: signup, apply, connect, kode/embed, index (home), findmyweed-explore, earn, create, kbeats submit.
+ * CSP migration, the remaining single inline handlers outside the articles: signup, apply, connect, kode/embed, index (home), earn, create, kbeats submit.
  * Shared pieces: assets/js/kil-actions.js (now also data-submit), assets/js/kil-common-actions.js (new), assets/js/kil-img-fallback.js (new mode swap-next).
  */
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const __assemble = __cr(import.meta.url)('../../tests/helpers/event-assembled.cj
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(join(dir, '../..', rel), 'utf8');
-const PAGES = ['signup.html', 'apply.html', 'connect/index.html', 'kode/embed.html', 'index.html', 'findmyweed-explore.html', 'earn/index.html', 'create/index.html', 'games/kbeats/submit/index.html'];
+const PAGES = ['signup.html', 'apply.html', 'connect/index.html', 'kode/embed.html', 'index.html', 'earn/index.html', 'create/index.html', 'games/kbeats/submit/index.html'];
 
 /* ---------- shared scripts ---------- */
 function node(attrs = {}, parent = null) { const n = { nodeType: 1, parentNode: parent, attrs: { ...attrs }, hasAttribute: (k) => k in n.attrs, getAttribute: (k) => (k in n.attrs ? n.attrs[k] : null) }; return n; }
@@ -81,11 +81,6 @@ test('connect and kode/embed image fallbacks are data-fb="hide"; the home Spotli
 test('home: the hamburger is data-click="toggleMenu" and toggleMenu is allowed', () => {
   const h = read('index.html'); assert.equal(count('index.html', /data-click="toggleMenu"/g), 1);
   assert.match(h, /KilActions\.allow\(\['toggleMenu'\]\)/); assert.ok(h.indexOf('/assets/js/kil-actions.js') < h.indexOf('KilActions.allow('));
-});
-test('findmyweed-explore: showView("list") / showView("map") through data-click', () => {
-  const h = __assemble(read('findmyweed-explore.html'));
-  assert.match(h, /id="btnList" class="on" data-click="showView" data-a="\[&quot;list&quot;\]"/); assert.match(h, /id="btnMap" data-click="showView" data-a="\[&quot;map&quot;\]"/);
-  assert.match(h, /KilActions\.allow\(\["showView"\]\)/); assert.ok(h.indexOf('/assets/js/kil-actions.js') < h.indexOf('KilActions.allow('));
 });
 test('create: the two Enter-a-competition buttons call the guarded helpers', () => {
   const h = __assemble(read('create/index.html')); assert.match(h, /data-click="kilVsGoJoin"/); assert.match(h, /data-click="kilVsGo" data-a="\[&quot;join&quot;\]"/);

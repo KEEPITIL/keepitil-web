@@ -417,7 +417,7 @@
          Asking every registration to update forces that one to re-check now rather than on its
          own schedule. */
       navigator.serviceWorker.getRegistrations().then(function(rs){
-        rs.forEach(function(r){ try{ r.update(); }catch(e){} });
+        rs.forEach(function(r){ try{ var u=r.update(); if(u&&u.catch) u.catch(function(){}); }catch(e){} });   /* update() REJECTS (InvalidStateError) when the worker is mid-install: try/catch cannot see a rejection (live sweep D17) */
       }).catch(function(){});
     }
   }catch(e){}
@@ -546,8 +546,10 @@ var ICON_GEOMETRY = {
      the rename but they are NOT dead config - each is referenced by a live NAV row below, and
      KIL_ICONS.set(name, geometry) is a public extension point whose documented example is
      set('radio', ...). Renaming the keys would break that contract for zero user-visible gain,
-     so the mapping is documented here instead. The 'profile' and 'settings' glyphs were
-     removed in 2026-09-09 because nothing referenced them. 'shop' is the Shop tab. */
+     so the mapping is documented here instead. The 'settings' glyph was removed in 2026-09-09 because nothing
+     referenced it; 'profile' was removed with it and put back 2026-11-29: the header icon row still asks for it (every page logged
+     "no icon named profile"). tests/shell-icons.test.cjs fails when any icon() call names a glyph that is not defined. 'shop' is the Shop tab. */
+  profile: '<circle cx="12" cy="8.2" r="3.6"/><path d="M4.6 20c.9-4.1 3.9-6.2 7.4-6.2s6.5 2.1 7.4 6.2"/>',   /* the Profile link in the header icon row (id v3s-iconprof) asks for it */
   shop: '<path d="M6.2 8h11.6l-1 12.2H7.2L6.2 8z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/>',
   culture: '<path d="M6.5 4.8h11"/><path d="M4.6 7.6h14.8"/>'
          + '<rect x="3" y="10.4" width="18" height="9.8" rx="2.2"/>'
@@ -816,7 +818,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
         +DESTINATIONS.map(function(d){ return '<a href="'+d.href+'">'+d.label+'</a>'; }).join('')
         /* Shop is a footer link, never a nav tab (Joe 2026-11-20). */
         +'<a href="/shop/">Shop</a>'
-        +'<a href="/apply">Login</a></nav>'
+        +'<a href="/apply" id="v3-foot-login">Login</a></nav>'
         +'<div class="v3-foot-social">'
           +'<a href="https://instagram.com/keepitil" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2.2c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.06.41 2.23.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.23-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41-.56-.22-.96-.48-1.38-.9-.42-.42-.68-.82-.9-1.38-.16-.42-.36-1.06-.41-2.23C2.21 15.58 2.2 15.2 2.2 12s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.21 8.8 2.2 12 2.2zm0 3.2A6.6 6.6 0 1012 18.6 6.6 6.6 0 0012 5.4zm0 10.9a4.3 4.3 0 110-8.6 4.3 4.3 0 010 8.6zm6.85-11.2a1.54 1.54 0 11-3.08 0 1.54 1.54 0 013.08 0z"/></svg></a>'
           +'<a href="https://tiktok.com/@keepitil" target="_blank" rel="noopener noreferrer" aria-label="TikTok"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16.6 5.82a4.28 4.28 0 01-1.06-2.82h-3.11v12.34a2.34 2.34 0 01-2.34 2.28 2.34 2.34 0 01-2.34-2.34 2.34 2.34 0 013.02-2.24V9.87a5.44 5.44 0 00-.68-.04A5.45 5.45 0 003.6 15.28a5.45 5.45 0 0010.9 0V8.9a7.35 7.35 0 004.3 1.38V7.16a4.28 4.28 0 01-2.2-1.34z"/></svg></a>'
@@ -831,7 +833,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
         +'<a href="/community-guidelines"><span class="lg-f">Community Guidelines</span><span class="lg-s">Rules</span></a>'
         /* The ONLY way the install prompt/steps open (see the Install block above). Absent when
            the app is already installed, because window.KIL.install is only set when it is not. */
-        +(window.KIL&&window.KIL.install?'<a href="#" class="kil-install-link" data-kil-install><span class="lg-f">Install app</span><span class="lg-s">Install</span></a>':'')
+        +(window.KIL&&window.KIL.install?'<button type="button" class="kil-install-link" data-kil-install><span class="lg-f">Install app</span><span class="lg-s">Install</span></button>':'')
         +'<span style="margin-left:auto">© '+(new Date().getFullYear())+' KEEPITIL</span></div>'
         +'<p class="v3-foot-entity">KEEPITIL LLC · Garden Grove, CA</p>';
       if(RULES.nav!==false) document.body.appendChild(f);
@@ -1198,6 +1200,8 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     /* The bottom bar no longer carries Profile (K1), so the mobile account control is the
        thing that has to track auth state. Runs whether or not the header exists. */
     /* The floating account control is gone (§B); chat carries the profile route now. */
+    /* The footer account link tracks sign-in like the mobile menu does (G13): Login -> Profile. */
+    try{ var flog=document.getElementById('v3-foot-login'); if(flog){ flog.textContent=s?'Profile':'Login'; flog.setAttribute('href', s?'/profile':'/apply'); } }catch(e){}
     if(!hdr) return;
     /* On the profile page (and only there), the top-right control becomes a hamburger -> Settings.
        Applies to BOTH desktop (.v3s-cta) and mobile (top icon row). Founder directive 2026-07-16. */
@@ -1391,7 +1395,11 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        against a 375 viewport. 8px puts the whole badge on screen with room to spare.
        ⚠ overflow MUST be visible. It was hidden, which clipped the badge against the button's
        own border-radius, and that is the clipping the badge fix is about. */
-    +'#kilo-btn{right:8px!important;left:auto!important;top:auto!important;bottom:calc(var(--kil-bnav-h,56px) + var(--kil-mbar-h,0px) + 5px)!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:linear-gradient(135deg,#00b4ff,#22e39b)!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}'
+    +'#kilo-btn{right:8px!important;left:auto!important;top:auto!important;bottom:calc(var(--kil-bnav-h,56px) + var(--kil-mbar-h,0px) + 5px)!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:#00b4ff!important;box-shadow:none!important;animation:none!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}'
+    /* W10 flat brand (done checklist item 10, 2026-12-05): no gradient, shadow or pulse on the chat
+       controls. keepitil-ai.js paints a gradient send button and a pulsing box-shadow; the shell owns
+       the look, so it is flattened here and ai.js (own manual stamp) stays untouched. */
+    +'#kilo-send{background:#00b4ff!important;box-shadow:none!important}'
 /* Founder-tuned 2026-08-22 in the floating-button editor: 40px button, 20px glyph. */
     /* .kilo-mark added 2026-08-31: the glyph is the KEEPITIL mark now, painted through a
        CSS mask on a span rather than an <svg>. It belongs in the same rule so the shell
@@ -1616,7 +1624,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'}'
     +'#v3-footer .v3-foot-inner{max-width:var(--maxw,1400px);margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}'
     +'#v3-footer .v3-foot-brand{font-weight:900;letter-spacing:.14em;font-size:1.05rem;background:linear-gradient(90deg,var(--brand,#00b4ff),var(--brand-2,#5cc8ff));-webkit-background-clip:text;background-clip:text;color:transparent;text-decoration:none}'
-    +'#v3-footer .v3-foot-links{display:flex;gap:16px;font-weight:600;flex-wrap:wrap}#v3-footer a{color:inherit;text-decoration:none}#v3-footer .v3-foot-links a:hover{color:var(--brand,#00b4ff)}'
+    +'#v3-footer .v3-foot-links{display:flex;gap:16px;font-weight:600;flex-wrap:wrap}#v3-footer a{color:inherit;text-decoration:none}#v3-footer .v3-foot-links a:hover{color:var(--brand,#00b4ff)}#v3-footer button.kil-install-link{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:inherit;color:inherit;text-decoration:none;cursor:pointer}#v3-footer .v3-foot-links button.kil-install-link:hover{color:var(--brand,#00b4ff)}'
     +'#v3-footer .v3-foot-social{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#v3-footer .v3-foot-social a{color:var(--muted,#888);display:inline-flex;transition:color .2s,transform .2s}#v3-footer .v3-foot-social a:hover{color:var(--brand,#00b4ff);transform:translateY(-2px)}'
     +'#v3-footer .v3-foot-inner{align-items:flex-start}#v3-footer .v3-foot-about{max-width:420px;flex:1 1 300px;text-align:left}#v3-footer .v3-foot-brand,#v3-footer .v3-foot-addr{text-align:left;display:block}'
     +'#v3-footer .v3-foot-desc{margin:10px 0 0;font-size:.82rem;line-height:1.55;color:var(--muted,#9a94b4);opacity:.9}'
@@ -1676,8 +1684,16 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'#v3-footer .v3-foot-social a{min-width:24px;min-height:24px;align-items:center;justify-content:center}'
     +'#v3-footer .v3-foot-about a.v3-foot-brand{min-height:24px;box-sizing:border-box;padding-top:2px;padding-bottom:2px}'
     +'#v3shell-nav .v3s-links a{display:inline-flex;align-items:center;min-height:24px}'
+    /* W12 (done checklist item 12, 2026-12-05): desktop legal links measured 15-20px tall at 1366.
+       Desktop-only on purpose: the <=860px legal rule (34px, display:flex) and the coarse-pointer
+       44px rule must keep winning on phones. */
+    +'@media(min-width:861px){#v3-footer .v3-foot-legal a,#v3-footer .v3-foot-legal button.kil-install-link{display:inline-flex;align-items:center;min-height:24px}}'
+    /* W12b (same item, 2026-12-05): the footer Install control is a <button>, so none of the legal-link
+       rules reached it; it measured 15-21px at 1366 AND 390. Phones get the 34px the legal links have. */
+    +'@media(max-width:860px){#v3-footer .v3-foot-legal button.kil-install-link{min-height:34px;display:inline-flex;align-items:center;justify-content:center}}'
     +'@media(pointer:coarse){'
     +  '#v3-footer .v3-foot-legal a{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
+    +  '#v3-footer .v3-foot-legal button.kil-install-link{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
     +  '#v3-footer .v3-foot-about a.v3-foot-brand{min-height:44px;box-sizing:border-box;padding:10px 0;margin:-5px 0}'
     +  '#kil-top{width:44px;height:44px}'
     +'}'

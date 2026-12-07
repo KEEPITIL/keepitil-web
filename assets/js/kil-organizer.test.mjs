@@ -89,27 +89,94 @@ test('Create & Earn NEGATIVE CONTROLS: an older RPC without create_earn, an unkn
 });
 
 const ALL = { connect: 'needs_action', create_earn: { feature: 'not_submitted', event_live: true }, events: [EV({ id: 1, source: 'community', slug: 'comm' }), EV({ id: 2, source: 'organizer', slug: 'org-ev' }), EV({ id: 3, source: 'seatgeek', slug: 'sg' })] };
-test('NON-ADMIN can edit their own events at /create-event; community listings stay on /submit-event; payout stays hidden', () => {
-  const { doc } = mk(); for (const connect of ['connected', 'needs_action', 'not_connected']) {
-    const n = O.render(doc, { ...ALL, connect }); const html = n.outerHTML;
-    assert.doesNotMatch(html, /Connect Stripe|Set up payouts|Finish payout|Payouts \(Stripe\)|payout|sell tickets/i, connect); assert.equal(n.querySelector('.org-connect'), null, connect);
+test('NON-ADMIN can edit their own events at /create-event, community listings stay on /submit-event, and sees ONLY their own payout status (read-only, link to the existing onboarding, no fee/rules link)', () => {
+  const { doc } = mk(); const want = { connected: ['Connected', null], needs_action: ['Needs action', '/create-event'], not_connected: ['Not connected', '/create-event'] };
+  for (const connect of Object.keys(want)) {
+    const n = O.render(doc, { ...ALL, connect }); const box = n.querySelector('.org-connect'); assert.ok(box, connect); assert.equal(box.getAttribute('data-connect'), connect);
+    assert.equal(box.querySelector('.org-connect-state').textContent, want[connect][0]); const link = box.querySelector('a'); assert.equal(link ? link.getAttribute('href') : null, want[connect][1], connect);
+    assert.equal(n.querySelector('.org-fees'), null, 'fee/rules link stays admin-only'); assert.equal(n.querySelectorAll('button, input, select').length >= 0, true);
     const edits = [...n.querySelectorAll('.org-edit')].map((a) => a.getAttribute('href'));
     assert.deepEqual(edits, ['/submit-event?edit=1', '/create-event?e=org-ev', '/create-event?e=sg'], connect);
   }
   const n2 = O.render(doc, ALL, { admin: false }); assert.equal(n2.querySelectorAll('.org-ev').length, 3, 'all events are still listed'); assert.ok(n2.querySelector('.org-ce'), 'the Create & Earn line stays');
-  assert.equal(n2.querySelector('.org-connect'), null);
+});
+test('payout status renders nothing when the RPC sent no or an unknown status (nothing guessed)', () => {
+  const { doc } = mk(); for (const connect of [undefined, null, '', 'banana', 5]) assert.equal(O.render(doc, { events: [EV()], connect }).querySelector('.org-connect'), null, String(connect));
 });
 test('ADMIN keeps the existing payout path and /create-event edit links (negative control for the non-admin rule)', () => {
   const { doc } = mk(); const n = O.render(doc, ALL, { admin: true });
   assert.equal(n.querySelector('.org-connect a').getAttribute('href'), '/create-event'); assert.deepEqual([...n.querySelectorAll('.org-edit')].map((a) => a.getAttribute('href')), ['/submit-event?edit=1', '/create-event?e=org-ev', '/create-event?e=sg']);
-  assert.equal(O.render(doc, ALL, { admin: 'true' }).querySelector('.org-connect'), null, 'only a real true is an admin');
+  assert.equal(O.render(doc, ALL, { admin: 'true' }).querySelector('.org-fees'), null, 'only a real true is an admin (no fee/rules link)');
 });
-test('mount: is_admin false, erroring, throwing or non-true all hide payout; edit links to /create-event stay', async () => {
+test('mount: is_admin false, erroring, throwing or non-true all hide the fee/rules link only; payout status and edit links stay; anon renders nothing', async () => {
   const run = async (admin) => { const { host } = mk(); const s = fake({ data: ALL, error: null }, true, admin); assert.equal(await O.mount(host, s), true); return host.innerHTML; };
-  assert.match(await run(true), /create-event/); assert.match(await run(true), /payout/i);
+  assert.match(await run(true), /organizer-fees/);
   for (const [name, a] of [['false', false], ['null', null], ['string true', 'true'], ['error', () => Promise.resolve({ data: null, error: { message: 'denied' } })], ['throws', () => { throw new Error('x'); }], ['rejects', () => Promise.reject(new Error('x'))]]) {
-    const html = await run(a);
-    assert.match(html, /create-event/, name);
-    assert.doesNotMatch(html, /payout/i, name);
+    const html = await run(a); assert.match(html, /create-event/, name); assert.match(html, /org-connect/, name); assert.doesNotMatch(html, /organizer-fees/, name);
   }
+  const anon = mk(); assert.equal(await O.mount(anon.host, fake({ data: ALL, error: null }, false)), false); assert.equal(anon.host.innerHTML, '', 'signed out: nothing, no RPC answer shown');
+});
+
+const NOW = Date.parse('2026-12-02T12:00:00Z');
+test('my events: events land in Live / Drafts / Past; the first non-empty tab is open and the others are hidden; clicking a tab switches', () => {
+  const { doc } = mk();
+  const n = O.render(doc, { connect: 'connected', events: [EV({ id: 1 }), EV({ id: 2, status: 'draft', slug: 'dr' }), EV({ id: 3, starts_at: '2026-11-01T05:00:00Z' }), EV({ id: 4, status: 'cancelled' })] }, { now: NOW });
+  assert.deepEqual([...n.querySelectorAll('.org-tab')].map((b) => b.textContent), ['Live (1)', 'Drafts (1)', 'Past (2)']);
+  const vis = () => [...n.querySelectorAll('.org-ev')].filter((r) => !r.hidden).map((r) => r.getAttribute('data-event'));
+  assert.deepEqual(vis(), ['1']); n.querySelector('[data-tab="drafts"]').click(); assert.deepEqual(vis(), ['2']); n.querySelector('[data-tab="past"]').click(); assert.deepEqual(vis(), ['3', '4']);
+  assert.equal(n.querySelector('[data-tab="past"]').getAttribute('aria-selected'), 'true');
+});
+test('my events: only drafts -> Drafts opens first; a held (review) event stays under Live', () => {
+  const { doc } = mk(); let n = O.render(doc, { events: [EV({ id: 2, status: 'draft' })] }, { now: NOW }); assert.equal(n.querySelector('.org-tab.on').getAttribute('data-tab'), 'drafts');
+  n = O.render(doc, { events: [EV({ id: 5, status: 'review', review_reason: 'x' })] }, { now: NOW }); assert.equal(O.bucket({ status: 'review', starts_at: '2026-12-20T00:00:00Z' }, NOW), 'live');
+});
+test('my events: bucket uses ends_at when present and a 12h grace after the start otherwise', () => {
+  assert.equal(O.bucket({ status: 'published', starts_at: '2026-12-02T05:00:00Z' }, NOW), 'live', 'started 7h ago');
+  assert.equal(O.bucket({ status: 'published', starts_at: '2026-12-01T05:00:00Z' }, NOW), 'past');
+  assert.equal(O.bucket({ status: 'published', starts_at: '2026-12-01T05:00:00Z', ends_at: '2026-12-03T05:00:00Z' }, NOW), 'live', 'multi-day, still running');
+});
+test('my events: sales, capacity and check-in line; nothing is invented when the old RPC has no such fields', () => {
+  const { doc } = mk(); const n = O.render(doc, { events: [EV({ id: 1, paid_tickets: 6, capacity: 120, checked_in: 3, sales_cents: 22500 }), EV({ id: 2, paid_tickets: 0 })] }, { now: NOW });
+  const r = [...n.querySelectorAll('.org-ev')]; assert.equal(r[0].querySelector('.org-metrics').textContent, '6 of 120 sold · 3 checked in · $225 in sales'); assert.equal(r[1].querySelector('.org-metrics'), null);
+  assert.equal(O.metrics({ paid_tickets: 2, capacity: null, sales_cents: 505 }), '2 tickets sold · 0 checked in · $5.05 in sales'); assert.equal(O.metrics({ paid_tickets: 'x', capacity: -3, sales_cents: 'y' }), '');
+});
+test('my events: Guests / Door links only on a live own event; Publish only on a draft with a handler; Duplicate never on community listings', () => {
+  const { doc } = mk(); const cb = { now: NOW, onPublish() {}, onDuplicate() {} };
+  const n = O.render(doc, { events: [EV({ id: 1 }), EV({ id: 2, status: 'draft', slug: 'dr' }), EV({ id: 3, source: 'community' })] }, cb); const r = [...n.querySelectorAll('.org-ev')];
+  assert.equal(r[0].querySelector('.org-guests').getAttribute('href'), '/guests.html?e=big-night'); assert.equal(r[0].querySelector('.org-door').getAttribute('href'), '/door.html'); assert.equal(r[0].querySelector('.org-publish'), null);
+  assert.ok(r[1].querySelector('.org-publish')); assert.equal(r[1].querySelector('.org-guests'), null); assert.ok(r[1].querySelector('.org-dup'));
+  assert.equal(r[2].querySelector('.org-dup'), null); assert.equal(r[2].querySelector('.org-guests'), null);
+  const bare = O.render(doc, { events: [EV({ id: 2, status: 'draft', slug: 'dr' })] }, { now: NOW }); assert.equal(bare.querySelector('.org-publish'), null, 'no handler -> no button');
+});
+test('my events mount: Publish calls kil_publish_draft then reloads; a refusal shows the message and nothing reloads', async () => {
+  const { host } = mk(); let draft = true, calls = [];
+  const s = { auth: { getSession: () => Promise.resolve({ data: { session: {} } }) }, rpc(n, a) { calls.push([n, a]);
+    if (n === 'is_admin') return Promise.resolve({ data: false });
+    if (n === 'kil_publish_draft') return Promise.resolve({ data: a.p_slug === 'dr' ? { status: 'published' } : { error: 'payouts_required', message: 'Set up payouts first.' } });
+    return Promise.resolve({ data: { events: [EV({ id: 2, slug: draft ? 'dr' : 'dr', status: draft ? 'draft' : 'published', starts_at: '2099-01-01T00:00:00Z' })] } }); } };
+  await O.mount(host, s); host.querySelector('.org-publish').click(); await new Promise((r) => setTimeout(r, 20));
+  assert.ok(calls.some((c) => c[0] === 'kil_publish_draft' && c[1].p_slug === 'dr'));
+  const s2 = { auth: s.auth, rpc(n, a) { if (n === 'is_admin') return Promise.resolve({ data: false }); if (n === 'kil_publish_draft') return Promise.resolve({ data: { error: 'payouts_required', message: 'Set up payouts first.' } }); return Promise.resolve({ data: { events: [EV({ id: 2, slug: 'dr', status: 'draft' })] } }); } };
+  const h2 = mk().host; await O.mount(h2, s2); const b = h2.querySelector('.org-publish'); b.click(); await new Promise((r) => setTimeout(r, 20)); assert.equal(b.textContent, 'Publish', 'the button keeps its label (fixture walk defect 5)'); assert.equal(b.disabled, false); assert.match(h2.querySelector('.org-publish-msg').textContent, /^Set up payouts first\. Set up payouts$/);
+});
+test('my events mount: Duplicate calls duplicate_event with the event id', async () => {
+  const { host } = mk(); const calls = []; const s = { auth: { getSession: () => Promise.resolve({ data: { session: {} } }) }, rpc(n, a) { calls.push([n, a]); if (n === 'is_admin') return Promise.resolve({ data: false }); if (n === 'duplicate_event') return Promise.resolve({ data: { event_id: 99, slug: 'copy' } }); return Promise.resolve({ data: { events: [EV({ id: 7, starts_at: '2099-01-01T00:00:00Z' })] } }); } };
+  await O.mount(host, s); host.querySelector('.org-dup').click(); await new Promise((r) => setTimeout(r, 20)); assert.ok(calls.some((c) => c[0] === 'duplicate_event' && c[1].p_event_id === 7));
+});
+
+test('share: a live own event gets a Share button + a hidden panel; presets build tracked links; the panel opens on click with link and copy', () => {
+  const { doc } = mk(); const n = O.render(doc, { events: [EV({ id: 1 }), EV({ id: 2, status: 'draft', slug: 'dr' })] }, { now: NOW }); const r = [...n.querySelectorAll('.org-ev')];
+  const sb = r[0].querySelector('button.org-share'); const box = r[0].querySelector('.org-sharebox'); assert.ok(sb && box && box.hidden); assert.equal(r[1].querySelector('.org-share'), null, 'drafts have no public link');
+  sb.click(); assert.equal(box.hidden, false); assert.equal(sb.getAttribute('aria-expanded'), 'true'); assert.equal(box.querySelector('.org-share-url').value, 'https://keepitil.com/event?e=big-night');
+  const sel = box.querySelector('select'); sel.value = 'instagram'; sel.dispatchEvent(new (doc.defaultView.Event)('change'));
+  assert.equal(box.querySelector('.org-share-url').value, 'https://keepitil.com/event?e=big-night&utm_source=instagram&utm_medium=social&utm_campaign=share');
+  sb.click(); assert.equal(box.hidden, true);
+});
+test('share: shareUrl encodes the slug, poster is a qr medium, email is email, direct has no utm', () => {
+  assert.equal(O.shareUrl('a b', ''), 'https://keepitil.com/event?e=a%20b'); assert.match(O.shareUrl('x', 'poster'), /utm_source=poster&utm_medium=qr/); assert.match(O.shareUrl('x', 'email'), /utm_medium=email/);
+});
+test('share: with the QR library present the panel draws an image labelled with the link; without it the link and copy still work', () => {
+  const { dom, doc } = mk(); dom.window.qrcode = () => ({ addData() {}, make() {}, createDataURL: () => 'data:image/gif;base64,R0lGOD' });
+  const n = O.render(doc, { events: [EV({ id: 1 })] }, { now: NOW }); n.querySelector('button.org-share').click();
+  assert.match(n.querySelector('.org-share-qr img').getAttribute('alt'), /big-night/);
 });

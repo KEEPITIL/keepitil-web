@@ -14,7 +14,7 @@ const PAGES = [
   ['games/kmob/invite', '6822852714', '/games/kmob/'],
   ['app/wifi-remote/invite', '6790006312', '/'],
   ['invite', null, '/'],
-  ['app/findmyweed/invite', null, '/app/findmyweed/'],
+  // app/findmyweed/invite: Find My Weed moved to findmyweedapp.com (2026-12-04); that page is a redirect stub (tests/fmw-moved.test.cjs)
   ['app/kaitarako/invite', null, '/app/kaitarako/'],
 ];
 
@@ -27,12 +27,12 @@ function buttons(html) {
 function problems(html, apple, web) {
   const out = [];
   const b = buttons(html);
-  const want = [apple ? 'Apple' : 'Apple Coming soon', 'Google Coming soon', 'Web'];
+  const want = [apple ? 'Apple' : null, 'Web'].filter(Boolean);   // a store button exists only while its listing is live; never a disabled "Coming soon" one
   if (JSON.stringify(b.map((x) => x.text)) !== JSON.stringify(want)) out.push('buttons ' + JSON.stringify(b.map((x) => x.text)));
   if (apple && (!b[0] || b[0].tag !== 'a' || b[0].attrs !== ` href="https://apps.apple.com/app/id${apple}"`)) out.push('apple link');
-  if (!apple && b[0] && /href=/.test(b[0].attrs)) out.push('apple must not link before the listing is live');
-  if (b[1] && /href=/.test(b[1].attrs)) out.push('google must not link (no Play listing)');
-  if (!b[2] || b[2].tag !== 'a' || b[2].attrs !== ` href="${web}"`) out.push('web link');
+  if (b.some((x) => x.kind === 'disabled' || /coming soon|google/i.test(x.text))) out.push('no disabled / Coming soon / Google button');
+  const w = b[b.length - 1];
+  if (!w || w.tag !== 'a' || w.attrs !== ` href="${web}"`) out.push('web link');
   if (!/<p class="lead">You're invited to join for free\.<\/p>/.test(html)) out.push('text');
   const imgs = [...html.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   if (imgs.length !== 1) out.push('exactly one image (the icon)');
@@ -42,7 +42,7 @@ function problems(html, apple, web) {
 }
 
 for (const [dir, apple, web] of PAGES) {
-  test(`${dir}: icon, "join for free", Apple / Google / Web`, () => {
+  test(`${dir}: icon, "join for free", Apple (only when live) / Web`, () => {
     const html = fs.readFileSync(path.join(root, dir, 'index.html'), 'utf8');
     assert.deepEqual(problems(html, apple, web), []);
   });
@@ -51,8 +51,7 @@ for (const [dir, apple, web] of PAGES) {
 test('CONTROL: the check catches wrong order, a live Google link and a missing text', () => {
   const html = fs.readFileSync(path.join(root, 'games/kmob/invite/index.html'), 'utf8');
   assert.notDeepEqual(problems(html.replaceAll("You're invited to join for free.", 'Hi'), '6822852714', '/games/kmob/'), []);
-  assert.notDeepEqual(problems(html.replace('<span class="btn disabled" role="link" aria-disabled="true"><svg class="glyph glyph-android"',
-    '<span class="btn disabled" href="https://play.google.com/x"><svg class="glyph glyph-android"'), '6822852714', '/games/kmob/'), []);
+  assert.notDeepEqual(problems(html.replace('<a class="btn secondary"', '<span class="btn disabled" role="link" aria-disabled="true">Google<small>Coming soon</small></span><a class="btn secondary"'), '6822852714', '/games/kmob/'), [], 'a disabled Coming soon button is caught');
   assert.notDeepEqual(problems(html, null, '/games/kmob/'), [], 'a live Apple link where none is expected is caught');
 });
 

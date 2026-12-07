@@ -30,7 +30,7 @@
       + '<div class="cr-search">'
       + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8c86a8" stroke-width="2">'
       + '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>'
-      + '<input id="culSearch" type="search" placeholder="Search Culture…" autocomplete="off"/></div>'
+      + '<input id="culSearch" type="search" aria-label="Search Culture" placeholder="Search Culture…" autocomplete="off"/></div>'
       + '<div class="cr-h" id="cr-list-h">Up next</div>'
       + '<div class="cr-list" id="culRailList"></div>';
     merge.appendChild(rail);

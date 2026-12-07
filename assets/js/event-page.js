@@ -8,8 +8,10 @@
   var p=new URLSearchParams(location.search);
   function g(k){return p.get(k)||'';}
   function $(id){return document.getElementById(id);}
-  /* TICKET SERVICE FEE (buyer-paid, Joe): 5% + $0.50 per ORDER on the paid ticket subtotal, shown before payment. Mirrors create-checkout v59 (fee.mjs): cents, Math.round on a positive sum. */
+  /* TICKET SERVICE FEE (buyer-paid, Joe): 5% + $0.50 per ORDER on the paid ticket subtotal, shown before payment. Mirrors create-checkout v60 (fee.mjs): cents, Math.round on a positive sum. */
   function kilServiceFee(sub){ sub=Math.trunc(Number(sub)); if(!(sub>0)) return 0; return Math.round(sub*500/10000)+50; }
+  /* Order-summary fee line (Grok 2026-11-29): an empty or free order shows NO fee line; if the fee cannot be computed, show nothing rather than a made-up fee. Returns '' or 'Service fee $X.XX · Total $Y.YY'. */
+  function kilFeeSummary(sub){ try{ sub=Math.trunc(Number(sub)); if(!(sub>0)) return ''; var f=kilServiceFee(sub); if(!(f>=50)||!Number.isFinite(f)) return ''; var m=function(c){ return '$'+(c/100).toFixed(2); }; return 'Service fee '+m(f)+' · Total '+m(sub+f); }catch(e){ return ''; } }
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -17,7 +19,7 @@
   /* P0d: venue-local calendar date, SELF-CONTAINED — the deferred shell's KIL may not exist yet
      when the RPC resolves (that race produced UTC "Sun Sep 13" titles for Sat Sep 12 events). */
   function localDate(iso,tz){ try{ if(!iso)return ''; var d=new Date(iso); if(isNaN(d))return String(iso).slice(0,10); return new Intl.DateTimeFormat('en-CA',{timeZone:tz||'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(d); }catch(e){ return String(iso).slice(0,10); } }
-  function fmtDT(ms){ if(!ms) return ''; var d=new Date(ms); var h=d.getHours(), m=d.getMinutes(), ap=h>=12?'PM':'AM'; h=h%12||12; return MON[d.getMonth()]+' '+d.getDate()+', '+h+(m?(':'+String(m).padStart(2,'0')):'')+' '+ap; }
+  function fmtDT(ms,tz){ if(!ms) return ''; var d=new Date(ms); try{ var p={}; new Intl.DateTimeFormat('en-US',{timeZone:tz||'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'short'}).formatToParts(d).forEach(function(x){p[x.type]=x.value;}); return p.month+' '+p.day+', '+p.hour+(p.minute!=='00'?(':'+p.minute):'')+' '+String(p.dayPeriod||'').toUpperCase()+(p.timeZoneName?(' '+p.timeZoneName):''); }catch(_e){ var h=d.getHours(), m=d.getMinutes(), ap=h>=12?'PM':'AM'; h=h%12||12; return MON[d.getMonth()]+' '+d.getDate()+', '+h+(m?(':'+String(m).padStart(2,'0')):'')+' '+ap; } }   /* fixture walk defect 6: tier times in the EVENT's zone, zone named (was device zone, unlabeled) */
   function timeAgo(iso){ if(!iso) return ''; var d=new Date(iso); if(isNaN(d)) return ''; var s=Math.floor((Date.now()-d.getTime())/1000); if(s<60)return 'just now'; var m=Math.floor(s/60); if(m<60)return m+'m ago'; var h=Math.floor(m/60); if(h<24)return h+'h ago'; var dd=Math.floor(h/24); if(dd<7)return dd+'d ago'; return MON[d.getMonth()]+' '+d.getDate(); }
   var ev={
     slug:g('e')||window.__kilPrerenderSlug||'', title:g('t')||'KEEPITIL Event', venue:g('v'), city:g('c'),
@@ -33,6 +35,14 @@
   /* OUTBOUND LINK TO THE OFFICIAL SELLER (Grok 2026-11-24). The page already says "KEEPITIL links to the official seller" but gave no link, so a visitor had nowhere to go.
      A plain outbound link to the listing's own address (rows.source_url): http(s) only, never a javascript: or data: address, no checkout, no payment, nothing sent to us.
      Skipped when the page already has that same address as its Buy Tickets button. tests/event-seller-link.test.cjs runs this function. */
+  /* ENDED EVENTS (live sweep D13, 2026-12-03): a past event offered "Buy Tickets" and the seller link with no sign it was over.
+     Same rule as kil-calendar.js upcoming(): over at ends_at, or 2 h after the start when there is no usable end. Unknown start = not ended.
+     tests/event-ended.test.cjs runs this function. */
+  function evEnded(startsAt, endsAt, now){
+    var s = new Date(startsAt); if(!startsAt || isNaN(s)) return false;
+    var e = endsAt ? new Date(endsAt) : null; if(!e || isNaN(e) || e <= s) e = new Date(s.getTime() + 2*3600*1000);
+    return e <= (now || new Date());
+  }
   function sellerLinkHtml(sourceUrl, ticketUrl){
     try{
       var u = new window.URL(sourceUrl); if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';
@@ -66,7 +76,7 @@
         if(when)      bits.push('on '+esc2(when));
         body = '<p>'+bits.join(' ')+'.</p>';
       }
-      var src = host ? '<div class="src">Listing and ticketing via <b>'+esc2(host)+'</b>. KEEPITIL links to the official seller — we do not resell tickets.</div>'+sellerLinkHtml(row.source_url, ev.ticket) : '';
+      var src = host ? '<div class="src">Listing and ticketing via <b>'+esc2(host)+'</b>. KEEPITIL links to the official seller — we do not resell tickets.</div>'+(evEnded(row.starts_at, row.ends_at) ? '' : sellerLinkHtml(row.source_url, ev.ticket)) : '';
       about.innerHTML = body + facts + src;
       sec.style.display='';
     }
@@ -80,13 +90,13 @@
       var u   = encodeURIComponent(url);
       sh.innerHTML =
           '<button type="button" id="ev-copy">🔗 Copy link</button>'
-        + '<a href="https://x.com/intent/tweet?text='+txt+'&url='+u+'" target="_blank" rel="noopener">Post on X</a>'
-        + '<a href="https://www.facebook.com/sharer/sharer.php?u='+u+'" target="_blank" rel="noopener">Facebook</a>'
-        + '<a href="https://wa.me/?text='+txt+'%20'+u+'" target="_blank" rel="noopener">WhatsApp</a>';
+        + '<a href="https://x.com/intent/tweet?text='+txt+'&url='+u+'" target="_blank" rel="noopener noreferrer">Post on X</a>'
+        + '<a href="https://www.facebook.com/sharer/sharer.php?u='+u+'" target="_blank" rel="noopener noreferrer">Facebook</a>'
+        + '<a href="https://wa.me/?text='+txt+'%20'+u+'" target="_blank" rel="noopener noreferrer">WhatsApp</a>';
       /* ADD TO CALENDAR: .ics built here + a Google Calendar link, from the event's own time and venue (assets/js/kil-calendar.js). Ended events get neither. */
       try{ if(window.KilCalendar && window.KilCalendar.upcoming(row)){
         var gUrl=window.KilCalendar.googleUrl(row,url);
-        sh.insertAdjacentHTML('afterbegin','<button type="button" id="ev-ics">📅 Add to calendar</button><a id="ev-gcal" href="'+esc(gUrl)+'" target="_blank" rel="noopener">Google Calendar</a>');
+        sh.insertAdjacentHTML('afterbegin','<button type="button" id="ev-ics">📅 Add to calendar</button><a id="ev-gcal" href="'+esc(gUrl)+'" target="_blank" rel="noopener noreferrer">Google Calendar</a>');
         $('ev-ics').onclick=function(){
           var blob=new Blob([window.KilCalendar.ics(row,url)],{type:'text/calendar;charset=utf-8'});
           var a=document.createElement('a'); a.href=window.URL.createObjectURL(blob); a.download=(String(row.slug||'event').replace(/[^a-z0-9._-]/gi,'')||'event')+'.ics';
@@ -118,12 +128,12 @@
       if(vb){
         vb.innerHTML = '<div class="evv"><div><div class="nm">'+esc2(row.venue)+'</div>'
           + '<div class="ct">'+esc2([row.city,row.state].filter(Boolean).join(', '))+'</div>'
-          + '<a class="map" href="https://www.google.com/maps/search/?api=1&query='+q+'" target="_blank" rel="noopener">View on map ↗</a>'
+          + '<a class="map" href="https://www.google.com/maps/search/?api=1&query='+q+'" target="_blank" rel="noopener noreferrer">View on map ↗</a>'
           + '</div></div>';
         if(vsec) vsec.style.display='';
       }
       sb.from('events').select('slug,title,cover_url,starts_at,tz')
-        .eq('venue',row.venue).eq('status','published').gt('starts_at',new Date().toISOString())
+        .eq('venue',row.venue).eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gt('starts_at',new Date().toISOString())
         .neq('slug',ev.slug).order('starts_at',{ascending:true}).limit(8)
         .then(function(vr){
           var rows=(vr&&vr.data)||[], box=$('ev-venue-more');
@@ -137,7 +147,7 @@
     /* ---- MORE LIKE THIS — same city, soonest first ---- */
     if(row.city){
       sb.from('events').select('slug,title,cover_url,starts_at,tz')
-        .eq('city',row.city).eq('status','published').gt('starts_at',new Date().toISOString())
+        .eq('city',row.city).eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gt('starts_at',new Date().toISOString())
         .neq('slug',ev.slug).order('starts_at',{ascending:true}).limit(8)
         .then(function(sr){
           var rows=(sr&&sr.data)||[], box=$('ev-similar'), ssec=$('sec-similar');
@@ -202,8 +212,10 @@
     var _qe=$('ev-qr'); if(_qe){ if(_extqr){ _qe.style.display='none'; } else { var _qu=canonFor(ev.slug); var _qd=qrcode(0,'M'); _qd.addData(_qu); _qd.make(); _qe.innerHTML='<img src="'+_qd.createDataURL(4,0)+'" width="180" height="180" alt="Scan to open this event"/><div class="cap">📱 Scan to open &amp; share</div>'; _qe.style.display=''; } }
     // CTAs
     var c='';
-    if(ev.ticket && ev.ticket!=='#') c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🎟 Buy Tickets</a>';
-    if(ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
+    var _ended = evEnded(ev.startsAt, ev.endsAt);
+    if(_ended) c+='<span class="ev-ended" role="status">This event has ended</span>';
+    else if(ev.ticket && ev.ticket!=='#') c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🎟 Buy Tickets</a>';
+    if(!_ended && ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
     /* 3rd-party (external) events are listings only — NO community room / event chat */
     var _isExt = (ev.is_external===true) || (ev.is_external===undefined && /^https?:\/\//.test(ev.ticket||'') && !/\/v31\/event\.html/.test(ev.ticket||''));
       /* Join Community Room removed 2026-08-26: /event-chat.html was a v31 page and no
@@ -363,8 +375,9 @@
   try{
     var _eid=g('id');
     if(!ev.slug && _eid && /^\d+$/.test(_eid) && window.supabase){
-      window.supabase.createClient(URL,KEY).from('events').select('slug').eq('id',+_eid).eq('status','published').maybeSingle().then(function(r){
-        if(r&&r.data&&r.data.slug) location.replace(location.pathname+'?e='+encodeURIComponent(r.data.slug));
+      window.supabase.createClient(URL,KEY).rpc('get_public_event',{p_id:+_eid}).then(function(r){   /* single exact-id read: unlisted events are link-only, so the table is not readable for them */
+        var row=r&&r.data&&r.data[0];
+        if(row&&row.slug) location.replace(location.pathname+'?e='+encodeURIComponent(row.slug));
       }).catch(function(){});
     }
   }catch(e){}
@@ -394,6 +407,7 @@
           if(x.status==='cancelled'){ ev.cancelled=true; document.body.classList.add('ev-cancelled'); document.title='Cancelled: '+document.title;
             var _an=$('ev-ann'); if(_an){ _an.insertAdjacentHTML('afterbegin','<div class="ev-cancelled-banner" role="status"><b>This event has been cancelled.</b> Ask the organizer about refunds or a new date.</div>'); } }
           if(x.slug){ ev.slug=x.slug; }  /* canonicalize slug so lineup/social/tickets resolve even when the URL slug differs */
+          try{ if(window.KilEventPolicies && !x.is_external) window.KilEventPolicies.load(sb, ev.slug, $('ev-policy')); }catch(_po){}   /* age / refund policy above Buy (finish plan 2026-12-05) */
           ev.title=x.title||ev.title; ev.venue=x.venue||ev.venue; ev.city=x.city||ev.city;
           ev.date=localDate(x.starts_at,x.tz)||ev.date; ev.genre=x.genres||ev.genre;
           ev.tz=x.tz||ev.tz;   /* event-extras (2026-11-28): the zone the start time is shown in */
@@ -410,6 +424,7 @@
           try{ if(window.KilEventExtras) KilEventExtras.time(ev); }catch(_kt){}   /* event-extras: start time + zone next to the date */
           try{ if(window.KilRsvp && !ev.cancelled) window.KilRsvp.mount(document.getElementById('ev-rsvp'),{ev:ev,sb:sb,going:document.getElementById('ev-going'),track:function(k,slug){ try{ Promise.resolve(sb.rpc('kil_track',{p_kind:'event',p_target_slug:slug,p_event_type:'rsvp'})).catch(function(){}); }catch(_t){} }}); }catch(_rs){}   /* one-tap RSVP: never blocks the page */
           try{ evLanding(sb, x); }catch(_el){}   /* about + share + venue + more-like-this */
+          try{ if(window.KilReportEvent) KilReportEvent.mount(document.getElementById('sec-share'),{ev:ev,sb:sb}); }catch(_rp){}   /* report this event: under Share */
           try{ if(window.KilEventExtras) KilEventExtras.heart(sb, ev); }catch(_kh){}   /* event-extras: save heart */
           /* organizer on-site announcements (public read) */
           sb.from('event_announcements').select('title,body,active,created_at').eq('event_slug',ev.slug).eq('active',true).order('created_at',{ascending:false}).then(function(ar){
@@ -432,7 +447,7 @@
               var ss=t.sales_start?Date.parse(t.sales_start):null, se=t.sales_end?Date.parse(t.sales_end):null;
               var remaining=(t.qty_total!=null)?(t.qty_total-(t.qty_sold||0)):null;
               var dis=false, status='';
-              if(ss&&now<ss){ dis=true; status='Starts '+fmtDT(ss); }
+              if(ss&&now<ss){ dis=true; status='Starts '+fmtDT(ss,ev.tz); }
               else if(se&&now>se){ dis=true; status='Sales ended'; }
               else if(remaining!=null&&remaining<=0){ dis=true; status='Sold out'; }
               /* hidden until hover: available count (only if the organizer made it public) + description */
@@ -441,7 +456,7 @@
               var moreParts='';
               if(avTxt) moreParts+='<div class="trav rev'+(avLow?' low':'')+'">'+esc(avTxt)+'</div>';
               if(t.description) moreParts+='<div class="trdesc">'+esc(t.description)+'</div>';
-              if(se && !dis) moreParts+='<div class="trav rev">Sales end '+esc(fmtDT(se))+'</div>';
+              if(se && !dis) moreParts+='<div class="trav rev">Sales end '+esc(fmtDT(se,ev.tz))+'</div>';
               var more=moreParts?('<div class="trmore">'+moreParts+'</div>'):'';
               var maxq=(remaining!=null)?Math.max(0,remaining):99;
               var right=dis?('<span class="trstatus">'+esc(status)+'</span>')
@@ -449,7 +464,7 @@
               return '<div class="tixrow'+(free?' free':'')+(dis?' closed':'')+'" data-tier="'+t.id+'" data-unit="'+unit+'" data-free="'+(free?1:0)+'" data-max="'+maxq+'" data-name="'+esc(t.name)+'">'+
                 '<div class="trtop"><span class="trprice">'+esc(pl)+'</span><span class="trname">'+esc(t.name)+'</span>'+right+'</div>'+more+'</div>';
             }).join('');
-            sec.style.display=''; $('ev-tixfoot').style.display='flex'; if(anyPaid){ var tt=$('tix-terms'); if(tt){ if(!$('tix-fee')){ var fl=document.createElement('div'); fl.id='tix-fee'; fl.className='tix-terms'; fl.textContent='Service fee: 5% + $0.50 per order (Stripe processing + KEEPITIL operational fee) is added to paid tickets before payment. You see the total here before you pay.'; tt.parentNode.insertBefore(fl,tt); } tt.style.display=''; } }
+            sec.style.display=''; $('ev-tixfoot').style.display='flex'; if(anyPaid){ var tt=$('tix-terms'); if(tt){ if(!$('tix-fee')){ var fl=document.createElement('div'); fl.id='tix-fee'; fl.className='tix-terms'; fl.textContent='Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable. You see the fee and the total here before you pay.'; tt.parentNode.insertBefore(fl,tt); } tt.style.display=''; } }
             var ctas=$('ev-ctas'); if(ctas){ ctas.querySelectorAll('.cta-tix,.cta-vip').forEach(function(a){ a.remove(); }); }
             function money(c){ var s=(c/100).toFixed(2); return '$'+s.replace(/\.00$/,''); }
             function recalc(){
@@ -462,7 +477,7 @@
               });
               $('tf-count').textContent=count+' ticket'+(count===1?'':'s');
               $('tf-sub').textContent=money(sub);
-              var fee=kilServiceFee(sub); $('tf-tax').textContent=sub>0?('Service fee '+money(fee)+' · Total '+money(sub+fee)):'Service fee 5% + $0.50 per order';
+              var feeLine=kilFeeSummary(sub), taxEl=$('tf-tax'); taxEl.textContent=feeLine; taxEl.hidden=!feeLine;
               $('tf-buy').disabled=(count<=0);
             }
             /* − 0 + steppers update each line total + the order summary */
@@ -493,10 +508,13 @@
               regCapture('', false, function(){
                 if(!paid.length){ buy.textContent='✓ You’re on the list'; buy.disabled=true; return; }
                 buy.disabled=true; var old=buy.textContent; buy.textContent='Loading…';
-                fetch(URL+'/functions/v1/create-checkout',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},body:JSON.stringify({items:paid,return_base:'v31'})})
-                  .then(function(r){return r.json();})
-                  .then(function(d){ if(d&&d.url){ location.href=d.url; } else { buy.disabled=false; buy.textContent=old; alert(d&&d.error?('Tickets: '+d.error):'Could not start checkout.'); } })
-                  .catch(function(){ buy.disabled=false; buy.textContent=old; alert('Could not start checkout — please try again.'); });
+                /* The buyer's OWN session token goes to create-checkout (KilEventExtras.checkout in kil-rsvp.js): the function identifies the buyer from it and refuses the public key. */
+                var ck=(window.KilEventExtras&&KilEventExtras.checkout)?KilEventExtras.checkout({sb:sb,url:URL,key:KEY,items:paid}):Promise.resolve({error:''});
+                ck.then(function(res){
+                  if(res&&res.url){ location.href=res.url; return; }
+                  if(res&&res.needsAccount){ location.href='/apply?next='+encodeURIComponent(location.pathname+location.search); return; }
+                  buy.disabled=false; buy.textContent=old; alert(res&&res.error?('Tickets: '+res.error):'Could not start checkout. Please try again.');
+                });
               });
             });
             /* KILL SWITCH: platform_config.ticketing_enabled='0' pauses paid sales. Enforced server-side too. */
@@ -546,7 +564,7 @@
         if(m.media_url && m.kind==='image') media='<div class="fp-media"><img src="'+esc(m.media_url)+'" alt="" loading="lazy" data-fb="hide-parent"></div>';
         else if(m.media_url && m.kind==='video') media='<div class="fp-media"><video src="'+esc(m.media_url)+'" controls preload="metadata"></video></div>';
         var body;
-        if(kind==='blog'){ body='<div class="fp-title">'+esc(m.title||'Untitled')+'</div>'+(m.source_url?'<a class="fp-read" href="'+esc(m.source_url)+'" target="_blank" rel="noopener">Read →</a>':''); }
+        if(kind==='blog'){ body='<div class="fp-title">'+esc(m.title||'Untitled')+'</div>'+(m.source_url?'<a class="fp-read" href="'+esc(m.source_url)+'" target="_blank" rel="noopener noreferrer">Read →</a>':''); }
         else { body='<div class="fp-text">'+esc(m.title||'')+'</div>'; }
         return '<div class="fpost">'+
           '<div class="fp-head"><div class="fp-av">'+ini+'</div><div><div class="fp-who">'+whoLink+'</div><div class="fp-meta">'+(when?('<span>'+esc(when)+'</span>'):'')+'<span class="fp-badge '+kind+'">'+label+'</span></div></div></div>'+

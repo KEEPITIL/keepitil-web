@@ -61,19 +61,18 @@ table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:.95rem}th
 <p>This page is for people who sell tickets on KEEPITIL. It shows what buyers pay on top of your ticket price, how that splits between Stripe and KEEPITIL, how you get paid, what happens when a ticket is refunded or disputed, and what is not allowed. Numbers come from how KEEPITIL ticketing works and from Stripe's own pages, which are linked.</p>
 
 <h2>1. The fee: the buyer pays it, you receive the full ticket price</h2>
+<p><strong>Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable.</strong></p>
 <p>At checkout the buyer pays <strong>your ticket price plus a service fee of 5% + $0.50 per order</strong>. The fee is shown to the buyer before they pay. <strong>You receive the full ticket price you set</strong>: no fee is taken out of your ticket money. Refunds, disputes and Stripe's Connect charges are the exception: they are deducted from your payouts (section 3). Free and RSVP tickets are never charged and carry no fee.</p>
 <p>The service fee has two lines, so you can see where it goes:</p>
 <div class="tw"><table>
 <thead><tr><th>Line</th><th>Stripe processing fee</th><th>KEEPITIL operational fee</th><th>Total service fee</th></tr></thead>
 <tbody>
 <tr><td>Card</td><td>2.9% + 30&cent;</td><td>2.1% + 20&cent;</td><td><strong>5% + 50&cent;</strong></td></tr>
-<tr><td>International card (extra)</td><td>+1.5%</td><td>+0.5%</td><td>+2%</td></tr>
-<tr><td>Currency conversion (extra)</td><td>+1%</td><td>+1%</td><td>+2%</td></tr>
 </tbody></table></div>
 <ul>
-<li>The $0.50 is charged once per <strong>order</strong>, not per ticket. The percentage is on the paid tickets in the order.</li>
-<li><strong>Currency conversion:</strong> the extra 2% is added when the tickets are priced in a currency other than US dollars. All tickets on KEEPITIL are priced in US dollars today.</li>
-<li><strong>International cards:</strong> Stripe charges +1.5% on them. KEEPITIL cannot see a card's country before the buyer pays, so the buyer pays the same 5% + $0.50 on every card and the extra international fee is not added.</li>
+<li>The $0.50 is charged once for each <strong>order</strong>, however many tickets are in it. The 5% is on the total of the paid tickets in the order.</li>
+<li><strong>No extra fees:</strong> there is no surcharge for international cards, currency conversion or manual orders. Every buyer pays the same 5% + $0.50 per order. Tickets are sold in US dollars only.</li>
+<li><strong>International cards:</strong> Stripe charges KEEPITIL +1.5% on them. That comes out of KEEPITIL's operational fee: the extra international fee is not added to the buyer and is not taken from you (second table below).</li>
 <li>The &ldquo;KEEPITIL operational fee&rdquo; is KEEPITIL's share: it covers running ticketing, payouts and support.</li>
 </ul>
 
@@ -111,7 +110,6 @@ table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:.95rem}th
 <li><strong>Stripe Connect charges:</strong> any charges Stripe makes for your account or your payouts are deducted from your payouts too. Stripe's published Connect pricing is $2 per monthly active account and 0.25% + 25&cent; per payout (<a href="https://stripe.com/connect/pricing" rel="noopener">stripe.com/connect/pricing</a>).</li>
 </ul>
 <p>The same rule is in the <a href="/ticket-terms">Ticket Terms</a> (organizer responsibilities) and the <a href="/terms">Terms of Service</a>.</p>
-<!-- OPEN FOR GROK (mechanics, no code or Stripe setting changed here): today refunds are issued from KEEPITIL's platform account and, by Stripe's defaults on a destination charge, KEEPITIL pays the refund while the organizer keeps the transferred funds unless reverse_transfer=true is set on the refund; dispute amounts and fees are debited from the platform. Deducting from payouts needs reverse_transfer on refunds and a way to recover dispute losses, fees and Connect charges from the organizer's balance. Whether Stripe's Connect per-account and per-payout fees apply to Express accounts is not stated on stripe.com/connect/pricing. -->
 
 <h2 id="stripe-restrictions">4. Stripe's restrictions: what cannot be sold</h2>
 <p>All card payments on KEEPITIL run on Stripe, so <strong>Stripe's list of prohibited and restricted businesses applies to every paid ticket</strong> and every organizer. Stripe can change this list, and can modify or revoke approval at any time. Stripe says its list gives examples and is not complete. <strong>The live list is the source of truth: <a href="https://stripe.com/legal/restricted-businesses" rel="noopener">stripe.com/legal/restricted-businesses</a>.</strong> This is our plain-words summary of the parts that can touch an event or a ticket (read from Stripe's list on November 27, 2026; Stripe's page says it was last updated 2026-09-22).</p>
@@ -139,7 +137,6 @@ table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:.95rem}th
 </ul>
 <p>Stripe's list also bars use of its services for certain countries and regions that are under sanctions. Alcohol is not on Stripe's US list, but alcohol, age and venue licensing laws still apply to your event.</p>
 <p>If Stripe decides an event or organizer is not allowed, it can refuse or stop payments, hold money or close the account, and KEEPITIL cannot reverse that. Questions: <!--email_off--><a href="mailto:info@keepitil.com">info@keepitil.com</a><!--/email_off-->.</p>
-<!-- OPEN FOR GROK: whether paid KEEPITIL competition entry fees (Create / challenge entries, paid through Stripe) fall under Stripe's gambling and prize-games category (contests, games of skill with a prize, entry fees promising a prize). Not decided here; needs Stripe or counsel. -->
 
 <h2>5. KEEPITIL's rules</h2>
 <ul>
@@ -153,11 +150,11 @@ table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:.95rem}th
 <li>KEEPITIL can pause ticket sales on the whole site.</li>
 </ul>
 
-<p style="margin-top:var(--sp-5,56px)"><a href="/ticket-terms">Ticket Terms</a> · <a href="/refund">Refund Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/support">Support</a> · <a href="/">Home</a></p>
+<p style="margin-top:var(--sp-5,56px)"><a href="/ticket-terms">Ticket Terms</a> · <a href="/refund">Refund Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/support/">Support</a> · <a href="/">Home</a></p>
 <p style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line,rgba(255,255,255,.1));font-size:.82rem;color:var(--muted,#9a94b4);line-height:1.7"><b>KEEPITIL</b><br>9252 Garden Grove Blvd, Ste 19 PMB 1066, Garden Grove, CA 92844<br>Questions: <!--email_off--><a href="mailto:info@keepitil.com">info@keepitil.com</a><!--/email_off--></p>
 </main>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>
-<script src="/assets/js/keepitil-ai.js?v=20261127c" defer></script>
-<script src="/keepitil-shell.js?v=20261128a" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
+<script src="/keepitil-shell.js?v=20261205c" defer></script>
 </body>
 </html>

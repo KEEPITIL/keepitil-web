@@ -63,6 +63,7 @@
   .cta-row{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px;}
   .cta{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:12px 20px;border-radius:9px;transition:filter .2s;}
   .cta-tix{background:var(--green);color:#06120a;}
+  .ev-ended{display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:12px 20px;border-radius:9px;border:1px solid var(--line,#242433);color:var(--grey);}
   .cta-vip{background:rgba(212,160,23,.16);color:var(--gold);border:1px solid rgba(212,160,23,.5);}
   .cta-chat{background:rgba(0,180,255,.16);color:var(--brand-2);border:1px solid rgba(0,180,255,.45);}
   .cta:hover{filter:brightness(1.12);}
@@ -153,6 +154,9 @@
   .tcard.free .tpr{color:var(--brand-2);}
   .tix-terms{font-size:.72rem;color:var(--grey);margin-top:12px;}
   .tix-terms a{color:var(--brand-2);}
+  .ev-policy{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:14px 0 0;font-size:.85rem;color:#d7dee6;}
+  .ev-policy[hidden]{display:none;}
+  .ev-policy .pol-online{color:var(--brand-2);font-weight:700;}
   /* one-tap RSVP (assets/js/kil-rsvp.js) */
   .rsvp{margin-top:12px}
   .rsvp-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 12px} .rsvp-row .rsvp,.rsvp-row .going{margin-top:0}
@@ -238,6 +242,19 @@
 .ev-share button,.ev-share a{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);color:#e8e6f2;
   border-radius:999px;padding:9px 16px;font:700 .78rem Inter,sans-serif;letter-spacing:.04em;cursor:pointer;text-decoration:none}
 .ev-share button:hover,.ev-share a:hover{border-color:var(--green,#00ff88);color:#fff}
+/* Report this event (kil-report-event.js): a quiet text button under Share; the form opens below it */
+.ev-report{margin-top:14px}
+.ev-report-btn{background:none;border:0;padding:4px 0;color:var(--muted,#9a98ad);font:600 .78rem Inter,sans-serif;letter-spacing:.03em;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ev-report-btn:hover{color:#fff}
+.ev-report-form{margin-top:10px;max-width:520px;padding:14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.03)}
+.ev-report-form fieldset{border:0;padding:0;margin:0 0 10px}.ev-report-form legend{font-weight:800;font-size:.9rem;margin-bottom:6px}
+.ev-report-reason{display:flex;align-items:center;gap:8px;min-height:32px;font-size:.88rem;cursor:pointer}
+.ev-report-dl{display:block;font-size:.8rem;color:var(--muted,#9a98ad)}
+.ev-report-detail{display:block;width:100%;box-sizing:border-box;margin-top:4px;background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:8px;color:inherit;padding:8px;font:inherit;font-size:.9rem;resize:vertical}
+.ev-report-acts{display:flex;gap:8px;margin-top:10px}
+.ev-report-acts button{min-height:40px;border-radius:999px;padding:8px 16px;font:700 .8rem Inter,sans-serif;cursor:pointer;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit}
+.ev-report-acts .ev-report-send{background:var(--green,#00ff88);border-color:var(--green,#00ff88);color:#06120a}
+.ev-report-msg{margin-top:8px;font-size:.85rem;color:var(--muted,#9a98ad)}.ev-report-msg a{color:var(--green,#00ff88)}
 .evv{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
 .evv .nm{font-family:var(--fh,inherit);font-size:1.25rem;color:#fff;letter-spacing:.03em}
 .evv .ct{color:#8b95a3;font-size:.85rem;margin-top:2px}
@@ -272,6 +289,7 @@
           <span class="genre" id="ev-genre" style="display:inline-block;">pop rock alternative rnb</span>
           <div class="going" id="ev-going" style="display:none"></div>
           <div class="rsvp" id="ev-rsvp" style="display:none"></div>
+          <div class="ev-policy" id="ev-policy" hidden></div>   <!-- age / refund policy + online link (kil-event-policies.js; nothing until the DRAFT SQL is applied) -->
           <p class="desc" id="ev-desc" style="display:none"></p>
         </div>
         <div class="tixcard" id="sec-tickets" style="display:none">
@@ -280,7 +298,7 @@
           <div class="tixfoot" id="ev-tixfoot" style="display:none">
             <span class="tf-count" id="tf-count">0 tickets</span>
             <span class="tf-sub" id="tf-sub">$0.00</span>
-            <span class="tf-tax" id="tf-tax">Tax $0.00</span>
+            <span class="tf-tax" id="tf-tax" hidden></span>
             <button class="tf-buy" id="tf-buy" type="button" disabled>Buy</button>
           </div>
           <div class="tix-terms" id="tix-terms" style="display:none">By purchasing you agree to the <a href="/ticket-terms">Ticket Terms</a> &amp; <a href="/refund">Refund Policy</a>.</div>
@@ -320,14 +338,16 @@
 </main>
 <footer>© 2026 KEEPITIL — OC · LA · San Diego events, artists &amp; culture. <a href="/">keepitil.com</a></footer>
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
-<script src="/assets/js/kil-rsvp.js?v=ha7e21177"></script>
+<script src="/assets/js/kil-rsvp.js?v=h6572cea7"></script>
 <script src="/assets/js/kil-calendar.js?v=h8a10045f"></script>
 <script src="/assets/js/vendor/qrcode.js?v=h4c79be16"></script>
 <script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
 <script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
-<script src="/assets/js/event-page.js?v=h19560406"></script>
+<script src="/assets/js/kil-report-event.js?v=h3bb017e5"></script>
+<script src="/assets/js/kil-event-policies.js?v=h0c92d4f4"></script>
+<script src="/assets/js/event-page.js?v=h3fecc4f5"></script>
 <script src="/assets/js/keepitil-ai.js?v=20261127c" defer></script>
-<script src="/keepitil-shell.js?v=20261128a" defer></script>
+<script src="/keepitil-shell.js?v=20261205c" defer></script>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>
 
 <script src="/assets/js/event-password.js?v=h936d5927"></script>

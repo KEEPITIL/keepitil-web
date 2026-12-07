@@ -106,7 +106,7 @@ function matchSub(x){
 function pinnedCard(){
   /* LOCKED FIRST CARD (Founder 2026-11-23): the first slot of the default Artists grid is
      always the Get Featured card — a 2:3 image linking to the standalone form page. */
-  return '<a class="card" href="/connect/get-featured" aria-label="Get Featured — free artist article">'
+  return '<a class="card" href="/connect/get-featured/" aria-label="Get Featured — free artist article">'
     +'<div class="imgw"><div class="kinds"><span class="kind artist">Artist</span></div>'
     +'<img loading="lazy" referrerpolicy="no-referrer" src="/assets/images/get-featured-card.jpg" alt="Get Featured — your free artist article" data-fb="hide"/>'
     +'<div class="fallback" style="background:linear-gradient(135deg,#6d28d9,#111)">GF</div></div>'
@@ -204,6 +204,8 @@ renderSubs();render();
   /* One anon key for the page. The Community module reads it from here rather than
      carrying a second copy that could drift from this one. */
   window.__KIL_ANON = K;
+  /* Artist articles live at /article/artist/<slug>/ (a directory); without the slash every card costs a 301 hop. */
+  function artistHref(a){ var h = a.url || ('/article/artist/'+a.artist_slug); return /^\/article\/artist\/[^\/?#]+$/.test(h) ? h+'/' : h; }
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
   function _refresh(){ cA.textContent=cnt('artist');cB.textContent=cnt('brand');cO.textContent=cnt('community');cV.textContent=cnt('venue'); renderSubs();render(); }
   // claimed artist/brand/organizer profiles from profile_meta
@@ -226,7 +228,7 @@ renderSubs();render();
       if(!Array.isArray(rows)||!rows.length) return;
       var have=_dedupe();
       rows.forEach(function(a){
-        var href = a.url || ('/article/artist/'+a.artist_slug);
+        var href = artistHref(a);
         if(have[href.toLowerCase()]) return;
         DATA.push({
           name: a.artist_name || a.title,

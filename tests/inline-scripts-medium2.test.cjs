@@ -18,7 +18,8 @@ const BLOCKS = [
 {
 "page": "connect/index.html",
 "file": "assets/js/pages/connect-roster.js",
-"hash": "b4e0ce3e1bf74341d2efe4cf9e2f42aec43565bdbc8350a7c5da2b4bf8bf0879"
+// 2026-12-03 live sweep D10: artist cards and the Get Featured card now link the final URL with its trailing slash (artistHref(); tests/internal-links-final-url.test.cjs). Was b4e0ce3e…0879.
+"hash": "aa4ccdd551055985a6c449e44d38da8849d6236ca6915495dd7b4fe6cea547e1"
 },
 {
 "page": "connect/index.html",
@@ -38,12 +39,13 @@ const BLOCKS = [
 {
 "page": "earn/index.html",
 "file": "assets/js/pages/earn-main.js",
-"hash": "3dec10777c9d8d8ad75b75824a2915f6b88104abb3d5748b25e03625237e6964"
+// 2026-12-05 Joe: creator rewards removed from /earn (competitions rail, Rewards chip key, REWARDS info row; assets/js/creator-rewards-removed.test.mjs). Was 3dec1077…6964.
+"hash": "510b39806b483ef9cb53fa0d670c603f6fe75f0e54429248cd0c2bf2160e69b6"
 },
 {
 "page": "404.html",
 "file": "assets/js/pages/404-router.js",
-"hash": "c210bde48afefd2e43ca3743612f35b482ed93b1f8044a27e163220553f2accd"
+"hash": "f060ebab8f355371d0bb76445f9e48c5a7f717150e06357fc9783f33906d2a5a"
 },
 {
 "page": "404.html",
@@ -77,10 +79,10 @@ test("connect: the COMMUNITY comment and its script are both still in place, the
   assert.match(h, /<!-- COMMUNITY: its own tag\.[\s\S]*?-->\n<script src="\/assets\/js\/pages\/connect-main\.js\?v=h[0-9a-f]{8}"><\/script>/);
   assert.ok(h.indexOf("keepitil-shell.js") < h.indexOf("connect-main.js"));
 });
-test("404.html: the clean-URL router stays a parser-blocking external script in <head> (it uses document.write on the redirect fallback) and the reveal script still comes after the page body", () => {
+test("404.html: the clean-URL router stays a parser-blocking external script in <head> (it redirects before the page draws) and the reveal script still comes after the page body", () => {
   const h = read("404.html");
   const r = h.indexOf("404-router.js"), rv = h.indexOf("404-reveal.js");
   assert.ok(r > 0 && r < h.indexOf("</head>"), "router in <head>"); assert.ok(rv > h.indexOf("<body"), "reveal script after the body starts");
   assert.doesNotMatch(h.match(/<script src="[^"]*404-router\.js[^"]*"[^>]*>/)[0], /\b(async|defer)\b/);
-  assert.match(read("assets/js/pages/404-router.js"), /document\.write\(/);
+  assert.match(read("assets/js/pages/404-router.js"), /location\.replace\(/);   // 2026-12-04: the Find My Weed branch redirects to findmyweedapp.com instead of document.write-ing the old copy's 404
 });

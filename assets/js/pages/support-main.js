@@ -20,7 +20,7 @@
     'wifi-remote': [['Get WiFi Remote on the App Store','https://apps.apple.com/app/id6790006312'],['WiFi Remote Privacy','/wifi-remote-privacy.html'],['Terms','/terms'],['Refund Policy','/refund']],
     'kmob': [['Get KMOB on the App Store','https://apps.apple.com/app/id6822852714'],['Privacy Policy','/privacy'],['Terms','/terms']],
     'kaitarako': [['Open Kai Tarako','/app/kaitarako/'],['Privacy Policy','/privacy'],['Terms','/terms']],
-    'fmw': [['Open Find My Weed','/app/findmyweed/'],['Find My Weed Privacy','/app/findmyweed/privacy.html'],['Terms','/terms']],
+    'fmw': [['Open Find My Weed','https://findmyweedapp.com/'],['Find My Weed Privacy','https://findmyweedapp.com/privacy'],['Terms','/terms']],
     'pokasnap': [['PokaSnap Privacy','/games/pokasnap/privacy.html'],['PokaSnap help','/games/pokasnap/support.html']],
     'kbeats': [['KBeats Privacy','/games/kbeats/privacy/'],['KBeats Terms','/games/kbeats/terms/']],
     'kwars': [['Privacy Policy','/privacy'],['Terms','/terms']],

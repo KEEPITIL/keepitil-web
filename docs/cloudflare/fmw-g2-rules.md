@@ -62,6 +62,33 @@ curl -sI 'https://keepitil.com/findmyweed-directory'      # 200, NOT redirected 
 
 ---
 
+## Rule 1b (proposal, 2026-11-29): deep paths keep their path, ideally with NO redirect
+
+**Where the problem lives:** Rule 1 above is live in the Cloudflare dashboard (not in this repo: there is no `_redirects`, function or Pages config for it), and it is the static form, so every `/findmyweed/<anything>` answers `301 -> https://keepitil.com/app/findmyweed/` and drops the path. Checked live 2026-11-29: `/findmyweed/business/`, `/findmyweed/deals/` and `/findmyweed/` all return that 301, while `https://keepitil.com/app/findmyweed/business/` is a 200. The repo stub (`findmyweed/index.html`) only exists for the root, so nothing in the repo can fix deep paths; it needs a dashboard change (written GO, as above). Nothing in this section is applied.
+
+**Option A (recommended, Joe: no redirects): Transform Rule > Rewrite URL.** `/findmyweed/<x>` is served from `/app/findmyweed/<x>` with the browser URL unchanged. It works because every page's links are root-absolute under `/app/findmyweed/` or relative, and the shipped pages already carry apex canonicals (`https://findmyweedapp.com/...`), so a second URL on keepitil.com adds no duplicate-content problem.
+
+- **Name:** `FMW G-2b: /findmyweed/* serves /app/findmyweed/* (rewrite)`
+- **When:** `(http.host eq "keepitil.com" and starts_with(http.request.uri.path, "/findmyweed/"))`
+- **Then:** Rewrite > Path > **Dynamic**: `regex_replace(http.request.uri.path, "^/findmyweed/", "/app/findmyweed/")` (query string preserved).
+- **Then narrow Rule 1** so it no longer matches `/findmyweed/*` (keep `/findmyweed` and `/findmyweed.html` -> `https://keepitil.com/app/findmyweed/`), or disable it. Check the order of execution on the zone so the redirect does not answer first (redirect rules and URL rewrites are separate phases).
+
+**Option B (if a redirect is acceptable): keep the path in Rule 1.** Change Rule 1's target to **Dynamic**: `wildcard_replace(http.request.full_uri, "https://keepitil.com/findmyweed/*", "https://keepitil.com/app/findmyweed/${1}")` with **Preserve query string OFF** (the full URI already carries it), for the `starts_with(path, "/findmyweed/")` part only. Still a 301, but `/findmyweed/business/` lands on `/app/findmyweed/business/`.
+
+**Check after applying (either option):**
+
+```
+curl -sI 'https://keepitil.com/findmyweed/business/'          # A: 200 (no Location)   B: 301, location: https://keepitil.com/app/findmyweed/business/
+curl -sI 'https://keepitil.com/findmyweed/listing.html?id=1'  # A: 200                 B: 301, location: .../app/findmyweed/listing.html?id=1
+curl -sI 'https://keepitil.com/findmyweed/'                   # A: 200 (the app home)  B: 301, location: https://keepitil.com/app/findmyweed/
+curl -sI 'https://keepitil.com/findmyweed-directory'          # 200, NOT touched (the trailing slash in starts_with is on purpose)
+curl -sI 'https://keepitil.com/findmyweed'                    # unchanged: 301 to /app/findmyweed/
+```
+
+**Undo:** disable the new rule and restore Rule 1's static target.
+
+---
+
 ## Rule 2: Response Header Transform (Rules > Transform Rules > Modify Response Header)
 
 - **Name:** `FMW G-2: noindex /app/findmyweed while prelaunch`

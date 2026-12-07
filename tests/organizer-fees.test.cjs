@@ -27,7 +27,7 @@ test('NEGATIVE CONTROLS: the old organizer-paid 2.5% + $0.49/$0.99 model, a 2.5%
 });
 test('page states the buyer-paid model, the two lines (Stripe processing fee / KEEPITIL operational fee), the totals and surcharges, and per-order', () => {
   const t = rendered(page);
-  for (const m of [/the buyer pays your ticket price plus a service fee of 5% \+ \$0\.50 per order/i, /You receive the full ticket price you set/, /Stripe processing fee/, /KEEPITIL operational fee/, /2\.9% \+ 30¢/, /2\.1% \+ 20¢/, /5% \+ 50¢/, /\+1\.5%/, /\+0\.5%/, /\+1%/, /once per order ?, not per ticket/, /does not add|extra international fee is not added/, /you pay no processing fee on ticket sales/, /7 to 14 days/, /daily rolling basis/]) assert.match(t, m);
+  for (const m of [/the buyer pays your ticket price plus a service fee of 5% \+ \$0\.50 per order/i, /You receive the full ticket price you set/, /Stripe processing fee/, /KEEPITIL operational fee/, /2\.9% \+ 30¢/, /2\.1% \+ 20¢/, /5% \+ 50¢/, /\+1\.5%/, /No extra fees/, /once for each order , however many tickets are in it/, /does not add|extra international fee is not added/, /you pay no processing fee on ticket sales/, /7 to 14 days/, /daily rolling basis/]) assert.match(t, m);
   assert.doesNotMatch(t, /5% \+ \$0\.99/); assert.doesNotMatch(t, /You pay it/);
   assert.doesNotMatch(t, /(KEEPITIL|our) (platform|service|processing) fee/i, 'our share is only ever called the operational fee');
 });
@@ -53,7 +53,10 @@ test('organizer-funded (Joe 2026-11-27): refunds, Stripe lost fee, lost-dispute 
   const FUND = /paid by the organizer and are deducted from the organizer's payout/;
   assert.match(rendered(raw('ticket-terms.html')), FUND); assert.match(rendered(raw('terms.html')), FUND);
   assert.match(rendered(raw('create-event.html')), /Refunds, disputes and Stripe's related fees are deducted from your payout/);
-  assert.match(page, /<!-- OPEN FOR GROK \(mechanics/);
+  // 2026-12-03 live sweep D11: the OPEN FOR GROK notes moved out of the public page source into docs/organizer-fees-open-questions.md (not deployed).
+  // The mechanics question must still be recorded there, and must not come back into the page.
+  assert.match(raw('docs/organizer-fees-open-questions.md'), /OPEN FOR GROK \(mechanics/);
+  assert.doesNotMatch(page, /OPEN FOR GROK/);
   assert.doesNotMatch(rendered(page), /You pay it|offset against/);
 });
 test('cannabis (Joe): KEEPITIL does not host or sell tickets to cannabis events and points to Find My Weed, on the organizer page, Terms, Ticket Terms and create-event, each linking findmyweedapp.com', () => {
@@ -67,8 +70,8 @@ test('NEGATIVE CONTROLS: the old "contact us before publishing cannabis tickets"
 });
 test('the old fee text is gone everywhere and the buyer-paid text is on create-event, Ticket Terms and the page; links to the page exist', () => {
   for (const f of ['create-event.html', 'ticket-terms.html', 'organizer-fees.html']) { assert.doesNotMatch(raw(f), /5% \+ \$0\.99|2\.5% \+ \$0\.49/, f); }
-  assert.match(rendered(raw('create-event.html')), /buyers add a service fee of 5% \+ \$0\.50 per order, shown before they pay, and you receive the full ticket price/);
-  assert.match(rendered(raw('ticket-terms.html')), /Buyers pay the ticket price plus a service fee of 5% \+ \$0\.50 per order \(Stripe processing 2\.9% \+ \$0\.30 and the KEEPITIL operational fee 2\.1% \+ \$0\.20/);
+  assert.match(rendered(raw('create-event.html')), /Buyers pay a 5% \+ \$0\.50 service fee per order\. Organizers receive the full ticket price\. The fee is non-refundable\. Buyers see the fee before they pay/);
+  assert.match(rendered(raw('ticket-terms.html')), /Buyers pay a 5% \+ \$0\.50 service fee per order\. Organizers receive the full ticket price\. The fee is non-refundable\. The service fee is added on top of the ticket price and shown before you pay \(Stripe processing 2\.9% \+ \$0\.30 and the KEEPITIL operational fee 2\.1% \+ \$0\.20\)\. There are no other surcharges\./);
   for (const f of ['create-event.html', 'ticket-terms.html', 'refund.html']) assert.match(raw(f), /href="\/organizer-fees"/, f);
   assert.match(raw('assets/js/kil-organizer.js'), /'\/organizer-fees'/);
   assert.match(raw('sitemap.xml'), /<loc>https:\/\/keepitil\.com\/organizer-fees<\/loc>/);
@@ -79,8 +82,8 @@ const kilServiceFee = new Function(js.match(/function kilServiceFee\(sub\)\{[^\n
 test('event page fee line: 5% + $0.50 per ORDER (checkout formula), shown before payment', () => {
   assert.equal(kilServiceFee(1000), 100); assert.equal(kilServiceFee(2500), 175); assert.equal(kilServiceFee(5000), 300);
   assert.equal(kilServiceFee(2 * 2500), 300, 'flat $0.50 once per order'); assert.equal(kilServiceFee(0), 0); assert.equal(kilServiceFee(NaN), 0);
-  assert.match(js, /Service fee: 5% \+ \$0\.50 per order \(Stripe processing \+ KEEPITIL operational fee\) is added to paid tickets before payment/);
-  assert.match(js, /\$\('tf-tax'\)\.textContent=sub>0\?\('Service fee '\+money\(fee\)\+' · Total '\+money\(sub\+fee\)\)/);
+  assert.match(js, /fl\.textContent='Buyers pay a 5% \+ \$0\.50 service fee per order\. Organizers receive the full ticket price\. The fee is non-refundable\. You see the fee and the total here before you pay\.'/);
+  assert.match(js, /var feeLine=kilFeeSummary\(sub\), taxEl=\$\('tf-tax'\); taxEl\.textContent=feeLine; taxEl\.hidden=!feeLine;/);
   assert.doesNotMatch(js, /fees included/, 'the old "fees included" claim is gone');
 });
 test('NEGATIVE CONTROL: the old per-ticket / 2.5% variants would not match the checkout formula examples', () => {

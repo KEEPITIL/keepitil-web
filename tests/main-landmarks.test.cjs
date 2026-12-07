@@ -16,7 +16,7 @@ test("culture: the video iframe is given a title", () => assert.match(__A(R("cul
 test("signup: the brand logo next to the visible brand text has empty alt", () => assert.match(__A(R("signup.html")), /<img src="\/keepitil-x-blue\.png" alt=""\/><span class="nav-brand">KEEPITIL<\/span>/));
 test("create calendar rows are focusable groups with a name, and the vs-app stamp moved to b on create", () => {
   const v = R("vs-app.js"); assert.equal((v.match(/<div class="ce-grid" tabindex="0" role="group" aria-label="Events, scroll sideways">/g) || []).length, 2);
-  assert.match(__A(R("create/index.html")), /\/vs-app\.js\?v=20261124b/);
+  assert.match(__A(R("create/index.html")), /\/vs-app\.js\?v=20261205a/); /* bumped 2026-12-05 with the counter-row removal */
 });
 test("control: a bare ce-grid or a div.wrap would fail these checks", () => { assert.doesNotMatch('<div class="ce-grid">', /tabindex/); assert.match('<div class="wrap">', /<div class="wrap">/); });
 test("culture: the scrolling feed column is keyboard-focusable and named", () => assert.match(__A(R("culture/index.html")), /<section class="feedcol" tabindex="0" aria-label="Culture feed">/));

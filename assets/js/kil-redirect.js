@@ -1,5 +1,5 @@
 /* KEEPITIL redirect stub: replaces the inline  location.replace(...)  one-liners on the moved-page stubs (CSP: no executable inline script).
-   <script src="/assets/js/kil-redirect.js" data-to="/app/findmyweed/" data-keep="search,hash"></script>
+   <script src="/assets/js/kil-redirect.js" data-to="/somewhere/" data-keep="search,hash"></script>
    data-to   a site path ("/x", never "//host") or an https://keepitil.com/ URL; anything else is ignored
    data-keep "search", "hash" or "search,hash": append the current query string / fragment (the old  + location.search + location.hash) */
 (function () {

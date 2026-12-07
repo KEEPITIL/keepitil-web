@@ -155,20 +155,15 @@
     if(CLEAN_URL_PAGES.indexOf(one)>=0) return go('/'+one+'.html'+q);
   }
 
-  /* FIND MY WEED (Joe 2026-11-22 FMW QA): a missing /app/findmyweed/* address still ends as a
-     genuine 404 here (no redirect), but the panel offers a way back into Find My Weed instead
-     of the KEEPITIL section list. */
-  if(seg[0]==='app' && seg[1]==='findmyweed'){
+  /* FIND MY WEED lives only at https://findmyweedapp.com (Joe 2026-12-04): keepitil.com has no Find My Weed pages, and every link here points
+     straight there. This is ONLY for old outside bookmarks: a /app/findmyweed/* (or older /findmyweed, /findmyweed.html, /findmyweed/*) address
+     goes to the same path on findmyweedapp.com (keeping ?query and #hash), where Find My Weed's own 404 answers if it does not exist. Without JS
+     the "Back to Find My Weed" panel below links there. Every other missing path is untouched. */
+  if((seg[0]==='app' && seg[1]==='findmyweed') || seg[0]==='findmyweed' || seg[0]==='findmyweed.html'){
     document.documentElement.setAttribute('data-fmw','1');
     document.title='Page not found — Find My Weed';
-    /* NEXUS2 live walk 2026-11-24: the visitor must see Find My Weed's OWN 404 page (its title, header, menu), not just a panel on KEEPITIL's page.
-       The address stays (still a genuine 404, no redirect): the FMW 404 page is fetched and rendered in place. Without JS, or if the fetch fails,
-       the panel below stays. Every other missing path is untouched. */
-    try {
-      if (typeof fetch === 'function') fetch('/app/findmyweed/404.html', { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.text() : null; }).then(function (h) {
-        if (h && h.indexOf('data-page="notfound"') > 0) { document.open(); document.write(h); document.close(); }
-      }).catch(function () {});
-    } catch (e) {}
+    var fp=p.replace(/^(\/app)?\/findmyweed(\.html)?(?=\/|$)/,'').replace(/\/index\.html$/,'/').replace(/\.html$/,'');
+    return go('https://findmyweedapp.com'+(fp||'/')+q);
   }
 
   // No route matched — show a minimal 404 with a way home.

@@ -3,6 +3,7 @@
 // G11 /tickets: no BUY TICKETS on a show that is over (2 h after the start, the evEnded() rule).
 // G12 create-event "You're live": the My events link shows for live events too, not only held ones.
 // G13 footer: the Login link reads Profile (and goes to /profile) once signed in, like the mobile menu.
+//     Since 2026-12-07 Profile is a nav item (and a footer nav link), so signed in the Login link HIDES instead of becoming a second Profile.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -88,16 +89,19 @@ function applyAuth(src, session) {
 test('G13: the footer renders the account link with an id the auth code can find', () => {
   assert.match(SHELL, /\+'<a href="\/apply" id="v3-foot-login">Login<\/a><\/nav>'/);
 });
-test('G13: signed in, the footer link reads Profile and goes to /profile (even on a page without the top nav)', () => {
+test('G13: signed in, the footer Login link hides (Profile is already a footer nav link), even on a page without the top nav', () => {
   const f = applyAuth(SHELL, { user: { id: 'u1' } });
-  assert.equal(f.textContent, 'Profile'); assert.equal(f.attrs.href, '/profile');
+  assert.equal(f.hidden, true);
+  assert.match(SHELL, /\+DESTINATIONS\.map\(function\(d\)\{ return '<a href="'\+d\.href\+'">'\+d\.label\+'<\/a>'; \}\)\.join\(''\)\s*\n\s*\/\* Shop is a footer link/, 'the footer nav row renders DESTINATIONS, which holds Profile');
 });
 test('G13: signed out, it stays Login -> /apply', () => {
   const f = applyAuth(SHELL, null);
   assert.equal(f.textContent, 'Login'); assert.equal(f.attrs.href, '/apply');
+  assert.equal(f.hidden, false);
 });
 test('G13 NEGATIVE CONTROL: without the footer update the link stays Login after sign-in', () => {
-  const old = SHELL.replace(/    \/\* The footer account link tracks sign-in[^\n]*\n[^\n]*\n/, '');
+  const old = SHELL.replace(/    \/\* The footer account link tracks sign-in[^\n]*\n(?:[^\n]*\n)*?[^\n]*v3-foot-login[^\n]*\n/, '');
   assert.notEqual(old, SHELL);
-  assert.equal(applyAuth(old, { user: { id: 'u1' } }).textContent, 'Login');
+  const f = applyAuth(old, { user: { id: 'u1' } });
+  assert.equal(f.textContent, 'Login'); assert.notEqual(f.hidden, true, 'without the update a signed-in visitor would see Login next to Profile');
 });

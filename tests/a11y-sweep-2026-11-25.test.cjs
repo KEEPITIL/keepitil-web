@@ -37,11 +37,11 @@ test("footer links, social icons, footer brand, shell nav links and Forgot passw
   assert.doesNotMatch(".forgot{display:inline-block;margin-top:16px;font-size:.82rem;}".match(/\.forgot\{([^}]*)\}/)[1], /min-height/, "negative control");
 });
 test("Black Friday leftovers are gone: no early-access script, lead line or season entry", () => {
-  const e = __A(read("earn/index.html"));
+  const e = __A(read("create/index.html"));   /* Earn's lanes live in /create/ #earn since 2026-12-07 */
   assert.doesNotMatch(e, /EARLY ACCESS ends with the sale/);
   assert.doesNotMatch(e, /getElementById\('early'\)/);
   assert.doesNotMatch(e, /early access/i);
-  assert.match(e, /Ways to earn with KEEPITIL: partner programmes\./); /* creator rewards removed 2026-12-05 (Joe) */
+  assert.match(e, /Partner programmes can pay you directly when someone signs up through your link\./); /* creator rewards removed 2026-12-05 (Joe) */
   assert.doesNotMatch(read("kil-seasons.js"), /black-friday/);
   assert.doesNotMatch(read("index.html"), /'black-friday'/);
   assert.match(read("kil-seasons.js"), /'thanksgiving'/, "other seasons are untouched");

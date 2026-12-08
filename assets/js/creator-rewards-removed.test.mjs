@@ -14,9 +14,10 @@ import { createRequire as __cr } from 'node:module';
 const __assemble = __cr(import.meta.url)('../../tests/helpers/event-assembled.cjs').assemble;
 
 const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
-const EARN = __assemble(read('earn/index.html'));
 const CREATE = __assemble(read('create/index.html'));
-const EARN_JS = read('assets/js/pages/earn-main.js');
+// Earn moved into /create/ as the #earn section (Joe's structure ruling 2026-12-07); /earn/ only forwards there.
+const EARN = /<section id="earn"[\s\S]*?<\/section>/.exec(CREATE)[0];
+const EARN_JS = read('assets/js/pages/create-earn.js');
 const VS_APP = read('vs-app.js');
 
 /* What a visitor or a crawler can see: comments and <style> bodies removed (meta tags stay). */
@@ -40,9 +41,8 @@ export function earnProblems(html, js) {
   const j = code(js);
   if (/vs_competitions/.test(j)) out.push('earn script still reads competitions');
   if (/rewards\s*:\s*'create'|\['create',\s*'REWARDS'\]/.test(j)) out.push('earn script still wires the rewards section');
-  // What stays: partners and games.
+  // What stays: the partners section (games are at /games/, not part of the Earn lanes).
   if (!/<section id="earn"/.test(v)) out.push('partners section missing');
-  if (!/<section id="games"/.test(v)) out.push('games section missing');
   return out;
 }
 
@@ -60,17 +60,13 @@ export function createProblems(html, vsApp) {
   return out;
 }
 
-test('/earn: no creator rewards rail, counter, chip or copy; partners and games stay', () => {
+test('/create/ #earn: no creator rewards rail, counter, chip or copy; the partners section stays', () => {
   assert.deepEqual(earnProblems(EARN, EARN_JS), []);
 });
 
-test('/earn: lead, meta/og/twitter descriptions and HOW YOU EARN read as partner programmes only', () => {
-  const descs = [...EARN.matchAll(/<meta\s+(?:name|property)="(?:og:|twitter:)?description"\s+content="([^"]*)"/g)].map((m) => m[1]);
-  assert.ok(descs.length >= 3, 'description, og and twitter tags found: ' + descs.length);
-  for (const d of descs) assert.match(d, /partner programmes/);
-  assert.match(EARN, /<p class="earn-lead">Ways to earn with KEEPITIL: partner programmes\.<\/p>/);
-  const hye = /<section id="howyouearn">[\s\S]*?<\/section>/.exec(visible(EARN))[0];
-  assert.deepEqual([...hye.matchAll(/<h3>(\w+)<\/h3>/g)].map((m) => m[1]), ['PARTNERS']);
+test('/create/ #earn: the lead and lanes read as partner programmes only', () => {
+  assert.match(EARN, /<p class="earn-lead">Partner programmes can pay you directly when someone signs up through your link\.<\/p>/);
+  assert.deepEqual([...EARN.matchAll(/<li class="earn-lane"><b>(\w+)<\/b>/g)].map((m) => m[1]), ['Affiliate', 'Referral']);
 });
 
 test('/create: no counter row under CREATE; competition card stays without the EARN rewards line', () => {

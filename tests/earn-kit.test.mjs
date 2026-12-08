@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire as __cr } from 'node:module';
 const __assemble = __cr(import.meta.url)('../tests/helpers/event-assembled.cjs').assemble;
-const s = __assemble(readFileSync(new URL('../earn/index.html', import.meta.url), 'utf8'));
+// The Kit tile moved with the Earn lanes into /create/ #earn (Joe's structure ruling 2026-12-07); its repaint lives in create-earn.js.
+const s = __assemble(readFileSync(new URL('../create/index.html', import.meta.url), 'utf8')) + '\n' + readFileSync(new URL('../assets/js/pages/create-earn.js', import.meta.url), 'utf8');
 const tag = /<a [^>]*id="kitAffiliate"[^>]*>/.exec(s)?.[0] || '';
 test('Kit tile exists once with the exact partner link', () => {
   assert.equal((s.match(/partners\.kit\.com/g) || []).length, 1);
@@ -15,7 +16,7 @@ test('affiliate link is rel="noopener sponsored" with no noreferrer', () => {
 });
 test('the tile states the 50% / 12 months terms and carries a visible disclosure chip', () => {
   assert.match(s, /earn 50% commission for the first 12 months/);
-  assert.match(s, /<span class="chip">Affiliate link<\/span>/);
+  assert.match(s, /<span class="earn-chip">Affiliate link<\/span>/);
 });
 test('tile is a slide INSIDE the #affGrid carousel and paintPartners() re-appends it (Joe 2026-11-20)', () => {
   const grid = s.indexOf('id="affGrid"'), kit = s.indexOf('id="kitAffiliate"');

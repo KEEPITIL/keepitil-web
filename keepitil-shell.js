@@ -638,11 +638,14 @@ var DESTINATIONS=[
    tint:'#ff5c8a', glow:'rgba(255,92,138,.75)'},
   /* NO SHOP TAB (Joe 2026-11-20 6:38 PM: "No shop button allowed as the core mobile tabs on the
      bottom navigations for the Keepitil website or apps."). The nav is EXACTLY five:
-     Discover, Connect, Create, Culture, Earn. /shop/ stays live, reached from the Earn carousel
-     and the footer. Guarded by assets/js/nav-five-tabs.test.mjs. */
+     Discover, Connect, Create, Culture, Profile. /shop/ stays live, reached from the Create page's
+     Earn carousel and the footer. Guarded by assets/js/nav-five-tabs.test.mjs. */
   {href:'/culture/', label:'Culture', pill:'CULTURE',  icon:'culture', match:/(^|\/)culture(\.html)?\/?$/,
    tint:'#a06bff', glow:'rgba(160,107,255,.75)'},
-  {href:'/earn/',    label:'Earn',    pill:'EARN',     icon:'radio',   match:/(^|\/)(earn|radio)(\.html)?\/?$/,
+  /* PROFILE replaces EARN (Joe's structure ruling 2026-12-07): the nav is Discover, Connect, Create,
+     Culture, Profile. The Earn lanes moved into /create/ (#earn) and /earn/ forwards there. /profile
+     sends a signed-out visitor to log in. Matches /profile, /profile.html and /profile/<slug>. */
+  {href:'/profile',  label:'Profile', pill:'PROFILE',  icon:'profile', match:/(^|\/)profile(\.html)?(\/.*)?$/,
    tint:'#ff9f43', glow:'rgba(255,159,67,.75)'}
 ];
 /* ── K4: the destination rail, for pages that want to surface the map in their own body ────
@@ -1217,7 +1220,8 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        thing that has to track auth state. Runs whether or not the header exists. */
     /* The floating account control is gone (§B); chat carries the profile route now. */
     /* The footer account link tracks sign-in like the mobile menu does (G13): Login -> Profile. */
-    try{ var flog=document.getElementById('v3-foot-login'); if(flog){ flog.textContent=s?'Profile':'Login'; flog.setAttribute('href', s?'/profile':'/apply'); } }catch(e){}
+    /* Profile is a nav item now (Joe 2026-12-07), so a signed-in visitor's extra Login/Profile link would be a sixth item: hide it. */
+    try{ var flog=document.getElementById('v3-foot-login'); if(flog){ flog.textContent='Login'; flog.setAttribute('href','/apply'); flog.hidden=!!s; } }catch(e){}
     if(!hdr) return;
     /* On the profile page (and only there), the top-right control becomes a hamburger -> Settings.
        Applies to BOTH desktop (.v3s-cta) and mobile (top icon row). Founder directive 2026-07-16. */
@@ -1233,9 +1237,9 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
      location, which can legitimately be either form. Only the navigation TARGET moved.
      /profile stays: its branded form /profile/<slug> resolves through the 404 JS
      router and returns HTTP 404, so switching to it would break a working page. */
-      else { cta.textContent = s?'PROFILE':'LOGIN'; cta.setAttribute('href', s?'/profile':'/apply'); cta.classList.remove('v3s-hamb'); }
+      else { cta.textContent = 'LOGIN'; cta.setAttribute('href', '/apply'); cta.classList.remove('v3s-hamb'); cta.hidden=!!s; }
     }
-    if(mlog){ mlog.textContent = s?'Profile':'Login'; mlog.setAttribute('href', s?'/profile':'/apply'); }
+    if(mlog){ mlog.textContent = 'Login'; mlog.setAttribute('href', '/apply'); mlog.hidden=!!s; }
     var iprof=document.getElementById('v3s-iconprof');
     if(iprof){
       if(s && onProfile){ iprof.innerHTML=HAMB; iprof.setAttribute('href','/settings'); iprof.setAttribute('aria-label','Settings'); }
@@ -1697,6 +1701,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        at the same specificity, and the later rule wins. The brand link keeps its look; the extra
        hit area comes from padding with an equal negative margin so the footer does not grow. */
     +'#v3-footer .v3-foot-links a{display:inline-flex;align-items:center;min-height:24px}'
+    +'#v3shell-nav a[hidden],#v3-footer a[hidden]{display:none!important}'   /* the signed-in Login links hide with [hidden] (Profile is a nav item) */
     +'#v3-footer .v3-foot-social a{min-width:24px;min-height:24px;align-items:center;justify-content:center}'
     +'#v3-footer .v3-foot-about a.v3-foot-brand{min-height:24px;box-sizing:border-box;padding-top:2px;padding-bottom:2px}'
     +'#v3shell-nav .v3s-links a{display:inline-flex;align-items:center;min-height:24px}'

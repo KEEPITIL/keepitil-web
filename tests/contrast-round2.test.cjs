@@ -8,8 +8,10 @@ const ROOT = process.env.C2_ROOT || path.resolve(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-test("about, artists, business and venues underline their footer links (colour alone is not enough)", () => {
-  for (const f of ["about.html", "artists.html", "business.html", "venues/index.html"]) assert.match(read(f), /footer a\{[^}]*text-decoration:underline\}/, f);
+test("about and business underline their footer links (colour alone is not enough)", () => {
+  for (const f of ["about.html", "business.html"]) assert.match(read(f), /footer a\{[^}]*text-decoration:underline\}/, f);
+  /* artists and venues dropped their own footer on 2026-12-08: they load the site shell, whose footer every page shares (tests/artists-venues-shell.test.cjs). */
+  for (const f of ["artists.html", "venues/index.html"]) { assert.doesNotMatch(read(f).replace(/<!--[\s\S]*?-->/g, ""), /<footer>/, f); assert.match(read(f), /keepitil-shell\.js\?v=/, f); }
 });
 test("connect: white text on the artist button is >= 4.5:1 and the count/placeholder grey is >= 4.5:1 on the page background", () => {
   const s = __A(read("connect/index.html"));

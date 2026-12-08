@@ -4,11 +4,12 @@
 // allowed as the core mobile tabs on the bottom navigations for the Keepitil website or apps."
 //
 // The bottom tabs AND the main menu are EXACTLY five items, in this order:
-//   Discover, Connect, Create, Culture, Earn
+//   Discover, Connect, Create, Culture, Profile
+// (Joe's structure ruling 2026-12-07: Profile replaces Earn; Earn's lanes live in /create/ #earn. No Home or Tickets item.)
 // Every nav on the site is checked: the shell's DESTINATIONS array (which renders the mobile bottom
 // tabs, the desktop header, the burger menu and the footer's nav row) and every static
 // <nav id="main-nav"> / <div class="mobile-menu"> in every HTML page. /shop/ stays live: it is a
-// footer link and an Earn carousel slide, never a tab.
+// footer link and a slide in Create's Earn carousel, never a tab.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -16,7 +17,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const EXPECTED = ['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'EARN'];
+const EXPECTED = ['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'PROFILE'];
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'games']);   // games are separate apps with their own in-game SHOP buttons
 
 function walk(dir, ext, out = []) {
@@ -135,7 +136,10 @@ test('NEGATIVE CONTROL: the checks fail on the pre-hotfix six-tab nav and on a w
   assert.notEqual(oldShell, SHELL, 'control actually injected the Shop entry');
   assert.match(navProblem(shellNavLabels(oldShell)), /Shop/);
 
-  const swapped = ['DISCOVER', 'CREATE', 'CONNECT', 'CULTURE', 'EARN'];
+  const swapped = ['DISCOVER', 'CREATE', 'CONNECT', 'CULTURE', 'PROFILE'];
+  assert.match(navProblem(['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'EARN']), /expected/, 'the pre-2026-12-07 Earn tab fails');
+  assert.match(navProblem(['HOME', 'CONNECT', 'CREATE', 'CULTURE', 'PROFILE']), /expected/, 'a Home item fails');
+  assert.match(navProblem([...EXPECTED, 'TICKETS']), /expected/, 'a Tickets item fails');
   assert.match(navProblem(swapped), /expected/);
   assert.match(navProblem(EXPECTED.slice(0, 4)), /expected/);
   assert.match(navProblem([...EXPECTED, 'GAMES']), /expected/);

@@ -6,7 +6,7 @@ const R = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 for (const f of ["about.html", "artists.html", "business.html", "venues/index.html", "terms.html", "privacy.html", "event.html", "culture/index.html"]) {
   test(f + " has exactly one <main> and no leftover div.wrap", () => {
     const h = R(f); assert.equal((h.match(/<main\b/g) || []).length, 1); assert.equal((h.match(/<\/main>/g) || []).length, 1);
-    assert.match(h, /<main class="wrap">/); assert.doesNotMatch(h, /<div class="wrap">/);
+    assert.match(h, /artists\.html|venues\//.test(f) ? /<main class="pkg-wrap">/ : /<main class="wrap">/); assert.doesNotMatch(h, /<div class="wrap">/);   /* artists and venues: .pkg-wrap since they load the shell (2026-12-08), which widens .wrap to 1360px */
   });
 }
 test("the prerender template anchors the generator needs are still present after the main swap", () => {

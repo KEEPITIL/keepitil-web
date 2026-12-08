@@ -22,7 +22,8 @@ const __assemble = __cr(import.meta.url)('../../tests/helpers/event-assembled.cj
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RADIO = readFileSync(process.env.KIL_RADIO_FILE || path.join(root, 'assets/js/keepitil-radio.js'), 'utf8');
-const EARN = __assemble(readFileSync(path.join(root, 'earn/index.html'), 'utf8'));
+// /earn/ is a forwarding stub since 2026-12-07 (its lanes moved into /create/), so the real-page fixture is /create/.
+const EARN = __assemble(readFileSync(path.join(root, 'create/index.html'), 'utf8'));
 const PLAIN = '<!doctype html><html><head></head><body><main><p>page</p></main></body></html>';
 
 function load(html, { url, phone }) {
@@ -74,8 +75,8 @@ function tap({ w, d, advance }) {
 }
 const scFrames = (d) => [...d.querySelectorAll('iframe')].filter((f) => /w\.soundcloud\.com/.test(f.src));
 
-test('(b) /earn on a phone, radio hidden: no w.soundcloud.com iframe after idle, taps and 60s', () => {
-  const page = load(EARN, { url: 'https://keepitil.com/earn/', phone: true });
+test('(b) /create on a phone, radio hidden: no w.soundcloud.com iframe after idle, taps and 60s', () => {
+  const page = load(EARN, { url: 'https://keepitil.com/create/', phone: true });
   settle(page);
   const bar = page.d.getElementById('kil-radio');
   assert.ok(bar, 'the radio bar element exists (it is hidden, not absent)');
@@ -84,16 +85,7 @@ test('(b) /earn on a phone, radio hidden: no w.soundcloud.com iframe after idle,
   assert.deepEqual(scFrames(page.d).map((f) => f.src), []);
   assert.equal(page.d.getElementById('kil-sc'), null);
   assert.equal(page.d.getElementById('kil-sc-api'), null, 'and no SoundCloud API script either');
-  assert.equal(page.w.__kilRadioUiVisible(), false, 'the bar must read as hidden on an Earn phone');
-});
-
-/* jsdom's cascade does not resolve earn's media-scoped `body.rad-m #kil-radio{display:none!important}`
-   against the radio's own later `#kil-radio{display:flex}` the way a browser does (measured: jsdom
-   reports flex), so (b) is driven by applyBarVisibility's inline display:none, which a phone gets on
-   every page. This pins that the Earn rule itself is still there for real browsers. */
-test('(b2) earn/index.html still carries the phone rule that hides the docked bar', () => {
-  assert.ok(/body\.rad-m #kil-radio\{display:none!important\}/.test(EARN));
-  assert.ok(/<html[^>]*data-radio="page"/.test(EARN));
+  assert.equal(page.w.__kilRadioUiVisible(), false, 'the bar must read as hidden on a phone');
 });
 
 test('(b3) a page where the shell forbids the radio (#kil-radio display:none): no iframe', () => {
@@ -118,14 +110,14 @@ test('(c) desktop, radio visible: the iframe is created at idle, without a tap (
   assert.equal(scFrames(page.d).length, 1, 'taps do not mount a second one');
 });
 
-test('(c2) /earn on desktop, radio visible: the iframe is created', () => {
-  const page = load(EARN, { url: 'https://keepitil.com/earn/', phone: false });
+test('(c2) /create on desktop, radio visible: the iframe is created', () => {
+  const page = load(EARN, { url: 'https://keepitil.com/create/', phone: false });
   settle(page);
   assert.equal(scFrames(page.d).length, 1);
 });
 
 test('(c3) hidden first, then the bar appears (phone widened to desktop): the iframe is created then', () => {
-  const page = load(EARN, { url: 'https://keepitil.com/earn/', phone: true });
+  const page = load(EARN, { url: 'https://keepitil.com/create/', phone: true });
   settle(page); tap(page);
   assert.deepEqual(scFrames(page.d), []);
   page.state.phone = false;

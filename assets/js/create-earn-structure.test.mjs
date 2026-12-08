@@ -5,6 +5,7 @@
 //
 // CREATE = where you make something (an event listing, a competition entry, a post).
 // EARN   = how you earn (partner programmes; the early-access section was removed 2026-11-25 and creator rewards 2026-12-05, owner order).
+//          Since Joe's structure ruling 2026-12-07 EARN is the #earn section INSIDE /create/; /earn/ forwards there.
 // Every door on either page must point at a file this repo actually serves.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +17,6 @@ const __assemble = __cr(import.meta.url)('../../tests/helpers/event-assembled.cj
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
 const CREATE = __assemble(read('create/index.html'));
-const EARN = __assemble(read('earn/index.html'));
 const markup = (h) => h.replace(/<!--[\s\S]*?-->/g, '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
   .replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '');
 
@@ -57,17 +57,14 @@ export function hubProblems(html, wizard = read('create-event.html')) {
 export function earnProblems(html) {
   const p = [];
   const m = markup(html);
-  if (/<h2>\s*CREATE\s*<\/h2>/.test(m)) p.push('Earn still has a section titled CREATE');
-  if (/data-k="create"/.test(m)) p.push('Earn still has a Create chip');
-  const order = ['earn', 'games'].map((id) => m.indexOf('<section id="' + id + '"'));
-  if (order.some((i) => i < 0)) p.push('missing section: ' + order.join(','));
-  else if (order.some((v, i) => i && v < order[i - 1])) p.push('sections out of order (partners, games)');
-  if (/<section id="create"/.test(m)) p.push('the removed creator rewards section is back');
+  const earn = sectionOf(html, 'earn');
+  if (!earn) return ['no #earn section on /create/'];
+  if (m.indexOf('<section id="earn"') < m.indexOf('<section id="createHub"')) p.push('#earn is above the Create hub');
+  if (m.indexOf('<section id="earn"') > m.indexOf('id="vs-app"')) p.push('#earn is below the competitions');
+  if (/<section id="create"/.test(m) || /id="earnGrid"/.test(m)) p.push('the removed creator rewards section is back');
   if (/<section id="early"/.test(m)) p.push('the removed early-access section is back');
-  for (const id of ['earn', 'games']) {
-    for (const [, h] of sectionOf(html, id).matchAll(/<a [^>]*href="([^"]+)"/g)) {
-      if (!h.startsWith('#') && !/^https?:/.test(h) && !servedFile(h)) p.push('dead link ' + h);
-    }
+  for (const [, h] of earn.matchAll(/<a [^>]*href="([^"]+)"/g)) {
+    if (!h.startsWith('#') && !/^https?:/.test(h) && !servedFile(h)) p.push('dead link ' + h);
   }
   if (/href="\/early-access/.test(m)) p.push('a link to the removed /early-access.html is back');
   return p;
@@ -77,15 +74,15 @@ test('CREATE: one hub above the competitions with working doors (create, add, ma
   assert.deepEqual(hubProblems(CREATE), []);
 });
 
-test('EARN: partners, games; no early-access or rewards section, no Create section or chip; no dead links', () => {
-  assert.deepEqual(earnProblems(EARN), []);
-  // NEGATIVE CONTROLS: the checker catches the removed section and its link coming back
-  assert.ok(earnProblems(EARN.replace('<section id="games">', '<section id="early"><a href="/early-access.html">x</a></section>\n<section id="games">')).some((x) => /early-access section is back/.test(x)));
-  assert.ok(earnProblems(EARN.replace('</main>', '<a href="/early-access.html">x</a></main>')).some((x) => /link to the removed/.test(x)));
+test('EARN on CREATE: one #earn section between the hub and the competitions; no early-access or rewards section; no dead links', () => {
+  assert.deepEqual(earnProblems(CREATE), []);
+  // NEGATIVE CONTROLS: the checker catches the removed sections and their links coming back
+  assert.ok(earnProblems(CREATE.replace('<section id="earn"', '<section id="early"><a href="/early-access.html">x</a></section>\n<section id="earn"')).some((x) => /early-access section is back/.test(x)));
+  assert.ok(earnProblems(CREATE.replace('</main>', '<a href="/early-access.html">x</a></main>')).some((x) => /link to the removed/.test(x)));
 });
 
 test('EARN: the early-access section is gone from the page source (removed 2026-11-25, owner order)', () => {
-  assert.doesNotMatch(markup(EARN), /<section id="early"|id="earlyGrid"|id="earnEarlyAccess"/);
+  assert.doesNotMatch(markup(CREATE), /<section id="early"|id="earlyGrid"|id="earnEarlyAccess"/);
 });
 
 function hubDom(search) {
@@ -100,16 +97,19 @@ function hubDom(search) {
 test('CREATE hub hides on a competition view and comes back on the list (pushState aware)', () => {
   const dom = hubDom('');
   const hub = dom.window.document.getElementById('createHub');
+  const earn = dom.window.document.getElementById('earn');
   assert.equal(hub.hidden, false, 'visible on /create/');
+  assert.equal(earn.hidden, false, 'Earn visible on /create/');
   dom.window.history.pushState({}, '', '/create/?c=82');
   assert.equal(hub.hidden, true, 'hidden after vs-app pushes ?c=');
+  assert.equal(earn.hidden, true, 'Earn hides with the hub on a competition view');
   dom.window.history.replaceState({}, '', '/create/');
   assert.equal(hub.hidden, false, 'visible again on the list');
   assert.equal(hubDom('?view=enter&c=5').window.document.getElementById('createHub').hidden, true, 'hidden on a direct entry link');
 });
 
 /* ── NEGATIVE CONTROLS: the checks above must fail on the old pages ── */
-test('negative controls: old Create (no hub) and old Earn (CREATE section + chip) fail', () => {
+test('negative controls: old Create (no hub), a rewards section back and a missing #earn fail', () => {
   const oldCreate = CREATE.replace(/<section id="createHub"[\s\S]*?<\/section>/, '');
   assert.deepEqual(hubProblems(oldCreate), ['no #createHub section']);
   const gated = read('create-event.html').replace('<script', "<script>sb.rpc('is_admin')</script><script");
@@ -118,10 +118,11 @@ test('negative controls: old Create (no hub) and old Earn (CREATE section + chip
   assert.ok(hubProblems(noWizard).includes('missing door /create-event'));
   const dead = CREATE.replace('href="/artists"', 'href="/no-such-page"');
   assert.ok(hubProblems(dead).includes('dead link /no-such-page'));
-  const oldEarn = EARN.replace('<section id="games">', '<section id="create"><div class="sh"><h2>CREATE</h2></div></section>\n<section id="games">')
-    .replace('<button data-k="partners">Partners</button>', '<button data-k="partners">Partners</button><button data-k="create">Create</button>');
+  const oldEarn = CREATE.replace('<section id="earn"', '<section id="create"><div class="sh"><h2>CREATOR REWARDS</h2></div></section>\n<section id="earn"')
+    .replace('href="/shop/"', 'href="/no-such-shop/"');
   const e = earnProblems(oldEarn);
-  assert.ok(e.includes('Earn still has a section titled CREATE') && e.includes('Earn still has a Create chip') && e.includes('the removed creator rewards section is back'), e.join('; '));
+  assert.ok(e.includes('the removed creator rewards section is back') && e.includes('dead link /no-such-shop/'), e.join('; '));
+  assert.deepEqual(earnProblems(CREATE.replace(/<section id="earn"[\s\S]*?<\/section>/, '')), ['no #earn section on /create/']);
   assert.equal(servedFile('/submit-event'), 'submit-event.html');
   assert.equal(servedFile('/venues/'), 'venues/index.html');
   assert.equal(servedFile('/nope'), null);

@@ -1,4 +1,4 @@
-// CSP migration (inline <script> step 5): create/, connect/, earn/ and 404.html have NO executable inline script. Each block moved VERBATIM, at the same position, to assets/js/pages/*.js;
+// CSP migration (inline <script> step 5): create/, connect/ and 404.html have NO executable inline script (earn/ is a forwarding stub since 2026-12-07, Earn moved into /create/). Each block moved VERBATIM, at the same position, to assets/js/pages/*.js;
 // the sha256 of main's inline block is embedded. The detector ignores HTML comments (connect/index.html has a comment that mentions "<script src>" and would otherwise pair with a real block).
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm"), crypto = require("node:crypto");
 const ROOT = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8"), sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -8,7 +8,8 @@ const BLOCKS = [
 {
 "page": "create/index.html",
 "file": "assets/js/pages/create-view.js",
-"hash": "417f35f0b81cad52df573cb71fa50cd23784c816872b05b752d6e81ddb830493"
+// 2026-12-07 structure ruling: the #earn section (moved from /earn/) hides with the hub on a competition view. Was 417f35f0…0493.
+"hash": "fd1abb644ceda685fd757258a49d83a20deb58abb391ea532582804efb9c4d15"
 },
 {
 "page": "create/index.html",
@@ -25,22 +26,6 @@ const BLOCKS = [
 "page": "connect/index.html",
 "file": "assets/js/pages/connect-main.js",
 "hash": "a5c8321733ab54504289da726724c7e61a49a033e1b7ac029900828b0e430d4a"
-},
-{
-"page": "earn/index.html",
-"file": "assets/js/pages/earn-scroll.js",
-"hash": "db51e77ef728d35c11f1967abfe612068d631b52dc92ac9227cfb4e3d7cddd38"
-},
-{
-"page": "earn/index.html",
-"file": "assets/js/pages/earn-layout.js",
-"hash": "2863bc88001a5cf2ee2fb4d95f5ebfd4056a9a45b19a8f942cc64b534989779a"
-},
-{
-"page": "earn/index.html",
-"file": "assets/js/pages/earn-main.js",
-// 2026-12-05 Joe: creator rewards removed from /earn (competitions rail, Rewards chip key, REWARDS info row; assets/js/creator-rewards-removed.test.mjs). Was 3dec1077…6964.
-"hash": "510b39806b483ef9cb53fa0d670c603f6fe75f0e54429248cd0c2bf2160e69b6"
 },
 {
 "page": "404.html",
@@ -61,8 +46,8 @@ test("control: the detector finds an executable inline block, ignores src / JSON
   assert.equal(executableInline("<!-- it was inside the shell's\n <script src> element, where inline content is ignored -->\n<script>real()</script>").length, 1);
   assert.equal(executableInline("<!-- <script>commented()</script> -->").length, 0);
 });
-test("the four pages have no executable inline script; each moved script is referenced once, stamped, in the original order", () => {
-  const pages = [...new Set(BLOCKS.map((b) => b.page))]; assert.equal(pages.length, 4);
+test("the three pages have no executable inline script; each moved script is referenced once, stamped, in the original order", () => {
+  const pages = [...new Set(BLOCKS.map((b) => b.page))]; assert.equal(pages.length, 3);
   for (const p of pages) {
     const h = read(p); assert.deepEqual(executableInline(h).map((m) => m[2].slice(0, 40)), [], p);
     const mine = BLOCKS.filter((b) => b.page === p).map((b) => b.file);

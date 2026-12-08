@@ -11,7 +11,8 @@ const __assemble = __cr(import.meta.url)('../../tests/helpers/event-assembled.cj
 
 const root = process.env.SEVENC_ROOT ? new URL('file:///' + process.env.SEVENC_ROOT.replace(/\\/g, '/').replace(/\/?$/, '/')) : new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
-const pages = { connect: __assemble(read('connect/index.html')), earn: __assemble(read('earn/index.html')) };
+// /earn/ is a forwarding stub since 2026-12-07 (Earn moved into /create/ #earn), so only /connect is audited here.
+const pages = { connect: __assemble(read('connect/index.html')) };
 const base = process.env.SEVENC_BASE;
 const git = (...a) => execFileSync(process.env.GIT || 'git', a, { cwd: new URL('../../', import.meta.url), encoding: 'utf8' });
 
@@ -48,22 +49,6 @@ for (const [name, html] of Object.entries(pages)) {
 
 test('connect: #seg buttons get a 44px coarse-pointer minimum height', () => {
   assert.match(coarse(pages.connect), /#seg button\s*\{[^}]*min-height:\s*44px/);
-});
-
-test('earn: #radSeg buttons get 44px and INFO gets a 44px hit area without changing its look', () => {
-  const c = coarse(pages.earn);
-  assert.match(c, /#radSeg button\s*\{[^}]*min-height:\s*44px/);
-  assert.match(c, /\.sh \.hye-info\s*\{[^}]*position:\s*relative/);
-  const m = c.match(/\.sh \.hye-info::after\s*\{([^}]*)\}/);
-  assert.ok(m, 'INFO hit-area pseudo-element exists');
-  assert.match(m[1], /top:\s*-8px/);
-  assert.match(m[1], /bottom:\s*-8px/);
-  // 32px pill (30px padding box + borders): -8px/-8px gives a 46px ::after; measured live 7px up + 6px down = 45px hit area
-  assert.match(pages.earn, /\.sh \.hye-info\{[^}]*min-height:32px/);
-});
-
-test('earn: phone hero stats row reserves 56px on the right so labels clear the Kilo button', () => {
-  assert.match(pages.earn, /@media\s*\(max-width:420px\)\s*\{\s*body\.rad-m \.hero \.stats\s*\{[^}]*padding-right:\s*56px/);
 });
 
 test('services/index.html is byte-identical to the base (#104 placeholders untouched)', { skip: !base }, () => {

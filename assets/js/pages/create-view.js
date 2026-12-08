@@ -3,7 +3,8 @@
      with history.pushState/replaceState (no reload), so re-check after every history change. */
   (function(){
     var h=document.getElementById('createHub'); if(!h) return;
-    function sync(){ try{ var q=new URLSearchParams(location.search); h.hidden=!!(q.get('c')||q.get('view')); }catch(e){} }
+    var e=document.getElementById('earn');   /* the Earn lanes (moved from /earn/ 2026-12-07) hide with the hub */
+    function sync(){ try{ var q=new URLSearchParams(location.search); h.hidden=!!(q.get('c')||q.get('view')); if(e) e.hidden=h.hidden; }catch(x){} }
     ['pushState','replaceState'].forEach(function(m){
       var orig=history[m]; if(typeof orig!=='function') return;
       history[m]=function(){ var r=orig.apply(this,arguments); sync(); return r; };

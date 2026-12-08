@@ -2,11 +2,11 @@
 //
 // KEEPITIL web core pass (2026-11-21). One static guard over EVERY served page for the three
 // rules the owner keeps repeating:
-//   1. Mobile bottom tabs are exactly Discover, Connect, Create, Culture, Earn. No Shop tab, in the
-//      shell or in any page that builds its own bottom/tab bar. /shop/ is reached inside Earn.
+//   1. Mobile bottom tabs are exactly Discover, Connect, Create, Culture, Profile (Earn until 2026-12-07). No Shop
+//      tab, in the shell or in any page that builds its own bottom/tab bar. /shop/ is reached inside Create's Earn section.
 //   2. Nothing opens by itself: no modal, banner, sheet or prompt is shown from a timer or a
 //      load/DOMContentLoaded/pageshow/scroll/exit handler without a user event.
-//   3. Earn carries no Radio/playlist copy, phones get no docked radio bar there, and Kit is a
+//   3. Earn (the #earn section of /create/ since 2026-12-07) carries no Radio/playlist copy, and Kit is a
 //      slide inside the Earn carousel.
 // The narrower guards (nav-five-tabs, no-bf-popup, install-user-opened, earn-cleanup, earn-kit)
 // stay; this one sweeps every page and every shared script so a new page cannot slip past them.
@@ -28,7 +28,7 @@ import { createRequire as __cr } from 'node:module';
 const __assemble = __cr(import.meta.url)('../../tests/helpers/event-assembled.cjs').assemble;
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const FIVE = ['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'EARN'];
+const FIVE = ['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'PROFILE'];   // Joe's structure ruling 2026-12-07: Profile replaces Earn
 
 /* Served KEEPITIL pages. Out of scope: separate apps with their own UI (app/ = TUITEA, Kai Tarako,
    Find My Weed; games/; kode/; the TUITEA site and FMW pages), fixtures. */
@@ -203,7 +203,7 @@ export function pageTabBars(html) {
 }
 const isFive = (labels) => labels.length === 5 && labels.every((l, i) => l === FIVE[i] || l.endsWith(' ' + FIVE[i]));
 
-test('shell bottom tabs are exactly Discover, Connect, Create, Culture, Earn (no Shop)', () => {
+test('shell bottom tabs are exactly Discover, Connect, Create, Culture, Profile (no Shop)', () => {
   const tabs = shellTabs(read('keepitil-shell.js'));
   assert.deepEqual(tabs, FIVE);
 });
@@ -263,10 +263,6 @@ export function earnProblems(html) {
   const copy = visibleCopy(html);
   const m = copy.match(new RegExp('.{0,40}(?:' + RADIO_COPY.source + ').{0,40}', 'i'));
   if (m) p.push('radio/playlist copy: ' + m[0].replace(/\s+/g, ' ').trim());
-  if (!/body\.rad-m\s+#kil-radio\s*\{\s*display\s*:\s*none\s*!important/.test(html.replace(/<!--[\s\S]*?-->/g, '')))
-    p.push('phones: docked radio bar (#kil-radio) is not hidden on Earn');
-  if (!/matchMedia\(\s*['"]\(max-width:\s*860px\)['"]\s*\)[\s\S]{0,200}classList\.toggle\(\s*['"]rad-m['"]/.test(html))
-    p.push('phones: body.rad-m is not set on ≤860px, so the hide rule never applies');
   const gridId = html.indexOf('id="affGrid"');
   const grid = gridId < 0 ? -1 : html.lastIndexOf('<div', gridId);
   const gridEnd = grid < 0 ? -1 : divClose(html, grid);
@@ -276,8 +272,11 @@ export function earnProblems(html) {
   return p;
 }
 
-test('Earn: no radio/playlist copy, no docked radio bar on phones, Kit inside the carousel', () => {
-  assert.deepEqual(earnProblems(__assemble(read('earn/index.html'))), []);
+/* Earn is the #earn section of /create/ (Joe's structure ruling 2026-12-07); /earn/ only forwards there. */
+const earnSection = () => /<section id="earn"[\s\S]*?<\/section>/.exec(__assemble(read('create/index.html')))[0];
+
+test('Earn (on /create/): no radio/playlist copy, Kit inside the carousel', () => {
+  assert.deepEqual(earnProblems(earnSection()), []);
 });
 
 /* ── NEGATIVE CONTROLS ────────────────────────────────────────────────────────────────────── */
@@ -288,7 +287,7 @@ test('NEGATIVE CONTROL: tab checks fail on a Shop tab, a six-tab shell and a wro
   const swapped = shell.replace("pill:'CONNECT'", "pill:'TMP'").replace("pill:'CREATE'", "pill:'CONNECT'").replace("pill:'TMP'", "pill:'CREATE'");
   assert.notDeepEqual(shellTabs(swapped), FIVE);
   const page = '<nav class="bottom-nav"><a href="/">Discover</a><a href="/connect/">Connect</a><a href="/create/">Create</a>'
-    + '<a href="/shop/">Shop</a><a href="/culture/">Culture</a><a href="/earn/">Earn</a></nav>';
+    + '<a href="/shop/">Shop</a><a href="/culture/">Culture</a><a href="/profile">Profile</a></nav>';
   const bars = pageTabBars(page);
   assert.equal(bars.length, 1);
   assert.ok(bars[0].labels.includes('SHOP') && !isFive(bars[0].labels));
@@ -322,19 +321,15 @@ test('NEGATIVE CONTROL: user-opened overlays inside load handlers are NOT flagge
   for (const s of good) assert.deepEqual(autoOpenFindings(s), [], 'false positive: ' + s);
 });
 
-test('NEGATIVE CONTROL: Earn checks fail on radio copy, a visible docked bar and Kit outside the carousel', () => {
-  const earn = __assemble(read('earn/index.html'));
+test('NEGATIVE CONTROL: Earn checks fail on radio copy and Kit outside the carousel', () => {
+  const earn = earnSection();
   const withCopy = earn.replace('id="affGrid">', 'id="affGrid">\n<h2>KEEPITIL RADIO</h2>');
   assert.ok(earnProblems(withCopy).some((p) => p.startsWith('radio/playlist copy')));
-  const withMeta = earn.replace(/<title>([\s\S]*?)<\/title>/i, '<title>Earn — Radio & Playlists</title>');
-  assert.ok(earnProblems(withMeta).some((p) => p.startsWith('radio/playlist copy')));
-  const barShown = earn.replace(/body\.rad-m\s+#kil-radio\s*\{\s*display\s*:\s*none\s*!important\s*\}/, 'body.rad-m #kil-radio{display:flex}');
-  assert.notEqual(barShown, earn, 'control did not apply');
-  assert.ok(earnProblems(barShown).some((p) => p.includes('docked radio bar')));
-  const kitStart = earn.indexOf('<a class="card aff-card" id="kitAffiliate"');
+  const kitStart = earn.indexOf('<a class="aff-card" id="kitAffiliate"');
+  assert.ok(kitStart > 0, 'Kit slide found');
   const kitEnd = earn.indexOf('</a>', kitStart) + 4;
   const kit = earn.slice(kitStart, kitEnd);
   const moved = earn.slice(0, kitStart) + earn.slice(kitEnd);
-  const outside = moved.replace('<footer', kit + '\n<footer');
+  const outside = moved.replace('</section>', kit + '\n</section>');
   assert.ok(earnProblems(outside).some((p) => p.startsWith('Kit')));
 });

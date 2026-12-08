@@ -68,8 +68,14 @@
         if(img) img.remove();
         var v = document.createElement('video');
         v.src = vidUrl; var poster = safeSrc(n.poster); if(poster) v.poster = poster;
-        /* Muted ONLY while the browser still requires it; unmuted once a gesture has happened. */
-        v.muted = !window.__kilSoundOK; v.volume = 0.5;
+        /* AUTOPLAY, MUTED, INLINE (Muse acceptance sweep 2026-12-08: "Culture videos do NOT autoplay").
+           This card is serialised to an HTML string (box.innerHTML below) and the feed re-parses it, so a
+           PROPERTY set here (v.muted, v.volume) never reached the page: an uploaded clip came up unmuted,
+           paused and waiting for a tap. Only ATTRIBUTES survive that round trip, so autoplay + muted +
+           playsinline go on as attributes (loop and controls already did, and stay). Muted is the one state
+           every browser lets start with no gesture; sound comes from armSound() and the player's controls.
+           culture-mobile.js then adds the explicit play() once the clip can play, with a catch. */
+        v.setAttribute('autoplay',''); v.setAttribute('muted',''); v.volume = 0.5;
         v.loop = true; v.playsInline = true; v.controls = true;
         v.setAttribute('style','width:100%;height:100%;object-fit:'+(n.fit||'cover')+';display:block');
         el.insertBefore(v, el.firstChild);

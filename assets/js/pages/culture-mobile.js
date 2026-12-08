@@ -295,9 +295,15 @@ window.culFetchMedia = culFetchMedia;
        postMessage API once the frame is up — see onReady(). That is the only sequence that
        yields both autoplay AND sound on iOS. */
     var muteFlag = '1';
+    /* LOOP, SO THE FEATURED PLAYER NEVER SITS FINISHED (Muse acceptance sweep 2026-12-08: "featured player
+       sits paused, muted"). A Short runs about 30 seconds: it autoplays muted, ends, and the card then rests
+       on YouTube's replay glyph, which reads as a player that never started. loop=1 only works together with
+       playlist=<the same id>, so it is added for a single-video embed and left off for a playlist embed. */
+    var kvId = url.match(/\/embed\/([A-Za-z0-9_-]{11})(?=[?\/]|$)/);
+    var loopQs = (kvId && kvId[1] !== 'videoseries' && !/[?&](list|playlist)=/.test(url)) ? '&loop=1&playlist=' + kvId[1] : '';
     f.src = url + (url.indexOf('?')>-1?'&':'?')
           + 'autoplay=1&mute=' + muteFlag + '&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin='
-          + encodeURIComponent(location.origin);
+          + encodeURIComponent(location.origin) + loopQs;
     f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
     f.setAttribute('allowfullscreen','');
     /* NOT loading="lazy". This iframe is only ever created for the card that is already the
@@ -595,6 +601,7 @@ window.culFetchMedia = culFetchMedia;
     /* Uploaded clips are plain <video>, not the YouTube widget, so they need unmuting directly. */
     document.querySelectorAll('.fcard video').forEach(function(v){
       v.muted = false; v.volume = VOLUME/100;
+      if(v.__kvView === false) return;   /* scrolled out of view: kvClips() keeps it paused until it returns */
       var p = v.play(); if(p && p.catch) p.catch(function(){});
     });
   }
@@ -655,7 +662,41 @@ window.culFetchMedia = culFetchMedia;
     if(best && bestRatio >= 0.35) play(best);
   }, { root: scrollRoot || null, rootMargin: '120% 0px 120% 0px', threshold:[0, 0.35, 0.7] });
 
+  /* ── UPLOADED CLIPS AUTOPLAY TOO (Muse acceptance sweep 2026-12-08: "Culture videos do NOT autoplay") ───────
+     The YouTube cards above mount one player at a time. An uploaded clip is a plain <video>: the card builder
+     (culture-community.js) now serialises it with autoplay + muted + playsinline + loop + controls, which is
+     enough for most browsers to start it by themselves. This is the explicit half: once the clip can play,
+     call play() (muted, inside a catch, so a refusal is silent and the controls still work), and keep only the
+     clips on screen playing. The attributes alone would start every clip in the feed at once. */
+  function kvClipPlay(v){
+    if(document.hidden || v.__kvView === false) return;
+    try{ var p = v.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}
+  }
+  var clipIO = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      var v = en.target;
+      v.__kvView = en.isIntersecting && en.intersectionRatio >= 0.35;
+      if(v.__kvView) kvClipPlay(v); else if(!v.paused) v.pause();
+    });
+  }, { root: scrollRoot || null, threshold:[0, 0.35, 0.7] });
+  function kvClips(){
+    /* The card's own player (the well), not a second <video> that a post's caption text can carry. */
+    [].forEach.call(document.querySelectorAll('.fcard .kil-vid-well > video:not([data-kvclip])'), function(v){
+      v.setAttribute('data-kvclip','1');
+      v.muted = true;   /* muted autoplay is permitted everywhere; sound is armSound() and the controls */
+      v.addEventListener('canplay', function(){ kvClipPlay(v); });
+      clipIO.observe(v);
+    });
+  }
+  /* A page that loaded in a background tab skipped its play() (kvClipPlay refuses while hidden), and nothing
+     else would move an on-screen clip afterwards: start it when the tab comes to the front. */
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden) return;
+    [].forEach.call(document.querySelectorAll('.fcard video[data-kvclip]'), kvClipPlay);
+  });
+
   function scan(){
+    kvClips();
     [].forEach.call(document.querySelectorAll('.kil-vid:not([data-vidobs])'), function(c){
       c.setAttribute('data-vidobs','1'); io.observe(c);
     });

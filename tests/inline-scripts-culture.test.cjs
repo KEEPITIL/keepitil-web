@@ -23,11 +23,11 @@ const BLOCKS = [
 },
 {
 "file": "assets/js/pages/culture-community.js",
-"hash": "c0c8ac0fc6b0fd98938623a428bfe08ebf0e755f778a59303a048930880b4ca5"
+"hash": "7d1bf6216a47519ebc7f5ed489b2ecd79d580985f3701087a13ad2caacfc2d2d"
 },
 {
 "file": "assets/js/pages/culture-mobile.js",
-"hash": "cc8e24cee5d48f85428828569872d903f59e037a8cd89dce06cb453fd4ccb5ee"
+"hash": "d9306f157087aa7a76f3ac48955f30d81b3fe839e0de132d705e25ea15924756"
 },
 {
 "file": "assets/js/pages/culture-feed-gate.js",

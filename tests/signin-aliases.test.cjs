@@ -40,7 +40,7 @@ test('every internal "Sign in" / "Log in" link on a hand-written page points at 
     let m;
     while ((m = re.exec(h))) { seen++; if (!exists(f, m[1])) bad.push(f + ' -> ' + m[1]); }
   }
-  assert.ok(seen >= 5, 'found the sign-in links (' + seen + ')');
+  assert.ok(seen >= 3, 'found the sign-in links (' + seen + ')');
   assert.deepEqual(bad, []);
 });
 test('negative control: the link check does flag a missing target', () => {

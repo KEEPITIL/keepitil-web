@@ -4,7 +4,7 @@
 // allowed as the core mobile tabs on the bottom navigations for the Keepitil website or apps."
 //
 // The bottom tabs AND the main menu are EXACTLY five items, in this order:
-//   Discover, Connect, Create, Culture, Earn
+//   Discover, Connect, Create, Culture, Profile   (Joe 2026-12-11: Profile replaces Earn; Earn and Login leave the top nav, Earn lives in the footer)
 // Every nav on the site is checked: the shell's DESTINATIONS array (which renders the mobile bottom
 // tabs, the desktop header, the burger menu and the footer's nav row) and every static
 // <nav id="main-nav"> / <div class="mobile-menu"> in every HTML page. /shop/ stays live: it is a
@@ -16,7 +16,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const EXPECTED = ['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'EARN'];
+const EXPECTED = ['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'PROFILE'];
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'games']);   // games are separate apps with their own in-game SHOP buttons
 
 function walk(dir, ext, out = []) {
@@ -91,6 +91,7 @@ test('every shell nav surface renders from DESTINATIONS, so none can add a sixth
 
 test('/shop/ stays reachable from the footer (a link, not a tab)', () => {
   assert.match(SHELL, /\+'<a href="\/shop\/">Shop<\/a>'\s*\n\s*\+'<a href="\/apply"(?: id="v3-foot-login")?>Login<\/a><\/nav>'/);
+  assert.match(SHELL, /\+'<a href="\/earn\/">Earn<\/a>'/, 'Earn is a footer link now');
 });
 
 test('no shared nav JS defines a Shop tab', () => {
@@ -135,9 +136,19 @@ test('NEGATIVE CONTROL: the checks fail on the pre-hotfix six-tab nav and on a w
   assert.notEqual(oldShell, SHELL, 'control actually injected the Shop entry');
   assert.match(navProblem(shellNavLabels(oldShell)), /Shop/);
 
-  const swapped = ['DISCOVER', 'CREATE', 'CONNECT', 'CULTURE', 'EARN'];
+  assert.match(navProblem(['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'EARN']), /expected/, 'the old Earn-fifth nav is refused');
+  const swapped = ['DISCOVER', 'CREATE', 'CONNECT', 'CULTURE', 'PROFILE'];
   assert.match(navProblem(swapped), /expected/);
   assert.match(navProblem(EXPECTED.slice(0, 4)), /expected/);
   assert.match(navProblem([...EXPECTED, 'GAMES']), /expected/);
   assert.equal(navProblem([], { allowEmpty: false }) === null, false, 'empty only passes where allowed');
+});
+
+test('Profile is the 5th slot and an account slot; Login is not in the top nav or the burger menu (Joe 2026-12-11)', () => {
+  const src = stripComments(SHELL);
+  assert.match(src, /label:\s*'Profile',\s*pill:\s*'PROFILE'[^}]*account:true/);
+  assert.ok(!/id="v3s-mlogin"/.test(src), 'no Login link in the burger menu');
+  assert.match(src, /class="v3s-cta" style="display:none"/, 'the Login CTA node is hidden (it only becomes the profile-page hamburger)');
+  assert.match(src, /querySelectorAll\('\[data-kil-acct\]'\)[^;]*setAttribute\('href', s\?'\/profile':'\/apply'\)/, 'signed in -> /profile, signed out -> login door');
+  assert.match(src, /DESTINATIONS\.filter\(function\(d\)\{ return !d\.account; \}\)/, 'footer does not repeat Profile (it has its own Login/Profile link)');
 });

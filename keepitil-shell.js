@@ -642,8 +642,12 @@ var DESTINATIONS=[
      and the footer. Guarded by assets/js/nav-five-tabs.test.mjs. */
   {href:'/culture/', label:'Culture', pill:'CULTURE',  icon:'culture', match:/(^|\/)culture(\.html)?\/?$/,
    tint:'#a06bff', glow:'rgba(160,107,255,.75)'},
-  {href:'/earn/',    label:'Earn',    pill:'EARN',     icon:'radio',   match:/(^|\/)(earn|radio)(\.html)?\/?$/,
-   tint:'#ff9f43', glow:'rgba(255,159,67,.75)'}
+  /* PROFILE IS THE FIFTH BUTTON (Joe 12-11, via KODE; replaces Earn): Discover, Connect, Create, Culture, Profile.
+     Earn and Login are NOT in the top nav any more. /earn/ stays live, reached from the footer; Login is the Profile
+     button itself while signed out (it opens the login door /apply; signed in it opens /profile). `account:true` marks
+     the slot so applyAuthState can retarget it. Guarded by assets/js/nav-five-tabs.test.mjs. */
+  {href:'/apply',    label:'Profile', pill:'PROFILE',  icon:'profile', match:/(^|\/)(profile|apply|settings)(\.html)?\/?$/,
+   tint:'#ff9f43', glow:'rgba(255,159,67,.75)', account:true}
 ];
 /* ── K4: the destination rail, for pages that want to surface the map in their own body ────
    Explore's own content was 93 event links, 1 to Culture, 1 to Scene, and ZERO to Radio or VS.
@@ -753,6 +757,12 @@ function mountDestinationRails(){
 }
 
 /* Everything except the home slot — what the header and footer list as words. */
+/* Where an account slot points: /profile when a Supabase session is stored on this device, else the login door. applyAuthState corrects it once the session is checked. */
+function acctHref(d){
+  if(!d.account) return d.href;
+  try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(/^sb-.*-auth-token$/.test(k) && localStorage.getItem(k)) return '/profile'; } }catch(e){}
+  return '/apply';
+}
 function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.home; }); }
   var THEMES=[['default','Default','#00b4ff'],['spring','Spring','#22e39b'],['summer','Summer','#ff7a1a'],['fall','Fall','#ff3b4e'],['winter','Winter','#00b4ff'],['halloween','Halloween','#ff7a1a'],['holidays','Holidays','#e63946']];
   function build(){
@@ -770,7 +780,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
          scheme, not one per breakpoint. Home is the wordmark here, so DISCOVER isn't repeated. */
       var links = namedDestinations().map(function(d){
         var on = !!(d.match && d.match.test(location.pathname));
-        return '<a href="'+d.href+'" title="'+d.label+'"'+(on?' class="on" aria-current="page"':'')+'>'+(d.pill||d.label)+'</a>';
+        return '<a href="'+acctHref(d)+'" title="'+d.label+'"'+(d.account?' data-kil-acct="1"':'')+(on?' class="on" aria-current="page"':'')+'>'+(d.pill||d.label)+'</a>';
       }).join('');
       var cur=document.documentElement.getAttribute('data-theme')||'default';
       var swatches = THEMES.map(function(t){return '<button class="v3t-sw'+(t[0]===cur?' on':'')+'" data-t="'+t[0]+'" title="'+t[1]+'" style="background:'+t[2]+'"></button>';}).join('');
@@ -799,10 +809,10 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
         +'<div class="v3s-links">'+links+'</div>'
         +iconRow
         /* P0c (Founder 2026-07-16): NO settings gear in the shell nav — Settings is reachable ONLY via the profile-page hamburger. */
-        +'<a href="/apply" class="v3s-cta">LOGIN</a>'
+        +'<a href="/apply" class="v3s-cta" style="display:none" aria-hidden="true" tabindex="-1">LOGIN</a>'   /* no Login in the top nav (Joe 12-11): the Profile button is the login door; this node only becomes the profile-page hamburger */
         +'<button class="v3s-burger" aria-label="menu"><span></span><span></span><span></span></button>'
         +'</div>'
-        +'<div class="v3s-menu">'+links+'<a href="/apply" id="v3s-mlogin">Login</a></div>';
+        +'<div class="v3s-menu">'+links+'</div>';
       /* checkout/system pages are chromeless (page_standards.loads_shell_nav=false): no top nav.
          Mobile: the top bar is REMOVED entirely (bottom-nav only) — desktop keeps it as-is. */
       if(RULES.nav!==false){
@@ -820,7 +830,9 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           +'<span class="fa-l2">Garden Grove, CA 92844</span>'
           +'<span class="fa-mail"> · <a href="mailto:info@keepitil.com">info@keepitil.com</a></span></p></div>'
         +'<nav class="v3-foot-links" aria-label="Footer">'
-        +DESTINATIONS.map(function(d){ return '<a href="'+d.href+'">'+d.label+'</a>'; }).join('')
+        +DESTINATIONS.filter(function(d){ return !d.account; }).map(function(d){ return '<a href="'+d.href+'">'+d.label+'</a>'; }).join('')
+        /* Earn left the top nav (Joe 12-11); it is reachable from here. */
+        +'<a href="/earn/">Earn</a>'
         /* Shop is a footer link, never a nav tab (Joe 2026-11-20). */
         +'<a href="/shop/">Shop</a>'
         +'<a href="/apply" id="v3-foot-login">Login</a></nav>'
@@ -1017,7 +1029,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
             var an=(d.pill&&d.pill!==d.label)?(d.pill+' — '+d.label):d.label;
             if(d.home) return '<a href="'+d.href+'" id="kb-home" aria-label="'+an+'"'+mark+'>'
               +destinationIcon(d)+pill+'</a>';
-            return '<a href="'+d.href+'" aria-label="'+an+'"'+mark+' style="color:'+d.tint
+            return '<a href="'+acctHref(d)+'"'+(d.account?' data-kil-acct="1"':'')+' aria-label="'+an+'"'+mark+' style="color:'+d.tint
               +';filter:drop-shadow(0 0 5px '+d.glow+')">'+destinationIcon(d)+pill+'</a>';
           }).join('');
           document.body.appendChild(bn);
@@ -1218,6 +1230,8 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     /* The floating account control is gone (§B); chat carries the profile route now. */
     /* The footer account link tracks sign-in like the mobile menu does (G13): Login -> Profile. */
     try{ var flog=document.getElementById('v3-foot-login'); if(flog){ flog.textContent=s?'Profile':'Login'; flog.setAttribute('href', s?'/profile':'/apply'); } }catch(e){}
+    /* the Profile button (5th nav slot): /profile when signed in, the login door otherwise */
+    try{ document.querySelectorAll('[data-kil-acct]').forEach(function(a){ a.setAttribute('href', s?'/profile':'/apply'); }); }catch(e){}
     if(!hdr) return;
     /* On the profile page (and only there), the top-right control becomes a hamburger -> Settings.
        Applies to BOTH desktop (.v3s-cta) and mobile (top icon row). Founder directive 2026-07-16. */
@@ -1225,7 +1239,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     var HAMB='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     var cta=hdr.querySelector('.v3s-cta'), mlog=hdr.querySelector('#v3s-mlogin');
     if(cta){
-      if(s && onProfile){ cta.innerHTML=HAMB; cta.setAttribute('href','#'); cta.setAttribute('title','Menu'); cta.setAttribute('aria-label','Profile menu'); cta.classList.add('v3s-hamb'); cta.style.cssText='color:var(--text,#fff);display:inline-flex;align-items:center;justify-content:center;padding:8px 12px';
+      if(s && onProfile){ cta.removeAttribute('aria-hidden'); cta.removeAttribute('tabindex'); cta.innerHTML=HAMB; cta.setAttribute('href','#'); cta.setAttribute('title','Menu'); cta.setAttribute('aria-label','Profile menu'); cta.classList.add('v3s-hamb'); cta.style.cssText='color:var(--text,#fff);display:inline-flex;align-items:center;justify-content:center;padding:8px 12px';
         var _sv=cta.querySelector('svg'); if(_sv){ _sv.style.width='22px'; _sv.style.height='22px'; }
         try{ cta.onclick=kilProfMenu; }catch(e){} }
   /* LOGIN destinations are the branded extensionless /apply (KODE 2026-09-09). The
@@ -1233,7 +1247,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
      location, which can legitimately be either form. Only the navigation TARGET moved.
      /profile stays: its branded form /profile/<slug> resolves through the 404 JS
      router and returns HTTP 404, so switching to it would break a working page. */
-      else { cta.textContent = s?'PROFILE':'LOGIN'; cta.setAttribute('href', s?'/profile':'/apply'); cta.classList.remove('v3s-hamb'); }
+      else { cta.textContent = s?'PROFILE':'LOGIN'; cta.setAttribute('href', s?'/profile':'/apply'); cta.classList.remove('v3s-hamb'); cta.style.display='none'; cta.setAttribute('aria-hidden','true'); cta.setAttribute('tabindex','-1'); }   /* never shown: the Profile nav button replaces it */
     }
     if(mlog){ mlog.textContent = s?'Profile':'Login'; mlog.setAttribute('href', s?'/profile':'/apply'); }
     var iprof=document.getElementById('v3s-iconprof');

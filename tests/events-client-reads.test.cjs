@@ -15,6 +15,7 @@ const LISTS = [   // lists: must carry the listing filter in the query itself
   ["index.html", /from\('events'\)\.select\('slug,title[^\n]*/],
   ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz'\)\s*\n\s*\.eq\('venue'[^\n]*/],
   ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz'\)\s*\n\s*\.eq\('city'[^\n]*/],
+  ["assets/js/pages/connect-roster.js", /fetch\(U\+'\/rest\/v1\/events\?[^\n]*/],   // Connect Events category (member-created, published, listed)
 ];
 test("every list read of events filters unlisted rows in the query", () => {
   for (const [file, re] of LISTS) { const m = read(file).match(re); assert.ok(m, file + " " + re); assert.ok(m[0].includes(F), file + ": " + m[0].slice(0, 90)); }
@@ -34,7 +35,7 @@ test("CHO open/find <title> filters unlisted events in its REST query", () => {
 });
 
 test("event.html carries the current shell stamp (the generated pages follow it)", () => {
-  assert.match(read("event.html"), /keepitil-shell\.js\?v=20261207a/);
+  assert.match(read("event.html"), /keepitil-shell\.js\?v=20261211a/);
 });
 
 test("the single-event read by id uses get_public_event, not the events table", () => {
@@ -65,6 +66,7 @@ test("no NEW direct read of the events table exists outside this inventory (NEGA
     "index.html": 1, "assets/js/event-page.js": 2, "assets/js/kil-discover.js": 2,   // lists, filtered
     "scripts/build-event-pages.mjs": 1,                                                // prerender slug list (listed events only; the sitemap also excludes unlisted)
     "assets/js/keepitil-ai.js": 1,                                                      // CHO "open/find <title>": REST events?... with the listed filter (tested below)
+    "assets/js/pages/connect-roster.js": 1,                                            // Connect Events category: published + member-created, with the listed filter (LISTS above)
     "assets/js/pages/profile-ig.js": 1,                                                // My tickets: events(...) embed, covered by events_ticket_holder_read
   };
   const count = found.reduce((a, f) => ((a[f] = (a[f] || 0) + 1), a), {});

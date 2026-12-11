@@ -28,7 +28,12 @@ import { createRequire as __cr } from 'node:module';
 const __assemble = __cr(import.meta.url)('../../tests/helpers/event-assembled.cjs').assemble;
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const FIVE = ['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'EARN'];
+/* Muse's locked nav list (crew room 01:00/01:30 PT 12-11): Discover, Connect, Create, Culture, Profile. Earn is NOT a tab (it lives in the footer).
+   TRANSITION: the shell on main still has Earn fifth until the nav PR merges, and the guard runs this (base) copy against the PR, so the fifth slot accepts either
+   Profile (new) or Earn (old) for now. Once the nav PR is on main, drop OLD_FIFTH so Earn can never come back as a tab. */
+const FIVE = ['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'PROFILE'];
+const OLD_FIFTH = 'EARN';
+const FIVE_OLD = [...FIVE.slice(0, 4), OLD_FIFTH];
 
 /* Served KEEPITIL pages. Out of scope: separate apps with their own UI (app/ = TUITEA, Kai Tarako,
    Find My Weed; games/; kode/; the TUITEA site and FMW pages), fixtures. */
@@ -201,11 +206,11 @@ export function pageTabBars(html) {
   }
   return bars;
 }
-const isFive = (labels) => labels.length === 5 && labels.every((l, i) => l === FIVE[i] || l.endsWith(' ' + FIVE[i]));
+const isFive = (labels) => labels.length === 5 && [FIVE, FIVE_OLD].some((want) => labels.every((l, i) => l === want[i] || l.endsWith(' ' + want[i])));
 
-test('shell bottom tabs are exactly Discover, Connect, Create, Culture, Earn (no Shop)', () => {
+test('shell bottom tabs are exactly Discover, Connect, Create, Culture, Profile (no Shop; Earn only until the nav PR lands)', () => {
   const tabs = shellTabs(read('keepitil-shell.js'));
-  assert.deepEqual(tabs, FIVE);
+  assert.ok(JSON.stringify(tabs) === JSON.stringify(FIVE) || JSON.stringify(tabs) === JSON.stringify(FIVE_OLD), JSON.stringify(tabs));
 });
 
 test('the shell builds #kil-bnav from DESTINATIONS only (no hard-coded extra tab)', () => {
@@ -284,9 +289,10 @@ test('Earn: no radio/playlist copy, no docked radio bar on phones, Kit inside th
 test('NEGATIVE CONTROL: tab checks fail on a Shop tab, a six-tab shell and a wrong order', () => {
   const shell = read('keepitil-shell.js');
   const six = shell.replace("{href:'/culture/',", "{href:'/shop/', label:'Shop', pill:'SHOP', icon:'shop', match:/shop/},\n  {href:'/culture/',");
-  assert.notDeepEqual(shellTabs(six), FIVE);
+  assert.notDeepEqual(shellTabs(six), FIVE); assert.notDeepEqual(shellTabs(six), FIVE_OLD);
   const swapped = shell.replace("pill:'CONNECT'", "pill:'TMP'").replace("pill:'CREATE'", "pill:'CONNECT'").replace("pill:'TMP'", "pill:'CREATE'");
-  assert.notDeepEqual(shellTabs(swapped), FIVE);
+  assert.notDeepEqual(shellTabs(swapped), FIVE); assert.notDeepEqual(shellTabs(swapped), FIVE_OLD);
+  assert.ok(!isFive(['DISCOVER', 'CONNECT', 'CREATE', 'CULTURE', 'SHOP']) && !isFive(['DISCOVER', 'CONNECT', 'CREATE', 'EARN', 'PROFILE']), 'wrong fifth or Earn in the middle is refused');
   const page = '<nav class="bottom-nav"><a href="/">Discover</a><a href="/connect/">Connect</a><a href="/create/">Create</a>'
     + '<a href="/shop/">Shop</a><a href="/culture/">Culture</a><a href="/earn/">Earn</a></nav>';
   const bars = pageTabBars(page);

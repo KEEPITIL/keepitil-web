@@ -14,7 +14,7 @@ const EV = (o) => Object.assign({ id: 7, slug: 'big-night', title: 'Big Night', 
 const fake = (resp, session = true, admin = true) => ({ calls: [], auth: { getSession: () => Promise.resolve({ data: { session: session ? { user: {} } : null } }) }, rpc(n) { this.calls.push(n); if (n === 'is_admin') return typeof admin === 'function' ? admin() : Promise.resolve({ data: admin, error: null }); return Promise.resolve(typeof resp === 'function' ? resp() : resp); } });
 
 test('render: an event shows title, date, venue/city, status, people going, and an edit link; a published title links to the public page', () => {
-  const { doc } = mk(); const n = O.render(doc, { connect: 'connected', events: [EV()] }, { admin: true });
+  const { doc } = mk(); const n = O.render(doc, { connect: 'connected', events: [EV()] }, { admin: true, now: Date.parse('2026-12-10T12:00:00Z') });   // fixed clock: the event starts 2026-12-10T05:00Z, so 'Live' must not depend on today's date
   const row = n.querySelector('.org-ev'); assert.equal(row.querySelector('.ev-title').textContent, 'Big Night'); assert.equal(row.querySelector('a.ev-title').getAttribute('href'), '/event?e=big-night');
   assert.match(row.querySelector('.ev-meta').textContent, /Wed, Dec 9, 2026 · The Room · Long Beach/); assert.equal(row.querySelector('.ev-badge').textContent, 'Live');
   assert.equal(row.querySelector('.org-rsvp').textContent, '3 people going'); assert.equal(row.querySelector('.org-paid'), null, 'no paid tickets: no tickets line');

@@ -30,7 +30,7 @@ test("no link to the dead /brand/ page; brand links open the Connect brands view
   assert.equal(urls.length, 2, "both brand-directory links kept");
   for (const u of urls) assert.equal(u, "https://keepitil.com/connect/?kind=brand");
   assert.ok(fs.existsSync(path.join(ROOT, "connect/index.html")));
-  assert.match(fs.readFileSync(path.join(ROOT, "assets/js/pages/connect-roster.js"), "utf8"), /get\('kind'\);\s*if\(_k && \['artist','brand','community','venue'\]/);
+  assert.match(fs.readFileSync(path.join(ROOT, "assets/js/pages/connect-roster.js"), "utf8"), /get\('kind'\);\s*if\(_k && \['artist','brand','community','venue','event'\]/);
 });
 test("control: the old answers are flagged", () => {
   const old = "id: 'tickets', text: 'KEEPITIL is a discovery and community platform — we don\\'t sell tickets directly. For major festivals...',\n{ id:'radio', text:'KEEPITIL Radio is the player in the bar at the bottom of every page. Use the arrows.' }";

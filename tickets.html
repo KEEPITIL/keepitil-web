@@ -110,12 +110,11 @@ body{background:var(--bg,#0a0a0f);color:var(--text);font-family:var(--font,Inter
      querySelectorAll('#main-nav, ...').remove() sweep) before it injects the real
      navigation, so this markup is gone by the time a visitor sees the page - it
      exists for crawlers and for no-JS readers, and adds no visual duplication.
-     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · EARN (+ Login). -->
+     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · PROFILE. -->
 <nav id="main-nav" aria-label="KEEPITIL platform"><div class="nav-inner">
   <a class="nav-logo" href="/"><span class="nav-brand">KEEPITIL</span></a>
-  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/earn/">EARN</a></li></ul>
-  <a href="/apply" class="nav-cta">LOGIN</a>
-</div></nav>
+  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li></ul>
+  </div></nav>
 
 <main class="tp" id="main">
   <!-- chromeless ticket-wallet view (registry: tool). Back handled by the Profile button, per Founder 2026-07-16 -->
@@ -146,7 +145,7 @@ body{background:var(--bg,#0a0a0f);color:var(--text);font-family:var(--font,Inter
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
 <script src="/assets/js/pages/tickets-main.js?v=hda38f109"></script>
 <script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
-<script src="/keepitil-shell.js?v=20261207a" defer></script>
+<script src="/keepitil-shell.js?v=20261211a" defer></script>
 <!-- radio bar intentionally NOT loaded on tickets.html (Founder 2026-07-16: it sat below the chat box) -->
 </body>
 </html>

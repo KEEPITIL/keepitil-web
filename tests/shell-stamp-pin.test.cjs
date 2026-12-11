@@ -15,6 +15,7 @@ const PINS = [   // append-only: [stamp, sha1 of keepitil-shell.js with LF line 
   ['20261205b', '0fcf335dd5ce173cde1a4f389bc25b71f45fef4f'],   // flat chat button (no gradient/shadow/pulse) + desktop legal links 24px (checklist 10, 12)
   ['20261205c', '6e8bca9e6aa89c8cb05be56f085a78da14fa1ab5'],   // footer Install button tap target 24/34/44px (checklist 12, W12b)
   ['20261207a', '444d6566287f2b6ae3d07046e54ee9bd2f3c58ed'],   // live walk KIL-W15 (not-found pages: every robots meta noindex) + KIL-W21 (back-to-top steps off the footer)
+  ['20261211a', '7535153297c947801c052533206697ef369e4d41'],   // nav: Profile is the 5th button, Earn in the footer, no Login in the top nav (Joe 12-11)
 ];
 const hash = () => crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 

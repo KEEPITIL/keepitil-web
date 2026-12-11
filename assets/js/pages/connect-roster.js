@@ -23,10 +23,10 @@ let DATA=[].concat(
   ORG.map(x=>Object.assign({},x,{kinds:['organizer']})),
   VEN.map(x=>Object.assign({},x,{kinds:['venue']}))
 );
-const KL={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue'};
+const KL={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',event:'Event'};
 /* BRANDS ABSORBS ORGANIZERS at the filter level (Founder 2026-08-31). One place decides what
    a tab matches, so the count in the header and the list in the grid can never disagree. */
-const KIND_MATCH={artist:['artist'],brand:['brand','organizer'],venue:['venue'],community:['community']};
+const KIND_MATCH={artist:['artist'],brand:['brand','organizer'],venue:['venue'],community:['community'],event:['event']};
 const matchesKind=(x,k)=>(KIND_MATCH[k]||[k]).some(kk=>(x.kinds||[]).includes(kk));
 const cnt=k=>DATA.filter(x=>matchesKind(x,k)).length;
 cA.textContent=cnt('artist');cB.textContent=cnt('brand');cO.textContent=cnt('community');cV.textContent=cnt('venue');
@@ -57,7 +57,7 @@ function typeValues(kind){const items=DATA.filter(x=>matchesKind(x,kind));return
 let kind='artist',q='',sub=null; // sub={facet:'genre'|'type',val}
 try{
   var _k=new URLSearchParams(location.search).get('kind');
-  if(_k && ['artist','brand','community','venue'].indexOf(_k)!==-1) kind=_k;
+  if(_k && ['artist','brand','community','venue','event'].indexOf(_k)!==-1) kind=_k;
 }catch(e){}
 function initials(n){return (n||'?').split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();}
 function desc(x){return x.genre||x.category||x.type||'';}
@@ -239,6 +239,24 @@ renderSubs();render();
           blog: href,
           type:'DJ', kinds:['artist'], keepitil:true
         });
+      });
+      _refresh();
+    }).catch(function(){});
+
+  /* EVENT POSTS (Joe 12-11 via KODE): one card per PUBLISHED event a member created, read straight from the same `events` row the
+     /create-event wizard writes (title, flyer, date, venue, organizer) and linking to its event page. No second entry and no new table: edit,
+     unpublish or cancel changes the row, so the card follows. Member-created = owner_handle is set (imported listings have none and stay on Discover).
+     Newest first by created_at. Every string goes through card() / escHtml. */
+  fetch(U+'/rest/v1/events?select=slug,title,venue,city,state,starts_at,tz,cover_url,owner_handle,created_at,show_on_explore&status=eq.published&owner_handle=not.is.null&or=(show_on_explore.is.null,show_on_explore.eq.true)&order=created_at.desc&limit=60',{headers:{apikey:K,Authorization:'Bearer '+K}})
+    .then(function(r){return r.json();}).then(function(rows){
+      if(!Array.isArray(rows)||!rows.length) return;
+      var have=_dedupe();
+      rows.forEach(function(e){
+        if(!e||!/^[a-z0-9][a-z0-9-]{0,200}$/.test(String(e.slug||''))) return;
+        var href='/event?e='+encodeURIComponent(e.slug);
+        if(have[href.toLowerCase()]) return;
+        var when=''; try{ when=e.starts_at?new Date(e.starts_at).toLocaleDateString('en-US',{timeZone:e.tz||'America/Los_Angeles',weekday:'short',month:'short',day:'numeric',year:'numeric'}):''; }catch(x){}
+        DATA.push({name:e.title||e.slug, city:e.city||'', county:'', genre:[when,e.venue].filter(Boolean).join(' \u00B7 '), ig:e.owner_handle||'', img:e.cover_url||'', blog:href, type:'Event', kinds:['event'], keepitil:true});   /* ig = the organizer's handle, shown as @handle on the card */
       });
       _refresh();
     }).catch(function(){});

@@ -22,7 +22,7 @@ test("the nav has five tabs and Discover is one of them (the reference is sound)
 test("KIL-W12: the 404 list starts with the nav's five tabs (Discover first), then Tickets and Join", () => {
   const links = notFoundLinks(read("404.html"));
   assert.ok(startsWithNav(links, navTabs()), JSON.stringify(links));
-  assert.deepEqual(links.slice(5), [["/tickets", "Tickets"], ["/apply", "Join"]]);
+  assert.deepEqual(links.slice(5), [["/tickets", "Tickets"], ["/apply", "Join"], ["/earn/", "Earn"]]);
 });
 
 test("NEGATIVE CONTROL: the old list (Home, Culture, Earn, Create, Connect, ...) fails the check", () => {

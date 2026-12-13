@@ -25,3 +25,8 @@ test("Open the player stops the click so the radio's outside-click closer does n
 test("Ask KEEPITIL opens the assistant after the click bubbles (its outside-click closer would close it in the same tick)", () => {
   assert.match(read("assets/js/pages/radio-page.js"), /setTimeout\(function \(\) \{ window\.KIL_CHAT_OPEN\(q\); \}, 0\)/);
 });
+test("the Home hero word cycle no longer shows EARN (Earn was retired 12-05; seen in the iOS app, 12-13)", () => {
+  const h = read("index.html");
+  assert.doesNotMatch(h, /\['DISCOVER','CONNECT','CREATE','CULTURE','EARN'\]/);
+  assert.equal((h.match(/\['DISCOVER','CONNECT','CREATE','CULTURE'\]/g) || []).length, 2);
+});

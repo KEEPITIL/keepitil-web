@@ -2277,7 +2277,7 @@
 
   /* ── TYPEWRITER (self-scoped so nothing on the page can freeze it) ── */
   (function(){
-    var twWords = ['DISCOVER','CONNECT','CREATE','CULTURE','EARN'];
+    var twWords = ['DISCOVER','CONNECT','CREATE','CULTURE'];
     var twI = 0, twC = 0, twDel = false;
     function twTick(){
       var el = document.getElementById('typewriter');
@@ -3488,7 +3488,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
   <script>
   (function(){
     function boot(){ if(window.__twBoot) return; window.__twBoot=1; window.__twStarted=1;
-      var W=['DISCOVER','CONNECT','CREATE','CULTURE','EARN'], i=0, c=0, del=false;
+      var W=['DISCOVER','CONNECT','CREATE','CULTURE'], i=0, c=0, del=false;
       function t(){ var el=document.getElementById('typewriter'); if(!el){ return setTimeout(t,300); }
         var w=W[i];
         if(!del){ c++; el.textContent=w.slice(0,c); if(c>=w.length){ del=true; return setTimeout(t,1500);} setTimeout(t,110); }

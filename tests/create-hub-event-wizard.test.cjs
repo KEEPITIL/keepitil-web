@@ -35,16 +35,31 @@ test('the listing form and the dashboard stay reachable from the hub; three door
   assert.equal(new Set(d.map((x) => x.kt)).size, 3);
 });
 
-test('layout: the wizard door spans the desktop row so the other two keep the grid; phones keep the swipe row', () => {
+test('layout: the wizard door spans the desktop row so the other two keep the grid; phones stack the doors (Founder 12-13: the swipe row cut cards in half)', () => {
   const d = doors(HUB);
   assert.match(d[0].li, /class="ch-wide"/);
   assert.match(HUB, /#createHub \.ch-row>li\.ch-wide\{grid-column:1\/-1\}/);
   assert.match(HUB, /#createHub \.ch-row\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
-  assert.match(HUB, /@media\(max-width:860px\)\{[\s\S]*?#createHub \.ch-row\{display:flex;overflow-x:auto/);
+  assert.match(HUB, /@media\(max-width:860px\)\{[\s\S]*?#createHub \.ch-row\{display:flex;flex-direction:column/);
+  assert.doesNotMatch(HUB, /#createHub \.ch-row\{display:flex;overflow-x:auto/);
 });
 
-test('the wizard the door points at asks a signed-out visitor to log in and come back to it', () => {
+test('the wizard asks a signed-out visitor to log in only at the final step, and brings their work back (Founder 12-13)', () => {
+  // a new event is built signed out: the gate is kept only for editing an existing event
+  assert.match(WIZ, /if\(EDIT_SLUG\)\{ \$\('gate'\)\.style\.display='block'; return; \}\s*GUEST=true;/);
+  // publish / save draft while signed out saves the form and goes to log in, coming back with ?resume=1
+  assert.match(WIZ, /if\(GUEST\)\{[\s\S]{0,400}saveGuestDraft\(\);[\s\S]{0,400}location\.href='\/apply\?next='\+encodeURIComponent\('\/create-event\?resume=1'\)/);
+  // ...and only after every field check has passed (the guest branch sits after the last validation)
+  assert.ok(WIZ.indexOf('if(GUEST){') > WIZ.indexOf("This event is already published. Use Save changes."));
+  // the restored draft is cleared once the event is really published
+  assert.match(WIZ, /clearGuestDraft\(\);\n\s*\$\('form'\)\.style\.display='none'; \$\('done'\)\.style\.display='block';/);
+  // the gate itself still exists for edit links, with its login link
   assert.match(WIZ, /href="\/apply\?next=%2Fcreate-event"/);
+});
+
+test('NEGATIVE CONTROL: the old wizard (gate for every signed-out visitor) fails the final-step check', () => {
+  const old = WIZ.replace(/if\(EDIT_SLUG\)\{ \$\('gate'\)\.style\.display='block'; return; \}\s*GUEST=true;/, "$('gate').style.display='block'; return;");
+  assert.doesNotMatch(old, /if\(EDIT_SLUG\)\{ \$\('gate'\)\.style\.display='block'; return; \}\s*GUEST=true;/);
 });
 
 test('NEGATIVE CONTROL: the pre-fix hub (primary door to /submit-event, no wizard door) fails', () => {

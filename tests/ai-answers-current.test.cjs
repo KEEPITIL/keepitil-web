@@ -16,21 +16,13 @@ const stale = {
   radio: (t) => /bottom of every page/.test(t) && !/phone/i.test(t),
 };
 
-test("tickets: KEEPITIL event pages sell tickets (5% + $0.50 per order); other listings link out", () => {
-  const t = answer(AI, "tickets"); assert.ok(t, "tickets answer found");
-  assert.equal(stale.tickets(t), false, t);
-});
-test("radio: the answer is true on phones as well as on computers", () => {
-  const t = answer(AI, "radio"); assert.ok(t, "radio answer found");
-  assert.equal(stale.radio(t), false, t);
-});
-test("no link to the dead /brand/ page; brand links open the Connect brands view, which exists", () => {
+// 2026-12-13: the chat widget and its canned answers were removed (Founder: "Remove that chat icon everywhere for AI
+// chat"). What stays pinned: no answer text survives in keepitil-ai.js, and no stale claim or dead /brand/ link with it.
+test("the canned answers are gone with the chat widget", () => {
+  assert.equal(answer(AI, "tickets"), null);
+  assert.equal(answer(AI, "radio"), null);
   assert.doesNotMatch(AI, /keepitil\.com\/brand\//);
-  const urls = [...AI.matchAll(/url:\s*'([^']*kind=brand[^']*)'/g)].map((m) => m[1]);
-  assert.equal(urls.length, 2, "both brand-directory links kept");
-  for (const u of urls) assert.equal(u, "https://keepitil.com/connect/?kind=brand");
-  assert.ok(fs.existsSync(path.join(ROOT, "connect/index.html")));
-  assert.match(fs.readFileSync(path.join(ROOT, "assets/js/pages/connect-roster.js"), "utf8"), /get\('kind'\);\s*if\(_k && \['artist','brand','community','venue','event'\]/);
+  assert.doesNotMatch(AI, /don't sell tickets|do not sell tickets/i);
 });
 test("control: the old answers are flagged", () => {
   const old = "id: 'tickets', text: 'KEEPITIL is a discovery and community platform — we don\\'t sell tickets directly. For major festivals...',\n{ id:'radio', text:'KEEPITIL Radio is the player in the bar at the bottom of every page. Use the arrows.' }";

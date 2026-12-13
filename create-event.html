@@ -404,7 +404,7 @@ $('flyerFile').addEventListener('change',function(){
       /* the chat-images bucket only accepts uploads into the signed-in user's own folder (first path segment = their user id): <uid>/event-flyers/... Existing files keep their old paths and URLs. */
       supa.auth.getSession().then(function(sr){
         var uid=sr&&sr.data&&sr.data.session&&sr.data.session.user?sr.data.session.user.id:'';
-        if(!uid){ alert('Sign in to upload a flyer.'); return; }
+        if(!uid){ alert('Log in to upload a flyer, or paste an image link for now. You will log in when you publish.'); return; }
         var path=uid+'/event-flyers/'+Date.now()+'-'+file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-');
         supa.storage.from('chat-images').upload(path,blob,{contentType:'image/jpeg'}).then(function(r){
           if(r.error){ alert('Upload failed: '+r.error.message); return; }
@@ -579,7 +579,19 @@ async function init(){
   if(!supa){ $('gate').style.display='block'; return; }
   var r=await supa.auth.getSession().catch(function(){return null;});
   var s=r&&r.data?r.data.session:null;
-  if(!s){ $('gate').style.display='block'; return; }
+  if(!s){
+    /* SIGN IN AT THE FINAL STEP (Founder 2026-12-13: "create event. Sign in at final step before publishing").
+       A new event can be built signed out; Publish / Save draft stores the work on this device and sends the
+       visitor to log in, and ?resume=1 brings every field back. Editing an existing event still needs the gate:
+       there is nothing to edit until we know whose event it is. */
+    if(EDIT_SLUG){ $('gate').style.display='block'; return; }
+    GUEST=true;
+    var gos=$('orgSel'); gos.innerHTML='<option value="">Your KEEPITIL account</option>';
+    $('form').style.display='block'; addTier();
+    guestBanner('You can build your whole event now. You will log in or create a free account when you publish, and nothing you entered is lost.');
+    restoreGuestDraft();
+    return;
+  }
   /* Any signed-in account can create an event. Admin-only tools stay on /dashboard (staging, QA, knowledge). */
   var uid=s.user&&s.user.id, payok=false;
   try{ if(uid){ var q=await supa.from('app_users').select('handle,payouts_enabled').eq('id',uid).maybeSingle(); if(q&&q.data){ if(q.data.handle) MY_HANDLE=q.data.handle; payok=!!q.data.payouts_enabled; } } }catch(e){}
@@ -590,7 +602,53 @@ async function init(){
   payoutsPanel(payok?'connected':'not_connected');
   refreshPayouts(payok).catch(function(){});   /* not awaited: the form does not wait for Stripe */
   if(EDIT_SLUG){ await prefillEdit(); }
+  else if(restoreGuestDraft()){ guestBanner('Welcome back. Everything you entered is here: check it over, then publish.'); }
 }
+
+/* ── GUEST DRAFT: the work a signed-out visitor did before logging in (Founder 2026-12-13) ─────────────────
+   Saved to localStorage on this device only (nothing is sent anywhere until they are signed in and publish).
+   Plain fields are keyed by id; the repeatable rows (tiers, lineup, gallery, questions, series dates) are
+   saved as an ordered list of their inputs and rebuilt with the same add* functions the buttons use. */
+var GUEST;   /* no initializer on purpose: init() is async and may set it before this line runs */
+var GUEST_KEY='kil_create_event_guest_v1';
+var GUEST_ROWS=[['tiers',function(){addTier();}],['features',function(){addFeature();}],['galist',function(){addGal();}],['qs',function(){addQ();}],['seriesDates',function(){addDate();}]];
+function guestBanner(text){
+  var b=$('guestNote');
+  if(!b){ b=document.createElement('p'); b.id='guestNote'; b.className='msg'; b.setAttribute('role','status');
+    b.style.cssText='margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface)';
+    var f=$('form'); f.insertBefore(b, f.firstChild); }
+  b.textContent=text;
+}
+function fieldVal(el){ return (el.type==='checkbox'||el.type==='radio') ? {c:el.checked} : {v:el.value}; }
+function setField(el,o){ if(!o) return; if('c' in o) el.checked=!!o.c; else if(el.type!=='file') el.value=o.v; }
+function saveGuestDraft(){
+  syncInline();
+  var d={ v:1, at:Date.now(), f:{}, rows:{} }, form=$('form');
+  form.querySelectorAll('input[id],textarea[id],select[id]').forEach(function(el){
+    if(el.type==='file'||el.type==='password'||el.id==='orgSel') return;
+    if(el.closest('#tiers,#features,#galist,#qs,#seriesDates')) return;
+    d.f[el.id]=fieldVal(el);
+  });
+  GUEST_ROWS.forEach(function(r){ var box=$(r[0]); if(!box) return;
+    d.rows[r[0]]=[].map.call(box.children,function(row){ return [].map.call(row.querySelectorAll('input,textarea,select'),function(el){ return el.type==='file'?null:fieldVal(el); }); }); });
+  try{ localStorage.setItem(GUEST_KEY, JSON.stringify(d)); return true; }catch(e){ return false; }
+}
+function restoreGuestDraft(){
+  var d=null; try{ d=JSON.parse(localStorage.getItem(GUEST_KEY)||'null'); }catch(e){}
+  if(!d||d.v!==1||!d.f) return false;
+  if(Date.now()-(d.at||0) > 14*864e5){ try{ localStorage.removeItem(GUEST_KEY); }catch(e){} return false; }   /* two weeks old: start fresh */
+  Object.keys(d.f).forEach(function(id){ var el=document.getElementById(id); if(el) setField(el,d.f[id]); });
+  GUEST_ROWS.forEach(function(r){ var rows=(d.rows||{})[r[0]]; var box=$(r[0]); if(!box||!Array.isArray(rows)) return;
+    while(box.children.length<rows.length) r[1]();
+    rows.forEach(function(vals,i){ var row=box.children[i]; if(!row) return; var els=row.querySelectorAll('input,textarea,select');
+      (vals||[]).forEach(function(o,j){ if(els[j]) setField(els[j],o); }); }); });
+  /* the visible editor is the inline title and summary; the hidden inputs feed it back */
+  $('title-inline').textContent=$('title').value||''; $('summary-inline').textContent=$('tagline').value||'';
+  ['is_series'].forEach(function(id){ var el=$(id); if(el){ try{ el.dispatchEvent(new Event('change')); }catch(e){} } });
+  if(($('youtube_url')||{}).value) try{ openAddon('ad-yt'); }catch(e){}
+  return true;
+}
+function clearGuestDraft(){ try{ localStorage.removeItem(GUEST_KEY); }catch(e){} }
 
 $('addtier').addEventListener('click',addTier);
 $('addq').addEventListener('click',addQ);
@@ -737,6 +795,13 @@ $('form').addEventListener('submit',async function(e){
   if(_bl){ msg.className='msg err'; msg.textContent=_bl[1]+' must start with http:// or https://'; var _el=document.getElementById(_bl[0]); if(_el && _el.focus) _el.focus(); return; }
   if(asDraft && !EDIT_SLUG && $('is_series').checked){ msg.className='msg err'; msg.textContent='A series cannot be saved as a draft. Turn off the series toggle, or publish it.'; return; }
   if(asDraft && EDIT_SLUG && EV_STATUS!=='draft'){ msg.className='msg err'; msg.textContent='This event is already published. Use Save changes.'; return; }
+  if(GUEST){
+    /* The final step: everything checks out, so this is where a signed-out visitor logs in. */
+    saveGuestDraft();
+    guestBanner('Your event is saved on this device. Log in or create a free account to '+(asDraft?'save your draft':'publish it')+'. You will come straight back here.');
+    location.href='/apply?next='+encodeURIComponent('/create-event?resume=1');
+    return;
+  }
   var b=$('submitBtn'); b.disabled=true; b.textContent='Submitting…'; if(asDraft) b.textContent='Saving draft…'; var db0=$('draftBtn'); if(db0) db0.disabled=true;
   try{
     var evStartISO=$('starts_at').value?KilTz.wallToISO($('starts_at').value,curTz()):null;
@@ -835,6 +900,7 @@ $('form').addEventListener('submit',async function(e){
     showDone(outStatus,outReason,!!EDIT_SLUG,$('show_on_explore').checked);
     /* KEEPITIL review (DRAFT SQL 20261205160000): a published event that waits for KEEPITIL says so. Before the SQL, mine() is ok:false and nothing changes. */
     try{ if(window.KilListingReview && String(outStatus||'')==='published') KilListingReview.afterPublish(supa, newSlug, $('show_on_explore').checked, !!EDIT_SLUG, { icon:$('doneIcon'), h:$('doneH'), p:$('doneP') }); }catch(_lr){}
+    clearGuestDraft();
     $('form').style.display='none'; $('done').style.display='block'; window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){
     b.disabled=false; b.textContent=submitLabel(); { var db1=$('draftBtn'); if(db1) db1.disabled=false; }
@@ -869,7 +935,7 @@ init();
 /* the "goes live as soon as you submit it" sentences switch to the reviewed wording once KEEPITIL review is on (kil_my_listing_reviews answers) */
 try{ if(supa && window.KilListingReview) KilListingReview.mine(supa).then(function(r){ if(r.ok) KilListingReview.gateCopy(document); }); }catch(_lr){}
 </script>
-<script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
-<script src="/keepitil-shell.js?v=20261211a" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261213a" defer></script>
+<script src="/keepitil-shell.js?v=20261213a" defer></script>
 </body>
 </html>

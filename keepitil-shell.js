@@ -1058,7 +1058,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
              the chat button, which §C keeps. */
           /* kil-radio: on a phone the compact bar now docks on the nav (Founder 2026-09-24), so a
              page with no footer has to clear it too. */
-          var PINNED_IDS=['kil-bnav','kilo-btn','kil-radio'];
+          var PINNED_IDS=['kil-bnav','kil-radio'];  /* kilo-btn (AI chat) removed 2026-12-13 */
           var publishBarHeight=function(){
             var h=Math.round(bn.getBoundingClientRect().height);
             if(h>0 && h<=BNAV_MAX_H) document.documentElement.style.setProperty('--kil-bnav-h', h+'px');
@@ -1090,6 +1090,35 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
                leaves exactly the band the active page owns. */
             var usable=Math.round(window.innerHeight - safeTop - bnavH);
             if(usable>120) de.style.setProperty('--kil-vh', usable+'px');
+
+            /* ── FIT FULL-SCREEN HEROES TO WHAT IS ACTUALLY ON SCREEN (Founder 2026-12-13) ──────
+               "all other page metrics are cut off and not fully visible" (iOS app, Connect/Culture/
+               Discover). The heroes are sized `--kil-vh + --kil-safe-top`, which is only right when
+               the hero starts at y=0. The native app's kil-native.js gives body
+               padding-top:env(safe-area-inset-top), so there the hero starts one status bar lower and
+               its metric labels land behind the bottom nav by exactly that much.
+               Instead of guessing which context we are in, measure: the hero's real top in the
+               document, and the real top of the bottom nav (or the compact radio bar docked on it).
+               A hero that follows the shell contract (its min-height equals vh + safe-top) is resized
+               so its bottom meets that edge. Phones only; anything else is left alone. */
+            try{
+              var heroes=document.querySelectorAll('.hero');
+              var mob=window.matchMedia('(max-width:860px)').matches;
+              var edge=bn.getBoundingClientRect().top;
+              var rb=document.getElementById('kil-radio');
+              if(rb){ var rcs=getComputedStyle(rb), rr=rb.getBoundingClientRect();
+                if(rcs.display!=='none' && rcs.visibility!=='hidden' && rr.height>0 && rr.bottom>edge-4 && rr.top<edge) edge=rr.top; }
+              for(var hi=0;hi<heroes.length;hi++){
+                var hero=heroes[hi];
+                hero.style.removeProperty('min-height');
+                if(!mob || !hero.offsetParent || !(edge>200)) continue;
+                var mh=parseFloat(getComputedStyle(hero).minHeight);
+                if(!(Math.abs(mh-(usable+safeTop))<=2)) continue;
+                var docTop=hero.getBoundingClientRect().top+(window.scrollY||0);
+                var fit=Math.round(edge-docTop);
+                if(fit>200 && Math.abs(fit-mh)>1) hero.style.setProperty('min-height', fit+'px', 'important');
+              }
+            }catch(_e){}
 
             /* Distance from the bottom of the viewport to the highest pinned control. */
             var vh=window.innerHeight, top=vh;
@@ -1154,7 +1183,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           /* Re-measure once styles have actually landed, and keep the same late cadence the
              Create button uses for its own after-the-fact positioning. */
           if(window.requestAnimationFrame) requestAnimationFrame(publishBarHeight);
-          [0,200,800,2000].forEach(function(ms){ setTimeout(publishBarHeight, ms); });
+          [0,200,800,2000,4000,7000].forEach(function(ms){ setTimeout(publishBarHeight, ms); });
           window.addEventListener('resize', publishBarHeight);
           window.addEventListener('orientationchange', publishBarHeight);
           window.addEventListener('load', publishBarHeight);
@@ -1455,6 +1484,11 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        The class is applied to <html> at mount. NOTE: the owner turned chat ON for profile
        (reversing §C) and OFF for Culture and VS on 2026-08-15. */
     +'html.kil-nochat #kilo-btn,html.kil-nochat #kilo-panel{display:none!important}'
+    /* AI CHAT REMOVED EVERYWHERE (Founder 2026-12-13). keepitil-ai.js no longer creates #kilo-btn or its
+       panel; this also hides the radio bar's chat control and the drawer's "KEEPITIL AI" column, and
+       collapses the column's width, so no route into the assistant is left on any page or breakpoint. */
+    +'#kilo-btn,#kilo-panel,#kr-chat,#kr-chatcol{display:none!important}'
+    +'#kr-drawer{--kr-chatw:0px!important}'
     /* Scroll-to-top. Founder-tuned 2026-08-22 in the floating-button editor: 35px SQUARE
        (border-radius 0 — deliberate, it is no longer a disc), 25px glyph, left, 5px from the
        edge, 5px above the nav. The glyph now fits inside the box, so overflow:visible is no

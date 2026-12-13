@@ -63,24 +63,16 @@ test('bottom-nav label is at least 10px (no 8px text)', () => {
   assert.match(shellCss, /#kil-bnav \.kb-l\s*\{[^}]*text-overflow\s*:\s*ellipsis/, 'label must still ellipsize instead of widening the nav');
 });
 
-test('Kilo close and send are 44x44 on touch', () => {
-  for (const sel of ['#kilo-close', '#kilo-send']) {
-    const d = rule(aiCoarse, sel);
-    assert.ok(px(d, 'width') >= 44 && px(d, 'height') >= 44, sel + ' must be 44x44 in (pointer:coarse): ' + d);
-  }
-});
-
-test('Kilo input is >=44px tall with 16px text on touch', () => {
-  const d = rule(aiCoarse, '#kilo-input');
-  assert.ok(px(d, 'min-height') >= 44, '#kilo-input needs min-height:44px: ' + d);
-  assert.equal(px(d, 'font-size'), 16, '#kilo-input needs font-size:16px (iOS focus zoom)');
+// The Kilo (AI chat) tap-target tests were retired 2026-12-13 with the widget itself (Founder: "Remove that chat icon
+// everywhere for AI chat"). This replaces them: the widget's controls must not come back.
+test('the AI chat widget is gone: no #kilo-close / #kilo-send / #kilo-input in keepitil-ai.js', () => {
+  for (const id of ['kilo-close', 'kilo-send', 'kilo-input', 'kilo-btn']) assert.ok(!new RegExp('id="' + id + '"|#' + id + '\\{').test(aiCss), id + ' must not exist');
+  assert.match('<input id="kilo-input"/>', /id="kilo-input"/, 'negative control: the old markup would be caught');
 });
 
 test('every touch-target rule is gated by pointer:coarse (desktop unchanged)', () => {
   // The unconditional base rules must keep their desktop sizes.
   assert.match(shellCss, /#kil-top\{position:fixed;[^}]*width:35px;height:35px/);
-  assert.match(aiCss, /#kilo-close\{background:none;[^}]*width:30px;height:30px/);
-  assert.match(aiCss, /#kilo-send\{background:[^}]*width:36px;height:36px/);
 });
 
 test('diff scope: only the expected files changed (SEVENC_BASE)', { skip: !process.env.SEVENC_BASE }, () => {

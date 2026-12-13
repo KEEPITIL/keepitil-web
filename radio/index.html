@@ -3,8 +3,8 @@
 <head>
 <link rel="stylesheet" href="/assets/css/tokens.css?v=20260826a"/><meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<meta name="description" content="KEEPITIL Radio: listen live, create a playlist, ask the KEEPITIL assistant and create events."/>
-<title>Radio — Playlists, Ask KEEPITIL and Events | KEEPITIL</title>
+<meta name="description" content="CREATE on KEEPITIL: KEEPITIL Radio (switch stations, save tracks, make playlists), create and publish your event, and chat with the community."/>
+<title>Create — Radio, Events and Chat | KEEPITIL</title>
 <link rel="canonical" href="https://keepitil.com/create/"/>
 <link rel="icon" type="image/png" href="/assets/images/logo-purple-nav.png"/>
 <link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
@@ -155,26 +155,87 @@ footer a{color:var(--brand-2)}
 #createHub .ch-card.pri{background:linear-gradient(135deg,rgba(124,58,237,.9),rgba(168,85,247,.85));border-color:transparent}
 #createHub .ch-card.pri span{color:#f1e9ff}
 #createHub .ch-row>li.ch-wide{grid-column:1/-1}
-/* RADIO PAGE (Joe 12-05, built 12-12): /create is the Radio page. Three jobs: playlists, ask the KEEPITIL assistant, create events. */
-.rp{padding:16px 18px;margin:12px 0;border-radius:16px;background:rgba(10,10,15,.66);backdrop-filter:blur(6px)}
+/* ── CREATE: RADIO · EVENT · CHAT (Founder 2026-12-13) ─────────────────────────────────────────────
+   One filter bar at the top of the screen picks the view. RADIO is the default and fills the screen
+   between the bar and the bottom nav; EVENT is the event creator; CHAT is locked until signed in.
+   The bar is sticky and never slides away, so it is always one tap from any view. */
+.rp{padding:16px 18px;margin:12px 0;border-radius:16px;background:rgba(10,10,15,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .rp h2{font-family:var(--fh);font-size:1.6rem;letter-spacing:.08em;color:#fff;margin:0 0 4px}
 .rp .rp-lead{color:#e7e5f2;font-size:.95rem;margin:0 0 12px;max-width:62ch}
-.rp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:12px;border:0;cursor:pointer;
+.rp-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:12px;border:0;cursor:pointer;
   font-family:var(--fh);font-size:1.1rem;letter-spacing:.08em;color:#fff;background:linear-gradient(135deg,rgba(124,58,237,.95),rgba(168,85,247,.9))}
-.rp-btn:focus-visible{outline:2px solid var(--brand-2);outline-offset:2px}
-.rp-ask{display:flex;gap:8px;max-width:640px}
-.rp-ask input{flex:1;min-width:0;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--brd);background:rgba(20,18,30,.82);color:var(--ink);font:16px var(--fb)}
-.rp-ask input:focus-visible{outline:2px solid var(--brand-2);outline-offset:1px}
-.rp-chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:10px 0 0}
-.rp-chips button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--brd);background:rgba(20,18,30,.82);color:var(--ink);font:.85rem var(--fb);cursor:pointer}
-.rp-chips button:hover,.rp-chips button:focus-visible{border-color:var(--brand-2);outline:none}
-@media(max-width:860px){.rp{padding:14px 16px;margin:10px 12px}.rp-ask{flex-direction:column}}
-   /* the event wizard door spans the row on desktop; the other six keep their 3 x 2 grid */
+.rp-btn.ghost{background:rgba(20,18,30,.82);border:1px solid var(--brd)}
+.rp-btn:focus-visible,.ct-tab:focus-visible,.cr-ctl:focus-visible,.cr-st:focus-visible{outline:2px solid var(--brand-2);outline-offset:2px}
+.ct-bar{position:sticky;top:var(--kil-filter-top,64px);z-index:60;display:flex;gap:8px;padding:10px 0;background:rgba(10,10,15,.94);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--brd)}
+.ct-tab{flex:1 1 0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;cursor:pointer;
+  border:1px solid var(--brd);background:transparent;color:var(--ink2);font:500 .8rem/1 var(--fb);letter-spacing:.14em;text-transform:uppercase}
+.ct-tab[aria-selected="true"]{background:rgba(168,85,247,.18);border-color:rgba(192,132,252,.7);color:#fff}
+.ct-tab svg{width:15px;height:15px;flex:0 0 auto}
+.ct-panel[hidden]{display:none!important}
+/* RADIO: the full-screen player */
+#ct-radio{display:flex;flex-direction:column;gap:12px;padding:12px 0 20px}
+.cr-stage{position:relative;overflow:hidden;border-radius:18px;min-height:calc(var(--kil-vh,100dvh) - 76px);display:flex;flex-direction:column;
+  justify-content:flex-end;padding:22px 18px 18px;background:#0d0b16}
+.cr-bg{position:absolute;inset:0;background:#0d0b16 center/cover no-repeat;filter:saturate(1.1);transform:scale(1.04);transition:background-image .3s}
+.cr-stage::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,13,.05) 20%,rgba(8,8,13,.78) 62%,rgba(8,8,13,.96))}
+.cr-stage>*:not(.cr-bg){position:relative;z-index:1}
+.cr-live{display:inline-flex;align-items:center;gap:7px;font:800 .72rem/1 var(--fb);letter-spacing:.18em;color:#00ff88;text-transform:uppercase;margin-bottom:8px}
+.cr-live i{width:8px;height:8px;border-radius:50%;background:#00ff88;box-shadow:0 0 10px #00ff88}
+.cr-station{font-family:var(--fh);font-size:clamp(2.2rem,9vw,3.6rem);line-height:.95;letter-spacing:.04em;color:#fff;margin:0}
+.cr-now{color:#e7e5f2;font-size:1rem;margin:8px 0 2px;min-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-next{color:var(--ink2);font-size:.82rem;min-height:1.2em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-ctls{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:18px 0 12px}
+.cr-ctl{flex:1 1 0;min-height:52px;border-radius:14px;border:1px solid var(--brd);background:rgba(20,18,30,.78);color:#fff;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;font:700 .7rem/1 var(--fb);letter-spacing:.06em}
+.cr-ctl svg{width:22px;height:22px}
+.cr-ctl.main{flex:1.4 1 0;background:linear-gradient(135deg,#7c3aed,#a855f7);border-color:transparent}
+.cr-acts{display:flex;gap:8px;flex-wrap:wrap}
+.cr-acts .rp-btn{flex:1 1 140px}
+.cr-acts .rp-btn[aria-pressed="true"]{background:rgba(0,255,136,.16);border:1px solid #00ff88;color:#00ff88}
+.cr-msg{color:var(--ink2);font-size:.82rem;min-height:1.2em;margin-top:8px}
+.cr-sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;list-style:none}
+.cr-st{width:100%;aspect-ratio:1/1;border-radius:14px;border:2px solid transparent;cursor:pointer;position:relative;overflow:hidden;
+  background:#15131f center/cover no-repeat;color:#fff;display:flex;align-items:flex-end;padding:8px;text-align:left}
+.cr-st::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.85))}
+.cr-st b{position:relative;z-index:1;font-family:var(--fh);font-size:1.05rem;letter-spacing:.05em;line-height:1}
+.cr-st[aria-current="true"]{border-color:#00ff88}
+.cr-saved{list-style:none;display:flex;flex-direction:column;gap:8px}
+.cr-saved li{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:rgba(20,18,30,.82);border:1px solid var(--brd)}
+.cr-saved img{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:0 0 44px;background:#15131f}
+.cr-saved .t{flex:1;min-width:0}
+.cr-saved .t a,.cr-saved .t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-saved .t a{color:#fff;font-weight:600;font-size:.9rem}
+.cr-saved .t span{color:var(--ink2);font-size:.78rem}
+.cr-saved button{min-width:44px;min-height:44px;border:0;background:none;color:var(--ink2);cursor:pointer;font-size:1.1rem}
+.cr-empty{color:var(--ink2);font-size:.9rem}
+.cr-suno{display:flex;flex-direction:column;gap:10px}
+.cr-suno small{color:var(--ink3);font-size:.75rem}
+/* CHAT: locked until signed in */
+.cc-lock{text-align:center;padding:34px 20px}
+.cc-lock svg{width:44px;height:44px;color:var(--brand-2);margin-bottom:10px}
+.cc-doors{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cc-doors a{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;border:1px solid var(--brd);background:rgba(20,18,30,.82);min-height:44px}
+.cc-doors a b{font-family:var(--fh);font-size:1.2rem;letter-spacing:.06em;color:#fff}
+.cc-doors a span{color:var(--ink2);font-size:.85rem}
+/* the radio view draws its own controls, so the compact bar would be a second copy of them */
+html.ct-on-radio #kil-radio{display:none!important}
 @media(max-width:860px){
-  #createHub{padding:14px 16px 4px}
-  #createHub .ch-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:6px}
-  #createHub .ch-row>li{flex:0 0 66%;scroll-snap-align:start}
+  .rp{padding:14px 16px;margin:10px 12px}
+  .ct-bar{top:var(--kil-safe-top,0px);padding:8px 12px}
+  #ct-radio{padding:10px 12px 16px}
+  #ct-radio .rp{margin:0}
+  .cr-stage{min-height:calc(var(--kil-vh,100dvh) - 64px);border-radius:16px}
+  .cc-doors{grid-template-columns:1fr}
 }
+   /* the event wizard door spans the row on desktop; the other six keep their 3 x 2 grid */
+/* Phones: the three doors stack (Founder 2026-12-13: the swipe row cut every card but the first in half). */
+@media(max-width:860px){
+  #createHub{padding:14px 16px 16px}
+  #createHub .ch-row{display:flex;flex-direction:column;gap:10px}
+  #createHub .ch-row>li{flex:0 0 auto}
+}
+@media(min-width:861px){.cr-stage{min-height:min(560px,calc(100vh - 220px))}}
 </style>
   <!-- PWA manifest — STATIC, deliberately (Founder 2026-08-15).
        keepitil-shell.js has injected this link from JS since forever (see its head-tags block),
@@ -214,48 +275,95 @@ footer a{color:var(--brand-2)}
 
 
 <main class="wrap">
-  <!-- Hero removed 2026-08-19 (Founder): the nav already says CREATE, and the tagline pushed the
-       competition grid below the fold on every competition page. The page-level <h1> now lives in
-       vs-app.js so each view (browse / competition detail) owns its own heading — a page must not
-       ship two competing h1s. -->
-  <!-- vs-app.js renders CREATE (competitions, entry, voting) into #vs-app.
-       This block is the PRE-JAVASCRIPT state — it is what crawlers and link unfurlers see, so it
-       must never claim the product is unbuilt. It said "the VS platform is being built" while 36
-       competitions were live. -->
-  <section class="rp" id="radioListen" aria-labelledby="radioListenTitle">
-    <h2 id="radioListenTitle">KEEPITIL RADIO</h2>
-    <p class="rp-lead">Live music from the KEEPITIL community, playing across the whole site. Open the player to see what is on and skip around.</p>
-    <button type="button" class="rp-btn" id="radioOpen" data-kt="radio_open_player">Open the player</button>
+  <!-- CREATE: RADIO · EVENT · CHAT (Founder 2026-12-13). One filter bar picks the view; RADIO opens by default and
+       fills the screen. ?tab=event / ?tab=chat (or #event / #chat) open the other two directly. The page script is
+       assets/js/pages/radio-page.js. -->
+  <h1 class="vh" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Create on KEEPITIL</h1>
+  <div class="ct-bar" role="tablist" aria-label="Create">
+    <button type="button" class="ct-tab" role="tab" id="ct-tab-radio" aria-controls="ct-radio" aria-selected="true" data-tab="radio" data-kt="create_tab_radio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/></svg>Radio</button>
+    <button type="button" class="ct-tab" role="tab" id="ct-tab-event" aria-controls="ct-event" aria-selected="false" tabindex="-1" data-tab="event" data-kt="create_tab_event"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Event</button>
+    <button type="button" class="ct-tab" role="tab" id="ct-tab-chat" aria-controls="ct-chat" aria-selected="false" tabindex="-1" data-tab="chat" data-kt="create_tab_chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Chat</button>
+  </div>
+
+  <!-- RADIO (default): the whole radio on one screen. Every control drives the ONE site radio (keepitil-radio.js) through
+       its public hooks, so nothing here starts a second player. -->
+  <section class="ct-panel" id="ct-radio" role="tabpanel" aria-labelledby="ct-tab-radio">
+    <div class="cr-stage">
+      <div class="cr-bg" id="crBg" aria-hidden="true"></div>
+      <span class="cr-live"><i aria-hidden="true"></i>KEEPITIL Radio</span>
+      <h2 class="cr-station" id="crStation">Tuning in…</h2>
+      <p class="cr-now" id="crNow" aria-live="polite"></p>
+      <p class="cr-next" id="crUpNext"></p>
+      <div class="cr-ctls" role="group" aria-label="Radio controls">
+        <button type="button" class="cr-ctl" id="crPrevSt" aria-label="Previous station"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 6v12l-8.5-6zM20 6v12l-8.5-6z"/></svg></button>
+        <button type="button" class="cr-ctl" id="crPrev" aria-label="Previous track"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg></button>
+        <button type="button" class="cr-ctl main" id="crMute" aria-label="Turn the radio on" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+        <button type="button" class="cr-ctl" id="crNext" aria-label="Next track"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg></button>
+        <button type="button" class="cr-ctl" id="crNextSt" aria-label="Next station"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 6v12l8.5-6zM4 6v12l8.5-6z"/></svg></button>
+      </div>
+      <div class="cr-acts">
+        <button type="button" class="rp-btn" id="crSave" aria-pressed="false" data-kt="radio_save_track">♥ Save track</button>
+        <button type="button" class="rp-btn ghost" id="crToPlaylist" data-kt="radio_create_playlist">＋ Create a playlist</button>
+      </div>
+      <p class="cr-msg" id="crMsg" role="status"></p>
+    </div>
+
+    <section class="rp" aria-labelledby="crStationsTitle">
+      <h2 id="crStationsTitle">STATIONS</h2>
+      <p class="rp-lead">Tap a station to switch. The radio keeps playing as you move around KEEPITIL.</p>
+      <ul class="cr-sts" id="crStations"><li class="cr-empty">Loading stations…</li></ul>
+    </section>
+
+    <section class="rp" aria-labelledby="crSavedTitle">
+      <h2 id="crSavedTitle">SAVED TRACKS</h2>
+      <p class="rp-lead">Tracks you save are kept on this device, with a link to each one on SoundCloud.</p>
+      <ul class="cr-saved" id="crSaved"></ul>
+    </section>
+
+    <section class="rp" id="radioPlaylist" aria-labelledby="radioPlaylistTitle">
+      <h2 id="radioPlaylistTitle">CREATE A PLAYLIST</h2>
+      <p class="rp-lead">Send your SoundCloud playlist to KEEPITIL. Approved playlists enter radio rotation.</p>
+      <div id="radioPlaylistHost"></div>
+    </section>
+
+    <section class="rp cr-suno" aria-labelledby="crSunoTitle">
+      <h2 id="crSunoTitle">MAKE YOUR OWN MUSIC</h2>
+      <p class="rp-lead">Create songs with Suno, publish them to SoundCloud, then send the playlist to KEEPITIL Radio.</p>
+      <!-- SUNO AFFILIATE LINK: replace href with the KEEPITIL affiliate URL from the Suno partner dashboard. -->
+      <a class="rp-btn" id="crSuno" href="https://suno.com/" target="_blank" rel="noopener sponsored" data-kt="radio_suno_affiliate">Create music with Suno ↗</a>
+      <small>Affiliate link: KEEPITIL may earn a commission if you subscribe to Suno.</small>
+    </section>
   </section>
-  <section class="rp" id="radioPlaylist" aria-labelledby="radioPlaylistTitle">
-    <h2 id="radioPlaylistTitle">CREATE A PLAYLIST</h2>
-    <p class="rp-lead">Send your SoundCloud playlist to KEEPITIL. Approved playlists enter radio rotation.</p>
-    <div id="radioPlaylistHost"></div>
+
+  <!-- EVENT: build the event first; the wizard asks you to log in only at the final step, when you publish. -->
+  <section class="ct-panel" id="ct-event" role="tabpanel" aria-labelledby="ct-tab-event" hidden>
+    <section id="createHub" class="rp" aria-labelledby="createHubTitle">
+      <h2 id="createHubTitle">CREATE AN EVENT</h2>
+      <p class="ch-lead rp-lead">Build your event page now: tickets or RSVPs, tiers, lineup and cover. You log in or create a free account at the last step, when you publish.</p>
+      <ul class="ch-row">
+        <li class="ch-wide"><a class="ch-card pri" href="/create-event" data-kt="create_hub_create_event"><b>Create an event</b><span>Sell tickets or take RSVPs on KEEPITIL. Set up tiers and promo codes, save a draft, then publish when it is ready.</span></a></li>
+        <li><a class="ch-card" href="/submit-event" data-kt="create_hub_add_event"><b>Add a listing</b><span>Put a show on the KEEPITIL calendar with a link to its tickets. Free, and reviewed before it goes live.</span></a></li>
+        <li><a class="ch-card" href="/dashboard" data-kt="create_hub_manage"><b>Manage your events</b><span>See your events and listings and where each one is in review.</span></a></li>
+      </ul>
+    </section>
   </section>
-  <section class="rp" id="radioAsk" aria-labelledby="radioAskTitle">
-    <h2 id="radioAskTitle">ASK KEEPITIL</h2>
-    <p class="rp-lead">Search and learn with the KEEPITIL assistant: events, artists, venues and how the site works.</p>
-    <form class="rp-ask" id="radioAskForm" autocomplete="off">
-      <input type="text" id="radioAskInput" aria-label="Ask KEEPITIL" placeholder="Ask about events, artists or the radio" maxlength="300"/>
-      <button type="submit" class="rp-btn" data-kt="radio_ask_submit">Ask</button>
-    </form>
-    <ul class="rp-chips">
-      <li><button type="button" data-q="What events are on this weekend?">What is on this weekend?</button></li>
-      <li><button type="button" data-q="How does KEEPITIL Radio work?">How does the radio work?</button></li>
-      <li><button type="button" data-q="How do I submit a playlist?">How do I submit a playlist?</button></li>
-    </ul>
-  </section>
-  <!-- Joe's KEEPITIL Website Finish Plan (2026-12-05): the Create-an-event flow lives here. The wizard is /create-event: tickets or RSVP,
-       tiers, promo codes, save as a draft, then publish. Signed out, it asks you to log in and comes back. "Add a listing" stays for shows that
-       only need a calendar listing that links out to tickets. -->
-  <section id="createHub" class="rp" aria-labelledby="createHubTitle">
-    <h2 id="createHubTitle">CREATE AN EVENT</h2>
-    <p class="ch-lead rp-lead">Log in to create your own events and manage them from your dashboard.</p>
-    <ul class="ch-row">
-      <li class="ch-wide"><a class="ch-card pri" href="/create-event" data-kt="create_hub_create_event"><b>Create an event</b><span>Sell tickets or take RSVPs on KEEPITIL. Set up tiers and promo codes, save a draft, then publish when it is ready.</span></a></li>
-      <li><a class="ch-card" href="/submit-event" data-kt="create_hub_add_event"><b>Add a listing</b><span>Put a show on the KEEPITIL calendar with a link to its tickets. Free, and reviewed before it goes live.</span></a></li>
-      <li><a class="ch-card" href="/dashboard" data-kt="create_hub_manage"><b>Manage your events</b><span>See your events and listings and where each one is in review.</span></a></li>
-    </ul>
+
+  <!-- CHAT: locked until signed in. Signed out shows the lock and a log-in button that comes back here. -->
+  <section class="ct-panel" id="ct-chat" role="tabpanel" aria-labelledby="ct-tab-chat" hidden>
+    <div class="rp cc-lock" id="ccLocked">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <h2>CHAT IS FOR MEMBERS</h2>
+      <p class="rp-lead" style="margin:0 auto 16px">Log in or create a free KEEPITIL account to message people and join the community chat.</p>
+      <a class="rp-btn" href="/apply?next=%2Fcreate%2F%3Ftab%3Dchat" data-kt="create_chat_login">Log in to chat</a>
+    </div>
+    <div class="rp" id="ccOpen" hidden>
+      <h2>CHAT</h2>
+      <p class="rp-lead">Pick up your conversations or join the community.</p>
+      <div class="cc-doors">
+        <a href="/profile?tab=chat" data-kt="create_chat_messages"><b>Your messages</b><span>Direct messages with artists, organizers and friends.</span></a>
+        <a href="/connect/?tab=chat" data-kt="create_chat_community"><b>Community chat</b><span>Talk with the KEEPITIL community on Connect.</span></a>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -276,14 +384,10 @@ footer a{color:var(--brand-2)}
      Both breakpoints now reach a competition the same way — by tapping the competition. -->
 
 <!-- universal shell: injects the DISCOVER·CONNECT·CREATE·CULTURE·EARN nav + footer + radio bar (same on every page) -->
-<script src="/keepitil-shell.js?v=20261211a" defer></script>
+<script src="/keepitil-shell.js?v=20261213a" defer></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>
-<!-- floating AI chat bubble (#kilo-btn) — same as Culture/home for uniformity -->
-<script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
-<!-- VS platform (KODE): Supabase client + the app that renders into #vs-app.
-     vs-app.js defines the real window.vsFilter, replacing the placeholder hook. -->
 <script src="/assets/js/keepitil-playlist-submit.js?v=h1f2c390e"></script>
-<script src="/assets/js/pages/radio-page.js?v=hc8245592"></script>
+<script src="/assets/js/pages/radio-page.js?v=h6236bede"></script>
 </body>
 </html>

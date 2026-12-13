@@ -17,3 +17,8 @@ test("apple-app-site-association is valid JSON, keeps the thrive entry, and adds
 test("terms/privacy/refund no longer mention contests, competition entries or artist services", () => {
   for (const f of ["terms.html", "privacy.html", "refund.html"]) assert.doesNotMatch(read(f).replace(/<!--[\s\S]*?-->/g, ""), /contest|competition|challenge entr|artist service/i, f);
 });
+test("Open the player stops the click so the radio's outside-click closer does not close the drawer in the same tick (iOS app, 12-13)", () => {
+  const js = read("assets/js/pages/radio-page.js");
+  assert.match(js, /addEventListener\('click', function \(ev\) \{[\s\S]*?ev\.stopPropagation\(\);[\s\S]*?getElementById\('kr-live'\)/);
+  assert.match(read("assets/js/keepitil-radio.js"), /document\.addEventListener\('click',function\(e\)\{\s*if\(RADIO_UI==='compact'\) return;/);
+});

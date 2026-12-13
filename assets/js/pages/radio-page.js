@@ -3,7 +3,10 @@
 (function () {
   'use strict';
   var open = document.getElementById('radioOpen');
-  if (open) open.addEventListener('click', function () {
+  if (open) open.addEventListener('click', function (ev) {
+    /* The radio's outside-click closer (keepitil-radio.js) listens on document: without this the click that opens the drawer
+       bubbles up and closes it again in the same tick, so "Open the player" did nothing (seen in the iOS app, 12-13). */
+    ev.stopPropagation();
     var b = document.getElementById('kr-live');
     if (b) b.click();
   });

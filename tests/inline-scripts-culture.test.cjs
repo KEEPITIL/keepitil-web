@@ -15,7 +15,7 @@ const BLOCKS = [
 },
 {
 "file": "assets/js/pages/culture-feed-removed.js",
-"hash": "48db4f40847cc0757cccb88c7913ec322b5d6480a8d3bbeca6b30074ee6fb6f1"
+"hash": "ec2481d38ffa6cc77c1c913239446c0e72fe2b3dd6f8eeb5df2bd2fe2a8fb6cb"
 },
 {
 "file": "assets/js/pages/culture-tpl.js",
@@ -51,7 +51,7 @@ const BLOCKS = [
 },
 {
 "file": "assets/js/pages/culture-article.js",
-"hash": "04a6a2cc36bfd3b0ea1c76ffb859120ccc2b1a808132dcb6a082a810e8245a51"
+"hash": "b86be28d645244d508ece3c487cad23586f4b1a6fdf8a99acf053213e8315e97"
 },
 {
 "file": "assets/js/pages/culture-landing.js",

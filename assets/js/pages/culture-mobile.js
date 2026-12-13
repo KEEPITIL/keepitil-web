@@ -352,6 +352,7 @@ window.culFetchMedia = culFetchMedia;
   window.KIL_CULTURE_AUDIO = window.KIL_CULTURE_AUDIO || {
     cultureAudioArmed: false,
     cultureMuted: false,
+    userMuted: false,            /* the visitor pressed the mute toggle (culture-sound.js); wins over every unmute below */
     cultureVolume: 0.5,          /* canonical 0-1 */
     activeVideoId: null
   };
@@ -538,11 +539,13 @@ window.culFetchMedia = culFetchMedia;
   var UNMUTE_AT = [250, 700, 1500, 3000, 5000];
   function kvAssertSound(frame){
     if(!frame || frame.__kilDead || !window.__kilSoundOK) return;
+    if(window.KIL_CULTURE_AUDIO.userMuted) return;   /* the visitor muted Culture: stay muted */
     if(frame.__kvUnmuteRunning) return;
     frame.__kvUnmuteRunning = 1;
     UNMUTE_AT.forEach(function(ms){
       setTimeout(function(){
         if(frame.__kilDead || frame.__kvUnmuted || !document.contains(frame)) return;
+        if(window.KIL_CULTURE_AUDIO.userMuted) return;
         ytCmd(frame,'playVideo',[]);
         ytCmd(frame,'setVolume',[VOLUME]);
         ytCmd(frame,'unMute',[]);
@@ -587,7 +590,7 @@ window.culFetchMedia = culFetchMedia;
        DO-NOT-PRE-ARM note above. */
     try{ sessionStorage.setItem('kil_sound_ok','1'); }catch(e){}
     var f = current && current.querySelector('iframe');
-    if(f && !f.__kilDead){
+    if(f && !f.__kilDead && !window.KIL_CULTURE_AUDIO.userMuted){
       /* A gesture has JUST happened, which is exactly the moment WebKit permits un-muting a
          player that is already running. Order matters: setVolume before unMute, so the first
          audible instant is already at 50% rather than at the widget's default.
@@ -600,11 +603,34 @@ window.culFetchMedia = culFetchMedia;
     }
     /* Uploaded clips are plain <video>, not the YouTube widget, so they need unmuting directly. */
     document.querySelectorAll('.fcard video').forEach(function(v){
-      v.muted = false; v.volume = VOLUME/100;
+      v.muted = !!window.KIL_CULTURE_AUDIO.userMuted; v.volume = VOLUME/100;
       if(v.__kvView === false) return;   /* scrolled out of view: kvClips() keeps it paused until it returns */
       var p = v.play(); if(p && p.catch) p.catch(function(){});
     });
+    try{ document.dispatchEvent(new CustomEvent('kil-culture-audio')); }catch(e){}
   }
+  /* ── THE MUTE TOGGLE + "TAP FOR SOUND" PILL talk to Culture's audio through these (culture-sound.js) ──────────
+     arm()        = the pill / first tap: sound becomes legal for the session (armSound, from a real gesture).
+     setMuted(b)  = the visible mute toggle. Muting pauses nothing: it silences the clip in view (YouTube widget or
+                    uploaded <video>) and keeps every later clip silent; un-muting restores 50% on all of them.
+     isArmed()    = THIS document has seen a real gesture (not the shell's early flag). */
+  function kvSetMuted(m){
+    var A = window.KIL_CULTURE_AUDIO;
+    A.userMuted = !!m; A.cultureMuted = !!m;
+    var f = current && current.querySelector('iframe');
+    if(f && !f.__kilDead){
+      if(m){ ytCmd(f,'mute',[]); }
+      else { f.__kvUnmuted = false; f.__kvUnmuteRunning = 0; ytCmd(f,'setVolume',[VOLUME]); ytCmd(f,'unMute',[]); ytCmd(f,'playVideo',[]); kvAssertSound(f); }
+    }
+    document.querySelectorAll('.fcard video').forEach(function(v){
+      v.muted = !!m || !cultureUnmuted; v.volume = VOLUME/100;
+      if(!m && v.__kvView !== false && !document.hidden){ var p = v.play(); if(p && p.catch) p.catch(function(){}); }
+    });
+    try{ document.dispatchEvent(new CustomEvent('kil-culture-audio')); }catch(e){}
+  }
+  window.KIL_CULTURE_AUDIO.arm = function(){ armSound(); };
+  window.KIL_CULTURE_AUDIO.setMuted = kvSetMuted;
+  window.KIL_CULTURE_AUDIO.isArmed = function(){ return cultureUnmuted; };
   /* ── ARMING MUST INCLUDE A TAP ON THE PLAYER ITSELF (Founder 2026-09-08) ────────────
      These three events are parent-document events, and a tap INSIDE the YouTube iframe is
      consumed by that cross-origin document - it never reaches us. Tapping the video is the
@@ -683,7 +709,10 @@ window.culFetchMedia = culFetchMedia;
     /* The card's own player (the well), not a second <video> that a post's caption text can carry. */
     [].forEach.call(document.querySelectorAll('.fcard .kil-vid-well > video:not([data-kvclip])'), function(v){
       v.setAttribute('data-kvclip','1');
-      v.muted = true;   /* muted autoplay is permitted everywhere; sound is armSound() and the controls */
+      /* Muted until THIS document has had a real gesture (muted autoplay is permitted everywhere); after that every
+         clip that mounts plays with sound, unless the visitor pressed the mute toggle. */
+      v.muted = !cultureUnmuted || !!window.KIL_CULTURE_AUDIO.userMuted;
+      if(cultureUnmuted) v.volume = VOLUME/100;
       v.addEventListener('canplay', function(){ kvClipPlay(v); });
       clipIO.observe(v);
     });

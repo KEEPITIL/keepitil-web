@@ -7,14 +7,7 @@
    picture is his current profile picture, and the card opens the article. Empty here so
    there is exactly one source of truth — see the blog_articles fetch below. */
 const ART=[],BRND=[],ORG=[],VEN=[
-  /* BLEU — corrected 2026-08-20. Was hardcoded here with an image from bleuxo.net named
-     BleuDailyMeals.jpg: a MEAL-PREP graphic, not the event space, and the wrong city
-     (Santa Ana; BLEU is in Westminster). This seed overrode the venues table, which has held
-     the correct logo at /venues/bleu-logo.png since 2026-08-18 — the reason the card kept
-     showing food no matter how many times the database was fixed.
-     Kept as a seed so the card renders before the Supabase fetch returns, but every field now
-     matches the venues row. */
-  {name:'BLEU',city:'Westminster',county:'Orange County',genre:'Event Space / Live Music',ig:'xoeventspace',img:'/venues/bleu-2x3.jpg?v=20260823',color:'var(--brand)',blog:'/venue?v=bleu',keepitil:true,type:'Event Space'}
+  /* No seeded venues: venue cards come from the venues table only (a venue set to draft drops off the Scene). */
 ];
 // Each item carries kinds=[...]; multi-category profiles (once claimed) can list several.
 let DATA=[].concat(

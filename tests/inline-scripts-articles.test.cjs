@@ -71,11 +71,6 @@ const BLOCKS = [
 "hash": "43b4acfc6d49f6bf60e7101a59b361b322ecf760bb85acbdb954839896c86531"
 },
 {
-"page": "article/bleu/index.html",
-"file": "assets/js/pages/article-share-43b4acfc.js",
-"hash": "43b4acfc6d49f6bf60e7101a59b361b322ecf760bb85acbdb954839896c86531"
-},
-{
 "page": "article/california-love-history/index.html",
 "file": "assets/js/pages/article-share-0c3a3bf7.js",
 "hash": "0c3a3bf78de1ee3648430c6616748c4eb306ba17fd62a1eef502a4fb507b64f4"

@@ -29,7 +29,7 @@ test("article footnotes are labelled sections, not bare divs", () => {
   const bad = [];
   for (const d of fs.readdirSync(path.join(ROOT, "article"))) { const f = "article/" + d + "/index.html"; if (!fs.existsSync(path.join(ROOT, f))) continue; const h = R(f); if (/<div class="foot-note"/.test(h)) bad.push(f); }
   assert.deepEqual(bad, []);
-  assert.ok(R("article/bleu/index.html").includes('<section class="foot-note" aria-label="Reader notice">'));
+  assert.ok(R("article/gifts-for-djs-under-100/index.html").includes('<section class="foot-note" aria-label="Reader notice">'));
 });
 test("home has exactly one <main> that holds the hero", () => {
   const h = R("index.html"); assert.equal((h.match(/<main\b/g) || []).length, 1);

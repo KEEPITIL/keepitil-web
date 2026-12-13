@@ -186,7 +186,7 @@ test('control: scanFile fails on the deliberately bad fixture and passes on the 
 const files = walk('.');
 test('corpus: found published pages to scan', () => {
   assert.ok(files.length > 100, 'expected the published site, found ' + files.length);
-  assert.ok(files.includes('article/bleu/index.html'));
+  assert.ok(files.includes('article/artist/swerve/index.html'));
 });
 test('every target=_blank anchor follows the rel policy: sponsored = noopener sponsored (no noreferrer), others = noopener noreferrer (outside PENDING)', () => {
   const offenders = {};

@@ -40,9 +40,8 @@ export function hubProblems(html, wizard = read('create-event.html')) {
   const p = [];
   const hub = sectionOf(html, 'createHub');
   if (!hub) return ['no #createHub section'];
-  if (markup(html).indexOf('id="createHub"') > markup(html).indexOf('id="vs-app"')) p.push('hub is not above the competitions');
   const hrefs = [...hub.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
-  for (const need of ['/submit-event', '/dashboard', '#vs-app', '/profile?create=feed']) {
+  for (const need of ['/submit-event', '/dashboard']) {
     if (!hrefs.includes(need)) p.push('missing door ' + need);
   }
   for (const h of hrefs) if (!h.startsWith('#') && !servedFile(h)) p.push('dead link ' + h);
@@ -73,7 +72,7 @@ export function earnProblems(html) {
   return p;
 }
 
-test('CREATE: one hub above the competitions with working doors (create, add, manage, compete, post)', () => {
+test('CREATE (Radio page): one hub with working doors (create an event, add a listing, manage)', () => {
   assert.deepEqual(hubProblems(CREATE), []);
 });
 
@@ -97,17 +96,6 @@ function hubDom(search) {
   return dom;
 }
 
-test('CREATE hub hides on a competition view and comes back on the list (pushState aware)', () => {
-  const dom = hubDom('');
-  const hub = dom.window.document.getElementById('createHub');
-  assert.equal(hub.hidden, false, 'visible on /create/');
-  dom.window.history.pushState({}, '', '/create/?c=82');
-  assert.equal(hub.hidden, true, 'hidden after vs-app pushes ?c=');
-  dom.window.history.replaceState({}, '', '/create/');
-  assert.equal(hub.hidden, false, 'visible again on the list');
-  assert.equal(hubDom('?view=enter&c=5').window.document.getElementById('createHub').hidden, true, 'hidden on a direct entry link');
-});
-
 /* ── NEGATIVE CONTROLS: the checks above must fail on the old pages ── */
 test('negative controls: old Create (no hub) and old Earn (CREATE section + chip) fail', () => {
   const oldCreate = CREATE.replace(/<section id="createHub"[\s\S]*?<\/section>/, '');
@@ -116,7 +104,7 @@ test('negative controls: old Create (no hub) and old Earn (CREATE section + chip
   assert.ok(hubProblems(CREATE, gated).includes('public door to team-only /create-event'));
   const noWizard = CREATE.replace(/href="\/create-event"/g, 'href="/submit-event"');
   assert.ok(hubProblems(noWizard).includes('missing door /create-event'));
-  const dead = CREATE.replace('href="/artists"', 'href="/no-such-page"');
+  const dead = CREATE.replace('href="/dashboard"', 'href="/no-such-page"');
   assert.ok(hubProblems(dead).includes('dead link /no-such-page'));
   const oldEarn = EARN.replace('<section id="games">', '<section id="create"><div class="sh"><h2>CREATE</h2></div></section>\n<section id="games">')
     .replace('<button data-k="partners">Partners</button>', '<button data-k="partners">Partners</button><button data-k="create">Create</button>');

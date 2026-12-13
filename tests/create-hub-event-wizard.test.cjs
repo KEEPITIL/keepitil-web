@@ -27,15 +27,15 @@ test('the first, primary door is "Create an event" and goes to the ticketing wiz
   assert.equal(d.filter((x) => x.pri).length, 1, 'exactly one primary card');
 });
 
-test('the listing form and the dashboard stay reachable from the hub; seven doors, each with its own tracking name', () => {
+test('the listing form and the dashboard stay reachable from the hub; three doors (Radio page, competitions/feed/artists/venues doors removed 12-12), each with its own tracking name', () => {
   const d = doors(HUB);
-  assert.equal(d.length, 7);
+  assert.equal(d.length, 3);
   assert.ok(d.some((x) => x.href === '/submit-event' && x.label === 'Add a listing'));
   assert.ok(d.some((x) => x.href === '/dashboard' && x.label === 'Manage your events'));
-  assert.equal(new Set(d.map((x) => x.kt)).size, 7);
+  assert.equal(new Set(d.map((x) => x.kt)).size, 3);
 });
 
-test('layout: the wizard door spans the desktop row so the other six keep the 3 x 2 grid; phones keep the swipe row', () => {
+test('layout: the wizard door spans the desktop row so the other two keep the grid; phones keep the swipe row', () => {
   const d = doors(HUB);
   assert.match(d[0].li, /class="ch-wide"/);
   assert.match(HUB, /#createHub \.ch-row>li\.ch-wide\{grid-column:1\/-1\}/);

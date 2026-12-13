@@ -82,9 +82,8 @@ test('home: the hamburger is data-click="toggleMenu" and toggleMenu is allowed',
   const h = read('index.html'); assert.equal(count('index.html', /data-click="toggleMenu"/g), 1);
   assert.match(h, /KilActions\.allow\(\['toggleMenu'\]\)/); assert.ok(h.indexOf('/assets/js/kil-actions.js') < h.indexOf('KilActions.allow('));
 });
-test('create: the two Enter-a-competition buttons call the guarded helpers', () => {
-  const h = __assemble(read('create/index.html')); assert.match(h, /data-click="kilVsGoJoin"/); assert.match(h, /data-click="kilVsGo" data-a="\[&quot;join&quot;\]"/);
-  assert.ok(h.indexOf('/assets/js/kil-common-actions.js') < h.indexOf('/vs-app.js'));
+test('create: the Radio page has no competition buttons or vs-app', () => {
+  const h = __assemble(read('create/index.html')); assert.doesNotMatch(h, /kilVsGo|<script[^>]*vs-app\.js/);
 });
 test('kbeats submit: the four forms are data-submit="kilNoSubmit" and the scripts load before the module', () => {
   const h = read('games/kbeats/submit/index.html'); assert.equal(count('games/kbeats/submit/index.html', /data-submit="kilNoSubmit"/g), 4);

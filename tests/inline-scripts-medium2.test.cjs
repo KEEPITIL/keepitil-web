@@ -6,16 +6,6 @@ const mask = (h) => h.replace(/<!--[\s\S]*?-->/g, (m) => " ".repeat(m.length));
 const executableInline = (html) => [...mask(html).matchAll(/<script((?:\s[^>]*)?)>([\s\S]*?)<\/script>/g)].filter((m) => !/\ssrc\b/.test(m[1]) && !/type="(application\/(ld\+)?json|importmap|speculationrules)"/.test(m[1]));
 const BLOCKS = [
 {
-"page": "create/index.html",
-"file": "assets/js/pages/create-view.js",
-"hash": "417f35f0b81cad52df573cb71fa50cd23784c816872b05b752d6e81ddb830493"
-},
-{
-"page": "create/index.html",
-"file": "assets/js/pages/create-switch.js",
-"hash": "67d8d150b4907a4b079ddd606b823195e7706fc20ea4c7cb0f6cd154858a3997"
-},
-{
 "page": "connect/index.html",
 "file": "assets/js/pages/connect-roster.js",
 // 2026-12-03 live sweep D10: artist cards and the Get Featured card now link the final URL with its trailing slash (artistHref(); tests/internal-links-final-url.test.cjs). Was b4e0ce3e…0879.
@@ -63,7 +53,7 @@ test("control: the detector finds an executable inline block, ignores src / JSON
   assert.equal(executableInline("<!-- <script>commented()</script> -->").length, 0);
 });
 test("the four pages have no executable inline script; each moved script is referenced once, stamped, in the original order", () => {
-  const pages = [...new Set(BLOCKS.map((b) => b.page))]; assert.equal(pages.length, 4);
+  const pages = [...new Set(BLOCKS.map((b) => b.page))]; assert.equal(pages.length, 3); assert.deepEqual(executableInline(read("create/index.html")).map((m) => m[2].slice(0, 40)), [], "create/index.html");
   for (const p of pages) {
     const h = read(p); assert.deepEqual(executableInline(h).map((m) => m[2].slice(0, 40)), [], p);
     const mine = BLOCKS.filter((b) => b.page === p).map((b) => b.file);

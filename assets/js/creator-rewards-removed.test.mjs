@@ -55,8 +55,8 @@ export function createProblems(html, vsApp) {
   if (/class="ce-stats"|id="ceA"|id="ceE"|id="ceV"/.test(j)) out.push('counter row under CREATE');
   if (/create_page_stats/.test(j)) out.push('counter row still fetched');
   if (/id="ceAL"|>Creators<|'Creators'/.test(j)) out.push('Creators label');
-  // What stays: the "Enter a competition" door on the hub.
-  if (!/<a class="ch-card" href="#vs-app"[^>]*><b>Enter a competition<\/b>/.test(v)) out.push('competition card missing');
+  // 2026-12-12: competitions are gone from /create entirely (Radio page), so no competition door is expected.
+  if (/Enter a competition/.test(v)) out.push('competition door is back');
   return out;
 }
 
@@ -75,8 +75,7 @@ test('/earn: lead, meta/og/twitter descriptions and HOW YOU EARN read as partner
 
 test('/create: no counter row under CREATE; competition card stays without the EARN rewards line', () => {
   assert.deepEqual(createProblems(CREATE, VS_APP), []);
-  assert.match(VS_APP, /'<header class="ce-hero"><h1>CREATE<\/h1>'/);
-  assert.match(CREATE, /src="\/vs-app\.js\?v=20261205a"/, 'cache-busting stamp bumped with the change');
+  assert.doesNotMatch(CREATE, /<script[^>]*vs-app\.js/, 'the competitions app is not loaded on the Radio page');
 });
 
 /* ── NEGATIVE CONTROLS: the checkers fail on the shapes that were live before this change ── */
@@ -107,5 +106,5 @@ test('negative control: the pre-removal /earn and /create shapes are caught', ()
   for (const want of ['competition card still points to rewards on EARN', 'counter row under CREATE', 'counter row still fetched', 'Creators label']) {
     assert.ok(c.includes(want), want + ' in ' + c.join('; '));
   }
-  assert.ok(createProblems('', '').includes('competition card missing'));
+  assert.ok(createProblems('<b>Enter a competition</b>', '').includes('competition door is back'));
 });

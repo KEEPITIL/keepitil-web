@@ -1165,8 +1165,22 @@ footer a{color:var(--purple)}
   #culSwToast.on{opacity:1;transition:opacity .12s ease}
 }
 </style>
-<script src="/assets/js/pages/culture-mobile.js?v=h77d6b407"></script>
+<script src="/assets/js/pages/culture-mobile.js?v=h4632f8a5"></script>
+<script src="/assets/js/pages/culture-sound.js?v=h2fc41f4f" defer></script>
 <script src="/keepitil-shell.js?v=20261211a" defer></script>
+<style id="cul-sound-css">
+/* Culture vertical feed: "Tap for sound" pill + mute toggle (culture-sound.js). Fixed over the feed's top-right corner; the script
+   places it (the visible column on desktop, the screen on a phone) and hides it unless a video card is the one in view. */
+#culSound{position:fixed;z-index:60;display:flex;align-items:center;gap:8px;top:12px;right:12px}
+#culSound[hidden]{display:none}
+#culSound .cs-btn,#culSound .cs-pill{font:700 .78rem/1 var(--fs,inherit);color:#fff;background:rgba(8,8,16,.72);border:1px solid rgba(255,255,255,.28);border-radius:999px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#culSound .cs-btn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+#culSound .cs-pill{min-height:44px;padding:0 16px;letter-spacing:.06em;text-transform:uppercase;border-color:#a06bff;box-shadow:0 0 0 0 rgba(160,107,255,.55);animation:cs-pulse 1.8s ease-out infinite}
+#culSound .cs-pill[hidden]{display:none}
+#culSound .cs-btn:focus-visible,#culSound .cs-pill:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@keyframes cs-pulse{70%{box-shadow:0 0 0 12px rgba(160,107,255,0)}100%{box-shadow:0 0 0 0 rgba(160,107,255,0)}}
+@media(prefers-reduced-motion:reduce){#culSound .cs-pill{animation:none}}
+</style>
 <style id="cul-int-css">
 .kil-modal-ov{position:fixed;inset:0;background:rgba(4,4,10,.72);backdrop-filter:blur(3px);z-index:12000;display:flex;align-items:center;justify-content:center;padding:16px}
 .kil-modal{width:100%;max-width:520px;max-height:88vh;max-height:88dvh;overflow:hidden;display:flex;flex-direction:column;background:var(--bg2,#12121c);border:1px solid var(--line,#242433);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.6)}

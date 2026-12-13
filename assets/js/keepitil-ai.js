@@ -832,7 +832,7 @@
       links:[{label:'Radio on Earn',url:'/earn/'}] },
     { id:'account', kw:['sign up','signup','create an account','make an account','register','log in','login','sign in','password','my account'],
       title:'Accounts',
-      text:'Create an account to submit work, save things and see your own earnings. Browsing, Culture and Radio need no account at all.',
+      text:'Create an account to submit work, save things and manage your account. Browsing, Culture and Radio need no account at all.',
       links:[{label:'Log in',url:'/apply'},{label:'Create account',url:'/signup'}] },
     { id:'where', kw:['where do i','where can i','how do i find','navigate','find my way','where is','take me to'],
       title:'Finding your way',

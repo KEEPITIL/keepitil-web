@@ -1941,8 +1941,8 @@
          If the boundary changes again, change this with it. */
       note.innerHTML='Ask CHO about KEEPITIL \u2014 events, artists, Culture and Radio. '
         +'<a href="/apply?next='+encodeURIComponent(location.pathname+location.search)
-        +'" style="color:var(--kra);font-weight:700">Sign in</a> for your own account, '
-        +'submissions and earnings.';
+        +'" style="color:var(--kra);font-weight:700">Sign in</a> for your own account '
+        +'and submissions.';
       col.insertBefore(note, msgs);
     }
   }

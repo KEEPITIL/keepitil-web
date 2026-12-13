@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire as __cr } from 'node:module';
-const __assemble = __cr(import.meta.url)('../tests/helpers/event-assembled.cjs').assemble;
-test('/create loads vs-app.js exactly once with a cache-bust newer than the 2026-09-12 one (the slug-link fix)', () => {
-  const s = __assemble(readFileSync(new URL('../create/index.html', import.meta.url), 'utf8'));
-  const stamps = s.match(/vs-app\.js\?v=([0-9a-z]+)/g) || [];
-  assert.equal(stamps.length, 1, 'one versioned vs-app.js script');
-  const v = stamps[0].split('=')[1]; assert.ok(/^h[0-9a-f]{8}$/.test(v) || v >= '20261109a', 'a content hash or a date stamp from 2026-11-09 on, got ' + v);
-  assert.ok(!/vs-app\.js\?v=20260912a/.test(s));
+// Joe 12-05 (built 12-12): competitions are retired from the visible site, so /create (the Radio page) and /radio no longer load vs-app.js.
+test('/create and /radio do not load the competitions app', () => {
+  for (const f of ['../create/index.html', '../radio/index.html']) {
+    const s = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.ok(!/<script[^>]*vs-app\.js/.test(s), f + ' loads vs-app.js');
+    assert.ok(!/id="vs-app"/.test(s), f + ' still has #vs-app');
+  }
 });

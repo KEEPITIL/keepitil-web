@@ -35,8 +35,6 @@ test("/profile/ and /competitions answer: each has a folder stub that follows th
 test("the stubs lead somewhere real: /profile is profile.html, and the CREATE page has the #vs-app competitions grid", () => {
   assert.ok(exists("profile.html"), "profile.html (served at /profile)");
   assert.ok(!exists("profile/profile.html"));
-  assert.match(read("create/index.html"), /<div id="vs-app">/);
-  assert.match(read("create/index.html"), /href="#vs-app"[^>]*>\s*<b>Enter a competition/, "the hub's own Enter a competition card uses the same anchor");
   // a folder named profile/ must not swallow the router's /profile/<handle> clean URL (two segments still reach 404.html)
   assert.match(read("assets/js/pages/404-router.js"), /seg\.length===2 && seg\[0\]==='profile'/);
   assert.deepEqual(fs.readdirSync(path.join(ROOT, "profile")), ["index.html"]);

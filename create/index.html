@@ -3,8 +3,8 @@
 <head>
 <link rel="stylesheet" href="/assets/css/tokens.css?v=20260826a"/><meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<meta name="description" content="CREATE on KEEPITIL: add your event to the calendar, manage your events, enter competitions and post your work."/>
-<title>CREATE — Events, Competitions and Posts | KEEPITIL</title>
+<meta name="description" content="KEEPITIL Radio: listen live, create a playlist, ask the KEEPITIL assistant and create events."/>
+<title>Radio — Playlists, Ask KEEPITIL and Events | KEEPITIL</title>
 <link rel="canonical" href="https://keepitil.com/create/"/>
 <link rel="icon" type="image/png" href="/assets/images/logo-purple-nav.png"/>
 <link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
@@ -154,7 +154,22 @@ footer a{color:var(--brand-2)}
 #createHub .ch-card span{font-size:.84rem;line-height:1.4;color:var(--ink2)}
 #createHub .ch-card.pri{background:linear-gradient(135deg,rgba(124,58,237,.9),rgba(168,85,247,.85));border-color:transparent}
 #createHub .ch-card.pri span{color:#f1e9ff}
-#createHub .ch-row>li.ch-wide{grid-column:1/-1}   /* the event wizard door spans the row on desktop; the other six keep their 3 x 2 grid */
+#createHub .ch-row>li.ch-wide{grid-column:1/-1}
+/* RADIO PAGE (Joe 12-05, built 12-12): /create is the Radio page. Three jobs: playlists, ask the KEEPITIL assistant, create events. */
+.rp{padding:16px 18px;margin:12px 0;border-radius:16px;background:rgba(10,10,15,.66);backdrop-filter:blur(6px)}
+.rp h2{font-family:var(--fh);font-size:1.6rem;letter-spacing:.08em;color:#fff;margin:0 0 4px}
+.rp .rp-lead{color:#e7e5f2;font-size:.95rem;margin:0 0 12px;max-width:62ch}
+.rp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:12px;border:0;cursor:pointer;
+  font-family:var(--fh);font-size:1.1rem;letter-spacing:.08em;color:#fff;background:linear-gradient(135deg,rgba(124,58,237,.95),rgba(168,85,247,.9))}
+.rp-btn:focus-visible{outline:2px solid var(--brand-2);outline-offset:2px}
+.rp-ask{display:flex;gap:8px;max-width:640px}
+.rp-ask input{flex:1;min-width:0;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--brd);background:rgba(20,18,30,.82);color:var(--ink);font:16px var(--fb)}
+.rp-ask input:focus-visible{outline:2px solid var(--brand-2);outline-offset:1px}
+.rp-chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:10px 0 0}
+.rp-chips button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--brd);background:rgba(20,18,30,.82);color:var(--ink);font:.85rem var(--fb);cursor:pointer}
+.rp-chips button:hover,.rp-chips button:focus-visible{border-color:var(--brand-2);outline:none}
+@media(max-width:860px){.rp{padding:14px 16px;margin:10px 12px}.rp-ask{flex-direction:column}}
+   /* the event wizard door spans the row on desktop; the other six keep their 3 x 2 grid */
 @media(max-width:860px){
   #createHub{padding:14px 16px 4px}
   #createHub .ch-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:6px}
@@ -207,26 +222,41 @@ footer a{color:var(--brand-2)}
        This block is the PRE-JAVASCRIPT state — it is what crawlers and link unfurlers see, so it
        must never claim the product is unbuilt. It said "the VS platform is being built" while 36
        competitions were live. -->
-  <section id="createHub" aria-labelledby="createHubTitle">
-    <h2 id="createHubTitle">MAKE SOMETHING</h2>
-    <p class="ch-lead">Create and sell your own event, add a listing, enter a competition or post your work.</p>
-    <!-- Joe's KEEPITIL Website Finish Plan (2026-12-05): the Create-an-event flow lives on Create (the one layout change the plan allows).
-         The wizard is /create-event: tickets or RSVP, tiers, promo codes, save as a draft, then publish. Signed out, it asks you to log in
-         and comes back. "Add a listing" stays for shows that only need a calendar listing that links out to tickets. -->
+  <section class="rp" id="radioListen" aria-labelledby="radioListenTitle">
+    <h2 id="radioListenTitle">KEEPITIL RADIO</h2>
+    <p class="rp-lead">Live music from the KEEPITIL community, playing across the whole site. Open the player to see what is on and skip around.</p>
+    <button type="button" class="rp-btn" id="radioOpen" data-kt="radio_open_player">Open the player</button>
+  </section>
+  <section class="rp" id="radioPlaylist" aria-labelledby="radioPlaylistTitle">
+    <h2 id="radioPlaylistTitle">CREATE A PLAYLIST</h2>
+    <p class="rp-lead">Send your SoundCloud playlist to KEEPITIL. Approved playlists enter radio rotation.</p>
+    <div id="radioPlaylistHost"></div>
+  </section>
+  <section class="rp" id="radioAsk" aria-labelledby="radioAskTitle">
+    <h2 id="radioAskTitle">ASK KEEPITIL</h2>
+    <p class="rp-lead">Search and learn with the KEEPITIL assistant: events, artists, venues and how the site works.</p>
+    <form class="rp-ask" id="radioAskForm" autocomplete="off">
+      <input type="text" id="radioAskInput" aria-label="Ask KEEPITIL" placeholder="Ask about events, artists or the radio" maxlength="300"/>
+      <button type="submit" class="rp-btn" data-kt="radio_ask_submit">Ask</button>
+    </form>
+    <ul class="rp-chips">
+      <li><button type="button" data-q="What events are on this weekend?">What is on this weekend?</button></li>
+      <li><button type="button" data-q="How does KEEPITIL Radio work?">How does the radio work?</button></li>
+      <li><button type="button" data-q="How do I submit a playlist?">How do I submit a playlist?</button></li>
+    </ul>
+  </section>
+  <!-- Joe's KEEPITIL Website Finish Plan (2026-12-05): the Create-an-event flow lives here. The wizard is /create-event: tickets or RSVP,
+       tiers, promo codes, save as a draft, then publish. Signed out, it asks you to log in and comes back. "Add a listing" stays for shows that
+       only need a calendar listing that links out to tickets. -->
+  <section id="createHub" class="rp" aria-labelledby="createHubTitle">
+    <h2 id="createHubTitle">CREATE AN EVENT</h2>
+    <p class="ch-lead rp-lead">Log in to create your own events and manage them from your dashboard.</p>
     <ul class="ch-row">
       <li class="ch-wide"><a class="ch-card pri" href="/create-event" data-kt="create_hub_create_event"><b>Create an event</b><span>Sell tickets or take RSVPs on KEEPITIL. Set up tiers and promo codes, save a draft, then publish when it is ready.</span></a></li>
       <li><a class="ch-card" href="/submit-event" data-kt="create_hub_add_event"><b>Add a listing</b><span>Put a show on the KEEPITIL calendar with a link to its tickets. Free, and reviewed before it goes live.</span></a></li>
       <li><a class="ch-card" href="/dashboard" data-kt="create_hub_manage"><b>Manage your events</b><span>See your events and listings and where each one is in review.</span></a></li>
-      <li><a class="ch-card" href="#vs-app" data-kt="create_hub_compete"><b>Enter a competition</b><span>Open calls for music, art and more. Pick one and enter.</span></a></li>
-      <li><a class="ch-card" href="/profile?create=feed" data-kt="create_hub_post"><b>Post to the feed</b><span>Share your work with the KEEPITIL community.</span></a></li>
-      <li><a class="ch-card" href="/artists" data-kt="create_hub_artists"><b>For artists</b><span>Release help and artist packages from KEEPITIL.</span></a></li>
-      <li><a class="ch-card" href="/venues/" data-kt="create_hub_venues"><b>For venues and promoters</b><span>Event promotion and social media for your room.</span></a></li>
     </ul>
   </section>
-  <script src="/assets/js/pages/create-view.js?v=hf73d295b"></script>
-  <div id="vs-app">
-    <div class="soon"><div class="i">⚔️</div><h2>Loading competitions…</h2><p>CREATE — seven creator competitions. Q4 2026 season opens soon.</p></div>
-  </div>
 </main>
 
 <!-- DESKTOP FILTER RAIL REMOVED 2026-08-18 (Founder) — the six-view side rail is gone, matching
@@ -253,11 +283,7 @@ footer a{color:var(--brand-2)}
 <script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
 <!-- VS platform (KODE): Supabase client + the app that renders into #vs-app.
      vs-app.js defines the real window.vsFilter, replacing the placeholder hook. -->
-<script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
-<script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
-<script src="/assets/js/kil-common-actions.js?v=h434f09e4"></script>
-<script src="/vs-app.js?v=20261205a"></script>
-<script src="/keepitil-pager.js?v=20260820e" defer></script>
-<script src="/assets/js/pages/create-switch.js?v=h196909ba"></script>
+<script src="/assets/js/keepitil-playlist-submit.js?v=h1f2c390e"></script>
+<script src="/assets/js/pages/radio-page.js?v=hc8245592"></script>
 </body>
 </html>

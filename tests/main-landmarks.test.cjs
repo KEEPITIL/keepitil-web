@@ -14,10 +14,7 @@ test("the prerender template anchors the generator needs are still present after
 });
 test("culture: the video iframe is given a title", () => assert.match(__A(R("culture/index.html")), /var f = document\.createElement\('iframe'\);\n\s+f\.title = 'KEEPITIL culture video player';/));
 test("signup: the brand logo next to the visible brand text has empty alt", () => assert.match(__A(R("signup.html")), /<img src="\/keepitil-x-blue\.png" alt=""\/><span class="nav-brand">KEEPITIL<\/span>/));
-test("create calendar rows are focusable groups with a name, and the vs-app stamp moved to b on create", () => {
-  const v = R("vs-app.js"); assert.equal((v.match(/<div class="ce-grid" tabindex="0" role="group" aria-label="Events, scroll sideways">/g) || []).length, 2);
-  assert.match(__A(R("create/index.html")), /\/vs-app\.js\?v=20261205a/); /* bumped 2026-12-05 with the counter-row removal */
-});
+test("create (Radio page) no longer loads the competitions app", () => assert.doesNotMatch(__A(R("create/index.html")), /<script[^>]*vs-app\.js/));
 test("control: a bare ce-grid or a div.wrap would fail these checks", () => { assert.doesNotMatch('<div class="ce-grid">', /tabindex/); assert.match('<div class="wrap">', /<div class="wrap">/); });
 test("culture: the scrolling feed column is keyboard-focusable and named", () => assert.match(__A(R("culture/index.html")), /<section class="feedcol" tabindex="0" aria-label="Culture feed">/));
 test("culture has a real h1 even though its hero block is display:none; connect filters are a labelled search landmark", () => {

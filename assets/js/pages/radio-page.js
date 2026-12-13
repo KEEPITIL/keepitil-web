@@ -25,7 +25,7 @@
     if (!q) return;
     var tries = 0;
     (function go() {
-      if (typeof window.KIL_CHAT_OPEN === 'function') { window.KIL_CHAT_OPEN(q); return; }
+      if (typeof window.KIL_CHAT_OPEN === 'function') { setTimeout(function () { window.KIL_CHAT_OPEN(q); }, 0); return; }   /* after the click has bubbled: the assistant's own outside-click closer would shut the panel in the same tick */
       if (++tries < 40) setTimeout(go, 150);
     })();
   }

@@ -22,3 +22,6 @@ test("Open the player stops the click so the radio's outside-click closer does n
   assert.match(js, /addEventListener\('click', function \(ev\) \{[\s\S]*?ev\.stopPropagation\(\);[\s\S]*?getElementById\('kr-live'\)/);
   assert.match(read("assets/js/keepitil-radio.js"), /document\.addEventListener\('click',function\(e\)\{\s*if\(RADIO_UI==='compact'\) return;/);
 });
+test("Ask KEEPITIL opens the assistant after the click bubbles (its outside-click closer would close it in the same tick)", () => {
+  assert.match(read("assets/js/pages/radio-page.js"), /setTimeout\(function \(\) \{ window\.KIL_CHAT_OPEN\(q\); \}, 0\)/);
+});

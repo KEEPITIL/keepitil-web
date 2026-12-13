@@ -22,6 +22,14 @@
      same page on first open and lifts <article class="art"> out of it: same origin, no CORS,
      no new data path, and /article/<slug>/ stays the single source of truth. Fetched once per
      card and cached, and only when the visitor actually asks to read. */
+  /* Stored article bodies still carry the retired /v31/event.html?e=<slug> address (that page no longer exists, so "Get tickets" opened nothing).
+     The one live event page is /event?e=<slug>: rewrite on the way into the feed so every link in a feed article lands on a real page. */
+  function fixLegacyLinks(root){
+    try{ root.querySelectorAll('a[href*="/v31/event.html"]').forEach(function(a){
+      a.setAttribute('href', String(a.getAttribute('href')).replace(/^(?:https?:\/\/[^/]+)?\/v31\/event\.html/, '/event'));
+    }); }catch(e){}
+  }
+  window.KIL_FIX_LEGACY_EVENT_LINKS = fixLegacyLinks;
   function fetchBody(href){
     return fetch(href, {credentials:'same-origin'})
       .then(function(r){ return r.ok ? r.text() : ''; })
@@ -32,7 +40,9 @@
         if(!art) return '';
         /* Strip anything that would fight the sheet or re-enter the page. */
         art.querySelectorAll('script,style,iframe,nav,header,footer').forEach(function(n){n.remove();});
-        return (window.KilSafeHtml && KilSafeHtml.sanitize(art.innerHTML)) || '';
+        var _clean=(window.KilSafeHtml && KilSafeHtml.sanitize(art.innerHTML)) || '';
+        if(_clean){ var _t=document.createElement('div'); _t.innerHTML=_clean; fixLegacyLinks(_t); _clean=_t.innerHTML; }
+        return _clean;
       })
       .catch(function(){ return ''; });
   }
@@ -51,7 +61,7 @@
     var title=(card.querySelector('.kv-title')||{}).textContent||'';
     layer.innerHTML='<div class="kv-read-h"></div>';
     layer.querySelector('.kv-read-h').textContent=title;
-    if(html){ var intro=document.createElement('div'); intro.innerHTML=html; layer.appendChild(intro); }
+    if(html){ var intro=document.createElement('div'); intro.innerHTML=html; fixLegacyLinks(intro); layer.appendChild(intro); }
     well.appendChild(layer);
 
     var btn=document.createElement('button');

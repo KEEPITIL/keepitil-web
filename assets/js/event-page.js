@@ -167,7 +167,7 @@
 
   function paint(){
     var titledate = ev.title + (ev.date? (' — '+fmt(ev.date)) : '');
-    var loc = [ev.venue, ev.city].filter(Boolean).join(', ');
+    var loc = [ev.venue, ev.city, ev.state].filter(Boolean).join(', ');   /* the row has no street address column: venue, city, state is the full address we hold */
     var descTxt = ev.title + (loc?(' at '+loc):'') + (ev.date?(' on '+fmt(ev.date)):'') + (ev.genre?(' · '+ev.genre):'') + '. Save it on KEEPITIL, join the event conversation, and grab tickets.';
     document.title = titledate + ' | KEEPITIL';
     $('m-desc').setAttribute('content', descTxt);
@@ -214,7 +214,13 @@
     var c='';
     var _ended = evEnded(ev.startsAt, ev.endsAt);
     if(_ended) c+='<span class="ev-ended" role="status">This event has ended</span>';
-    else if(ev.ticket && ev.ticket!=='#') c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🎟 Buy Tickets</a>';
+    else if(ev.ticket && ev.ticket!=='#'){
+      /* ONE clear tickets action. A 3rd-party listing's action is the organizer's own outside link (Ticketmaster / Eventbrite / DICE / Posh ...), named for where it goes,
+         with the leaving notice under it. Our own events keep "Buy Tickets" (their tiers / free RSVP sit in the card). */
+      var _eh=''; if(ev.is_external===true){ try{ _eh=new window.URL(ev.ticket).hostname.replace(/^www\./,''); }catch(_x){} }
+      c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener noreferrer'+(ev.is_external===true?' nofollow':'')+'">🎟 '+(_eh?('Get tickets on '+esc(_eh)+' &#8599;'):'Buy Tickets')+'</a>';
+      if(_eh) c+='<div class="ev-leaving" id="ev-leaving">Opens '+esc(_eh)+' in a new tab: you are leaving KEEPITIL. The seller handles the order; KEEPITIL does not resell tickets.</div>';
+    }
     if(!_ended && ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
     /* 3rd-party (external) events are listings only — NO community room / event chat */
     var _isExt = (ev.is_external===true) || (ev.is_external===undefined && /^https?:\/\//.test(ev.ticket||'') && !/\/v31\/event\.html/.test(ev.ticket||''));
@@ -222,6 +228,9 @@
          longer exists, so this CTA led to a 404 from every event page. There is no
          replacement route to point it at. */
     $('ev-ctas').innerHTML=c;
+    /* the action lives in the hero card, right under the date and place (it used to sit below the card, hidden by an inline display:none) */
+    { var _cx=$('ev-ctas'), _vn=$('ev-venue'); if(_cx && _vn && _cx.previousElementSibling!==_vn && _vn.parentNode){ _vn.parentNode.insertBefore(_cx, _vn.nextSibling); }
+      if(_cx){ _cx.style.display = c ? '' : 'none'; _cx.className = 'cta-row'; } }
     /* chat = single bar at the bottom of the card (links to the event chat room); hidden for 3rd-party events */
       /* ev-chatbar removed with the CTA above. */
     /* EVENTS back → return to the exact flyer they came from (same-origin), else the homepage */
@@ -408,13 +417,15 @@
             var _an=$('ev-ann'); if(_an){ _an.insertAdjacentHTML('afterbegin','<div class="ev-cancelled-banner" role="status"><b>This event has been cancelled.</b> Ask the organizer about refunds or a new date.</div>'); } }
           if(x.slug){ ev.slug=x.slug; }  /* canonicalize slug so lineup/social/tickets resolve even when the URL slug differs */
           try{ if(window.KilEventPolicies && !x.is_external) window.KilEventPolicies.load(sb, ev.slug, $('ev-policy')); }catch(_po){}   /* age / refund policy above Buy (finish plan 2026-12-05) */
-          ev.title=x.title||ev.title; ev.venue=x.venue||ev.venue; ev.city=x.city||ev.city;
+          ev.title=x.title||ev.title; ev.venue=x.venue||ev.venue; ev.city=x.city||ev.city; ev.state=x.state||ev.state||'';
           ev.date=localDate(x.starts_at,x.tz)||ev.date; ev.genre=x.genres||ev.genre;
           ev.tz=x.tz||ev.tz;   /* event-extras (2026-11-28): the zone the start time is shown in */
           ev.startsAt=x.starts_at||ev.startsAt; ev.endsAt=x.ends_at||ev.endsAt;  /* real timestamps for JSON-LD */
           ev.img=KH(x.cover_url||ev.img); ev.description=x.description||ev.description;
           ev.id=x.id; ev.reg=Array.isArray(x.reg_questions)?x.reg_questions:[];
           ev.show_lineup=x.show_lineup!==false; ev.show_gallery=x.show_gallery!==false; ev.show_feed=x.show_feed!==false; ev.is_external=x.is_external===true;
+          /* the same events row answers every surface: a listing's seller link (source_url) is the ticket action even when the URL carried no &tix= */
+          if(ev.is_external && (!ev.ticket || ev.ticket==='#')){ try{ var _su=new window.URL(x.source_url); if(_su.protocol==='https:'||_su.protocol==='http:') ev.ticket=_su.href; }catch(_e){} }
           if(!ev.show_feed){ var sf=$('sec-feed'); if(sf) sf.style.display='none'; }
           /* HOST button — only shown once a real organizer resolves (no dead "Host" chip) */
           var _hb=$('ev-host'); if(_hb){ if(x.owner_handle){ _hb.innerHTML='<span style="opacity:.6;font-size:.72rem;letter-spacing:.06em;margin-right:2px">HOST</span> <a href="/profile?slug='+encodeURIComponent(x.owner_handle)+'">'+esc(x.owner_name||x.owner_handle)+'</a>'; _hb.style.display='flex'; try{ if(window.KilVerified) window.KilVerified.mount(_hb,sb,x.owner_handle); }catch(_kv){} } else { _hb.style.display='none'; } }   /* R7: Verified pill when the host's Stripe payouts are set up */
@@ -422,7 +433,7 @@
           sb.rpc('get_event_social',{p_slug:ev.slug}).then(function(gr){ var n=(gr&&typeof gr.data==='number')?gr.data:0; var g=$('ev-going'); if(g && g.getAttribute('data-bumped')==='1') n+=1; if(g && n>0){ g.setAttribute('data-n',String(n)); g.textContent=n+' going'; g.style.display='inline-flex'; } }).catch(function(){});
           paint(); loadExtras(sb);
           try{ if(window.KilEventExtras) KilEventExtras.time(ev); }catch(_kt){}   /* event-extras: start time + zone next to the date */
-          try{ if(window.KilRsvp && !ev.cancelled) window.KilRsvp.mount(document.getElementById('ev-rsvp'),{ev:ev,sb:sb,going:document.getElementById('ev-going'),track:function(k,slug){ try{ Promise.resolve(sb.rpc('kil_track',{p_kind:'event',p_target_slug:slug,p_event_type:'rsvp'})).catch(function(){}); }catch(_t){} }}); }catch(_rs){}   /* one-tap RSVP: never blocks the page */
+          try{ if(window.KilRsvp && !ev.cancelled && !ev.is_external) window.KilRsvp.mount(document.getElementById('ev-rsvp'),{ev:ev,sb:sb,going:document.getElementById('ev-going'),track:function(k,slug){ try{ Promise.resolve(sb.rpc('kil_track',{p_kind:'event',p_target_slug:slug,p_event_type:'rsvp'})).catch(function(){}); }catch(_t){} }}); }catch(_rs){}   /* one-tap RSVP: never blocks the page */
           try{ evLanding(sb, x); }catch(_el){}   /* about + share + venue + more-like-this */
           try{ if(window.KilReportEvent) KilReportEvent.mount(document.getElementById('sec-share'),{ev:ev,sb:sb}); }catch(_rp){}   /* report this event: under Share */
           try{ if(window.KilEventExtras) KilEventExtras.heart(sb, ev); }catch(_kh){}   /* event-extras: save heart */

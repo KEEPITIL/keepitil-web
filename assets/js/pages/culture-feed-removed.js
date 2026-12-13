@@ -136,11 +136,22 @@ function setCulContentType(t){
     arm();                       /* every reveal restarts the clock */
   }
 
+  /* ONLY A PERSON'S SCROLL HIDES THE TABS (Muse stress test 12-13: Articles / Create / Videos vanished when the page auto-scrolled to the player).
+     Any scroll with no touch, wheel, key or pointer input just before it is the page moving itself (jump to the player, snap settle, auto-advance): it never hides the bar. */
+  var lastInput = 0;
+  ['touchstart','touchmove','wheel','keydown','pointerdown','mousedown'].forEach(function(n){
+    window.addEventListener(n, function(){ lastInput = Date.now(); }, {passive:true, capture:true});
+  });
+  function userScrolling(){ return Date.now() - lastInput < 900; }
+  /* the tabs are on screen when the feed lands, so a visitor can see where they are and switch; the first deliberate scroll forward tucks them away */
+  function landShow(){ if(mob() && el()){ document.body.classList.add('cul-fbar'); } }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', landShow); else landShow();
   window.addEventListener('scroll', function(){
     if(!mob()) return;
     var y = window.pageYOffset || document.documentElement.scrollTop || 0;
     var d = y - lastY;
     lastY = y;
+    if(!userScrolling()) return;          /* the page moved itself: leave the tabs as they are */
     if(d > DOWN_HIDE){                    /* moving forward through the feed */
       hide();                             /* (hide() also clears upAcc) */
     } else if(d < 0){                     /* heading back up */

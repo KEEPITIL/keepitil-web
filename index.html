@@ -651,6 +651,9 @@
    the page behind it locked, and the list scrolling inside. Same rows, search box, counts and green checked state as the desktop dropdown.
    JS moves the menu to the end of #evx while it is open (the nav bar it normally sits in is sticky and can clip a fixed child; #evx keeps the menu's styles) and back when it closes. */
 #evx .evx-locsheet-h{display:none}
+#evx .evx-title a.evx-link{color:inherit;text-decoration:none;display:block}
+#evx a.evx-cta{text-decoration:none;display:inline-flex;align-items:center;min-height:30px}
+#evx .evx-title a.evx-link:focus-visible,#evx a.evx-cta:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(max-width:768px){
   #evx .evx-locsheet.on{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:var(--kil-bnav-h,64px)!important;width:auto!important;max-width:none!important;min-width:0!important;
     height:auto!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box;
@@ -2468,9 +2471,9 @@ function flyer(e,showPick){
     +'<span class="evx-genre">'+h(e.genre)+'</span>'
     +'<button class="evx-save'+saved+'" data-kt="save_event" data-event-slug="'+slug+'" data-slug="'+slug+'" data-title="'+h(e.title)+'" data-ev="'+h(JSON.stringify({title:e.title,date:e.date,venue:e.venue,city:e.city,genre:e.genre,img:e.img,ticket:e.ticket,price:e.price}))+'" aria-label="Save event"><img loading="lazy" decoding="async" src="https://keepitil.com/keepitil-x-green.png" alt=""/></button>'
     +'<div class="evx-body"><div class="evx-date">'+h(fmtLong(e.date))+'</div>'
-    +'<div class="evx-title">'+h(e.title)+'</div>'
+    +'<div class="evx-title"><a class="evx-link" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">'+h(e.title)+'</a></div>'
     +'<div class="evx-venue">📍 '+h(e.venue)+(e.city?' · '+h(e.city):'')+'</div>'
-    +'<div class="evx-foot"><span class="evx-price">'+pr+'</span><span class="evx-cta">Details</span></div></div>'
+    +'<div class="evx-foot"><span class="evx-price">'+pr+'</span><a class="evx-cta evx-link" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'" aria-label="Details: '+h(e.title)+'">Details</a></div></div>'
     +'<div class="evx-actions">'
       +((e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🎟 Buy Tickets</a>':'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+epage+'">🎟 Buy Tickets</a>')
       +((vip&&e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-vip" data-kt="vip_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🍾 Book VIP Table</a>':'')
@@ -2479,7 +2482,7 @@ function flyer(e,showPick){
          of tickets.html on 2026-08-28. Every KEEPITIL event card on the homepage carried it,
          so this was a visible button that could only ever produce a 404. */
       /* internal Event Details/Chat only for KEEPITIL events; 3rd-party events go straight to the external ticket link above */
-      +(e.keepitil?('<a class="evx-act evx-act-page" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">ℹ️ Event Details</a>'):'')
+      +('<a class="evx-act evx-act-page" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">ℹ️ Event Details</a>')   /* every card, 3rd-party too (Muse stress test 12-13: Details opened nothing) */
     +'</div></div>';
 }
 function buildMonths(){
@@ -3369,6 +3372,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
     var chatA=ev.target.closest('.evx-act-chat');
     if(chatA){ try{ var cf=chatA.closest('.evx-flyer'); var cs=cf&&cf.querySelector('.evx-save'); if(cs&&window.KILEvents){ var craw=cs.getAttribute('data-ev'); if(craw) KILEvents.join(JSON.parse(craw)); } }catch(e){} /* allow navigation to event chat */ }
     if(ev.target.closest('.evx-act')){ ev.stopPropagation(); return; }
+    if(ev.target.closest('#evx .evx-link')){ return; }   /* the title and DETAILS are real links to the event page: let the browser follow them */
     var fly=ev.target.closest('#evx .evx-flyer');
     if(fly){ document.querySelectorAll('#evx .evx-flyer.open').forEach(function(f){ if(f!==fly) f.classList.remove('open'); }); fly.classList.toggle('open'); return; }
     document.querySelectorAll('#evx .evx-flyer.open').forEach(function(f){ f.classList.remove('open'); });

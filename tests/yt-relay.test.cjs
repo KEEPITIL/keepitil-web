@@ -61,7 +61,7 @@ test("a parent that is not on the list gets no messages at all", () => {
 test("the relay page is noindex, loads only the relay script, and _headers lets only the app frame it", () => {
   const html = fs.readFileSync(path.join(ROOT, "yt-embed.html"), "utf8");
   assert.match(html, /<meta name="robots" content="noindex,nofollow">/);
-  assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), ['<script src="/assets/js/yt-relay.js">']);
+  assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [html.match(/<script src="\/assets\/js\/yt-relay\.js(\?v=h[0-9a-f]{8})?">/)[0]]);
   const h = fs.readFileSync(path.join(ROOT, "_headers"), "utf8");
   assert.match(h, /\/yt-embed\.html\n  ! X-Frame-Options\n  ! Content-Security-Policy\n  Content-Security-Policy: frame-ancestors 'self' capacitor:\/\/localhost\n/);
   assert.match(fs.readFileSync(path.join(ROOT, "assets/js/pages/culture-mobile.js"), "utf8"), /\(youtube\(-nocookie\)\?\|keepitil\)\\\.com\$\//);

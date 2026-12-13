@@ -26,6 +26,11 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   let main = body("event-page");
   const shim = main.slice(0, main.indexOf("})();\n") + 6); assert.match(shim, /kil-prerender-slug/); main = main.slice(shim.length);
   main = main.replace(/function canonFor\(slug\)\{ return window\.__kilPrerenderSlug \? [^\n]*?\/\* prerendered pages canonicalise[^\n]*?\*\//, "function canonFor(slug){ return 'https://keepitil.com/event?e='+encodeURIComponent(slug||''); }").replace("slug:g('e')||window.__kilPrerenderSlug||'',", "slug:g('e'),");
+  // documented later change (event layout, 2026-12-13: seller-named ticket button, date tiles, compact related rows, empty feed hidden
+  // on third-party listings). tests/fixtures/event-layout-20261213.json holds each edit as {new, old}; put the old text back here.
+  for (const p of JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/event-layout-20261213.json"), "utf8"))) {
+    assert.equal(main.split(p.new).length, 2, "layout edit present once: " + p.new.slice(0, 60)); main = main.replace(p.new, () => p.old);
+  }
   // documented later change (link rel policy, 2026-12-05): six share / calendar / map / blog links gained noreferrer when tests/*.mjs joined CI; put the old rel back here
   const REL6 = /rel="noopener noreferrer">(Post on X|Facebook|WhatsApp|Google Calendar|View on map \u2197|Read \u2192)<\/a>/g;
   assert.equal((main.match(REL6) || []).length, 6); main = main.replace(REL6, 'rel="noopener">$1</a>');

@@ -132,7 +132,7 @@
           + '</div></div>';
         if(vsec) vsec.style.display='';
       }
-      sb.from('events').select('slug,title,cover_url,starts_at,tz')
+      sb.from('events').select('slug,title,cover_url,starts_at,tz,city')
         .eq('venue',row.venue).eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gt('starts_at',new Date().toISOString())
         .neq('slug',ev.slug).order('starts_at',{ascending:true}).limit(8)
         .then(function(vr){
@@ -146,7 +146,7 @@
 
     /* ---- MORE LIKE THIS — same city, soonest first ---- */
     if(row.city){
-      sb.from('events').select('slug,title,cover_url,starts_at,tz')
+      sb.from('events').select('slug,title,cover_url,starts_at,tz,venue,city')
         .eq('city',row.city).eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gt('starts_at',new Date().toISOString())
         .neq('slug',ev.slug).order('starts_at',{ascending:true}).limit(8)
         .then(function(sr){
@@ -157,13 +157,23 @@
         }).catch(function(){});
     }
   }
+  /* The seller's name for the ticket button ("Get tickets on SeatGeek"); an unknown host shows the bare host name. */
+  function sellerName(u){
+    var M={'seatgeek.com':'SeatGeek','ticketmaster.com':'Ticketmaster','livenation.com':'Live Nation','eventbrite.com':'Eventbrite','dice.fm':'DICE','axs.com':'AXS','ra.co':'Resident Advisor','tixr.com':'Tixr','posh.vip':'Posh','seetickets.us':'See Tickets','etix.com':'Etix','stubhub.com':'StubHub','vividseats.com':'Vivid Seats','shotgun.live':'Shotgun','universe.com':'Universe','frontgatetickets.com':'Front Gate Tickets','showclix.com':'ShowClix','ticketweb.com':'TicketWeb'};
+    try{ var h=new window.URL(u).hostname.replace(/^www\./,'').toLowerCase(); for(var k in M){ if(h===k || h.slice(-k.length-1)==='.'+k) return M[k]; } return h; }catch(e){ return ''; }
+  }
+  /* "2026-12-14" -> {m:'DEC', d:'14', w:'MON'} for the date tiles */
+  function dparts(d){ var a=String(d||'').split('-'); if(a.length<3) return null; var dt=new Date(Date.UTC(+a[0],+a[1]-1,+a[2])); if(isNaN(dt)) return null; return {m:MON[+a[1]-1].toUpperCase(), d:String(+a[2]), w:DOW[dt.getUTCDay()].toUpperCase()}; }
   function KH(u){ return (window.KilImgHost&&window.KilImgHost.clean)?window.KilImgHost.clean(u):u; }   /* known-unloadable cover hosts (assets/js/kil-img-host.js) never get a request */
   function evMini(e){
-    var d=''; try{ d=fmt(localDate(e.starts_at,e.tz)); }catch(_x){}
-    return '<a class="evmini" href="/event?e='+encodeURIComponent(e.slug)+'">'
-      + '<div class="im"'+(KH(e.cover_url)?(' style="background-image:url('+String(KH(e.cover_url)).replace(/"/g,'')+')"'):'')+'></div>'
-      + '<div class="tt">'+esc(e.title||'')+'</div><div class="dt">'+esc(d)+'</div></a>';
+    var d='', p=null; try{ d=localDate(e.starts_at,e.tz); p=dparts(d); }catch(_x){}
+    var where=[e.venue,e.city].filter(Boolean).join(' · ');
+    return '<a class="evrow evmini" href="/event?e='+encodeURIComponent(e.slug)+'" aria-label="'+esc((e.title||'')+(d?(', '+fmt(d)):''))+'">'
+      + '<div class="dt">'+(p?('<span class="m">'+p.m+'</span><span class="d">'+p.d+'</span>'):'')+'</div>'
+      + '<div><div class="tt">'+esc(e.title||'')+'</div>'+(where?('<div class="vn">'+esc(where)+'</div>'):'')+'</div>'
+      + '<span class="go" aria-hidden="true">&rsaquo;</span></a>';
   }
+
 
   function paint(){
     var titledate = ev.title + (ev.date? (' — '+fmt(ev.date)) : '');
@@ -204,6 +214,10 @@
       if(!_im){ _im=document.createElement('img'); _im.setAttribute('fetchpriority','high'); _im.decoding='async'; _fl.appendChild(_im); }
       _im.alt=ev.title?('Flyer for '+ev.title):'';   /* re-set on every render: the real title arrives after the first paint */
       var _u=(ev.img||'/assets/images/event-placeholder.svg').replace(/"/g,''); if(_im.getAttribute('src')!==_u) _im.src=_u; }
+    { var _card=document.querySelector('.evcard'), _db=$('ev-dblock'), _dp=dparts(ev.date);
+      var _ex=(ev.is_external===true)||(ev.is_external===undefined && /^https?:\/\//.test(ev.ticket||'') && !/\/v31\/event\.html/.test(ev.ticket||''));
+      if(_card){ _card.classList.toggle('no-cover', !ev.img); _card.classList.toggle('ext', !!_ex); }
+      if(_db){ if(!ev.img && _dp){ _db.innerHTML='<span class="m">'+_dp.m+'</span><span class="d">'+_dp.d+'</span><span class="w">'+_dp.w+'</span>'; _db.hidden=false; } else _db.hidden=true; } }
     /* show a REAL organizer description only; the generic filler is dropped from the page */
     var _rd=ev.description||''; var _de=$('ev-desc'); if(_de){ if(_rd){ _de.textContent=_rd; _de.style.display=''; } else { _de.style.display='none'; } }
     /* shareable event QR — scan to open this event page (works on flyers/print) */
@@ -214,14 +228,20 @@
     var c='';
     var _ended = evEnded(ev.startsAt, ev.endsAt);
     if(_ended) c+='<span class="ev-ended" role="status">This event has ended</span>';
-    else if(ev.ticket && ev.ticket!=='#') c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🎟 Buy Tickets</a>';
+    else if(ev.ticket && ev.ticket!=='#'){
+      /* Third-party listing: the button names the seller and the note says who sells (EDM Train style, 2026-12-13). */
+      var _sx=(ev.is_external===true)||(ev.is_external===undefined && /^https?:\/\//.test(ev.ticket||'') && !/\/v31\/event\.html/.test(ev.ticket||''));
+      var _sn=_sx ? sellerName(ev.ticket) : '';
+      c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">'+(_sn?('Get tickets on '+esc(_sn)+'&nbsp;&#8599;'):'🎟 Buy Tickets')+'</a>';
+      if(_sn) c+='<p class="cta-note">Tickets are sold by <b>'+esc(_sn)+'</b>. KEEPITIL links to the official seller and does not sell or resell tickets; price and fees are set there.</p>';
+    }
     if(!_ended && ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
     /* 3rd-party (external) events are listings only — NO community room / event chat */
     var _isExt = (ev.is_external===true) || (ev.is_external===undefined && /^https?:\/\//.test(ev.ticket||'') && !/\/v31\/event\.html/.test(ev.ticket||''));
       /* Join Community Room removed 2026-08-26: /event-chat.html was a v31 page and no
          longer exists, so this CTA led to a 404 from every event page. There is no
          replacement route to point it at. */
-    $('ev-ctas').innerHTML=c;
+    $('ev-ctas').innerHTML=c; $('ev-ctas').style.display = c ? '' : 'none';
     /* chat = single bar at the bottom of the card (links to the event chat room); hidden for 3rd-party events */
       /* ev-chatbar removed with the CTA above. */
     /* EVENTS back → return to the exact flyer they came from (same-origin), else the homepage */
@@ -415,6 +435,9 @@
           ev.img=KH(x.cover_url||ev.img); ev.description=x.description||ev.description;
           ev.id=x.id; ev.reg=Array.isArray(x.reg_questions)?x.reg_questions:[];
           ev.show_lineup=x.show_lineup!==false; ev.show_gallery=x.show_gallery!==false; ev.show_feed=x.show_feed!==false; ev.is_external=x.is_external===true;
+          /* THIRD-PARTY TICKET LINK (2026-12-13): ev.ticket only came from a ?tix= link parameter, so a listing opened any other way (the prerendered
+             /event/<slug>/ pages included) had no ticket button. A third-party listing's ticket button is its own seller page (source_url), http(s) only. */
+          if(ev.is_external && (!ev.ticket || ev.ticket==='#') && x.source_url){ try{ var _su=new window.URL(x.source_url); if(_su.protocol==='https:'||_su.protocol==='http:') ev.ticket=_su.href; }catch(_s){} }
           if(!ev.show_feed){ var sf=$('sec-feed'); if(sf) sf.style.display='none'; }
           /* HOST button — only shown once a real organizer resolves (no dead "Host" chip) */
           var _hb=$('ev-host'); if(_hb){ if(x.owner_handle){ _hb.innerHTML='<span style="opacity:.6;font-size:.72rem;letter-spacing:.06em;margin-right:2px">HOST</span> <a href="/profile?slug='+encodeURIComponent(x.owner_handle)+'">'+esc(x.owner_name||x.owner_handle)+'</a>'; _hb.style.display='flex'; try{ if(window.KilVerified) window.KilVerified.mount(_hb,sb,x.owner_handle); }catch(_kv){} } else { _hb.style.display='none'; } }   /* R7: Verified pill when the host's Stripe payouts are set up */
@@ -552,7 +575,7 @@
     }).catch(function(){});
     sb.rpc('get_event_media',{p_slug:slug,p_kind:null,p_limit:30}).then(function(r){
       var rows=(r&&r.data)||[]; var box=$('ev-feed'); if(!box) return;
-      if(!rows.length){ box.innerHTML='<div class="esec-empty">No posts yet — tag this event in your posts and they show up here.</div>'; return; }
+      if(!rows.length){ if(ev.is_external===true){ var _sf=$('sec-feed'); if(_sf) _sf.style.display='none'; return; } box.innerHTML='<div class="esec-empty">No posts yet — tag this event in your posts and they show up here.</div>'; return; }
       box.innerHTML=rows.map(function(m){
         var kind=(m.kind==='image')?'photo':(m.kind==='video')?'video':(m.source_url?'blog':'post');
         var label={photo:'Photo',video:'Video',blog:'Blog',post:'Post'}[kind];

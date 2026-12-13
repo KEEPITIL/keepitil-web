@@ -13,8 +13,8 @@ const F = "show_on_explore.is.null,show_on_explore.eq.true";
 
 const LISTS = [   // lists: must carry the listing filter in the query itself
   ["index.html", /from\('events'\)\.select\('slug,title[^\n]*/],
-  ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz'\)\s*\n\s*\.eq\('venue'[^\n]*/],
-  ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz'\)\s*\n\s*\.eq\('city'[^\n]*/],
+  ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz[a-z_,]*'\)\s*\n\s*\.eq\('venue'[^\n]*/],
+  ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz[a-z_,]*'\)\s*\n\s*\.eq\('city'[^\n]*/],
   ["assets/js/pages/connect-roster.js", /fetch\(U\+'\/rest\/v1\/events\?[^\n]*/],   // Connect Events category (member-created, published, listed)
 ];
 test("every list read of events filters unlisted rows in the query", () => {

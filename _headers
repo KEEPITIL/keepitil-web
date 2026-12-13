@@ -8,3 +8,11 @@
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy: frame-ancestors 'self'
   X-Frame-Options: SAMEORIGIN
+
+# The YouTube relay for the iOS app (yt-embed.html) must be framable by the app (capacitor://localhost).
+# Mirror this in the Cloudflare Transform Rule: exclude /yt-embed.html from the frame-ancestors / X-Frame-Options
+# rule, or give it the header below instead. Without it the app falls back to opening videos in YouTube.
+/yt-embed.html
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors 'self' capacitor://localhost

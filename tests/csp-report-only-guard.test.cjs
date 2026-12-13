@@ -60,7 +60,7 @@ test("every third-party script host the site loads is allowed by the proposed sc
 
 test("the repo does not itself ship an enforcing CSP beyond frame-ancestors", () => {
   const h = fs.readFileSync(path.join(ROOT, "_headers"), "utf8");
-  for (const line of h.split("\n")) if (/^\s*content-security-policy\s*:/i.test(line)) assert.match(line, /^\s*Content-Security-Policy:\s*frame-ancestors 'self'\s*$/i);
+  for (const line of h.split("\n")) if (/^\s*content-security-policy\s*:/i.test(line)) assert.match(line, /^\s*Content-Security-Policy:\s*frame-ancestors 'self'( capacitor:\/\/localhost)?\s*$/i);   // the second form only for /yt-embed.html, the app's YouTube relay (2026-12-13)
   for (const f of cp.execSync('git ls-files "*.html"', { cwd: ROOT, encoding: "utf8" }).split("\n").filter((f) => f && !/^(app|apps|tests?)\//.test(f) && !/node_modules/.test(f)).slice(0, 400)) {
     assert.equal(/http-equiv=["']Content-Security-Policy["']/i.test(fs.readFileSync(path.join(ROOT, f), "utf8")), false, f + " has an enforcing meta CSP");
   }

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>KEEPITIL video player</title>
+<!-- YOUTUBE RELAY FOR THE iOS APP (Founder 2026-12-13: "Clicking on any video auto takes user to YouTube").
+     The app serves its pages from capacitor://localhost, and a YouTube player inside such a page gets no
+     http(s) referrer, so YouTube refuses to play it ("Error 153"). The app therefore swapped every player for
+     a link out to YouTube. This page is the fix: the app frames THIS https page, and this page frames the
+     YouTube player, so YouTube sees a keepitil.com referrer and plays inside the app.
+     assets/js/yt-relay.js only builds a youtube-nocookie player for a well-formed video id with a fixed list of
+     player options, and relays player messages between the YouTube frame and an allow-listed parent origin.
+     ⚠ The Cloudflare header rule (frame-ancestors 'self' / X-Frame-Options SAMEORIGIN) must exempt this one
+     path, or the app cannot frame it; the app then falls back to opening YouTube, as before. See _headers. -->
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}</style>
+</head>
+<body>
+<script src="/assets/js/yt-relay.js"></script>
+</body>
+</html>

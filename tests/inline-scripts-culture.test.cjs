@@ -1,5 +1,6 @@
 // CSP migration (inline <script> step 6): culture/index.html has NO executable inline script. Its 16 blocks moved VERBATIM, at the same positions, to assets/js/pages/culture-*.js;
 // the sha256 of main's inline block is embedded. The detector ignores HTML comments.
+// 2026-12-13: culture-mobile.js hash updated for the message-origin change that accepts the app's YouTube relay (yt-embed.html).
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm"), crypto = require("node:crypto");
 const ROOT = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8"), sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const mask = (h) => h.replace(/<!--[\s\S]*?-->/g, (m) => " ".repeat(m.length));
@@ -27,7 +28,7 @@ const BLOCKS = [
 },
 {
 "file": "assets/js/pages/culture-mobile.js",
-"hash": "a571f92a9e42baec08f1882eb94efef8aa70c31a4251722ef6319904bf8ae7d4"
+"hash": "36372ecb54831586ed87ecff6d0b064640ec0d0d91655f3fe309cbc5628b9b25"
 },
 {
 "file": "assets/js/pages/culture-feed-gate.js",

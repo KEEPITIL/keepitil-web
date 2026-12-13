@@ -452,7 +452,10 @@ window.culFetchMedia = culFetchMedia;
      the first time and the shotgun retry loop is no longer needed. */
   var READY = [];   /* frames that have answered */
   window.addEventListener('message', function(ev){
-    if(!/^https?:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(ev.origin)) return;
+    /* keepitil.com too: in the iOS app every player sits inside the /yt-embed.html relay (YouTube refuses a
+       capacitor:// referrer), so the player's messages arrive from the relay's origin. Frames are still matched
+       by ev.source below, so a message only ever acts on a player this page mounted. */
+    if(!/^https?:\/\/(www\.)?(youtube(-nocookie)?|keepitil)\.com$/.test(ev.origin)) return;
     var d = ev.data;
     if(typeof d === 'string'){ try{ d = JSON.parse(d); }catch(e){ return; } }
     /* ── A CLIP THAT CANNOT EMBED IS NOT A CLIP (Founder 2026-09-06) ─────────────────

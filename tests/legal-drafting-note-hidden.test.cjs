@@ -1,12 +1,12 @@
 // Live walk KIL-W10 (2026-12-07): /privacy and /terms showed customers an internal drafting note ("have counsel confirm ...").
-// The note moved into an HTML comment. The legal wording itself is NOT changed (counsel sign-off is the owner's): putting the
+// The note moved into an HTML comment. The legal wording itself was NOT changed then (hashes refreshed 12-13 for the retired contests/artist-services edit) (counsel sign-off is the owner's): putting the
 // visible <div class="note"> back must reproduce the shipped legal body byte for byte: sha256 of everything from the "Last updated" line to </main>
 // in the files before this change (the <head>, e.g. the shell ?v= stamp, may change for other reasons).
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const BEFORE = {
-  "privacy.html": "00f1bf8073ebc50ca6fc64d1aee7d6f429bd77c65c905619522605d47afb7cb1",
-  "terms.html": "4e334e13e1f749e027747c3023b925561d05186202aeaad1be58429ee989eff5",
+  "privacy.html": "90c69f8a16590b229355eb6af02a5892d5923cccefcd305a8860546c98922f64",
+  "terms.html": "79fadbd11e173ab7fd675e82cd28de8249f7a9b51ea829deafc3b253be9a79e8",
 };
 const NOTE_RE = /<!-- Internal drafting note, kept out of the visible page \(live walk KIL-W10, 2026-12-07\)\. Wording unchanged:\n {5}(⚖️ [^\n]*?) -->/;
 const visible = (h) => h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]+>/g, " ");

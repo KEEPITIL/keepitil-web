@@ -83,16 +83,15 @@ test('NEGATIVE CONTROL: the old "you sign in with it" wording alone would fail t
   assert.doesNotMatch('your email address (you sign in with it), a username/handle', /you sign in with it, with a password or a one-time link, or through Google or Apple/);
 });
 
-test('artist services paid through Stripe are named in Terms and Privacy (artists.html sells them), and Terms still says there is no paid membership', () => {
+test('12-13: Terms and Privacy no longer name artist services or competition entries (Joe retired Earn and competitions 12-05); no paid membership', () => {
   const terms = rendered('terms.html').replace(/\s+/g, ' '), priv = rendered('privacy.html').replace(/\s+/g, ' ');
-  assert.match(terms, /Artist services sold at keepitil\.com\/artists .* are also paid through Stripe/);
-  assert.match(terms, /social media management is billed monthly/);
-  assert.match(priv, /buy an artist service: processed by Stripe/);
+  assert.doesNotMatch(terms, /Artist services sold at|contest entries|competition entry/i);
+  assert.doesNotMatch(priv, /artist service|competition/i);
+  assert.match(priv, /when you buy a ticket: processed by Stripe/);
   assert.match(terms, /There is no paid KEEPITIL membership\./, 'unchanged: no membership was found on the site');
-  assert.ok((raw('artists.html').match(/https:\/\/buy\.stripe\.com\//g) || []).length >= 1, 'the page the Terms line describes still sells through Stripe');
 });
-test('NEGATIVE CONTROL: Terms without the artist-services sentence fails the guard', () => {
-  assert.doesNotMatch('(processed by Stripe). Event details, dates', /Artist services sold at keepitil\.com\/artists/);
+test('NEGATIVE CONTROL: the old terms sentence is caught by the 12-13 check', () => {
+  assert.match('Artist services sold at keepitil.com/artists (launch)', /Artist services sold at/i);
 });
 
 test('membership: no public KEEPITIL page offers or prices one (Joe 2026-11-27: there is no membership)', () => {

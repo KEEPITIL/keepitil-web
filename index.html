@@ -646,6 +646,30 @@
 #evx .evx-locopt.sub{padding-left:22px;}          /* children sit under their state */
 #evx .evx-locgrp.sub{padding-left:22px;position:static;}
 #evx .evx-locnone{padding:10px;color:#6b7480;font-size:.68rem;}
+/* ── AREA FILTER = FULL-SCREEN SHEET ON PHONES (Joe 12-13, TestFlight 1.0 (3): "a ~640px floating panel that cuts off rows and overlaps the cards") ──
+   <=768px (web and app): the open menu covers the whole viewport ABOVE the bottom tab bar, over the month chips, with a Done button at the top,
+   the page behind it locked, and the list scrolling inside. Same rows, search box, counts and green checked state as the desktop dropdown.
+   JS moves the menu to the end of #evx while it is open (the nav bar it normally sits in is sticky and can clip a fixed child; #evx keeps the menu's styles) and back when it closes. */
+#evx .evx-locsheet-h{display:none}
+@media(max-width:768px){
+  #evx .evx-locsheet.on{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:var(--kil-bnav-h,64px)!important;width:auto!important;max-width:none!important;min-width:0!important;
+    height:auto!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box;
+    background:#0d0d16;z-index:985!important;display:flex!important;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    padding:0 14px 16px!important;padding-top:env(safe-area-inset-top,0px)!important}
+  #evx .evx-locsheet .evx-locsheet-h{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;background:#0d0d16;padding:12px 0 10px;
+    border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:10px}
+  #evx .evx-locsheet .evx-locsheet-h span{font-size:.8rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#c8d0d8}
+  #evx .evx-locsheet .evx-locdone{min-width:72px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(0,255,136,.5);background:rgba(0,255,136,.14);color:var(--green,#00ff88);
+    font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  #evx .evx-locsheet .evx-locsearch{font-size:16px;padding:12px 14px;flex:0 0 auto}   /* 16px: iOS does not zoom the page on focus */
+  #evx .evx-locsheet .evx-locopt{min-height:48px;font-size:.9rem;padding:10px 12px}
+  #evx .evx-locsheet .evx-locopt .n{font-size:.78rem}
+  #evx .evx-locsheet .evx-locopt .bx{width:20px;height:20px;font-size:.8rem}
+  #evx .evx-locsheet .evx-locopt.sub{padding-left:26px}
+  #evx .evx-locsheet .evx-locgrp{font-size:.62rem;top:58px;z-index:1}
+  html.evx-loclock,html.evx-loclock body{overflow:hidden!important;overscroll-behavior:none}
+  html.evx-loclock #kilo-btn,html.evx-loclock #kil-top{display:none!important}   /* the chat button and back-to-top would float over the list */
+}
 #evx #evx-months{gap:8px;}
 #evx #evx-months .evx-mo{flex:1 1 0;min-width:54px;padding:8px 4px;text-align:center;font-size:.66rem;letter-spacing:.06em;}
 /* ── THE MONTH IS THE GROUP HEADING (Founder 2026-09-05) ──────────────────────────────
@@ -2552,7 +2576,8 @@ function locRow(kind,val,n,on,depth){
 function buildLocMenu(q){
   var menu=document.getElementById('evx-locdd-menu'); if(!menu) return;
   q=(q||'').trim().toLowerCase();
-  var html='<input class="evx-locsearch" id="evx-locq" type="search" placeholder="Search state, county or city" value="'+h(q)+'" autocomplete="off">';
+  var html='<div class="evx-locsheet-h"><span>Choose area</span><button type="button" class="evx-locdone" id="evx-locdone">Done</button></div>'
+    +'<input class="evx-locsearch" id="evx-locq" type="search" placeholder="Search state, county or city" value="'+h(q)+'" autocomplete="off">';
 
   if(q){
     /* While searching, hierarchy is unhelpful — you typed a name, you want to see it wherever it
@@ -2588,6 +2613,8 @@ function buildLocMenu(q){
   }
   menu.innerHTML=html;
 
+  var dn=document.getElementById('evx-locdone');
+  if(dn) dn.onclick=function(ev){ ev.stopPropagation(); locMenuClose(); };
   var qi=document.getElementById('evx-locq');
   if(qi){
     qi.oninput=function(){ buildLocMenu(qi.value); };
@@ -2612,8 +2639,7 @@ function buildLocMenu(q){
       document.getElementById('evx-locdd-lb').textContent=locLabel();
       /* Multi-select must NOT close on each pick — you are usually choosing several. Only the
          All-areas reset closes, because that selection is complete by definition. */
-      if(k==='all'){ menu.classList.remove('on');
-                     document.getElementById('evx-locdd-btn').setAttribute('aria-expanded','false'); }
+      if(k==='all'){ locMenuClose(); }
       else buildLocMenu('');
 
       /* Rebuild months too: narrowing to San Diego can empty a month that only had LA events, and
@@ -2624,18 +2650,40 @@ function buildLocMenu(q){
     };
   });
 }
+/* Phone sheet: the open menu lives at the end of #evx (see the CSS above) and the page behind it is locked. Desktop (>768px) keeps the dropdown exactly as it was. */
+var _locHome=null;
+function locIsSheet(){ try{ return window.matchMedia('(max-width:768px)').matches; }catch(e){ return false; } }
+function locMenuOpen(){
+  var btn=document.getElementById('evx-locdd-btn'), menu=document.getElementById('evx-locdd-menu'); if(!btn||!menu) return;
+  menu.classList.add('on'); btn.setAttribute('aria-expanded','true');
+  if(locIsSheet()){
+    if(!_locHome){ _locHome={parent:menu.parentNode,next:menu.nextSibling}; }
+    (document.getElementById('evx')||document.body).appendChild(menu); menu.classList.add('evx-locsheet');
+    document.documentElement.classList.add('evx-loclock');
+  }
+  buildLocMenu('');
+  var qi=document.getElementById('evx-locq'); if(qi && !locIsSheet()) qi.focus();   /* on a phone the keyboard would cover the list: the visitor taps the box */
+}
+function locMenuClose(){
+  var btn=document.getElementById('evx-locdd-btn'), menu=document.getElementById('evx-locdd-menu'); if(!btn||!menu) return;
+  menu.classList.remove('on'); btn.setAttribute('aria-expanded','false');
+  document.documentElement.classList.remove('evx-loclock');
+  if(_locHome){ _locHome.parent.insertBefore(menu,_locHome.next&&_locHome.next.parentNode===_locHome.parent?_locHome.next:null); _locHome=null; }
+  menu.classList.remove('evx-locsheet');
+}
 function initLocDD(){
   var btn=document.getElementById('evx-locdd-btn'), menu=document.getElementById('evx-locdd-menu');
   if(!btn||!menu||btn._wired) return; btn._wired=true;
   btn.onclick=function(ev){
     ev.stopPropagation();
-    var open=menu.classList.toggle('on');
-    btn.setAttribute('aria-expanded',open?'true':'false');
-    if(open){ buildLocMenu(''); var qi=document.getElementById('evx-locq'); if(qi) qi.focus(); }
+    if(menu.classList.contains('on')) locMenuClose(); else locMenuOpen();
   };
   document.addEventListener('click',function(e){
-    if(!menu.contains(e.target)&&e.target!==btn){ menu.classList.remove('on'); btn.setAttribute('aria-expanded','false'); }
+    var m=document.getElementById('evx-locdd-menu'); if(!m||!m.classList.contains('on')) return;
+    if(!m.contains(e.target)&&e.target!==btn&&!btn.contains(e.target)) locMenuClose();
   });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') locMenuClose(); });
+  window.addEventListener('resize',function(){ var m=document.getElementById('evx-locdd-menu'); if(m&&m.classList.contains('on')&&m.classList.contains('evx-locsheet')!==locIsSheet()){ locMenuClose(); } });
 }
 function daysOf(mk){
   var map={};

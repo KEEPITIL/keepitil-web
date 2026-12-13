@@ -1,5 +1,5 @@
 // Live walk KIL-W20 (2026-12-07): /article/artist/groove-trooper/ at 390: the "KEEPITIL PRESENTS" kicker was lilac rgb(201,184,255) on its light
-// pill rgb(242,238,251) (1.56:1), and the "Quotes are ..." footnote was #8b839e on the panel (2.55:1). Same on all 11 artist articles.
+// pill rgb(242,238,251) (1.56:1), and the "Quotes are ..." footnote was #8b839e on the panel (2.55:1). Same on all 14 artist articles.
 // Static checks always run; the real-Chrome check (opt-in, KIL_CHROME) reads the computed colours on two of the pages.
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const { measure, SKIP } = require("./helpers/chrome-measure.cjs");
@@ -11,8 +11,8 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const PILL = hex("#f2eefb"), PANEL = [252, 250, 255].map((c, i) => 0.86 * c + 0.14 * [10, 10, 15][i]);   // .artpanel rgba(252,250,255,.86) over the page
 
-test("all 11 artist articles: the kicker uses the brand purple and the footnote the panel ink; both >= 4.5:1 on what is behind them", () => {
-  assert.equal(PAGES.length, 11);
+test("all 14 artist articles: the kicker uses the brand purple and the footnote the panel ink; both >= 4.5:1 on what is behind them", () => {
+  assert.equal(PAGES.length, 14);
   for (const f of PAGES) {
     const h = fs.readFileSync(path.join(ROOT, f), "utf8");
     assert.ok(h.includes(".artlead .kick{color:var(--blue2)}"), f);

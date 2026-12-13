@@ -20,7 +20,7 @@ const ALL = pages('article');
 const SHARE = ALL.filter((p) => rd(p).includes('function kilShare('));
 
 test('every article page that defines kilShare has exactly one delegated share button, the allow-list entry, and kil-actions.js before the script that defines it', () => {
-  assert.equal(SHARE.length, 24);
+  assert.equal(SHARE.length, 27);
   for (const p of SHARE) {
     const h = rd(p);
     assert.equal((h.match(/data-click="kilShare" data-a="\[&quot;native&quot;,&quot;\$el&quot;\]"/g) || []).length, 1, p);

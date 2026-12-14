@@ -11,6 +11,8 @@ Merging this does not deploy anything. Order, all after `venue-listing-DRAFT.sql
 | `STRIPE_PRICE_BRAND_MONTHLY` | `price_1UmPiiGwnCpc8mdOWBVJ6dRo` | $10 / month |
 | `STRIPE_PRICE_BRAND_YEARLY` | `price_1UmPiiGwnCpc8mdOO6KGAKFt` | $100 / year |
 
+**Tiers (Joe 12-13: "add tiers").** The four prices above are the **General** tier (checkout default, secret names unchanged). **Prime** has its own secrets, deliberately UNSET until Joe prices it: `STRIPE_PRICE_VENUE_PRIME_MONTHLY`, `STRIPE_PRICE_VENUE_PRIME_YEARLY`, `STRIPE_PRICE_BRAND_PRIME_MONTHLY`, `STRIPE_PRICE_BRAND_PRIME_YEARLY`. While unset, a Prime checkout returns 503 and nothing is created. The webhook must pass `priceMapFromEnv(Deno.env.toObject())` as the third argument of `listingRpc` so the tier follows the subscription's current price (a Customer Portal switch Prime to General drops the ads and nothing else). Upgrades/downgrades on an existing subscription go through the Customer Portal (enable "update subscription" with the General and Prime prices), not a second checkout.
+
 Products: venue `prod_Vo1lfoyCaGJ1mr`, brand `prod_Vo1m9rF6fUZjev`. No amounts live in code. Still to do in Stripe: the Customer Portal and the webhook event subscription (step 4). To undo: archive both products; no subscriptions exist yet.
 
 1. **Stripe (products and prices are done, see above; portal still open)**: one product per listing type (or one shared), each with two recurring USD prices set to Joe's numbers ($10 / month, $100 / year). Enable the Customer Portal (update card, cancel, switch plan).

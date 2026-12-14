@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { handleCheckout, priceKey } from '../supabase/functions/listing-checkout/checkout.mjs';
 import { handleVerify, tokenMatches } from '../supabase/functions/verify-listing-site/verify.mjs';
-import { listingRpc } from '../supabase/functions/stripe-webhook/listing-billing.mjs';
+import { listingRpc, priceMapFromEnv } from '../supabase/functions/stripe-webhook/listing-billing.mjs';
 import { render, drain } from '../supabase/functions/listing-outbox-drain/drain.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -33,7 +33,7 @@ test('checkout: creates a subscription-mode session with the claim in metadata; 
   const p = new URLSearchParams(sent.body);
   assert.equal(p.get('mode'), 'subscription'); assert.equal(p.get('line_items[0][price]'), 'price_vm');
   for (const k of ['claim_id', 'kind', 'slug', 'user_id']) assert.ok(p.get('metadata[' + k + ']') && p.get('subscription_data[metadata][' + k + ']'), k);
-  assert.equal(p.get('metadata[user_id]'), U); assert.match(sent.headers['idempotency-key'], /^listing-c-1-monthly$/);
+  assert.equal(p.get('metadata[user_id]'), U); assert.match(sent.headers['idempotency-key'], /^listing-c-1-general-monthly$/);
   assert.doesNotMatch(sent.body, /unit_amount|amount=|1000|10000/, 'no amount in code');
   assert.equal(priceKey('brand', 'yearly'), 'STRIPE_PRICE_BRAND_YEARLY');
 });
@@ -91,4 +91,24 @@ test('drafts: nothing here carries a live key, a hard-coded price, or cannabis w
     const t = readFileSync(new URL('../supabase/functions/' + p, import.meta.url), 'utf8');
     assert.doesNotMatch(t, /sk_live|whsec_|price_[A-Za-z0-9]{6,}|cannabis|dispensar|weed/i, p);
   }
+});
+
+test('tiers: general uses the existing price secrets, prime has its own and is refused while unset', async () => {
+  assert.equal(priceKey('venue', 'monthly'), 'STRIPE_PRICE_VENUE_MONTHLY'); assert.equal(priceKey('brand', 'yearly', 'prime'), 'STRIPE_PRICE_BRAND_PRIME_YEARLY');
+  assert.equal((await handleCheckout({ body: { ...body, tier: 'gold' }, token: 't' }, ENV, mk([]))).status, 400);
+  assert.equal((await handleCheckout({ body: { ...body, tier: 'prime' }, token: 't' }, ENV, mk([]))).status, 503, 'prime price unset = checkout refused, nothing invented');
+  let sent;
+  const f = mk([[/auth\/v1\/user/, { json: { id: U, email: 'a@b.co' } }], [/listing_claims/, { json: [{ id: C, status: 'proof_ok' }] }], [/listing_subscriptions/, { json: [] }],
+    [/api\.stripe\.com/, (u, i) => { sent = i; return { json: { url: 'https://checkout.stripe.com/c/pay/x' } }; }]]);
+  const r = await handleCheckout({ body: { ...body, tier: 'prime' }, token: 't' }, { ...ENV, STRIPE_PRICE_VENUE_PRIME_MONTHLY: 'price_pm' }, f);
+  assert.equal(r.status, 200); assert.match(sent.body, /price_pm/); assert.match(sent.body, /metadata%5Btier%5D=prime/);
+});
+test('tiers: the webhook reads the tier from the subscription price, so a portal switch Prime -> General changes it', () => {
+  const pm = priceMapFromEnv({ STRIPE_PRICE_VENUE_MONTHLY: 'price_vm', STRIPE_PRICE_VENUE_PRIME_MONTHLY: 'price_pm', STRIPE_PRICE_BRAND_YEARLY: 'price_by' });
+  assert.deepEqual(pm, { price_vm: { tier: 'general', plan: 'monthly' }, price_pm: { tier: 'prime', plan: 'monthly' }, price_by: { tier: 'general', plan: 'yearly' } });
+  const ev = (o) => ({ id: 'evt_9', type: 'customer.subscription.updated', data: { object: o } });
+  const sub = (price) => ({ id: 'sub_1', customer: 'cus_1', status: 'active', items: { data: [{ price: { id: price } }] }, metadata: { ...md, tier: 'prime', plan: 'monthly' } });
+  assert.deepEqual([listingRpc(ev(sub('price_pm')), null, pm).args.p_tier, listingRpc(ev(sub('price_vm')), null, pm).args.p_tier], ['prime', 'general']);
+  assert.equal(listingRpc(ev(sub('price_unknown')), null, pm).args.p_tier, 'prime', 'unknown price falls back to the checkout metadata');
+  assert.equal(listingRpc(ev({ ...sub('x'), metadata: md }), null, {}).args.p_tier, 'general', 'no tier anywhere = general');
 });

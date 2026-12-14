@@ -159,7 +159,7 @@ await d.exec(`insert into public.app_admins values ('${A}') on conflict do nothi
 await as('authenticated', A, `update public.profile_meta set status='hidden' where slug='b'`);
 ok(await st('b') === 'hidden', 'admin who owns the row can set a staff value (hidden)');
 await as('svc_role', null, `update public.profile_meta set status='removed' where slug='h'`);
-ok(await st('h') === 'removed', 'service_role can set any status');
+ok(await st('h') === 'removed', 'a server-side role (edge functions) can set any status');
 // rollback restores the original gate EXACTLY and the owner-writable status
 await d.exec(fs.readFileSync(new URL('./2026-12-14-profile-meta-status-lock.rollback.sql', import.meta.url), 'utf8'));
 const md = (await d.query(`select md5(prosrc) m from pg_proc where proname='profile_meta_publish_gate'`)).rows[0].m;

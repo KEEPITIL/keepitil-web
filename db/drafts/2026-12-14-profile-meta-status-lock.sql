@@ -11,7 +11,7 @@
 --   * draft 2026-12-14-profile-meta-book-email-private.sql re-grants INSERT/UPDATE on every column except book_email to authenticated; a column REVOKE
 --     would be silently undone if that draft applies after this one. The trigger is order-independent.
 --   * a column REVOKE cannot express "only between these two values".
--- Who may set any status: callers with no end-user JWT (auth.uid() is null: service_role / edge functions, cron, the SQL editor, KODE's MCP applies)
+-- Who may set any status: callers with no end-user JWT (auth.uid() is null: server role / edge functions, cron, the SQL editor, KODE's MCP applies)
 -- and signed-in members of public.app_admins (public.is_admin()). Row ownership itself is still enforced by the existing RLS policies (profile_owners).
 -- A disallowed change does NOT raise: it is ignored (UPDATE keeps the old value, INSERT becomes 'review'), so the existing owner save, which never sends status,
 -- is unaffected. The page confirms the returned row and reports "Could not change your listing visibility" when the value did not move.

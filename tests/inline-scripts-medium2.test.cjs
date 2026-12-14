@@ -10,7 +10,8 @@ const BLOCKS = [
 "file": "assets/js/pages/connect-roster.js",
 // 2026-12-03 live sweep D10: artist cards and the Get Featured card now link the final URL with its trailing slash (artistHref(); tests/internal-links-final-url.test.cjs). Was b4e0ce3e…0879.
 // 2026-12-11 (Joe via KODE): Connect gets an Events category (member-created published events, read from the same events row); the Events fetch + kind were added. Was aa4ccdd5…47e1.
-"hash": "054941e861e24ebb1ca74f898bbd13c82897e70369a2a86afbde27ae68fba5c9"
+// 2026-12-14 (instant-publish listings): Services tab + Venue/Services profile_meta rows on Connect. Was 054941e8…a5c9.
+"hash": "d61eb265b16e65f14922aed13f460c07a3e991d1ab8497a7da1fc1ae627c145d"
 },
 {
 "page": "earn/index.html",

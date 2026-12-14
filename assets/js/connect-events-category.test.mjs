@@ -14,7 +14,7 @@ test('the Events segment exists, is styled, and ?kind=event is a valid deep link
   assert.match(HTML, /<button data-k="event">Events<\/button>/);
   assert.match(HTML, /\.seg button\[data-k=event\]\.on\{/);
   assert.match(HTML, /\.kind\.event\{/);
-  assert.match(JS, /\['artist','brand','venue','event'\]\.indexOf\(_k\)/);
+  assert.match(JS, /\['artist','brand','venue','services','event'\]\.indexOf\(_k\)/);
   assert.match(JS, /event:\['event'\]/);
 });
 

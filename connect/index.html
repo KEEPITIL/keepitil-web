@@ -129,6 +129,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 .seg button[data-k=artist].on{background:#8256ef;color:#fff;}
 .seg button[data-k=brand].on{background:var(--brand);color:#053a2c;}
 .seg button[data-k=venue].on{background:var(--venue);color:#052436;}
+.seg button[data-k=services].on{background:#ffd23f;color:#2a2204;}
 .seg button[data-k=event].on{background:#ff5c8a;color:#2a0714;}
 .search{flex:1;min-width:200px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid var(--panel-brd);border-radius:12px;padding:10px 16px;}
 .search input{flex:1;background:none;border:0;color:var(--ink);font-family:var(--fb);font-size:.95rem;outline:none;}
@@ -186,7 +187,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 .card .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:2.6rem;color:#fff;}
 .kinds{position:absolute;top:11px;left:11px;display:flex;gap:4px;flex-wrap:wrap;max-width:80%;}
 .kind{font-family:var(--fh);font-size:.7rem;letter-spacing:.13em;padding:4px 10px;border-radius:20px;}
-.kind.artist{background:var(--artist);color:#fff;}.kind.brand{background:var(--brand);color:#053a2c;}.kind.organizer{background:var(--organizer);color:#3a1e08;}.kind.event{background:#ff5c8a;color:#2a0714;}.kind.venue{background:var(--venue);color:#052436;}
+.kind.artist{background:var(--artist);color:#fff;}.kind.brand{background:var(--brand);color:#053a2c;}.kind.organizer{background:var(--organizer);color:#3a1e08;}.kind.event{background:#ff5c8a;color:#2a0714;}.kind.venue{background:var(--venue);color:#052436;}.kind.services{background:#ffd23f;color:#2a2204;}
 .card .body{padding:13px 14px 15px;}
 .card .nm{font-family:var(--fh);font-size:1.32rem;letter-spacing:.02em;line-height:1;margin-bottom:0;}
 /* Scene cards: image + name only (Founder 2026-07-20) */
@@ -365,6 +366,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
       <button data-k="artist">Artists</button>
       <button data-k="brand">Brands</button>
       <button data-k="venue">Venues</button>
+      <button data-k="services">Services</button>
       <button data-k="event">Events</button>
     </div>
     <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b6588" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="q" type="text" aria-label="Search Connect" placeholder="Search by name, city, or genre…"/></label>
@@ -381,7 +383,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
 <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
 <script src="/assets/js/kil-common-actions.js?v=h434f09e4"></script>
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
-<script src="/assets/js/pages/connect-roster.js?v=h03f7861a"></script>
+<script src="/assets/js/pages/connect-roster.js?v=hc94deefa"></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>
 <script src="/assets/js/keepitil-ai.js?v=20261213a" defer></script>

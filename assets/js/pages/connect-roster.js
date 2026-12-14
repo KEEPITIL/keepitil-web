@@ -16,10 +16,10 @@ let DATA=[].concat(
   ORG.map(x=>Object.assign({},x,{kinds:['organizer']})),
   VEN.map(x=>Object.assign({},x,{kinds:['venue']}))
 );
-const KL={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',event:'Event'};
+const KL={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',services:'Services',event:'Event'};
 /* BRANDS ABSORBS ORGANIZERS at the filter level (Founder 2026-08-31). One place decides what
    a tab matches, so the count in the header and the list in the grid can never disagree. */
-const KIND_MATCH={artist:['artist'],brand:['brand','organizer'],venue:['venue'],event:['event']};
+const KIND_MATCH={artist:['artist'],brand:['brand','organizer'],venue:['venue'],services:['services'],event:['event']};
 const matchesKind=(x,k)=>(KIND_MATCH[k]||[k]).some(kk=>(x.kinds||[]).includes(kk));
 const cnt=k=>DATA.filter(x=>matchesKind(x,k)).length;
 cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');
@@ -45,7 +45,7 @@ function typeValues(kind){const items=DATA.filter(x=>matchesKind(x,kind));return
 let kind='artist',q='',sub=null; // sub={facet:'genre'|'type',val}
 try{
   var _k=new URLSearchParams(location.search).get('kind');
-  if(_k && ['artist','brand','venue','event'].indexOf(_k)!==-1) kind=_k;
+  if(_k && ['artist','brand','venue','services','event'].indexOf(_k)!==-1) kind=_k;
 }catch(e){}
 function initials(n){return (n||'?').split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();}
 function desc(x){return x.genre||x.category||x.type||'';}
@@ -199,14 +199,17 @@ renderSubs();render();
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
   function _refresh(){ cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue'); renderSubs();render(); }
   // claimed artist/brand/organizer profiles from profile_meta
-  fetch(U+'/rest/v1/profile_meta?select=slug,display_name,account_type,location,cover_url,avatar_url&account_type=in.(brand,organizer)&status=eq.published',{headers:{apikey:K,Authorization:'Bearer '+K}})
+  /* Instant-publish listings (Joseph 2026-12-14): a business that publishes its own profile shows here. Brand/organizer by account type as before; VENUE and SERVICES by account type OR the entity_category the Edit Profile form now saves. Published only. */
+  fetch(U+'/rest/v1/profile_meta?select=slug,display_name,account_type,entity_category,location,cover_url,avatar_url&or=(account_type.in.(brand,organizer,venue,services),entity_category.in.(venue,services))&status=eq.published',{headers:{apikey:K,Authorization:'Bearer '+K}})
     .then(function(r){return r.json();}).then(function(rows){
       if(!Array.isArray(rows)||!rows.length) return;
       var have=_dedupe();
       rows.forEach(function(p){
         var blog='/profile?slug='+p.slug;
         if(have[blog.toLowerCase()]||have[String(p.display_name||'').toLowerCase()]) return;
-        DATA.push({name:p.display_name||p.slug, city:p.location||'', county:'', genre:'', ig:'', img:p.cover_url||p.avatar_url||'', blog:blog, type:(p.account_type==='artist'?'DJ':''), kinds:[p.account_type], keepitil:true});
+        var kind=['brand','organizer','venue','services'].indexOf(p.account_type)>-1?p.account_type:(['venue','services'].indexOf(p.entity_category)>-1?p.entity_category:'');
+        if(!kind) return;
+        DATA.push({name:p.display_name||p.slug, city:p.location||'', county:'', genre:'', ig:'', img:p.cover_url||p.avatar_url||'', blog:blog, type:(p.account_type==='artist'?'DJ':''), kinds:[kind], keepitil:true});
       });
       _refresh();
     }).catch(function(){});

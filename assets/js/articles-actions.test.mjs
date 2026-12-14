@@ -20,7 +20,7 @@ const ALL = pages('article');
 const SHARE = ALL.filter((p) => rd(p).includes('function kilShare('));
 
 test('every article page that defines kilShare has exactly one delegated share button, the allow-list entry, and kil-actions.js before the script that defines it', () => {
-  assert.equal(SHARE.length, 27);
+  assert.equal(SHARE.length, 26);
   for (const p of SHARE) {
     const h = rd(p);
     assert.equal((h.match(/data-click="kilShare" data-a="\[&quot;native&quot;,&quot;\$el&quot;\]"/g) || []).length, 1, p);
@@ -39,7 +39,7 @@ test('no article page has an inline on*= handler attribute left', () => {
 });
 
 function share(extra) {
-  const h = rd('article/bleu/index.html');
+  const h = rd('article/artist/swerve/index.html');
   const src = h.slice(h.indexOf('function kilShare('), h.indexOf('\n', h.indexOf('function kilShare(')));
   const log = []; const timers = [];
   const ctx = vm.createContext({ location: { href: 'https://keepitil.com/article/x/' }, document: { title: 'T' }, window: { open: (...a) => log.push(['open', a[0].slice(0, 30)]) }, encodeURIComponent, setTimeout: (f, ms) => timers.push([f, ms]), prompt: (m) => log.push(['prompt', m]),

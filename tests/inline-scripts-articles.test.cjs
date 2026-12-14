@@ -71,11 +71,6 @@ const BLOCKS = [
 "hash": "43b4acfc6d49f6bf60e7101a59b361b322ecf760bb85acbdb954839896c86531"
 },
 {
-"page": "article/bleu/index.html",
-"file": "assets/js/pages/article-share-43b4acfc.js",
-"hash": "43b4acfc6d49f6bf60e7101a59b361b322ecf760bb85acbdb954839896c86531"
-},
-{
 "page": "article/california-love-history/index.html",
 "file": "assets/js/pages/article-share-0c3a3bf7.js",
 "hash": "0c3a3bf78de1ee3648430c6616748c4eb306ba17fd62a1eef502a4fb507b64f4"
@@ -133,7 +128,7 @@ test("control: the detector finds an executable inline block and ignores src / J
   assert.equal(executableInline('<script src="/a.js"></script><script type="application/json">1</script><!-- <script>c()</script> -->').length, 0);
 });
 test("every deployed article page: no executable inline script, exactly one moved-script tag for its file", () => {
-  assert.equal(BLOCKS.length, 24);
+  assert.equal(BLOCKS.length, 23);
   for (const { page, file } of BLOCKS) {
     const h = read(page); assert.deepEqual(executableInline(h).map((m) => m[2].slice(0, 40)), [], page);
     assert.equal((h.match(new RegExp('<script src="/' + file.replace(/[.\/]/g, "\\$&") + '"></script>', "g")) || []).length, 1, page);
@@ -143,7 +138,7 @@ test("every moved script is byte-identical to the inline block it replaced (per 
   for (const { page, file, hash } of BLOCKS) { assert.equal(sha(body(file)), hash, page + " <- " + file); }
   for (const f of new Set(BLOCKS.map((b) => b.file))) { assert.doesNotThrow(() => new vm.Script(read(f)), f); assert.equal(/<\/script/i.test(read(f)), false, f); }
 });
-test("pages with the same block share one file (11 files for 24 pages); control: a changed byte is caught", () => {
+test("pages with the same block share one file (11 files for 23 pages); control: a changed byte is caught", () => {
   assert.equal(new Set(BLOCKS.map((b) => b.file)).size, 11);
   for (const [a, b] of [[BLOCKS[0], BLOCKS[0]]]) assert.notEqual(sha(body(a.file) + " "), b.hash);
   const byHash = {}; for (const b of BLOCKS) (byHash[b.hash] = byHash[b.hash] || new Set()).add(b.file); for (const s of Object.values(byHash)) assert.equal(s.size, 1);

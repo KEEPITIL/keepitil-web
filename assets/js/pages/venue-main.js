@@ -10,6 +10,7 @@ var V=null, SLUG='';
    text in the loading box gave a dead end with no navigation and left the page indexable. */
 function venueNF(){
   var el=$('loading');
+  var st=$('sticky'); if(st&&st.parentNode) st.parentNode.removeChild(st);   /* no venue, no "Request booking" bar */
   if(window.KIL_NOT_FOUND) window.KIL_NOT_FOUND({ what:'venue', heading:'That venue isn’t here',
     body:'It may have been removed, or the link may be wrong.', into:'#loading',
     links:[['/','Explore events'],['/connect/','Connect'],['/submit-event','Submit an event']] });

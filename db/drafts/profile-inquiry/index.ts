@@ -9,6 +9,8 @@ const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const RESEND = Deno.env.get("RESEND_API_KEY") ?? "";
 const FROM = Deno.env.get("INQUIRY_FROM") ?? "";
+// Every inquiry is copied to the KEEPITIL inbox (email rule): the owner mail carries a BCC, the sender confirmation too.
+const BCC = Deno.env.get("INQUIRY_BCC") ?? "info@keepitil.com";
 const ORIGINS = new Set(["https://keepitil.com", "https://www.keepitil.com"]);
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -65,16 +67,29 @@ Deno.serve(async (req) => {
     .insert({ profile_slug: slug, sender_name: name, sender_email: email, message, ip_hash: ipHash }).select("id").single();
   if (error || !row) return json({ ok: false, error: "We could not send your message. Please try again." }, 503);
 
+  const send = async (payload: Record<string, unknown>) => {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: FROM, ...payload }),
+    }).catch(() => null);
+    return r && r.ok ? "" : `resend_${r?.status ?? "network"}`;
+  };
+  const who = (meta?.display_name ?? "").trim() || "this page";
+  const page = `https://keepitil.com/profile?slug=${encodeURIComponent(slug)}`;
   let err = "";
   if (RESEND && FROM) {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: FROM, to: [to], reply_to: email, subject: `New message on your KEEPITIL page from ${name}`.slice(0, 120),
-        html: `<p><b>${esc(name)}</b> (${esc(email)}) wrote on your KEEPITIL page:</p><p style="white-space:pre-wrap">${esc(message)}</p><p>Reply to this email to answer them.</p>`,
-      }),
-    }).catch(() => null);
-    if (!r || !r.ok) err = `resend_${r?.status ?? "network"}`;
+    // 1. the owner: reply_to is the sender, so "Reply" answers them. BCC = the KEEPITIL inbox.
+    err = await send({
+      to: [to], bcc: EMAIL.test(BCC) ? [BCC] : undefined, reply_to: email, subject: `New message on your KEEPITIL page from ${name}`.slice(0, 120),
+      html: `<p><b>${esc(name)}</b> (${esc(email)}) wrote on your KEEPITIL page (<a href="${page}">${page}</a>):</p><p style="white-space:pre-wrap">${esc(message)}</p><p>Reply to this email to answer them. Your reply goes straight to ${esc(email)}.</p>`,
+    });
+    // 2. the sender: a confirmation that the message went out (best effort; never shown as a failure, the owner mail is what counts).
+    if (!err) {
+      const c = await send({
+        to: [email], bcc: EMAIL.test(BCC) ? [BCC] : undefined, subject: `We sent your message to ${who} on KEEPITIL`.slice(0, 120),
+        html: `<p>Hi ${esc(name)},</p><p>Your message to <b>${esc(who)}</b> was delivered. They will reply to this email address (${esc(email)}), so keep an eye on your inbox.</p><p style="white-space:pre-wrap;border-left:3px solid #ccc;padding-left:10px">${esc(message)}</p><p><a href="${page}">${page}</a></p><p>KEEPITIL</p>`,
+      });
+      if (c) console.log(`profile-inquiry: confirmation ${c} for inquiry ${row.id}`);
+    }
   } else err = "email_not_configured";
   await db.from("profile_inquiries").update(err ? { email_error: err } : { emailed_at: new Date().toISOString() }).eq("id", row.id);
   return err ? json({ ok: false, error: "We could not send your message. Please try again later." }, 502) : json({ ok: true });

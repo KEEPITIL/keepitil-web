@@ -17,6 +17,17 @@
     if (TYPES.indexOf(type) < 0) return 'Use a JPG, PNG or WebP photo.';
     return '';
   }
+  /* The storage service reports a row-level-security denial as HTTP 400 with {"statusCode":"403","message":"new row violates row-level security policy"}, NOT as HTTP 403
+     (seen on the real local Supabase stack, 12-13). Read the body too, so a lapsed or non-owner upload says "not allowed" instead of a generic failure. */
+  function uploadFailure(status, body) {
+    var j = null; try { j = typeof body === 'string' ? JSON.parse(body) : body; } catch (e) { j = null; }
+    var code = String((j && (j.statusCode || j.status_code)) || status);
+    var msg = String((j && j.message) || '');
+    if (status === 401 || status === 403 || code === '403' || code === '401' || /row-level security/i.test(msg)) return 'You are not allowed to upload photos to this listing (it needs an active paid listing that you own).';
+    if (status === 413 || code === '413') return 'That photo is too large.';
+    if (code === '415' || /mime type/i.test(msg)) return 'Use a JPG, PNG or WebP photo.';
+    return 'The upload failed. Try again.';
+  }
   function safeName(n) { var m = /\.([a-z0-9]{3,4})$/i.exec(n || ''); return Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + (m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg'); }
   function publicUrl(supaUrl, slug, name, folder) { return supaUrl + '/storage/v1/object/public/listing-photos/' + (folder || 'venue') + '/' + slug + '/' + name; }
   /* the fields the owner form can send: trimmed strings, whole numbers, and only keys the server accepts */
@@ -104,7 +115,8 @@
         var bad = photoOk(d[0], d[1], f.size, f.type); if (bad) { say(bad, true); return; }
         var name = safeName(f.name); say('Uploading…');
         return fetch(ctx.supaUrl + '/storage/v1/object/listing-photos/' + R.folder + '/' + v.slug + '/' + name, { method: 'POST', headers: { authorization: 'Bearer ' + session.access_token, 'content-type': f.type, 'x-upsert': 'false' }, body: f })
-          .then(function (r) { if (!r.ok) throw new Error('upload failed'); return call(R.photo, { p_slug: v.slug, p_url: publicUrl(ctx.supaUrl, v.slug, name, R.folder), p_w: d[0], p_h: d[1] }); })
+          .then(function (r) { if (r.ok) return r; return r.text().then(function (t) { throw new Error(uploadFailure(r.status, t)); }, function () { throw new Error(uploadFailure(r.status, '')); }); })
+          .then(function () { return call(R.photo, { p_slug: v.slug, p_url: publicUrl(ctx.supaUrl, v.slug, name, R.folder), p_w: d[0], p_h: d[1] }); })
           .then(function () { say('Photo added ✓ Refresh to see it.'); });
       }).catch(function (e) { say('Could not add the photo: ' + (e.message || e), true); });
     });
@@ -120,7 +132,7 @@
     box.appendChild(msg); host.appendChild(box);
   }
 
-  var api = { photoOk: photoOk, safeName: safeName, publicUrl: publicUrl, patchFrom: patchFrom, routingFrom: routingFrom, routingOk: routingOk, whatHappens: whatHappens, mount: mount, MIN_SIDE: MIN_SIDE };
+  var api = { photoOk: photoOk, uploadFailure: uploadFailure, safeName: safeName, publicUrl: publicUrl, patchFrom: patchFrom, routingFrom: routingFrom, routingOk: routingOk, whatHappens: whatHappens, mount: mount, MIN_SIDE: MIN_SIDE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.KilVenueOwner = api;
 })(typeof window !== 'undefined' ? window : globalThis);

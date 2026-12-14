@@ -48,6 +48,10 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
    Google/Apple buttons. On phones it is anchored to the END of this page instead, in the body's own 72px bottom room under the footer,
    so it never covers the form. Desktop is unchanged. */
 @media(max-width:768px){body{position:relative}body #kilo-btn{position:absolute;bottom:16px}}
+.ev-flyer{display:block;width:100%;max-width:380px;margin:0 auto 18px;}
+.ev-flyer img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--dark3);}
+.biz-note{font-size:.85rem;line-height:1.5;color:#c8c8d0;margin:0 0 16px;padding:12px 14px;border:1px solid var(--dark3);border-radius:10px;background:var(--dark2);text-align:left;}
+.biz-note b{color:#fff;}
 .card{width:100%;max-width:380px;background:var(--dark);border:1px solid var(--dark3);border-radius:16px;padding:38px 30px 30px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4);}
 .logo{font-family:var(--font-head);letter-spacing:.14em;font-size:2.5rem;color:var(--white);margin-bottom:4px;}
 .sub{color:var(--grey);font-size:.85rem;margin-bottom:24px;}
@@ -93,9 +97,12 @@ footer a{margin:0 5px;}
 
 <main>
 <h1 class="kil-sr">Create your KEEPITIL account</h1>
+  <div class="signup-col" style="width:100%;max-width:380px">
+  <div class="ev-flyer"><img id="signup-flyer" src="/assets/images/keepitil-add-free-listing-flyer-SIGNUP.png" width="1200" height="1500" alt="Add your free listing on KEEPITIL" decoding="async"></div>
   <div class="card">
     <div class="logo">KEEPITIL</div>
     <div class="sub">Create your account</div>
+    <p class="biz-note" id="biz-note"><b>Invited as a business?</b> Create your account here, then verify your email and log in. Your free listing starts as your profile: add your photos, links and story, and pick Organizer, Artist, Venue or Brand. Every account is a listing, and every account can create events.</p>
     <input type="email" id="email" placeholder="Email" aria-label="Email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"/>
     <input type="password" id="pw" placeholder="Password (8+ characters)" aria-label="Password (8 or more characters)" autocomplete="new-password"/>
     <input type="password" id="pw2" placeholder="Confirm password" aria-label="Confirm password" autocomplete="new-password"/>
@@ -108,6 +115,7 @@ footer a{margin:0 5px;}
         <button type="button" class="btn-social" id="btn-apple" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line,#2a2a38);background:#000;color:#fff;font-weight:700;cursor:pointer;font:inherit;font-weight:700"><svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><path d="M17.05 12.04c-.03-2.85 2.33-4.22 2.44-4.29-1.33-1.95-3.4-2.22-4.13-2.25-1.76-.18-3.43 1.03-4.32 1.03-.89 0-2.26-1.01-3.72-.98-1.91.03-3.68 1.11-4.66 2.82-1.99 3.45-.51 8.55 1.42 11.35.94 1.37 2.06 2.91 3.53 2.85 1.42-.06 1.95-.92 3.66-.92 1.71 0 2.19.92 3.68.89 1.52-.03 2.48-1.4 3.41-2.78 1.07-1.6 1.51-3.15 1.53-3.23-.03-.01-2.94-1.13-2.97-4.47zM14.28 3.66c.78-.95 1.31-2.27 1.16-3.58-1.13.05-2.49.75-3.3 1.7-.72.83-1.36 2.17-1.19 3.44 1.26.1 2.55-.64 3.33-1.56z"/></svg>Continue with Apple</button>
       </div>
     <div class="row">Already have an account? <a href="/apply">Log in</a></div>
+  </div>
   </div>
 </main>
 

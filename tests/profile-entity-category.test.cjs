@@ -40,3 +40,35 @@ test('no review/publish status is written by the edit form', () => {
   const m = src.match(/var meta=\{[\s\S]*?updated_at:new Date\(\)\.toISOString\(\) \};/)[0];
   assert.ok(!/status\s*:/.test(m));
 });
+
+// ---- instant publish (Free listings, Joseph via Muse 2026-12-14): owner Publish / Unpublish in Edit Profile ----
+function pubCtx(status, reply) {
+  const body = src.match(/var PUB_OWNER_STATES=[\s\S]*?\nfunction toggleCat/)[0].replace(/function toggleCat$/, '');
+  const els = { epPubState: { textContent: '' }, epPubBtn: { textContent: '', style: {}, disabled: false } };
+  const calls = []; const toasts = [];
+  const SB = { from: () => ({ update: (v) => ({ eq: () => ({ select: () => { calls.push(v); return Promise.resolve(reply(v)); } }) }) }) };
+  const ctx = { PROFILE: { status }, document: { getElementById: (id) => els[id] }, SB, PROFILE_SLUG: 's', CAN_EDIT: () => true, toast: (m) => toasts.push(m) };
+  vm.createContext(ctx); vm.runInContext(body, ctx); return { ctx, els, calls, toasts };
+}
+test('Edit Profile has a Publish/Unpublish control wired to the delegated handler', () => {
+  assert.ok(/id="epPubBtn" data-click="togglePublishListing"/.test(src));
+  assert.ok(/KilActions\.allow\(\[[^\]]*"togglePublishListing"/.test(src));
+});
+test('draft/review shows Publish; published shows Unpublish; staff-hidden shows no button', () => {
+  let t = pubCtx('review', () => ({})); t.ctx.pubRender(); assert.strictEqual(t.els.epPubBtn.textContent, 'Publish listing'); assert.notStrictEqual(t.els.epPubBtn.style.display, 'none');
+  t = pubCtx('published', () => ({})); t.ctx.pubRender(); assert.strictEqual(t.els.epPubBtn.textContent, 'Unpublish listing');
+  t = pubCtx('hidden', () => ({})); t.ctx.pubRender(); assert.strictEqual(t.els.epPubBtn.style.display, 'none'); assert.ok(/hidden by KEEPITIL staff/.test(t.els.epPubState.textContent));
+  t = pubCtx('removed', () => ({})); t.ctx.pubRender(); assert.strictEqual(t.els.epPubBtn.style.display, 'none');
+});
+test('toggle publishes review -> published and unpublishes published -> draft; confirms the row came back changed', async () => {
+  let t = pubCtx('review', (v) => ({ data: [{ status: v.status }] })); t.ctx.togglePublishListing(); await new Promise((r) => setImmediate(r));
+  assert.strictEqual(JSON.stringify(t.calls), '[{"status":"published"}]'); assert.strictEqual(t.ctx.PROFILE.status, 'published');
+  t = pubCtx('published', (v) => ({ data: [{ status: v.status }] })); t.ctx.togglePublishListing(); await new Promise((r) => setImmediate(r));
+  assert.strictEqual(JSON.stringify(t.calls), '[{"status":"draft"}]'); assert.strictEqual(t.ctx.PROFILE.status, 'draft');
+});
+test('a staff-hidden listing cannot be re-published from the page, and a silently ignored change is reported', async () => {
+  let t = pubCtx('hidden', (v) => ({ data: [{ status: v.status }] })); t.ctx.togglePublishListing(); await new Promise((r) => setImmediate(r));
+  assert.strictEqual(t.calls.length, 0);
+  t = pubCtx('review', () => ({ data: [{ status: 'review' }] })); t.ctx.togglePublishListing(); await new Promise((r) => setImmediate(r));
+  assert.strictEqual(t.ctx.PROFILE.status, 'review'); assert.ok(t.toasts.some((m) => /Could not change/.test(m)));
+});

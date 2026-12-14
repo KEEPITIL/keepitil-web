@@ -719,7 +719,7 @@ function loadProfileMeta(){
       PROFILE.avatar=d.avatar_url||PROFILE.avatar; PROFILE.cover=d.cover_url||PROFILE.cover; PROFILE.cover_mobile=d.cover_mobile_url||PROFILE.cover_mobile;
       if(d.socials&&typeof d.socials==='object')PROFILE.socials=Object.assign({},PROFILE.socials,d.socials);
       if(Array.isArray(d.links))PROFILE.links=d.links;
-      PROFILE.account_type=d.account_type||PROFILE.account_type; PROFILE.entity_category=d.entity_category||PROFILE.entity_category;
+      PROFILE.status=d.status||PROFILE.status; PROFILE.account_type=d.account_type||PROFILE.account_type; PROFILE.entity_category=d.entity_category||PROFILE.entity_category;
       if(Array.isArray(d.highlights)&&d.highlights.length)PROFILE.highlights=d.highlights;
     }
     applyProfile(); loadCategories();
@@ -810,7 +810,7 @@ function pfClickId(id){ document.getElementById(id).click(); }
 function pfAgEnter(e){ if(e.key==='Enter'){ e.preventDefault(); agSend(); } }
 function pfVidPlay(el){ try{ el.play(); }catch(e){} }
 function pfVidPause(el){ el.pause(); }
-if(window.KilActions) KilActions.allow(["addContent", "agAsk", "agSend", "closeChatGroup", "closeLoginWall", "closeModal", "cpChipKey", "cpCount", "cpMoveItem", "cpRemoveChip", "cpRemoveItem", "cpSubmit", "cpUseUrl", "evSub", "fbCapToggle", "myevScroll", "mytixScroll", "openEditProfile", "pfAgEnter", "pfBack", "pfChatBackdrop", "pfClickId", "pfCloseInsights", "pfGoDashboard", "pfLinksToggle", "pfNoop", "pfRemoveParent", "pfVidPause", "pfVidPlay", "setEvFilter", "setGalFilter", "shareTo", "showTab", "toggleAlert", "toggleCat", "toggleCreateMenu", "toggleFollow", "toggleHideFeed", "toggleMenu", "toggleShare"]);
+if(window.KilActions) KilActions.allow(["addContent", "agAsk", "agSend", "closeChatGroup", "closeLoginWall", "closeModal", "cpChipKey", "cpCount", "cpMoveItem", "cpRemoveChip", "cpRemoveItem", "cpSubmit", "cpUseUrl", "evSub", "fbCapToggle", "myevScroll", "mytixScroll", "openEditProfile", "pfAgEnter", "pfBack", "pfChatBackdrop", "pfClickId", "pfCloseInsights", "pfGoDashboard", "pfLinksToggle", "pfNoop", "pfRemoveParent", "pfVidPause", "pfVidPlay", "setEvFilter", "setGalFilter", "shareTo", "showTab", "toggleAlert", "toggleCat", "togglePublishListing", "toggleCreateMenu", "toggleFollow", "toggleHideFeed", "toggleMenu", "toggleShare"]);
 function toggleShare(e){ pfStop(e); var w=document.getElementById('pfShare'); if(w) w.classList.toggle('open'); }
 document.addEventListener('click',function(e){ var w=document.getElementById('pfShare'); if(w&&w.classList.contains('open')&&!w.contains(e.target)) w.classList.remove('open'); });
 /* Share links must open for whoever receives them. In the app the page origin is capacitor://localhost, which
@@ -941,6 +941,9 @@ function openEditProfile(){
       '<label class="kil-mf"><span>Area served</span><input type="text" id="epSvcArea" placeholder="City · county · statewide"></label></div>'+
       '<label class="kil-mf"><span>Booking / website link</span><input type="text" id="epSvcLink" placeholder="https://…"></label>'+
     '</div>'+
+    '<div class="kil-sec">Listing visibility</div>'+
+    '<div class="kil-note" id="epPubState" aria-live="polite"></div>'+
+    '<button type="button" class="kil-mcancel" id="epPubBtn" data-click="togglePublishListing" style="margin-top:6px"></button>'+
     '<div class="kil-sec">Account &amp; login</div>'+
     '<label class="kil-mf"><span>Login email</span><input type="text" id="epEmail" value="'+esc((SESSION&&SESSION.user&&SESSION.user.email)||'')+'"></label>'+
     '<div class="kil-row2"><label class="kil-mf"><span>New password</span><input type="password" id="epPass" placeholder="leave blank to keep"></label>'+
@@ -965,7 +968,27 @@ function openEditProfile(){
   sv('epOrgType',o.type);sv('epOrgTix',o.tix);sv('epOrgEvents',o.events);
   sv('epVenType',v.type);sv('epVenCap',v.capacity);sv('epVenAddr',v.address);sv('epVenAge',v.age);sv('epVenCal',v.calendar);
   sv('epSvcType',sv2.type);sv('epSvcArea',sv2.area);sv('epSvcLink',sv2.link);
-  toggleCat();
+  toggleCat(); pubRender();
+}
+/* Free listings publish instantly (Joseph via Muse, 2026-12-14 13:31 PT): the owner's own Publish / Unpublish, no staff review. Owners may move their row only between draft/review and published (database trigger); any other status (hidden/removed by staff) is staff-only, so the control is hidden for it. */
+var PUB_OWNER_STATES=['published','draft','review'];
+function pubRender(){
+  var st=String(PROFILE.status||'review').toLowerCase(), note=document.getElementById('epPubState'), btn=document.getElementById('epPubBtn'); if(!note||!btn) return;
+  if(PUB_OWNER_STATES.indexOf(st)<0){ note.textContent='This listing is hidden by KEEPITIL staff. Contact support to have it restored.'; btn.style.display='none'; return; }
+  btn.style.display='';
+  if(st==='published'){ note.textContent='Your listing is live: it shows publicly in the directory.'; btn.textContent='Unpublish listing'; }
+  else { note.textContent='Your listing is not public yet. Publish it when you are ready; it goes live right away.'; btn.textContent='Publish listing'; }
+}
+function togglePublishListing(){
+  if(!CAN_EDIT()||!SB){ toast('Sign in as the profile owner to do this.'); return; }
+  var st=String(PROFILE.status||'review').toLowerCase(); if(PUB_OWNER_STATES.indexOf(st)<0) return;
+  var target=(st==='published')?'draft':'published', btn=document.getElementById('epPubBtn'); if(btn) btn.disabled=true;
+  SB.from('profile_meta').update({status:target}).eq('slug',PROFILE_SLUG).select('status').then(function(r){
+    if(btn) btn.disabled=false;
+    var row=r&&!r.error&&r.data&&r.data[0];
+    if(!row||row.status!==target){ toast('Could not change your listing visibility.'); return; }
+    PROFILE.status=row.status; pubRender(); toast(target==='published'?'Your listing is live.':'Your listing is unpublished.');
+  },function(){ if(btn) btn.disabled=false; toast('Could not change your listing visibility.'); });
 }
 function toggleCat(){ document.querySelectorAll('.kil-catbox').forEach(function(box){ var on=document.querySelector('.epCat[value="'+box.getAttribute('data-cat')+'"]'); box.style.display=(on&&on.checked)?'block':'none'; }); }
 function gatherCategories(){

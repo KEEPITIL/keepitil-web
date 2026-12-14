@@ -21,6 +21,17 @@ test('photos: 1500px longest side, size and type limits', () => {
   assert.equal(O.publicUrl('https://x.supabase.co', 'hall', 'a.jpg'), 'https://x.supabase.co/storage/v1/object/public/listing-photos/venue/hall/a.jpg');
   assert.match(O.safeName('My Photo.JPEG'), /^[a-z0-9]+\.jpg$/); assert.match(O.safeName('../../x'), /^[a-z0-9]+\.jpg$/, 'the name is never taken from the file');
 });
+test('upload errors: storage answers an RLS denial as HTTP 400 with statusCode "403" (real stack, 12-13): that is "not allowed", not a generic failure', () => {
+  const rls = '{"statusCode":"403","error":"Unauthorized","message":"new row violates row-level security policy","code":"AccessDenied"}';
+  assert.match(O.uploadFailure(400, rls), /not allowed/);
+  assert.match(O.uploadFailure(403, ''), /not allowed/); assert.match(O.uploadFailure(401, '{}'), /not allowed/);
+  assert.match(O.uploadFailure(400, '{"message":"new row violates row-level security policy"}'), /not allowed/, 'message alone is enough');
+  assert.match(O.uploadFailure(413, ''), /too large/);
+  assert.match(O.uploadFailure(400, '{"statusCode":"415","message":"mime type text/plain is not supported"}'), /JPG, PNG or WebP/);
+  assert.match(O.uploadFailure(400, 'not json'), /failed/); assert.match(O.uploadFailure(500, ''), /failed/);
+  assert.doesNotMatch(O.uploadFailure(400, '{"statusCode":"400","message":"Invalid"}'), /not allowed/, 'a plain 400 is not a permission error');
+  assert.match(MOD, /r\.text\(\)\.then\(function \(t\) \{ throw new Error\(uploadFailure\(r\.status, t\)\)/, 'the handler reads the body before choosing the message');
+});
 test('patch: only whitelisted keys, trimmed, whole numbers, no slug/status/owner/gallery', () => {
   const p = O.patchFrom({ tagline: ' Hi ', capacity_min: '10', capacity_max: 'abc', rate_mode: 'rates', status: 'draft', slug: 'x', owner_handle: 'me', gallery: [] });
   assert.deepEqual(p, { tagline: 'Hi', capacity_min: 10, rate_mode: 'rates' });

@@ -83,7 +83,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 .stats{display:flex;gap:46px;margin-top:22px;flex-wrap:wrap;}
 .stat b{font-family:var(--fh);font-size:clamp(2.4rem,6vw,3.6rem);letter-spacing:.02em;line-height:1;display:block;text-shadow:0 2px 18px rgba(0,0,0,.7);}
 .stat span{display:block;font-size:.78rem;letter-spacing:.18em;text-transform:uppercase;color:#c9c2e0;margin-top:5px;font-weight:800;text-shadow:0 1px 8px rgba(0,0,0,.7);}
-.stat.artist b{color:var(--artist);}.stat.brand b{color:var(--brand);}.stat.organizer b{color:var(--organizer);}.stat.venue b{color:var(--venue);}
+.stat.artist b{color:var(--artist);}.stat.brand b{color:var(--brand);}.stat.organizer b{color:var(--organizer);}.stat.venue b{color:var(--venue);}.stat.services b{color:#ffd23f;}
 /* MOBILE METRICS — one centred row, matching /create and /earn (Founder 2026-08-22/23).
    ⚠ THIS BLOCK MUST STAY BELOW THE BASE .stats/.stat RULES. A media query adds no specificity,
    so when it sat above them the base `.stats{gap:46px;flex-wrap:wrap}` simply won on source
@@ -353,6 +353,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
     <div class="stat artist"><b id="cA">0</b><span>Artists</span></div>
     <div class="stat brand"><b id="cB">0</b><span>Brands</span></div>
     <div class="stat venue"><b id="cV">0</b><span>Venues</span></div>
+    <div class="stat services" id="statSvc" style="display:none"><b id="cS">0</b><span>Services</span></div>
   </div>
 </header>
 <div class="controls kil-filter-shell" role="search" aria-label="Filter and search profiles">
@@ -383,7 +384,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
 <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
 <script src="/assets/js/kil-common-actions.js?v=h434f09e4"></script>
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
-<script src="/assets/js/pages/connect-roster.js?v=hc94deefa"></script>
+<script src="/assets/js/pages/connect-roster.js?v=h5c11fbd0"></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>
 <script src="/assets/js/keepitil-ai.js?v=20261213a" defer></script>

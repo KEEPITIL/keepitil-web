@@ -22,7 +22,9 @@ const KL={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',serv
 const KIND_MATCH={artist:['artist'],brand:['brand','organizer'],venue:['venue'],services:['services'],event:['event']};
 const matchesKind=(x,k)=>(KIND_MATCH[k]||[k]).some(kk=>(x.kinds||[]).includes(kk));
 const cnt=k=>DATA.filter(x=>matchesKind(x,k)).length;
-cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');
+/* Services stat shows only once at least one Services listing is published (same rule as the Services tab). */
+const showSvc=()=>{var n=cnt('services'),w=document.getElementById('statSvc'),c=document.getElementById('cS');if(w&&c){c.textContent=n;w.style.display=n>0?'':'none';}};
+cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');showSvc();
 // ---- genre buckets (tightened) ----
 const BUCKETS=[['House',['house','tech house','deep house','bass house','latin house','jackin house','soulful house','organic house','disco tech','afro house','afro','disco']],
 ['Techno',['techno','hard techno','minimal techno','deep techno','dark techno','acid techno','ambient techno','melodic techno','peak-time','hypnotic','industrial','minimal','deep tech','psychedelic industrial techno','acid']],
@@ -184,7 +186,7 @@ renderSubs();render();
     if(!live.length) throw 0;
     live.sort(function(a,b){return a._order-b._order;});
     DATA=live;
-    cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');
+    cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');showSvc();
     renderSubs();render();
   }).catch(function(){/* sheet not shared/unreachable -> keep built-in roster */});
 })();
@@ -197,7 +199,7 @@ renderSubs();render();
   /* Artist articles live at /article/artist/<slug>/ (a directory); without the slash every card costs a 301 hop. */
   function artistHref(a){ var h = a.url || ('/article/artist/'+a.artist_slug); return /^\/article\/artist\/[^\/?#]+$/.test(h) ? h+'/' : h; }
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
-  function _refresh(){ cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue'); renderSubs();render(); }
+  function _refresh(){ cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');showSvc(); renderSubs();render(); }
   // claimed artist/brand/organizer profiles from profile_meta
   /* Instant-publish listings (Joseph 2026-12-14): a business that publishes its own profile shows here. Brand/organizer by account type as before; VENUE and SERVICES by account type OR the entity_category the Edit Profile form now saves. Published only. */
   fetch(U+'/rest/v1/profile_meta?select=slug,display_name,account_type,entity_category,location,cover_url,avatar_url&or=(account_type.in.(brand,organizer,venue,services),entity_category.in.(venue,services))&status=eq.published',{headers:{apikey:K,Authorization:'Bearer '+K}})

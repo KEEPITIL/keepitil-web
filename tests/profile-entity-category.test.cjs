@@ -47,7 +47,7 @@ function pubCtx(status, reply) {
   const els = { epPubState: { textContent: '' }, epPubBtn: { textContent: '', style: {}, disabled: false } };
   const calls = []; const toasts = [];
   const SB = { from: () => ({ update: (v) => ({ eq: () => ({ select: () => { calls.push(v); return Promise.resolve(reply(v)); } }) }) }) };
-  const ctx = { PROFILE: { status }, document: { getElementById: (id) => els[id] }, SB, PROFILE_SLUG: 's', CAN_EDIT: () => true, toast: (m) => toasts.push(m) };
+  const ctx = { pubNudge: () => {}, PROFILE: { status }, document: { getElementById: (id) => els[id] }, SB, PROFILE_SLUG: 's', CAN_EDIT: () => true, toast: (m) => toasts.push(m) };
   vm.createContext(ctx); vm.runInContext(body, ctx); return { ctx, els, calls, toasts };
 }
 test('Edit Profile has a Publish/Unpublish control wired to the delegated handler', () => {

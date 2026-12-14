@@ -66,7 +66,7 @@ test('late block: released on the profile row (meta) alone; the feed hold only o
   const noFeed = gateSrc.replace("if(k==='feed'){ releaseFeed(); return; }", ''); assert.notEqual(noFeed, gateSrc); const nf = makeGate(noFeed); nf.gate.mark('feed'); assert.equal(nf.feed(), true, 'control: a gate that ignores the feed mark is caught');
 });
 test('about / links are drawn from the FIRST profile_meta fetch, in the same task as the profile row (no later reflow)', () => {
-  assert.match(html, /function loadProfileMeta\(\)\{[\s\S]*?select\('\*'\)\.eq\('slug',PROFILE_SLUG\)/);
+  assert.match(html, /function loadProfileMeta\(\)\{[\s\S]*?select\(PM_PUBLIC_COLS\)\.eq\('slug',PROFILE_SLUG\)/);
 });
 
 test('partner block: paints at once (early LCP), is hidden at 450 ms if the feed is not drawn, shown again on the feed draw; the footer waits for the feed from the start', () => {

@@ -1,8 +1,8 @@
 // DRAFT (not deployed; merging does not deploy). Creates the Stripe Checkout Session for a venue/brand listing subscription.
 // Order of rules: signed-in user -> claim is theirs and proof_ok -> listing not already paid by someone else -> Stripe session (subscription mode).
 // No price is written here: price ids come from secrets, so Joe's amounts live only in Stripe.
-// General (the default tier): STRIPE_PRICE_<KIND>_<MONTHLY|YEARLY>. Prime: STRIPE_PRICE_<KIND>_PRIME_<MONTHLY|YEARLY>, unset until Joe prices it; an unset price refuses checkout.
-const KINDS = ['venue', 'brand'], PLANS = ['monthly', 'yearly'], TIERS = ['general', 'prime'];
+// General: STRIPE_PRICE_<KIND>_<MONTHLY|YEARLY>. Prime is NOT a flat price any more (Joe 12-14): ranked county/city slots, see prime-checkout.mjs.
+const KINDS = ['venue', 'brand'], PLANS = ['monthly', 'yearly'], TIERS = ['general'];   // Prime is a ranked slot now: see prime-checkout.mjs
 const json = (status, body) => ({ status, body });
 export const priceKey = (kind, plan, tier = 'general') => 'STRIPE_PRICE_' + kind.toUpperCase() + (tier === 'prime' ? '_PRIME' : '') + '_' + plan.toUpperCase();
 

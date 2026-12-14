@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { handleCheckout, priceKey } from '../supabase/functions/listing-checkout/checkout.mjs';
+import { handlePrimeCheckout } from '../supabase/functions/listing-checkout/prime-checkout.mjs';
 import { handleVerify, tokenMatches } from '../supabase/functions/verify-listing-site/verify.mjs';
-import { listingRpc, priceMapFromEnv } from '../supabase/functions/stripe-webhook/listing-billing.mjs';
+import { listingRpc, priceMapFromEnv, primeSlotRpc } from '../supabase/functions/stripe-webhook/listing-billing.mjs';
 import { render, drain } from '../supabase/functions/listing-outbox-drain/drain.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -93,15 +94,10 @@ test('drafts: nothing here carries a live key, a hard-coded price, or cannabis w
   }
 });
 
-test('tiers: general uses the existing price secrets, prime has its own and is refused while unset', async () => {
-  assert.equal(priceKey('venue', 'monthly'), 'STRIPE_PRICE_VENUE_MONTHLY'); assert.equal(priceKey('brand', 'yearly', 'prime'), 'STRIPE_PRICE_BRAND_PRIME_YEARLY');
+test('General checkout: existing price secrets only; a flat Prime tier is retired (Prime = ranked slots, see prime-checkout)', async () => {
+  assert.equal(priceKey('venue', 'monthly'), 'STRIPE_PRICE_VENUE_MONTHLY');
+  assert.equal((await handleCheckout({ body: { ...body, tier: 'prime' }, token: 't' }, ENV, mk([]))).status, 400, 'tier=prime on the general checkout is refused');
   assert.equal((await handleCheckout({ body: { ...body, tier: 'gold' }, token: 't' }, ENV, mk([]))).status, 400);
-  assert.equal((await handleCheckout({ body: { ...body, tier: 'prime' }, token: 't' }, ENV, mk([]))).status, 503, 'prime price unset = checkout refused, nothing invented');
-  let sent;
-  const f = mk([[/auth\/v1\/user/, { json: { id: U, email: 'a@b.co' } }], [/listing_claims/, { json: [{ id: C, status: 'proof_ok' }] }], [/listing_subscriptions/, { json: [] }],
-    [/api\.stripe\.com/, (u, i) => { sent = i; return { json: { url: 'https://checkout.stripe.com/c/pay/x' } }; }]]);
-  const r = await handleCheckout({ body: { ...body, tier: 'prime' }, token: 't' }, { ...ENV, STRIPE_PRICE_VENUE_PRIME_MONTHLY: 'price_pm' }, f);
-  assert.equal(r.status, 200); assert.match(sent.body, /price_pm/); assert.match(sent.body, /metadata%5Btier%5D=prime/);
 });
 test('tiers: the webhook reads the tier from the subscription price, so a portal switch Prime -> General changes it', () => {
   const pm = priceMapFromEnv({ STRIPE_PRICE_VENUE_MONTHLY: 'price_vm', STRIPE_PRICE_VENUE_PRIME_MONTHLY: 'price_pm', STRIPE_PRICE_BRAND_YEARLY: 'price_by' });
@@ -113,22 +109,53 @@ test('tiers: the webhook reads the tier from the subscription price, so a portal
   assert.equal(listingRpc(ev({ ...sub('x'), metadata: md }), null, {}).args.p_tier, 'general', 'no tier anywhere = general');
 });
 
-test('tiers: General and Prime prices on the SAME product are told apart by price id (placeholder ids; the Prime grid is per-area now, see plan section 13)', () => {
-  const env = { STRIPE_PRICE_VENUE_MONTHLY: 'price_general_vm', STRIPE_PRICE_VENUE_PRIME_MONTHLY: 'price_prime_vm', STRIPE_PRICE_VENUE_PRIME_YEARLY: 'price_prime_vy',
-    STRIPE_PRICE_BRAND_PRIME_MONTHLY: 'price_prime_bm', STRIPE_PRICE_BRAND_PRIME_YEARLY: 'price_prime_by' };
-  const pm = priceMapFromEnv(env);
-  assert.equal(Object.keys(pm).length, 5, 'one entry per price id, none collapsed by product');
-  assert.deepEqual(pm.price_prime_vy, { tier: 'prime', plan: 'yearly' });
-  assert.deepEqual(pm.price_prime_bm, { tier: 'prime', plan: 'monthly' });
-  const sub = (price) => ({ id: 'sub_1', customer: 'cus_1', status: 'active', items: { data: [{ price: { id: price, product: 'prod_Vo1lfoyCaGJ1mr' } }] }, metadata: md });
-  const ev = (o) => ({ id: 'evt_p', type: 'customer.subscription.updated', data: { object: o } });
-  assert.equal(listingRpc(ev(sub('price_prime_vm')), null, pm).args.p_tier, 'prime');
-  assert.equal(listingRpc(ev(sub('price_general_vm')), null, pm).args.p_tier, 'general');
-});
-
 test('billing path never touches listing owners: no edge/webhook draft mentions listing_owners', () => {
   for (const f of ['listing-checkout/checkout.mjs', 'listing-checkout/index.ts', 'stripe-webhook/listing-billing.mjs', 'verify-listing-site/verify.mjs', 'listing-outbox-drain/drain.mjs'])
     assert.doesNotMatch(readFileSync(new URL('../supabase/functions/' + f, import.meta.url), 'utf8'), /listing_owners/, f);
   const { args } = listingRpc({ id: 'e', type: 'customer.subscription.updated', data: { object: { id: 's', status: 'active', metadata: md } } });
   assert.ok(!Object.keys(args).some((k) => /owner/i.test(k)), 'the RPC arguments carry no owner/role field, only entitlements');
+});
+
+// ---- Prime slots (ranked placement per county/city; grid in the DB, Stripe price_data, slot in subscription metadata)
+const PB = { kind: 'venue', slug: 'hall', area_type: 'county', area_key: 'CA:Orange', rank: 1, plan: 'monthly' };
+const PENV = { ...ENV, STRIPE_PRODUCT_VENUE: 'prod_v', STRIPE_PRODUCT_BRAND: 'prod_b' };
+const primeRoutes = (o = {}) => [[/auth\/v1\/user/, { json: { id: U, email: 'a@b.co' } }], [/listing_owners/, { json: o.owners ?? [{ user_id: U }] }], [/rpc\/listing_prime_amount/, { json: 'amount' in o ? o.amount : 25000 }],
+  [/listing_prime_slots/, { json: o.taken ?? [] }], [/api\.stripe\.com/, (u, i) => { o.sent = i; return { json: { url: 'https://checkout.stripe.com/c/pay/p' } }; }]];
+test('prime checkout: input, sign-in, product config; statewide and rank 6 are refused before anything is called', async () => {
+  for (const bad of [{ area_type: 'state' }, { rank: 6 }, { rank: 0 }, { rank: 'x' }, { plan: 'weekly' }, { area_key: 'orange' }, { kind: 'shop' }]) assert.equal((await handlePrimeCheckout({ body: { ...PB, ...bad }, token: 't' }, PENV, mk([]))).status, 400, JSON.stringify(bad));
+  assert.equal((await handlePrimeCheckout({ body: PB, token: '' }, PENV, mk([]))).status, 401);
+  assert.equal((await handlePrimeCheckout({ body: PB, token: 't' }, { ...ENV }, mk([]))).status, 503, 'no product configured = not available');
+});
+test('prime checkout: only an ACTIVE OWNER; the amount comes from the DB grid; a taken rank is refused; no price id, no amount in code', async () => {
+  assert.equal((await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes({ owners: [] })))).status, 403, 'a non-owner cannot buy a placement');
+  assert.equal((await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes({ amount: null })))).status, 503, 'no grid price = not for sale');
+  assert.equal((await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes({ taken: [{ id: 1 }] })))).status, 409);
+  const o = {}; const r = await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes(o)));
+  assert.equal(r.status, 200);
+  const p = new URLSearchParams(o.sent.body);
+  assert.equal(p.get('mode'), 'subscription'); assert.equal(p.get('line_items[0][price_data][product]'), 'prod_v'); assert.equal(p.get('line_items[0][price_data][unit_amount]'), '25000');
+  assert.equal(p.get('line_items[0][price_data][recurring][interval]'), 'month'); assert.equal(p.get('line_items[0][price]'), null, 'no stored Stripe price id');
+  assert.equal(p.get('subscription_data[metadata][prime_slot]'), '1'); assert.equal(p.get('subscription_data[metadata][area_key]'), 'ca:orange'); assert.equal(p.get('subscription_data[metadata][rank]'), '1'); assert.equal(p.get('subscription_data[metadata][user_id]'), U);
+  const y = {}; await handlePrimeCheckout({ body: { ...PB, plan: 'yearly' }, token: 't' }, PENV, mk(primeRoutes({ ...y, amount: 250000, sent: undefined })));
+  assert.doesNotMatch(readFileSync(new URL('../supabase/functions/listing-checkout/prime-checkout.mjs', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''), /\b(25000|12500|250000)\b|price_[A-Za-z0-9]{8}/, 'no amounts or price ids in code');
+});
+test('prime webhook: the slot is read from subscription metadata + the charged amount; it carries no owner field and ignores everything else', () => {
+  const md = { prime_slot: '1', kind: 'venue', slug: 'hall', user_id: U, area_type: 'county', area_key: 'ca:orange', rank: '2', plan: 'yearly' };
+  const sub = { id: 'sub_p', status: 'active', current_period_end: 1800000000, cancel_at_period_end: false, metadata: md, items: { data: [{ price: { unit_amount: 200000 } }] } };
+  const r = primeSlotRpc({ id: 'evt_p', type: 'customer.subscription.updated', data: { object: sub } });
+  assert.equal(r.fn, 'activate_listing_prime_slot');
+  assert.deepEqual([r.args.p_kind, r.args.p_slug, r.args.p_user, r.args.p_area_type, r.args.p_area_key, r.args.p_rank, r.args.p_plan, r.args.p_amount_cents, r.args.p_status], ['venue', 'hall', U, 'county', 'ca:orange', 2, 'yearly', 200000, 'active']);
+  assert.ok(!Object.keys(r.args).some((k) => /^p_(role|owner|claim)/.test(k)), 'the RPC arguments grant no ownership: only entitlements');
+  assert.equal(primeSlotRpc({ id: 'e', type: 'customer.subscription.deleted', data: { object: sub } }).args.p_status, 'canceled');
+  assert.equal(primeSlotRpc({ id: 'e', type: 'checkout.session.completed', data: { object: { mode: 'subscription', payment_status: 'paid', metadata: md, subscription: 'sub_p' } } }, sub).args.p_subscription, 'sub_p');
+  assert.equal(primeSlotRpc({ id: 'e', type: 'invoice.paid', data: { object: { metadata: md } } }), null);
+  assert.equal(primeSlotRpc({ id: 'e', type: 'customer.subscription.updated', data: { object: { ...sub, metadata: { ...md, prime_slot: undefined } } } }), null, 'a listing/ticket subscription is not a Prime slot');
+  assert.equal(listingRpc({ id: 'e', type: 'customer.subscription.updated', data: { object: sub } }), null, 'the General path never reads a Prime slot subscription');
+  assert.equal(primeSlotRpc({ id: 'e', type: 'customer.subscription.updated', data: { object: { ...sub, items: { data: [] } } } }).args.p_amount_cents, null, 'no amount = the database refuses it');
+});
+test('prime checkout only READS listing_owners (a GET to check the buyer owns the listing); nothing here can write ownership', () => {
+  const src = readFileSync(new URL('../supabase/functions/listing-checkout/prime-checkout.mjs', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.equal((src.match(/listing_owners/g) || []).length, 1, 'one mention: the ownership read');
+  assert.doesNotMatch(src, /method:\s*'(PATCH|PUT|DELETE)'/, 'no write verbs');
+  assert.deepEqual([...src.matchAll(/method:\s*'(\w+)'/g)].map((m) => m[1]).sort(), ['POST', 'POST'], 'POSTs only to the amount RPC and Stripe');
 });

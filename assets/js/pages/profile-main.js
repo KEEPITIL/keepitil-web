@@ -734,7 +734,7 @@ function loadProfileMeta(){
 function loadCategories(){
   if(!SB) return;
   SB.from('profile_content').select('data').eq('profile_slug',PROFILE_SLUG).eq('kind','profile_categories').limit(1).then(function(r){
-    if(r&&r.data&&r.data[0]&&r.data[0].data){ var cd=r.data[0].data; PROFILE.categories=cd.categories||[]; PROFILE.cat_details=cd.details||{}; renderCategories(); }
+    if(r&&r.data&&r.data[0]&&r.data[0].data){ var cd=r.data[0].data; PROFILE.categories=cd.categories||[]; PROFILE.cat_details=cd.details||{}; renderCategories(); renderBasic(); }
   }).catch(function(){});
 }
 function renderCategories(){ var box=document.getElementById('pfCats'); if(!box)return;
@@ -908,6 +908,11 @@ function openEditProfile(){
     '<label class="kil-mf"><span>Location</span><input type="text" id="epLoc" value="'+esc(PROFILE.location||'')+'"></label></div>'+
     '<label class="kil-mf"><span>About me</span><textarea id="epBio" rows="3">'+esc(PROFILE.bio||'')+'</textarea></label>'+
     '<label class="kil-mf"><span>About section (shown in the header)</span><textarea id="epAbout" rows="2">'+esc(PROFILE.about||'')+'</textarea></label>'+
+    '<div class="kil-sec">Basic info (free, shown on your public listing)</div>'+
+    '<label class="kil-mf"><span>Industry</span><select id="epInd"><option value="">—</option>'+KIL_INDUSTRIES.map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>';}).join('')+'</select></label>'+
+    '<div class="kil-row2"><label class="kil-mf"><span>Phone</span><input type="tel" id="epPhone" maxlength="30" placeholder="(555) 123-4567"></label>'+
+    '<label class="kil-mf"><span>Hours</span><input type="text" id="epHours" maxlength="120" placeholder="Mon-Fri 10am-6pm"></label></div>'+
+    '<label class="kil-mf"><span>Street address</span><input type="text" id="epAddr" maxlength="160" placeholder="123 Main St, City, ST 90000"></label>'+
     '<label class="kil-mf"><span>Account type</span><select id="epAcct"><option value="">—</option><option value="user">User</option><option value="artist">Artist</option><option value="brand">Brand</option><option value="organizer">Organizer</option><option value="venue">Venue</option><option value="services">Services</option></select></label>'+
     '<div class="kil-sec">Profile links (up to 5)</div>'+
     '<label class="kil-mf"><span>Links dropdown title (what the button says)</span><input type="text" id="epLinksLabel" value="'+esc(PROFILE.links_label||'')+'" placeholder="Links" maxlength="24"></label>'+
@@ -981,6 +986,7 @@ function openEditProfile(){
   sv('epOrgType',o.type);sv('epOrgTix',o.tix);sv('epOrgEvents',o.events);
   sv('epVenType',v.type);sv('epVenCap',v.capacity);sv('epVenAddr',v.address);sv('epVenAge',v.age);sv('epVenCal',v.calendar);
   sv('epSvcType',sv2.type);sv('epSvcArea',sv2.area);sv('epSvcLink',sv2.link);
+  var bs=det.basic||{}; sv('epInd',bs.industry);sv('epPhone',bs.phone);sv('epHours',bs.hours);sv('epAddr',bs.address);
   toggleCat(); pubRender();
 }
 /* Free listings publish instantly (Joseph via Muse, 2026-12-14 13:31 PT): the owner's own Publish / Unpublish, no staff review. Owners may move their row only between draft/review and published (database trigger); any other status (hidden/removed by staff) is staff-only, so the control is hidden for it. */
@@ -1014,6 +1020,22 @@ function togglePublishListing(){
     PROFILE.status=row.status; pubRender(); pubNudge(); toast(target==='published'?'Your listing is live.':'Your listing is unpublished.');
   },function(){ if(btn) btn.disabled=false; toast('Could not change your listing visibility.'); });
 }
+var KIL_INDUSTRIES=[['venues','Venues'],['brands','Brands'],['artists','Artists'],['promoters','Promoters'],['creators','Creators'],['marketing-media','Marketing & Media'],['event-services','Event Services'],['communities','Communities']];
+function indLabel(k){ for(var i=0;i<KIL_INDUSTRIES.length;i++) if(KIL_INDUSTRIES[i][0]===k) return KIL_INDUSTRIES[i][1]; return ''; }
+function safePhone(s){ return /^[0-9 ()+.\-]{7,30}$/.test(String(s||'')) ? String(s) : ''; }
+/* Public basic-info card (Free tier): industry, phone, address, hours. Read from the same profile_categories row as the category details, so no new database column. */
+function renderBasic(){
+  try{
+    var b=(PROFILE.cat_details||{}).basic||{}, host=document.getElementById('pfAbout'); if(!host) return;
+    var rows=[]; if(indLabel(b.industry)) rows.push(['Industry',esc(indLabel(b.industry))]);
+    var ph=safePhone(b.phone); if(ph) rows.push(['Phone','<a href="tel:'+esc(ph.replace(/[^0-9+]/g,''))+'">'+esc(ph)+'</a>']);
+    if(b.address) rows.push(['Address',esc(String(b.address).slice(0,160))]); if(b.hours) rows.push(['Hours',esc(String(b.hours).slice(0,120))]);
+    var el=document.getElementById('pfBasic');
+    if(!rows.length){ if(el) el.style.display='none'; return; }
+    if(!el){ el=document.createElement('div'); el.id='pfBasic'; el.style.cssText='margin:8px 0;padding:10px 12px;border:1px solid rgba(255,255,255,.14);border-radius:12px;font-size:.88rem;line-height:1.6'; host.parentNode.insertBefore(el,host.nextSibling); }
+    el.innerHTML=rows.map(function(r){return '<div><b>'+r[0]+':</b> '+r[1]+'</div>';}).join(''); el.style.display='';
+  }catch(e){}
+}
 function toggleCat(){ document.querySelectorAll('.kil-catbox').forEach(function(box){ var on=document.querySelector('.epCat[value="'+box.getAttribute('data-cat')+'"]'); box.style.display=(on&&on.checked)?'block':'none'; }); }
 function gatherCategories(){
   var g=function(id){var e=document.getElementById(id);return e?e.value.trim():'';};
@@ -1022,7 +1044,8 @@ function gatherCategories(){
     brand:{type:g('epBrType'),shop:g('epBrShop'),desc:g('epBrDesc'),code:g('epBrCode')},
     organizer:{type:g('epOrgType'),tix:g('epOrgTix'),events:g('epOrgEvents')},
     venue:{type:g('epVenType'),capacity:g('epVenCap'),address:g('epVenAddr'),age:g('epVenAge'),calendar:g('epVenCal')},
-    services:{type:g('epSvcType'),area:g('epSvcArea'),link:g('epSvcLink')} };
+    services:{type:g('epSvcType'),area:g('epSvcArea'),link:g('epSvcLink')},
+    basic:{industry:g('epInd'),phone:safePhone(g('epPhone')),hours:g('epHours'),address:g('epAddr')} };
   return {categories:cats,details:det};
 }
 /* The homepage spotlight and the directories filter profile_meta on entity_category; the edit form used to save only account_type + profile_categories, so a listing never matched. One value: the chosen account type if it is a listing type, else the first ticked category, else whatever the row already had. */
@@ -1035,7 +1058,7 @@ function pickEntityCategory(acct,cats,existing){
 function saveCategories(){
   if(!SB||!SESSION) return;
   var cd=gatherCategories();
-  PROFILE.categories=cd.categories; PROFILE.cat_details=cd.details;
+  PROFILE.categories=cd.categories; PROFILE.cat_details=cd.details; renderBasic();
   // proven pattern: profile_content row (delete old of this kind, then insert)
   SB.from('profile_content').delete().eq('profile_slug',PROFILE_SLUG).eq('kind','profile_categories').then(function(){
     SB.from('profile_content').insert({profile_slug:PROFILE_SLUG,kind:'profile_categories',data:cd,created_by:SESSION.user.id});

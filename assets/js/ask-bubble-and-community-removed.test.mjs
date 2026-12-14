@@ -106,3 +106,11 @@ test('once a visitor picks a tab, later data does not yank them away; emptying t
 test('sitemaps carry no Community deep link', () => {
   for (const f of ['sitemap.xml', 'sitemap-events.xml']) { if (existsSync(new URL(f, root))) { const x = read(f); assert.doesNotMatch(x, /kind=community|\/connect\/?\?c=/, f); } }
 });
+
+/* ---------- 3. leftover Community links (Culture CTA, Create strip) ---------- */
+test('no Culture "Discuss in Community" CTA in the shell and no "Communities for this CREATE" strip in vs-app.js', () => {
+  const shell = read('keepitil-shell.js'), vs = read('vs-app.js');
+  assert.doesNotMatch(shell, /Discuss in Community|community_culture_links|kil-culture-comm/);
+  assert.doesNotMatch(vs, /Communities for this CREATE|community_for_competition|cd-comm|\/connect\/\?c=/);
+  assert.match(shell, /SPONSORED \/ AFFILIATE SYSTEM/, 'the neighbouring block is intact');
+});

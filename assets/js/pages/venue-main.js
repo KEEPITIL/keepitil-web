@@ -99,7 +99,7 @@ function render(){
   $('askSugg').innerHTML=['How many guests fit?','Can I bring outside food?','Can I have alcohol?','Can I tour first?'].map(function(q){return '<button data-click="vAskFromEl" data-a="[&quot;$el&quot;]">'+esc(q)+'</button>';}).join('');
   // claim
   $('vClaim').innerHTML=V.owner_handle?('Managed by <a href="/profile?slug='+esc(V.owner_handle)+'">@'+esc(V.owner_handle)+'</a>'):'Is this your venue? <a data-click="claim">Claim this page →</a>';
-  if(LISTING_CONTROLS&&window.KilVenueListing) KilVenueListing.apply(V,{SB:SB,doc:document});
+  if(LISTING_CONTROLS&&window.KilVenueListing) KilVenueListing.apply(V,{SB:SB,doc:document}).then(function(){ if(window.KilVenueOwner) KilVenueOwner.mount(V,{SB:SB,doc:document,supaUrl:SUPA_URL}); });
   $('loading').style.display='none'; $('vBody').style.display='block';
 }
 /* ── Gallery (auto-filled from posts/blogs that tag or mention the venue) ── */
@@ -144,7 +144,7 @@ function loadReviews(){
 function submitReview(){
   var m=$('rvMsg'); m.className='msg'; m.textContent=''; var body=($('rvBody').value||'').trim();
   if(!body){ m.className='msg err'; m.textContent='Write your review first.'; return; }
-  SB.rpc('submit_venue_review',{p_slug:V.slug,p_rating:parseInt($('rvRating').value,10)||5,p_body:body}).then(function(r){
+  SB.rpc(LISTING_CONTROLS?'submit_venue_review_v2':'submit_venue_review',{p_slug:V.slug,p_rating:parseInt($('rvRating').value,10)||5,p_body:body}).then(function(r){
     if(r.error){ m.className='msg err'; m.textContent='Could not post: '+(r.error.message||r.error); return; }
     $('rvBody').value=''; m.className='msg ok'; m.textContent='Thanks — your review is posted ✓'; loadReviews();
   });
@@ -179,7 +179,7 @@ function askV(){
   inp.value='';
   var pend=document.createElement('div'); pend.className='ask-msg bot'; pend.textContent='…'; log.appendChild(pend);
   log.scrollTop=log.scrollHeight;
-  SB.rpc('ask_venue',{p_slug:V.slug,p_question:q}).then(function(r){
+  SB.rpc(LISTING_CONTROLS?'ask_venue_v2':'ask_venue',{p_slug:V.slug,p_question:q}).then(function(r){
     var d=(r&&r.data)||{}; pend.textContent=d.answer||'…'; log.scrollTop=log.scrollHeight;
   }).catch(function(){ pend.textContent='Something went wrong — try again.'; });
 }

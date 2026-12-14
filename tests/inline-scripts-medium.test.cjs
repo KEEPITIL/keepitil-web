@@ -29,7 +29,7 @@ const BLOCKS = [
 {
 "page": "venue.html",
 "file": "assets/js/pages/venue-main.js",
-"hash": "9c6eb21c62c961d6b01c81cdc4313197394ed3f71b0f76a05d75de1bd1a54696"
+"hash": "a3d8c4736fb166098ebdbe38e6779f207526b058d0dbcf763912b0a6ed1ac9d8"
 },
 {
 "page": "submit-event.html",

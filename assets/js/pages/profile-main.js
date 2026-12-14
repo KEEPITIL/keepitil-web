@@ -719,6 +719,7 @@ function loadProfileMeta(){
       PROFILE.avatar=d.avatar_url||PROFILE.avatar; PROFILE.cover=d.cover_url||PROFILE.cover; PROFILE.cover_mobile=d.cover_mobile_url||PROFILE.cover_mobile;
       if(d.socials&&typeof d.socials==='object')PROFILE.socials=Object.assign({},PROFILE.socials,d.socials);
       if(Array.isArray(d.links))PROFILE.links=d.links;
+      PROFILE.account_type=d.account_type||PROFILE.account_type; PROFILE.entity_category=d.entity_category||PROFILE.entity_category;
       if(Array.isArray(d.highlights)&&d.highlights.length)PROFILE.highlights=d.highlights;
     }
     applyProfile(); loadCategories();
@@ -894,7 +895,7 @@ function openEditProfile(){
     '<label class="kil-mf"><span>Location</span><input type="text" id="epLoc" value="'+esc(PROFILE.location||'')+'"></label></div>'+
     '<label class="kil-mf"><span>About me</span><textarea id="epBio" rows="3">'+esc(PROFILE.bio||'')+'</textarea></label>'+
     '<label class="kil-mf"><span>About section (shown in the header)</span><textarea id="epAbout" rows="2">'+esc(PROFILE.about||'')+'</textarea></label>'+
-    '<label class="kil-mf"><span>Account type</span><select id="epAcct"><option value="">—</option><option value="user">User</option><option value="artist">Artist</option><option value="brand">Brand</option><option value="organizer">Organizer</option></select></label>'+
+    '<label class="kil-mf"><span>Account type</span><select id="epAcct"><option value="">—</option><option value="user">User</option><option value="artist">Artist</option><option value="brand">Brand</option><option value="organizer">Organizer</option><option value="venue">Venue</option><option value="services">Services</option></select></label>'+
     '<div class="kil-sec">Profile links (up to 5)</div>'+
     '<label class="kil-mf"><span>Links dropdown title (what the button says)</span><input type="text" id="epLinksLabel" value="'+esc(PROFILE.links_label||'')+'" placeholder="Links" maxlength="24"></label>'+
     [1,2,3,4,5].map(function(i){return '<label class="kil-mf"><span>Link '+i+'</span><input type="text" id="epL'+i+'" value="'+esc((PROFILE.links||[])[i-1]||'')+'" placeholder="https://…"></label>';}).join('')+
@@ -909,6 +910,7 @@ function openEditProfile(){
       '<label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" class="epCat" value="brand" data-change="toggleCat"> Brand</label>'+
       '<label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" class="epCat" value="organizer" data-change="toggleCat"> Organizer</label>'+
       '<label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" class="epCat" value="venue" data-change="toggleCat"> Venue</label>'+
+      '<label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" class="epCat" value="services" data-change="toggleCat"> Services</label>'+
     '</div>'+
     '<div class="kil-catbox" data-cat="artist" style="display:none">'+
       '<div class="kil-row2"><label class="kil-mf"><span>Genres</span><input type="text" id="epArtGenre" placeholder="House · Techno · Bass"></label>'+
@@ -934,6 +936,11 @@ function openEditProfile(){
       '<label class="kil-mf"><span>Age policy</span><input type="text" id="epVenAge" placeholder="18+ / 21+ / All ages"></label></div>'+
       '<label class="kil-mf"><span>Events / calendar link</span><input type="text" id="epVenCal" placeholder="https://…"></label>'+
     '</div>'+
+    '<div class="kil-catbox" data-cat="services" style="display:none">'+
+      '<div class="kil-row2"><label class="kil-mf"><span>Service type</span><input type="text" id="epSvcType" placeholder="Sound / Lighting / Security / Photo / Merch"></label>'+
+      '<label class="kil-mf"><span>Area served</span><input type="text" id="epSvcArea" placeholder="City · county · statewide"></label></div>'+
+      '<label class="kil-mf"><span>Booking / website link</span><input type="text" id="epSvcLink" placeholder="https://…"></label>'+
+    '</div>'+
     '<div class="kil-sec">Account &amp; login</div>'+
     '<label class="kil-mf"><span>Login email</span><input type="text" id="epEmail" value="'+esc((SESSION&&SESSION.user&&SESSION.user.email)||'')+'"></label>'+
     '<div class="kil-row2"><label class="kil-mf"><span>New password</span><input type="password" id="epPass" placeholder="leave blank to keep"></label>'+
@@ -946,16 +953,18 @@ function openEditProfile(){
   function bindPrev(fileId,prevId){var f=document.getElementById(fileId);if(!f)return;f.addEventListener('change',function(){var file=f.files&&f.files[0];if(!file)return;var rd=new FileReader();rd.onload=function(){var p=document.getElementById(prevId);if(p)p.src=rd.result;};rd.readAsDataURL(file);});}
   bindPrev('epAvatarFile','epAvatarPrev'); bindPrev('epCoverFile','epCoverPrev'); bindPrev('epCoverMFile','epCoverMPrev');
   document.getElementById('epSave').onclick=saveEditProfile;
+  var _ac=document.getElementById('epAcct'); if(_ac&&PROFILE.account_type) _ac.value=PROFILE.account_type;
   // prefill categories + per-category details
   var cats=(PROFILE.categories||[]), det=(PROFILE.cat_details||{});
   document.querySelectorAll('.epCat').forEach(function(c){ c.checked=cats.indexOf(c.value)>-1; });
   var _pb=Array.isArray(PROFILE.badges)?PROFILE.badges:null; document.querySelectorAll('.epBadge').forEach(function(c){ c.checked=_pb?(_pb.indexOf(c.value)>-1):(c.value==='Member'); });
   function sv(id,val){var e=document.getElementById(id); if(e&&val) e.value=val;}
-  var a=det.artist||{},b=det.brand||{},o=det.organizer||{},v=det.venue||{};
+  var a=det.artist||{},b=det.brand||{},o=det.organizer||{},v=det.venue||{},sv2=det.services||{};
   sv('epArtGenre',a.genre);sv('epArtType',a.type);sv('epArtSpot',a.spotify);sv('epArtRel',a.release);
   sv('epBrType',b.type);sv('epBrShop',b.shop);sv('epBrDesc',b.desc);sv('epBrCode',b.code);
   sv('epOrgType',o.type);sv('epOrgTix',o.tix);sv('epOrgEvents',o.events);
   sv('epVenType',v.type);sv('epVenCap',v.capacity);sv('epVenAddr',v.address);sv('epVenAge',v.age);sv('epVenCal',v.calendar);
+  sv('epSvcType',sv2.type);sv('epSvcArea',sv2.area);sv('epSvcLink',sv2.link);
   toggleCat();
 }
 function toggleCat(){ document.querySelectorAll('.kil-catbox').forEach(function(box){ var on=document.querySelector('.epCat[value="'+box.getAttribute('data-cat')+'"]'); box.style.display=(on&&on.checked)?'block':'none'; }); }
@@ -965,8 +974,16 @@ function gatherCategories(){
   var det={ artist:{genre:g('epArtGenre'),type:g('epArtType'),spotify:g('epArtSpot'),release:g('epArtRel')},
     brand:{type:g('epBrType'),shop:g('epBrShop'),desc:g('epBrDesc'),code:g('epBrCode')},
     organizer:{type:g('epOrgType'),tix:g('epOrgTix'),events:g('epOrgEvents')},
-    venue:{type:g('epVenType'),capacity:g('epVenCap'),address:g('epVenAddr'),age:g('epVenAge'),calendar:g('epVenCal')} };
+    venue:{type:g('epVenType'),capacity:g('epVenCap'),address:g('epVenAddr'),age:g('epVenAge'),calendar:g('epVenCal')},
+    services:{type:g('epSvcType'),area:g('epSvcArea'),link:g('epSvcLink')} };
   return {categories:cats,details:det};
+}
+/* The homepage spotlight and the directories filter profile_meta on entity_category; the edit form used to save only account_type + profile_categories, so a listing never matched. One value: the chosen account type if it is a listing type, else the first ticked category, else whatever the row already had. */
+var KIL_ENTITY_CATS=['artist','brand','organizer','venue','services'];
+function pickEntityCategory(acct,cats,existing){
+  if(KIL_ENTITY_CATS.indexOf(acct)>-1) return acct;
+  for(var i=0;i<(cats||[]).length;i++){ if(KIL_ENTITY_CATS.indexOf(cats[i])>-1) return cats[i]; }
+  return existing||null;
 }
 function saveCategories(){
   if(!SB||!SESSION) return;
@@ -995,12 +1012,14 @@ function saveEditProfile(){
         /* pronouns/tagline/booking-email fields were removed from Edit Profile (dup) — preserve existing values (Founder 2026-07-29) */
         var meta={ slug:PROFILE_SLUG, display_name:g('epName'), handle:g('epHandle').replace(/^@/,''), location:g('epLoc'), bio:g('epBio'),
           tagline:(document.getElementById('epTag')?g('epTag'):(PROFILE.tagline||null)), pronouns:(document.getElementById('epPro')?g('epPro'):(PROFILE.pronouns||null)), 
-          about:g('epAbout')||null, links:_links.length?_links:null, links_label:g('epLinksLabel')||null, badges:_badges.length?_badges:null, account_type:(document.getElementById('epAcct')||{}).value||null,
+          about:g('epAbout')||null, links:_links.length?_links:null, links_label:g('epLinksLabel')||null, badges:_badges.length?_badges:null, account_type:(document.getElementById('epAcct')||{}).value||null, 
           avatar_url: avUrl || g('epAvatarUrl') || PROFILE.avatar,
           cover_url: cvUrl || g('epCoverUrl') || PROFILE.cover,
           cover_mobile_url: cvmUrl || g('epCoverMUrl') || PROFILE.cover_mobile || null,
           socials:{ instagram:g('epIG'), soundcloud:g('epSC'), tiktok:g('epTT'), website:g('epWeb') },
           highlights: hlDone, updated_at:new Date().toISOString() };
+        var _ec=pickEntityCategory((document.getElementById('epAcct')||{}).value||'', [].slice.call(document.querySelectorAll('.epCat:checked')).map(function(c){return c.value;}), PROFILE.entity_category);
+        if(_ec){ meta.entity_category=_ec; PROFILE.entity_category=_ec; }
         /* book_email is private (no column privilege for visitors OR owners): it is never in the profile_meta payload; an edited field goes through set_my_profile_contact below. */
         var _bk=document.getElementById('epBook')?g('epBook'):undefined;
         if(!SB||!SESSION){ Object.assign(PROFILE,{name:meta.display_name,handle:meta.handle,location:meta.location,bio:meta.bio,tagline:meta.tagline,pronouns:meta.pronouns,avatar:meta.avatar_url,cover:meta.cover_url,cover_mobile:meta.cover_mobile_url,socials:meta.socials,highlights:meta.highlights}); applyProfile(); closeModal(); toast('Saved locally — sign in as owner to publish.'); return; }

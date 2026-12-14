@@ -119,7 +119,7 @@ test('billing path never touches listing owners: no edge/webhook draft mentions 
 // ---- Prime slots (ranked placement per county/city; grid in the DB, Stripe price_data, slot in subscription metadata)
 const PB = { kind: 'venue', slug: 'hall', area_type: 'county', area_key: 'CA:Orange', rank: 1, plan: 'monthly' };
 const PENV = { ...ENV, STRIPE_PRODUCT_VENUE: 'prod_v', STRIPE_PRODUCT_BRAND: 'prod_b' };
-const primeRoutes = (o = {}) => [[/auth\/v1\/user/, { json: { id: U, email: 'a@b.co' } }], [/listing_owners/, { json: o.owners ?? [{ user_id: U }] }], [/rpc\/listing_prime_amount/, { json: 'amount' in o ? o.amount : 25000 }],
+const primeRoutes = (o = {}) => [[/auth\/v1\/user/, { json: { id: U, email: 'a@b.co' } }], [/listing_owners/, { json: o.owners ?? [{ user_id: U }] }], [/rpc\/listing_prime_area_ok/, { json: 'area' in o ? o.area : true }], [/rpc\/listing_prime_amount/, { json: 'amount' in o ? o.amount : 25000 }],
   [/listing_prime_slots/, { json: o.taken ?? [] }], [/api\.stripe\.com/, (u, i) => { o.sent = i; return { json: { url: 'https://checkout.stripe.com/c/pay/p' } }; }]];
 test('prime checkout: input, sign-in, product config; statewide and rank 6 are refused before anything is called', async () => {
   for (const bad of [{ area_type: 'state' }, { rank: 6 }, { rank: 0 }, { rank: 'x' }, { plan: 'weekly' }, { area_key: 'orange' }, { kind: 'shop' }]) assert.equal((await handlePrimeCheckout({ body: { ...PB, ...bad }, token: 't' }, PENV, mk([]))).status, 400, JSON.stringify(bad));
@@ -128,6 +128,7 @@ test('prime checkout: input, sign-in, product config; statewide and rank 6 are r
 });
 test('prime checkout: only an ACTIVE OWNER; the amount comes from the DB grid; a taken rank is refused; no price id, no amount in code', async () => {
   assert.equal((await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes({ owners: [] })))).status, 403, 'a non-owner cannot buy a placement');
+  assert.equal((await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes({ area: false })))).status, 400, 'an area not on the admin list is refused');
   assert.equal((await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes({ amount: null })))).status, 503, 'no grid price = not for sale');
   assert.equal((await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes({ taken: [{ id: 1 }] })))).status, 409);
   const o = {}; const r = await handlePrimeCheckout({ body: PB, token: 't' }, PENV, mk(primeRoutes(o)));
@@ -157,5 +158,5 @@ test('prime checkout only READS listing_owners (a GET to check the buyer owns th
   const src = readFileSync(new URL('../supabase/functions/listing-checkout/prime-checkout.mjs', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   assert.equal((src.match(/listing_owners/g) || []).length, 1, 'one mention: the ownership read');
   assert.doesNotMatch(src, /method:\s*'(PATCH|PUT|DELETE)'/, 'no write verbs');
-  assert.deepEqual([...src.matchAll(/method:\s*'(\w+)'/g)].map((m) => m[1]).sort(), ['POST', 'POST'], 'POSTs only to the amount RPC and Stripe');
+  assert.deepEqual([...src.matchAll(/method:\s*'(\w+)'/g)].map((m) => m[1]).sort(), ['POST', 'POST', 'POST'], 'POSTs only to the two lookup RPCs and Stripe');
 });

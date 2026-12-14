@@ -26,6 +26,8 @@ export async function handlePrimeCheckout(req, env, f = fetch) {
   const key = area_key.trim().toLowerCase();
   const owners = await rest('listing_owners?select=user_id&kind=eq.' + kind + '&slug=eq.' + q(slug) + '&user_id=eq.' + q(user.id) + '&revoked_at=is.null');
   if (!Array.isArray(owners) || !owners[0]) return json(403, { error: 'Only the verified owner of this listing can buy a Prime placement.' });
+  const area = await f(env.SUPABASE_URL + '/rest/v1/rpc/listing_prime_area_ok', { method: 'POST', headers: { ...svc, 'content-type': 'application/json' }, body: JSON.stringify({ p_area_type: area_type, p_area_key: key }) }).then((r) => r.json());
+  if (area !== true) return json(400, { error: 'That area is not open for Prime placements.' });
   const amt = await f(env.SUPABASE_URL + '/rest/v1/rpc/listing_prime_amount', { method: 'POST', headers: { ...svc, 'content-type': 'application/json' }, body: JSON.stringify({ p_area_type: area_type, p_rank: rank, p_plan: plan }) }).then((r) => r.json());
   if (!Number.isInteger(amt) || amt <= 0) return json(503, { error: 'That placement is not for sale.' });
   const taken = await rest('listing_prime_slots?select=id&area_type=eq.' + area_type + '&area_key=eq.' + q(key) + '&rank=eq.' + rank + '&released_at=is.null');

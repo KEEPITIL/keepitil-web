@@ -50,5 +50,5 @@ test('panel saves through the RPCs with whitelisted data only', async () => {
 });
 test('module hygiene: no innerHTML, no cannabis wording, no fee, uploads only to our bucket path', () => {
   assert.doesNotMatch(MOD, /\.innerHTML\s*=|cannabis|dispensar|weed/i); assert.doesNotMatch(MOD, /\$\d/);
-  assert.match(MOD, /\/storage\/v1\/object\/listing-photos\/venue\//);
+  assert.match(MOD, /\/storage\/v1\/object\/listing-photos\/' \+ R\.folder/); assert.match(MOD, /folder: 'venue'/);
 });

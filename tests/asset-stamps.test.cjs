@@ -15,3 +15,10 @@ test('manual stamps stay manual: shell, radio, ai and nav-reserve are not rewrit
   const out = execSync("git ls-files '*.html'", { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).split('\n').filter((f) => f && !/^(node_modules|event|article|app|docs)\//.test(f));
   for (const f of out) { const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); assert.doesNotMatch(h, /(keepitil-(radio|ai|feedback|social)\.js|nav-reserve\.css)\?v=h[0-9a-f]{8}/, f); }
 });
+
+test('profile-inquiry.js (Contact form) carries a content-hash stamp, not a hand-written one (#540 flipped LIVE with the old stamp, so visitors kept the off copy)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'profile.html'), 'utf8');
+  const m = html.match(/\/assets\/js\/profile-inquiry\.js(\?v=[^"]*)?"/);
+  assert.ok(m, 'profile.html loads profile-inquiry.js');
+  assert.match(m[1] || '', /^\?v=h[0-9a-f]{8}$/);
+});

@@ -19,9 +19,12 @@ test("no page script selects * from profile_meta", () => {
   for (const f of fs.readdirSync(path.join(__dirname, "../assets/js/pages")).filter((n) => n.endsWith(".js")))
     assert.doesNotMatch(read("assets/js/pages/" + f), /profile_meta'\)\.select\('\*'\)|profile_meta\?select=\*/, f);
 });
-test("a save only writes book_email when the form has the field (never blanks it)", () => {
-  assert.doesNotMatch(main, /book_email:\(document\.getElementById\('epBook'\)\?g\('epBook'\):\(PROFILE\.book_email\|\|null\)\)/);
-  assert.match(main, /if\(document\.getElementById\('epBook'\)\) meta\.book_email=g\('epBook'\);/);
+test("the profile_meta save payload never contains book_email; an edited field goes through set_my_profile_contact", () => {
+  const i = main.indexOf("var meta={ slug:PROFILE_SLUG"), j = main.indexOf("SB.from('profile_meta').upsert(meta)");
+  assert.ok(i > 0 && j > i);
+  assert.doesNotMatch(main.slice(i, j), /meta\.book_email|book_email\s*:/, "no book_email key is ever set on the upsert payload");
+  assert.match(main, /SB\.rpc\('set_my_profile_contact',\{p_slug:PROFILE_SLUG,p_book_email:_bk\}\)/);
+  assert.doesNotMatch(main, /PROFILE\.book_email=d\.book_email/, "no read of the revoked column");
 });
 test("draft SQL: column-level select, owner-only RPC, rollback exists, nothing applied here", () => {
   assert.match(sql, /DRAFT — NOT APPLIED/);

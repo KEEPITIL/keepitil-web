@@ -72,3 +72,23 @@ test('a staff-hidden listing cannot be re-published from the page, and a silentl
   t = pubCtx('review', () => ({ data: [{ status: 'review' }] })); t.ctx.togglePublishListing(); await new Promise((r) => setImmediate(r));
   assert.strictEqual(t.ctx.PROFILE.status, 'review'); assert.ok(t.toasts.some((m) => /Could not change/.test(m)));
 });
+
+// ---- the prod publish gate's check_violation text, in plain words (real messages from profile_meta_publish_gate) ----
+test('gate "missing:" messages become plain words, never the generic toast', async () => {
+  const gate = 'profile "x" cannot be published — missing: public name, account_type (never NULL), entity category, short description';
+  const t = pubCtx('review', () => ({ error: { message: gate } }));
+  t.ctx.togglePublishListing(); await new Promise((r) => setImmediate(r));
+  const m = t.toasts.join('|');
+  assert.ok(/add: a display name, an account type, a category, a short description/.test(m), m);
+  assert.ok(!/Could not change/.test(m));
+  assert.ok(!/entity category|account_type|NULL|check_violation|cannot be published/.test(m), 'no database wording');
+  assert.ok(/Save changes, then publish/.test(t.els.epPubState.textContent));
+  assert.strictEqual(t.ctx.PROFILE.status, 'review');
+});
+test('gate "needs at least 2 of" message is plain too; unknown errors fall back to the generic toast', async () => {
+  const two = 'profile "x" cannot be published — needs at least 2 of: image, location, genre/industry, relationship, working link (has 1)';
+  let t = pubCtx('review', () => ({ error: { message: two } })); t.ctx.togglePublishListing(); await new Promise((r) => setImmediate(r));
+  assert.ok(/at least 2 of: a profile photo, a location, a category/.test(t.toasts.join('|')));
+  t = pubCtx('review', () => ({ error: { message: 'network down' } })); t.ctx.togglePublishListing(); await new Promise((r) => setImmediate(r));
+  assert.ok(/Could not change your listing visibility/.test(t.toasts.join('|')));
+});

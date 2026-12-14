@@ -10,7 +10,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create table public.profile_meta(slug text primary key, display_name text, book_email text, socials jsonb, status text default 'published', updated_at timestamptz);
 create table public.profile_owners(profile_slug text, owner_id uuid);
 alter table public.profile_meta enable row level security;
-create policy r on public.profile_meta for select using (true);
+create policy r on public.profile_meta for select using (true); create policy "profile_meta read all" on public.profile_meta for select using (true);
 create policy w on public.profile_meta for update to authenticated using (exists (select 1 from public.profile_owners o where o.profile_slug = slug and o.owner_id = auth.uid()));
 create policy i on public.profile_meta for insert to authenticated with check (exists (select 1 from public.profile_owners o where o.profile_slug = slug and o.owner_id = auth.uid()));
 grant select, insert, update on public.profile_meta to anon, authenticated, svc_role; grant select on public.profile_owners to authenticated, svc_role;
@@ -26,11 +26,17 @@ ok((await as('anon', null, `select slug, display_name, socials, status, updated_
 ok((await as('authenticated', O, `select public.my_profile_book_email('a') r`)).rows[0].r === 'real.person@gmail.com', 'the owner reads back their own book_email');
 ok((await as('authenticated', X, `select public.my_profile_book_email('a') r`)).rows[0].r === null, 'a non-owner gets null');
 ok(await fails('anon', null, `select public.my_profile_book_email('a')`, /permission denied/), 'anon cannot call the RPC');
-await as('authenticated', O, `update public.profile_meta set book_email='new@band.com' where slug='a'`);
-ok((await as('authenticated', O, `select public.my_profile_book_email('a') r`)).rows[0].r === 'new@band.com', 'the owner can still save book_email');
+ok(await fails('authenticated', O, `update public.profile_meta set book_email='x@y.com' where slug='a'`, /permission denied/), 'direct writes of book_email are closed (RPC only)');
+ok(await fails('anon', null, `update public.profile_meta set display_name='x' where slug='a'`, /permission denied/), 'anon has no write grants');
+ok(await fails('authenticated', X, `select public.set_my_profile_contact('a','evil@x.com')`, /not allowed/), 'a non-owner cannot set the contact');
+ok(await fails('authenticated', O, `select public.set_my_profile_contact('a','not-an-email')`, /valid email/), 'a bad email is refused');
+ok((await as('authenticated', O, `select public.set_my_profile_contact('a','new@band.com') r`)).rows[0].r === true, 'the owner sets book_email through the RPC');
+ok((await as('authenticated', O, `select public.get_my_profile_contact('a') r`)).rows[0].r === 'new@band.com', 'and reads it through get_my_profile_contact');
+ok((await d.query(`select count(*)::int c from pg_policies where tablename='profile_meta' and policyname='profile_meta read all'`)).rows[0].c === 0, 'the duplicate read policy is dropped');
 ok((await as('svc_role', null, `select book_email from public.profile_meta where slug='a'`)).rows[0].book_email === 'new@band.com', 'service role (edge functions) still reads it');
 await as('authenticated', O, `update public.profile_meta set display_name='Artist A2' where slug='a'`);
 ok((await as('anon', null, `select display_name from public.profile_meta where slug='a'`)).rows[0].display_name === 'Artist A2', 'other owner edits still work');
 await d.exec(fs.readFileSync(new URL('./2026-12-14-profile-meta-book-email-private.rollback.sql', import.meta.url), 'utf8'));
 ok((await as('anon', null, `select * from public.profile_meta where slug='b'`)).rows.length === 1, 'ROLLBACK restores select * for anon');
+ok((await as('authenticated', O, `update public.profile_meta set book_email='back@band.com' where slug='a' returning 1`)).rows.length === 1, 'ROLLBACK restores owner table writes');
 console.log(n + ' checks');

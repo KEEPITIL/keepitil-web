@@ -21,5 +21,36 @@ begin
   execute 'revoke select on public.profile_meta from anon, authenticated';
   execute format('grant select (%s) on public.profile_meta to anon, authenticated', cols);
 end $$;
--- insert/update privileges are untouched: owners still save book_email through the existing UPDATE/INSERT policies.
+-- anon never writes profile_meta (RLS already blocks it; remove the grants as defence in depth). Signed-in owners keep INSERT/UPDATE on every column EXCEPT
+-- book_email, which is written only through set_my_profile_contact(); a page save that omits it can therefore never blank it.
+do $$
+declare cols text;
+begin
+  select string_agg(format('%I', column_name), ', ' order by ordinal_position) into cols
+    from information_schema.columns where table_schema = 'public' and table_name = 'profile_meta' and column_name <> 'book_email';
+  execute 'revoke insert, update, delete on public.profile_meta from anon';
+  execute 'revoke insert, update on public.profile_meta from authenticated';
+  execute format('grant insert (%s), update (%s) on public.profile_meta to authenticated', cols, cols);
+end $$;
+
+create or replace function public.get_my_profile_contact(p_slug text) returns text
+language sql stable security definer set search_path = '' as $$ select public.my_profile_book_email(p_slug) $$;
+revoke all on function public.get_my_profile_contact(text) from public, anon;
+grant execute on function public.get_my_profile_contact(text) to authenticated;
+
+create or replace function public.set_my_profile_contact(p_slug text, p_book_email text) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+declare v text := nullif(btrim(coalesce(p_book_email, '')), '');
+begin
+  if v is not null and (char_length(v) > 254 or v !~* '^[^@\s]+@[^@\s]+\.[^@\s]+$') then raise exception 'enter a valid email' using errcode = '22023'; end if;
+  if not exists (select 1 from public.profile_owners o where o.profile_slug = p_slug and o.owner_id = auth.uid()) then raise exception 'not allowed' using errcode = '42501'; end if;
+  update public.profile_meta set book_email = v where slug = p_slug;
+  return found;
+end $$;
+revoke all on function public.set_my_profile_contact(text, text) from public, anon;
+grant execute on function public.set_my_profile_contact(text, text) to authenticated;
+
+-- duplicate public-read policy (identical to profile_meta_read): drop one
+drop policy if exists "profile_meta read all" on public.profile_meta;
+-- CHECK BEFORE APPLYING: export_my_data reads book_email; it must be SECURITY DEFINER (or it will lose the column for the user).
 commit;

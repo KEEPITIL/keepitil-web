@@ -56,3 +56,11 @@ test("backend is draft-only: service-role table with RLS on and no policies", ()
 test("nothing under supabase/functions or db/migrations was added (no prod change)", () => {
   assert.equal(fs.existsSync(path.join(ROOT, "supabase/functions/profile-inquiry")), false);
 });
+test("email rule: owner mail and sender confirmation both BCC the KEEPITIL inbox; the sender gets a confirmation; the owner address stays server side", () => {
+  assert.match(fn, /INQUIRY_BCC"\) \?\? "info@keepitil\.com"/);
+  assert.equal((fn.match(/bcc: EMAIL\.test\(BCC\)/g) || []).length, 2, "both emails carry the BCC");
+  assert.match(fn, /reply_to: email/);
+  assert.match(fn, /to: \[email\]/, "the sender is confirmed");
+  assert.match(fn, /if \(!err\) \{[\s\S]*to: \[email\]/, "the confirmation is only sent after the owner mail went out");
+  assert.doesNotMatch(fn, /json\(\{[^}]*\bto\s*:/, "the owner address is never returned");
+});

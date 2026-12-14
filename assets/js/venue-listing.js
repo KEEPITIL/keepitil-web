@@ -97,7 +97,7 @@
     return n;
   }
   function openClaim(v, ctx) {
-    var doc = ctx.doc || document, SB = ctx.SB, fnBase = ctx.fnBase;
+    var doc = ctx.doc || document, SB = ctx.SB, fnBase = ctx.fnBase, kind = ctx.kind === 'brand' ? 'brand' : 'venue';
     var old = doc.getElementById('claimDlg'); gone(old);
     var wrap = el(doc, 'div', { id: 'claimDlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Claim ' + v.name });
     wrap.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px';
@@ -121,7 +121,7 @@
       PLANS.forEach(function (p) {
         box.appendChild(btn(p[1], function () {
           msg('Opening checkout…');
-          authedPost('/listing-checkout', { claim_id: claimId, plan: p[0], kind: 'venue', slug: v.slug }).then(function (j) {
+          authedPost('/listing-checkout', { claim_id: claimId, plan: p[0], kind: kind, slug: v.slug }).then(function (j) {
             if (!checkoutUrlOk(j && j.url)) throw new Error('Checkout is not available yet.');
             (ctx.go || function (u) { root.location.href = u; })(j.url);
           }).catch(function (e) { msg(e.message || 'Could not start checkout.', true); });
@@ -163,7 +163,7 @@
       box.appendChild(btn('Continue', function () {
         var m = sel.value, t = m === 'domain_email' ? target.value.trim() : m === 'phone_code' ? v.phone : null;
         if (m === 'domain_email' && !emailMatchesSite(t, v)) { msg('Use an email at ' + domainOf(website(v)) + '.', true); return; }
-        call('start_listing_claim', { p_kind: 'venue', p_slug: v.slug, p_method: m, p_target: t }).then(function (r) {
+        call('start_listing_claim', { p_kind: kind, p_slug: v.slug, p_method: m, p_target: t }).then(function (r) {
           if (m === 'site_code') return stepSite(r);
           stepCode(r.claim_id, m === 'domain_email' ? 'We emailed a 6-digit code to ' + t + '.' : 'We texted a 6-digit code to the listed phone.');
         }).catch(function (e) { msg(e.message || 'Could not start the claim.', true); });

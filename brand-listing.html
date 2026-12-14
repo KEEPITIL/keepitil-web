@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="default">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
+<title>Brand — KEEPITIL</title>
+<meta property="og:description" content="A brand on KEEPITIL — what they make, where to find them, and how to get in touch.">
+<meta name="description" id="mDesc" content="A brand on KEEPITIL — what they make, where to find them, and how to get in touch."/>
+<meta property="og:type" content="profile"/>
+<meta property="og:site_name" content="KEEPITIL"/>
+<meta property="og:title" id="mOg" content="Brand — KEEPITIL"/>
+<meta property="og:image" id="mImg" content="https://keepitil.com/assets/images/logo-blue-nav.png"/>
+<meta name="twitter:card" content="summary">
+<!-- NO STATIC CANONICAL: identified by ?b=<slug>; a single hardcoded value is wrong for
+     every brand. Injected at runtime below. -->
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
+<script type="application/ld+json" id="ldjson">{"@context":"https://schema.org","@type":"Organization","name":"KEEPITIL Brand"}</script>
+<script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
+<script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
+<script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg,#0a0a0f);color:var(--text);font-family:var(--font,Inter,sans-serif);line-height:1.6;padding-bottom:90px}
+body::before{display:none!important}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.loading{max-width:700px;margin:90px auto;text-align:center;color:var(--muted)}
+/* hero */
+/* VENUE HEADER IS 16:9 (Founder 2026-08-23). A fixed 300px height cropped a 16:9 cover to
+   whatever 300px happened to be on that screen — on a phone, a narrow band across the
+   middle of the artwork. aspect-ratio keeps the whole frame at every width; max-height
+   stops it swallowing the viewport on a wide desktop. */
+.v-cover{aspect-ratio:16/9;height:auto;max-height:min(56vh,520px);background:linear-gradient(130deg,color-mix(in srgb,var(--brand,#00b4ff) 34%,#0a0a12),color-mix(in srgb,var(--accent,#8b5cff) 40%,#0a0a12));position:relative;border-bottom:1px solid var(--line)}
+.v-cover img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.v-head{margin-top:-64px;position:relative}
+.v-badge{display:inline-block;font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#04121b;background:var(--brand,#00b4ff);border-radius:999px;padding:5px 13px;margin-bottom:12px}
+.v-name{font-family:'Bebas Neue',Inter,sans-serif;font-size:clamp(2.4rem,7vw,4rem);line-height:.95;letter-spacing:.02em}
+.v-tag{color:var(--muted);font-size:1.05rem;margin-top:6px;max-width:620px}
+.v-loc{color:var(--muted);font-size:.9rem;margin-top:8px}
+.v-social{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.v-social a{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:7px 14px}
+.v-social a:hover{border-color:var(--brand);color:var(--brand)}
+.v-cta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:800;padding:13px 22px;border-radius:999px;cursor:pointer;border:1.5px solid var(--line);background:transparent;color:var(--text);font-family:inherit;font-size:.95rem}
+.btn.prim{background:linear-gradient(90deg,var(--brand,#00b4ff),var(--brand-2,#22e39b));color:#04121b;border:0}
+.btn.neon{border-color:var(--brand,#00b4ff);color:var(--brand,#00b4ff);background:transparent}
+/* quick answers */
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}
+.q{background:var(--surface,#15151f);border:1px solid var(--line);border-radius:14px;padding:16px}
+.q .k{font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--brand,#00b4ff)}
+.q .val{font-weight:800;font-size:1.05rem;margin-top:5px;line-height:1.25}
+@media(max-width:640px){.quick{grid-template-columns:1fr}}
+/* sections */
+.sec{margin:34px 0}
+.sec h2{font-family:'Bebas Neue',Inter,sans-serif;font-size:1.7rem;letter-spacing:.03em;margin-bottom:12px}
+.card{background:var(--surface,#15151f);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.rooms{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.rooms{grid-template-columns:1fr}}
+.room .rn{font-weight:800;font-size:1.1rem}
+.room .rc{color:var(--muted);font-size:.88rem;margin:2px 0 10px}
+.room .price{display:flex;justify-content:space-between;font-size:.9rem;padding:5px 0;border-top:1px solid var(--line)}
+.room .price .p{font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--surface,#15151f);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:.85rem;font-weight:600}
+.addon{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.addon:last-child{border-bottom:0}.addon .p{font-weight:800;color:var(--brand-2,#22e39b)}
+label{display:block;font-size:.76rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
+input,select,textarea{width:100%;background:var(--bg,#0d0d13);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 13px;font:400 .95rem Inter,sans-serif;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--brand)}
+textarea{min-height:90px;resize:vertical}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.frow{grid-template-columns:1fr}}
+.submit{width:100%;margin-top:16px;background:linear-gradient(90deg,var(--brand),var(--brand-2));color:#04121b;border:0;border-radius:999px;padding:15px;font-weight:800;font-size:1rem;cursor:pointer}
+.msg{margin-top:12px;font-size:.9rem;min-height:1.1em}.msg.ok{color:#22e39b}.msg.err{color:#ff6b6b}
+.faq{border-bottom:1px solid var(--line);padding:14px 0}.faq:last-child{border-bottom:0}
+.faq .fq{font-weight:800;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+.faq .fa{color:var(--muted);font-size:.92rem;margin-top:7px;display:none}
+.faq.open .fa{display:block}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.gal .ph{aspect-ratio:4/3;border-radius:12px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.8rem;text-align:center;padding:10px}
+.gfilter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.gfilter button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:7px 15px;font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit}
+.gfilter button.on{background:var(--brand,#00b4ff);color:#04121b;border-color:var(--brand)}
+.gcard{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface,#15151f);display:block;color:inherit;text-decoration:none}
+.gcard img,.gcard video{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#0a0a12}
+.gcard .lab{position:absolute;top:8px;left:8px;font-size:.56rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:20px;background:rgba(0,0,0,.72);color:#fff;z-index:2}
+.gcard .bt{padding:10px 12px;font-weight:700;font-size:.86rem;line-height:1.3}
+.gcard .by{padding:0 12px 10px;font-size:.76rem;color:var(--muted)}
+.gcard.blogc{min-height:120px;display:flex;flex-direction:column;justify-content:center;padding:4px}
+.rvw{background:var(--surface,#15151f);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.rvw .who{font-weight:800;font-size:.9rem}.rvw .stars{color:#ffd23f;font-size:.85rem;margin-left:6px}
+.rvw .txt{color:var(--text-soft,#dfe1ea);font-size:.92rem;margin-top:5px}
+.rev{color:var(--muted);font-size:.92rem}
+.svc{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(max-width:640px){.svc{grid-template-columns:1fr}}
+.svc .s{background:var(--bg,#0d0d13);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:.9rem;color:var(--text);text-decoration:none;display:block;transition:transform .15s,border-color .15s}
+.svc a.s:hover{border-color:var(--brand,#00b4ff);transform:translateY(-2px)}
+.svc .s b{display:block;margin-bottom:3px;color:var(--brand,#00b4ff)}
+.chip{transition:border-color .15s,color .15s}
+.chip:hover{border-color:var(--brand,#00b4ff);color:var(--brand,#00b4ff)}
+/* ask */
+.ask-log{display:flex;flex-direction:column;gap:10px;min-height:40px;margin:10px 0}
+.ask-msg{max-width:88%;padding:11px 14px;border-radius:14px;font-size:.92rem;line-height:1.5}
+.ask-msg.you{align-self:flex-end;background:var(--brand,#00b4ff);color:#04121b;font-weight:600}
+.ask-msg.bot{align-self:flex-start;background:var(--surface,#15151f);border:1px solid var(--line)}
+.ask-bar{display:flex;gap:8px}
+.ask-bar input{flex:1;border-radius:999px}
+.ask-bar button{background:var(--brand,#00b4ff);color:#04121b;border:0;border-radius:999px;padding:0 20px;font-weight:800;cursor:pointer}
+.ask-sugg{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+.ask-sugg button{background:transparent;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font-size:.8rem;cursor:pointer;font-family:inherit}
+.mini{color:var(--muted);font-size:.78rem;margin-top:8px}
+.claim{text-align:center;color:var(--muted);font-size:.88rem;margin-top:6px}
+.claim a{color:var(--brand,#00b4ff);font-weight:800;cursor:pointer}
+/* mobile sticky booking */
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:200;background:rgba(10,10,18,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:10px 16px;display:none}
+.sticky button{width:100%;background:linear-gradient(90deg,var(--brand),var(--brand-2));color:#04121b;border:0;border-radius:999px;padding:14px;font-weight:800;font-size:1rem;cursor:pointer}
+@media(max-width:760px){.sticky{display:block}body{padding-bottom:80px}}
+</style>
+</head>
+<body>
+<!-- ── STATIC PLATFORM NAV — CRAWLER SOURCE OF TRUTH (KODE 2026-09-08) ──────────
+     This page previously shipped NO crawlable navigation at all: the global nav
+     existed only inside keepitil-shell.js, so a crawler that does not execute JS
+     saw a page with no architecture around it and could not discover the other
+     four platform sections from here. keepitil-shell.js removes #main-nav (see the
+     querySelectorAll('#main-nav, ...').remove() sweep) before it injects the real
+     navigation, so this markup is gone by the time a visitor sees the page - it
+     exists for crawlers and for no-JS readers, and adds no visual duplication.
+     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · PROFILE. -->
+<nav id="main-nav" aria-label="KEEPITIL platform"><div class="nav-inner">
+  <a class="nav-logo" href="/"><span class="nav-brand">KEEPITIL</span></a>
+  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li></ul>
+  </div></nav>
+
+<main id="v">
+  <div class="loading" id="loading"><h1 class="vh">Brand</h1>Loading brand…</div>
+  <div id="vBody" style="display:none">
+  <div class="v-cover" id="vCover"></div>
+  <div class="wrap" id="main">
+    <div class="v-head">
+      <h1 class="v-name" id="vName"></h1>
+      <div class="v-tag" id="vTag"></div>
+      <div class="v-loc" id="vLoc"></div>
+      <div class="v-social" id="vSocial"></div>
+    </div>
+    <div class="sec" id="vAboutSec"><h2>About</h2><div class="card" id="vAbout"></div></div>
+    <div class="sec" id="vCatSec"><h2>What they make</h2><div class="chips" id="vCats"></div></div>
+    <div class="sec" id="vGalSec"><h2>Gallery</h2><div class="gal" id="vGallery"></div></div>
+    <div class="sec" id="bContact"><h2>Get in touch</h2><div class="card" id="bContactBox"></div></div>
+    <div class="claim" id="vClaim"></div>
+  </div>
+  </div>
+</main>
+
+<script src="/assets/js/venue-listing.js?v=h00000000"></script>
+<script src="/assets/js/venue-owner.js?v=h00000000"></script>
+<script src="/assets/js/pages/brand-listing-main.js?v=h00000000"></script>
+<script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261213a" defer></script>
+<script src="/keepitil-shell.js?v=20261213a" defer></script>
+</body>
+</html>

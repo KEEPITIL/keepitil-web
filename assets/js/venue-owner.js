@@ -4,7 +4,10 @@
 (function (root) {
   'use strict';
   var MIN_SIDE = 1500, MAX_BYTES = 12 * 1024 * 1024, TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-  var BUCKET_PATH = '/storage/v1/object/listing-photos/venue/';
+  var RPC = {
+    venue: { set: 'set_my_venue', setPriv: 'set_my_venue_private', getPriv: 'my_venue_private', reqs: 'my_listing_requests', photo: 'add_listing_photo', folder: 'venue' },
+    brand: { set: 'set_my_brand', setPriv: 'set_my_brand_private', getPriv: 'my_brand_private', reqs: 'my_brand_requests', photo: 'add_brand_photo', folder: 'brand' }
+  };
 
   /* ---------- pure rules (unit-tested) ---------- */
   function photoOk(w, h, bytes, type) {
@@ -15,12 +18,13 @@
     return '';
   }
   function safeName(n) { var m = /\.([a-z0-9]{3,4})$/i.exec(n || ''); return Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + (m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg'); }
-  function publicUrl(supaUrl, slug, name) { return supaUrl + '/storage/v1/object/public/listing-photos/venue/' + slug + '/' + name; }
+  function publicUrl(supaUrl, slug, name, folder) { return supaUrl + '/storage/v1/object/public/listing-photos/' + (folder || 'venue') + '/' + slug + '/' + name; }
   /* the fields the owner form can send: trimmed strings, whole numbers, and only keys the server accepts */
   function patchFrom(f) {
     var p = {};
     ['tagline', 'about', 'address', 'city', 'phone', 'booking_note', 'rental_terms', 'capacity_summary'].forEach(function (k) { if (typeof f[k] === 'string') p[k] = f[k].trim(); });
     ['capacity_min', 'capacity_max'].forEach(function (k) { if (f[k] !== '' && f[k] != null) { var n = parseInt(f[k], 10); if (n >= 0 && n < 100000) p[k] = n; } });
+    if (typeof f.categories === 'string') p.categories = f.categories.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 12);
     if (f.rate_mode === 'rates' || f.rate_mode === 'quote') p.rate_mode = f.rate_mode;
     return p;
   }
@@ -39,20 +43,20 @@
   }
 
   function mount(v, ctx) {
-    var doc = ctx.doc || document, SB = ctx.SB;
+    var doc = ctx.doc || document, SB = ctx.SB, kind = ctx.kind === 'brand' ? 'brand' : 'venue';
     if (!SB || !v || !v.slug) return Promise.resolve(false);
     var call = function (n, a) { return Promise.resolve(SB.rpc(n, a)).then(function (r) { if (r && r.error) throw r.error; return r && r.data; }); };
     return SB.auth.getSession().then(function (s) {
       if (!(s && s.data && s.data.session)) return false;
-      return call('listing_can_edit', { p_kind: 'venue', p_slug: v.slug }).then(function (can) {
+      return call('listing_can_edit', { p_kind: kind, p_slug: v.slug }).then(function (can) {
         if (can !== true) return false;
-        build(v, ctx, doc, call, s.data.session); return true;
+        build(v, ctx, doc, call, s.data.session, kind); return true;
       });
     }).catch(function () { return false; });
   }
 
-  function build(v, ctx, doc, call, session) {
-    var host = doc.getElementById('vBody') || doc.body, old = doc.getElementById('ownerPanel'); if (old && old.parentNode) old.parentNode.removeChild(old);
+  function build(v, ctx, doc, call, session, kind) {
+    var R = RPC[kind], host = doc.getElementById('vBody') || doc.body, old = doc.getElementById('ownerPanel'); if (old && old.parentNode) old.parentNode.removeChild(old);
     var box = el(doc, 'section', { id: 'ownerPanel', class: 'sec' });
     box.appendChild(el(doc, 'h2', { text: 'Manage this listing' }));
     var msg = el(doc, 'div', { class: 'msg' }); 
@@ -64,26 +68,31 @@
       if (tag === 'textarea') { i.rows = 4; i.value = val || ''; } else i.value = val == null ? '' : val;
       inputs[key] = i; form.appendChild(l); form.appendChild(i);
     }
-    field('tagline', 'Tagline', v.tagline); field('about', 'About', v.about, 'textarea'); field('address', 'Address', v.address); field('city', 'City', v.city);
-    field('phone', 'Public phone', v.phone); field('capacity_min', 'Capacity from', v.capacity_min); field('capacity_max', 'Capacity up to', v.capacity_max);
-    field('booking_note', 'Note shown with the request form', v.booking_note, 'textarea');
-    var rm = el(doc, 'select', { id: 'op_rate_mode' }); rm.appendChild(el(doc, 'option', { value: 'quote', text: 'Request a quote (no prices shown)' })); rm.appendChild(el(doc, 'option', { value: 'rates', text: 'Show my rates' }));
-    rm.value = v.rate_mode === 'rates' ? 'rates' : 'quote'; inputs.rate_mode = rm; form.appendChild(el(doc, 'label', { for: 'op_rate_mode', text: 'Pricing' })); form.appendChild(rm);
+    field('tagline', 'Tagline', v.tagline); field('about', 'About', v.about, 'textarea');
+    if (kind === 'venue') {
+      field('address', 'Address', v.address); field('city', 'City', v.city);
+      field('phone', 'Public phone', v.phone); field('capacity_min', 'Capacity from', v.capacity_min); field('capacity_max', 'Capacity up to', v.capacity_max);
+      field('booking_note', 'Note shown with the request form', v.booking_note, 'textarea');
+      var rm = el(doc, 'select', { id: 'op_rate_mode' }); rm.appendChild(el(doc, 'option', { value: 'quote', text: 'Request a quote (no prices shown)' })); rm.appendChild(el(doc, 'option', { value: 'rates', text: 'Show my rates' }));
+      rm.value = v.rate_mode === 'rates' ? 'rates' : 'quote'; inputs.rate_mode = rm; form.appendChild(el(doc, 'label', { for: 'op_rate_mode', text: 'Pricing' })); form.appendChild(rm);
+    } else {
+      field('city', 'City', v.city); field('phone', 'Public phone', v.phone); field('categories', 'Categories (comma separated)', (v.categories || []).join(', '));
+    }
     var save = el(doc, 'button', { type: 'button', class: 'btn prim', text: 'Save details' });
     save.addEventListener('click', function () {
       var f = {}; Object.keys(inputs).forEach(function (k) { f[k] = inputs[k].value; });
-      call('set_my_venue', { p_slug: v.slug, p_patch: patchFrom(f) }).then(function () { say('Saved ✓ Refresh to see the public page.'); }).catch(function (e) { say('Could not save: ' + (e.message || e), true); });
+      call(R.set, { p_slug: v.slug, p_patch: patchFrom(f) }).then(function () { say('Saved ✓ Refresh to see the public page.'); }).catch(function (e) { say('Could not save: ' + (e.message || e), true); });
     }); form.appendChild(save);
 
     var rt = el(doc, 'div', { class: 'card' }); rt.appendChild(el(doc, 'h3', { text: 'Where requests go' })); box.appendChild(rt);
     var em = el(doc, 'input', { type: 'email', id: 'op_request_email', placeholder: 'bookings@yourvenue.com', 'aria-label': 'Request email' }), ph = el(doc, 'input', { type: 'tel', id: 'op_request_phone', placeholder: 'Phone for quote calls', 'aria-label': 'Request phone' });
     var note = el(doc, 'p', { class: 'mini' }); rt.appendChild(em); rt.appendChild(ph); rt.appendChild(note);
     function sync() { note.textContent = whatHappens(routingFrom({ request_email: em.value, request_phone: ph.value || v.phone })); } em.addEventListener('input', sync); ph.addEventListener('input', sync);
-    call('my_venue_private', { p_slug: v.slug }).then(function (rows) { var r = Array.isArray(rows) ? rows[0] : rows; if (r) { em.value = r.request_email || ''; ph.value = r.request_phone || ''; } sync(); }).catch(sync);
+    call(R.getPriv, { p_slug: v.slug }).then(function (rows) { var r = Array.isArray(rows) ? rows[0] : rows; if (r) { em.value = r.request_email || ''; ph.value = r.request_phone || ''; } sync(); }).catch(sync);
     var rs = el(doc, 'button', { type: 'button', class: 'btn prim', text: 'Save routing' });
     rs.addEventListener('click', function () {
       var r = routingFrom({ request_email: em.value, request_phone: ph.value }), bad = routingOk(r); if (bad) { say(bad, true); return; }
-      call('set_my_venue_private', { p_slug: v.slug, p_request_email: r.email, p_request_phone: r.phone }).then(function () { say('Saved ✓'); }).catch(function (e) { say('Could not save: ' + (e.message || e), true); });
+      call(R.setPriv, { p_slug: v.slug, p_request_email: r.email, p_request_phone: r.phone }).then(function () { say('Saved ✓'); }).catch(function (e) { say('Could not save: ' + (e.message || e), true); });
     }); rt.appendChild(rs);
 
     var ph2 = el(doc, 'div', { class: 'card' }); ph2.appendChild(el(doc, 'h3', { text: 'Photos' })); box.appendChild(ph2);
@@ -94,17 +103,17 @@
       dims(f, doc).then(function (d) {
         var bad = photoOk(d[0], d[1], f.size, f.type); if (bad) { say(bad, true); return; }
         var name = safeName(f.name); say('Uploading…');
-        return fetch(ctx.supaUrl + BUCKET_PATH + v.slug + '/' + name, { method: 'POST', headers: { authorization: 'Bearer ' + session.access_token, 'content-type': f.type, 'x-upsert': 'false' }, body: f })
-          .then(function (r) { if (!r.ok) throw new Error('upload failed'); return call('add_listing_photo', { p_slug: v.slug, p_url: publicUrl(ctx.supaUrl, v.slug, name), p_w: d[0], p_h: d[1] }); })
+        return fetch(ctx.supaUrl + '/storage/v1/object/listing-photos/' + R.folder + '/' + v.slug + '/' + name, { method: 'POST', headers: { authorization: 'Bearer ' + session.access_token, 'content-type': f.type, 'x-upsert': 'false' }, body: f })
+          .then(function (r) { if (!r.ok) throw new Error('upload failed'); return call(R.photo, { p_slug: v.slug, p_url: publicUrl(ctx.supaUrl, v.slug, name, R.folder), p_w: d[0], p_h: d[1] }); })
           .then(function () { say('Photo added ✓ Refresh to see it.'); });
       }).catch(function (e) { say('Could not add the photo: ' + (e.message || e), true); });
     });
 
     var inbox = el(doc, 'div', { class: 'card' }); inbox.appendChild(el(doc, 'h3', { text: 'Requests' })); box.appendChild(inbox);
-    call('my_listing_requests', { p_slug: v.slug }).then(function (rows) {
+    call(R.reqs, { p_slug: v.slug }).then(function (rows) {
       if (!rows || !rows.length) { inbox.appendChild(el(doc, 'p', { class: 'mini', text: 'No requests yet.' })); return; }
       rows.slice(0, 50).forEach(function (r) {
-        var line = [r.contact_name, r.contact_email, r.contact_phone, r.event_type, r.preferred_date, r.guest_count ? r.guest_count + ' guests' : '', r.notes].filter(Boolean).join(' · ');
+        var line = [r.contact_name, r.contact_email, r.contact_phone, r.event_type, r.preferred_date, r.guest_count ? r.guest_count + ' guests' : '', r.notes, r.message].filter(Boolean).join(' · ');
         inbox.appendChild(el(doc, 'p', { text: line }));
       });
     }).catch(function () { inbox.appendChild(el(doc, 'p', { class: 'mini', text: 'Could not load requests.' })); });

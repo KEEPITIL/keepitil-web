@@ -3,14 +3,18 @@
 -- owner RLS policies ("profile_meta owner update", "profile_meta_owner_update") have no column limit, so any profile owner can
 -- PATCH their own row to status='published' through the REST API and skip review. (claim_profile creates rows as 'review' by column default.)
 --
--- Fix: BEFORE INSERT OR UPDATE trigger. Why a trigger and not REVOKE UPDATE (status):
+-- Fix (updated for Joseph's ruling, relayed by Muse 2026-12-14 13:31 PT: Free listings PUBLISH INSTANTLY, no staff-review gate):
+-- BEFORE INSERT OR UPDATE trigger. An owner may switch THEIR OWN row ONLY between the owner states 'draft' / 'review' and 'published'
+-- (owner Publish / Unpublish in Edit Profile). Any other status value is staff-only in BOTH directions: an owner cannot set it, and a row whose
+-- CURRENT status is anything else (e.g. 'hidden', 'removed') cannot be changed by its owner at all, so a listing staff took down cannot be re-published.
+-- Why a trigger and not REVOKE UPDATE (status):
 --   * draft 2026-12-14-profile-meta-book-email-private.sql re-grants INSERT/UPDATE on every column except book_email to authenticated; a column REVOKE
 --     would be silently undone if that draft applies after this one. The trigger is order-independent.
---   * a column REVOKE does not stop an INSERT that carries status='published' (an owner with a profile_owners row but no profile_meta row).
---   * a Free-listing exception becomes one condition in this function (see FREE-LISTING HOOK) instead of a grant change.
--- Who may still set status: any caller with no end-user JWT (auth.uid() is null: service_role / edge functions, cron, the SQL editor, KODE's MCP applies) and
--- signed-in members of public.app_admins (public.is_admin()). Everyone else: INSERT is forced to 'review', UPDATE keeps the old value. It does NOT raise,
--- so the existing owner save (`profile_meta` upsert, which never sends status) and any stray client that sends status keep working; the value is just ignored.
+--   * a column REVOKE cannot express "only between these two values".
+-- Who may set any status: callers with no end-user JWT (auth.uid() is null: service_role / edge functions, cron, the SQL editor, KODE's MCP applies)
+-- and signed-in members of public.app_admins (public.is_admin()). Row ownership itself is still enforced by the existing RLS policies (profile_owners).
+-- A disallowed change does NOT raise: it is ignored (UPDATE keeps the old value, INSERT becomes 'review'), so the existing owner save, which never sends status,
+-- is unaffected. The page confirms the returned row and reports "Could not change your listing visibility" when the value did not move.
 -- Nothing else on the table changes (no grants, no policies, no columns).
 begin;
 
@@ -26,13 +30,12 @@ begin
     return new;
   end if;
 
-  -- FREE-LISTING HOOK (only if Joseph rules Free listings publish instantly): allow the owner's own transition review -> published here, e.g.
-  --   if tg_op = 'UPDATE' and old.status = 'review' and new.status = 'published' and <free-tier test> then return new; end if;
-  -- Left out on purpose: publishing stays staff-only until that ruling.
-
+  -- owner states: draft / review / published. Staff-only: every other value, set or replaced.
   if tg_op = 'INSERT' then
-    new.status := 'review';
-  else
+    if new.status is null or new.status not in ('draft', 'review', 'published') then new.status := 'review'; end if;
+  elsif new.status is distinct from old.status
+        and (old.status is null or old.status not in ('draft', 'review', 'published')
+             or new.status is null or new.status not in ('draft', 'review', 'published')) then
     new.status := old.status;
   end if;
   return new;

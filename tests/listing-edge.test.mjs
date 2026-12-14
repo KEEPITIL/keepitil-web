@@ -112,3 +112,10 @@ test('tiers: the webhook reads the tier from the subscription price, so a portal
   assert.equal(listingRpc(ev(sub('price_unknown')), null, pm).args.p_tier, 'prime', 'unknown price falls back to the checkout metadata');
   assert.equal(listingRpc(ev({ ...sub('x'), metadata: md }), null, {}).args.p_tier, 'general', 'no tier anywhere = general');
 });
+
+test('billing path never touches listing owners: no edge/webhook draft mentions listing_owners', () => {
+  for (const f of ['listing-checkout/checkout.mjs', 'listing-checkout/index.ts', 'stripe-webhook/listing-billing.mjs', 'verify-listing-site/verify.mjs', 'listing-outbox-drain/drain.mjs'])
+    assert.doesNotMatch(readFileSync(new URL('../supabase/functions/' + f, import.meta.url), 'utf8'), /listing_owners/, f);
+  const { args } = listingRpc({ id: 'e', type: 'customer.subscription.updated', data: { object: { id: 's', status: 'active', metadata: md } } });
+  assert.ok(!Object.keys(args).some((k) => /owner/i.test(k)), 'the RPC arguments carry no owner/role field, only entitlements');
+});

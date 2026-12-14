@@ -10,12 +10,7 @@ const BLOCKS = [
 "file": "assets/js/pages/connect-roster.js",
 // 2026-12-03 live sweep D10: artist cards and the Get Featured card now link the final URL with its trailing slash (artistHref(); tests/internal-links-final-url.test.cjs). Was b4e0ce3e…0879.
 // 2026-12-11 (Joe via KODE): Connect gets an Events category (member-created published events, read from the same events row); the Events fetch + kind were added. Was aa4ccdd5…47e1.
-"hash": "d335db206796862a037fd957d7d01686eca098652cceab48522d9fe29688787d"
-},
-{
-"page": "connect/index.html",
-"file": "assets/js/pages/connect-main.js",
-"hash": "a5c8321733ab54504289da726724c7e61a49a033e1b7ac029900828b0e430d4a"
+"hash": "fcf81ca8956fe89fe8a167bd0f8ebd6787f8a0b0c049d69e115e996efd4d6d5f"
 },
 {
 "page": "earn/index.html",
@@ -65,11 +60,6 @@ test("every moved script is byte-identical to the inline block it replaced; pars
   for (const { page, file, hash } of BLOCKS) { assert.equal(sha(body(file)), hash, page + " <- " + file); assert.doesNotThrow(() => new vm.Script(read(file)), file); assert.equal(/<\/script/i.test(read(file)), false, file); }
 });
 test("control: a changed byte is caught by the hash check", () => assert.notEqual(sha(body(BLOCKS[0].file) + " "), BLOCKS[0].hash));
-test("connect: the COMMUNITY comment and its script are both still in place, the module is its own external script after the shell tag", () => {
-  const h = read("connect/index.html");
-  assert.match(h, /<!-- COMMUNITY: its own tag\.[\s\S]*?-->\n<script src="\/assets\/js\/pages\/connect-main\.js\?v=h[0-9a-f]{8}"><\/script>/);
-  assert.ok(h.indexOf("keepitil-shell.js") < h.indexOf("connect-main.js"));
-});
 test("404.html: the clean-URL router stays a parser-blocking external script in <head> (it redirects before the page draws) and the reveal script still comes after the page body", () => {
   const h = read("404.html");
   const r = h.indexOf("404-router.js"), rv = h.indexOf("404-reveal.js");

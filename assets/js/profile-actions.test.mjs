@@ -75,13 +75,13 @@ test('dispatcher: each event type reads its own attribute', () => {
 });
 
 /* ---------- every moved handler ---------- */
-const EXPECTED = {"change:toggleCat": 4, "click:addContent": 2, "click:agAsk": 3, "click:agSend": 1, "click:closeChatGroup": 2, "click:closeLoginWall": 1, "click:closeModal": 10, "click:cpMoveItem": 2, "click:cpRemoveChip": 1, "click:cpRemoveItem": 1, "click:cpSubmit": 1, "click:cpUseUrl": 1, "click:evSub": 2, "click:fbCapToggle": 1, "click:myevScroll": 2, "click:mytixScroll": 2, "click:openEditProfile": 1, "click:pfBack": 1, "click:pfChatBackdrop": 1, "click:pfClickId": 4, "click:pfCloseInsights": 1, "click:pfGoDashboard": 1, "click:pfLinksToggle": 1, "click:pfNoop": 1, "click:pfRemoveParent": 1, "click:setEvFilter": 1, "click:setGalFilter": 1, "click:shareTo": 7, "click:showTab": 1, "click:toggleAlert": 1, "click:toggleCreateMenu": 1, "click:toggleFollow": 1, "click:toggleHideFeed": 1, "click:toggleMenu": 1, "click:toggleShare": 1, "input:cpCount": 1, "keydown:cpChipKey": 2, "keydown:pfAgEnter": 1, "out:pfVidPause": 1, "over:pfVidPlay": 1};
+const EXPECTED = {"change:toggleCat": 5, "click:addContent": 2, "click:agAsk": 3, "click:agSend": 1, "click:closeChatGroup": 2, "click:closeLoginWall": 1, "click:closeModal": 10, "click:cpMoveItem": 2, "click:cpRemoveChip": 1, "click:cpRemoveItem": 1, "click:cpSubmit": 1, "click:cpUseUrl": 1, "click:evSub": 2, "click:fbCapToggle": 1, "click:myevScroll": 2, "click:mytixScroll": 2, "click:openEditProfile": 1, "click:pfBack": 1, "click:pfChatBackdrop": 1, "click:pfClickId": 4, "click:pfCloseInsights": 1, "click:pfGoDashboard": 1, "click:pfLinksToggle": 1, "click:pfNoop": 1, "click:pfRemoveParent": 1, "click:setEvFilter": 1, "click:setGalFilter": 1, "click:shareTo": 7, "click:showTab": 1, "click:toggleAlert": 1, "click:toggleCreateMenu": 1, "click:toggleFollow": 1, "click:toggleHideFeed": 1, "click:toggleMenu": 1, "click:toggleShare": 1, "input:cpCount": 1, "keydown:cpChipKey": 2, "keydown:pfAgEnter": 1, "out:pfVidPause": 1, "over:pfVidPlay": 1, "click:togglePublishListing": 1};
 const used = {};
 for (const m of PAGE.matchAll(/\sdata-(click|change|input|keydown|over|out)="(\w+)"/g)) used[m[1] + ':' + m[2]] = (used[m[1] + ':' + m[2]] || 0) + 1;
 
-test('all 70 delegated handlers are in the page, exactly as many per event:action as the inline handlers they replaced', () => {
+test('all 72 delegated handlers are in the page, exactly as many per event:action as the inline handlers they replaced', () => {
   assert.deepEqual(used, EXPECTED);
-  assert.equal(Object.values(used).reduce((a, b) => a + b, 0), 70);
+  assert.equal(Object.values(used).reduce((a, b) => a + b, 0), 72);
 });
 
 test('every action used in markup is allowed, and defined as a function in the page; the allow list has no dead entries', () => {

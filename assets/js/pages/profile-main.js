@@ -979,6 +979,16 @@ function pubRender(){
   if(st==='published'){ note.textContent='Your listing is live: it shows publicly in the directory.'; btn.textContent='Unpublish listing'; }
   else { note.textContent='Your listing is not public yet. Publish it when you are ready; it goes live right away.'; btn.textContent='Publish listing'; }
 }
+/* The database publish gate answers with: 'profile "x" cannot be published — missing: public name, entity category' or '... needs at least 2 of: image, location, ...'. Say it in plain words. */
+function pubMissingWords(msg){
+  msg=String(msg||''); if(msg.indexOf('cannot be published')<0) return '';
+  var MAP={'public name':'a display name','account_type (never NULL)':'an account type','entity category':'a category','short description':'a short description (About me)'};
+  var mm=msg.match(/missing:\s*(.+)$/);
+  if(mm){ var parts=mm[1].split(',').map(function(x){return x.trim();}).filter(Boolean).map(function(x){return MAP[x]||x;}); return 'Before you can publish, add: '+parts.join(', ')+'. Fill it in, Save changes, then publish.'; }
+  if(/needs at least 2 of/.test(msg)) return 'Before you can publish, add at least 2 of: a profile photo, a location, a category, a social link, or a website link. Fill them in, Save changes, then publish.';
+  return '';
+}
+function pubNote(t){ var n=document.getElementById('epPubState'); if(n&&t) n.textContent=t; }
 function togglePublishListing(){
   if(!CAN_EDIT()||!SB){ toast('Sign in as the profile owner to do this.'); return; }
   var st=String(PROFILE.status||'review').toLowerCase(); if(PUB_OWNER_STATES.indexOf(st)<0) return;
@@ -986,6 +996,7 @@ function togglePublishListing(){
   SB.from('profile_meta').update({status:target}).eq('slug',PROFILE_SLUG).select('status').then(function(r){
     if(btn) btn.disabled=false;
     var row=r&&!r.error&&r.data&&r.data[0];
+    if(r&&r.error){ var gm=pubMissingWords(r.error.message); toast(gm||'Could not change your listing visibility.'); pubNote(gm); return; }
     if(!row||row.status!==target){ toast('Could not change your listing visibility.'); return; }
     PROFILE.status=row.status; pubRender(); toast(target==='published'?'Your listing is live.':'Your listing is unpublished.');
   },function(){ if(btn) btn.disabled=false; toast('Could not change your listing visibility.'); });

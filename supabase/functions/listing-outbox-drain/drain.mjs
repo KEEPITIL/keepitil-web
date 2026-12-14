@@ -8,6 +8,10 @@ export function render(row) {
     const lines = [['Name', p.name], ['Email', p.email], ['Phone', p.phone], ['Event type', p.event_type], ['Date', p.date], ['Guests', p.guests], ['Room', p.room], ['Add-ons', p.addons], ['Notes', p.notes]].filter((x) => x[1]);
     return { subject: 'Quote request for ' + (p.venue || 'your venue') + ' via KEEPITIL', reply_to: p.email || undefined, text: lines.map((x) => x[0] + ': ' + x[1]).join('\n') + '\n\nReply to this email to answer them directly.', html: '<p>New quote request via KEEPITIL:</p><ul>' + lines.map((x) => '<li><b>' + x[0] + ':</b> ' + esc(x[1]) + '</li>').join('') + '</ul><p>Reply to this email to answer them directly.</p>' };
   }
+  if (row.topic === 'brand_request') {
+    const lines = [['Name', p.name], ['Email', p.email], ['Phone', p.phone], ['Message', p.notes]].filter((x) => x[1]);
+    return { subject: 'New message for ' + (p.brand || 'your brand') + ' via KEEPITIL', reply_to: p.email || undefined, text: lines.map((x) => x[0] + ': ' + x[1]).join('\n') + '\n\nReply to this email to answer them directly.', html: '<p>New message via KEEPITIL:</p><ul>' + lines.map((x) => '<li><b>' + x[0] + ':</b> ' + esc(x[1]) + '</li>').join('') + '</ul><p>Reply to this email to answer them directly.</p>' };
+  }
   return null;
 }
 /** rows: queued outbox rows; send(msg) -> Promise; mark(id, patch) -> Promise. Returns counts. Never throws on one bad row. */

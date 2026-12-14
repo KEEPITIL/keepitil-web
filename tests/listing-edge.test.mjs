@@ -77,6 +77,8 @@ test('outbox: renders claim codes and quote requests (escaped), email only, retr
   assert.match(render({ topic: 'claim_code', payload: { code: '123456', name: 'Hall' } }).text, /123456/);
   const q = render({ topic: 'booking_request', payload: { venue: 'Hall', name: '<b>Ann</b>', email: 'ann@x.com', notes: 'hi' } });
   assert.match(q.html, /&lt;b&gt;Ann/); assert.doesNotMatch(q.html, /<b>Ann/); assert.equal(q.reply_to, 'ann@x.com');
+  const b = render({ topic: 'brand_request', payload: { brand: 'Acme', name: 'Ann', email: 'ann@x.com', notes: '<i>hi</i>' } });
+  assert.match(b.subject, /Acme/); assert.match(b.html, /&lt;i&gt;hi/); assert.doesNotMatch(b.html, /<i>hi/); assert.equal(b.reply_to, 'ann@x.com');
   const log = []; const mark = async (id, p) => log.push([id, p.status, p.attempts]);
   const rows = [{ id: 1, channel: 'email', topic: 'claim_code', to_addr: 'a@hall.com', payload: { code: '1' } }, { id: 2, channel: 'sms', topic: 'claim_code', to_addr: '714', payload: {} },
     { id: 3, channel: 'email', topic: 'claim_code', to_addr: 'bad', payload: {} }, { id: 4, channel: 'email', topic: 'claim_code', to_addr: 'b@hall.com', payload: { code: '2' }, attempts: 4 }];

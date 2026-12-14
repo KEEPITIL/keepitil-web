@@ -11,7 +11,7 @@ Merging this does not deploy anything. Order, all after `venue-listing-DRAFT.sql
 | `STRIPE_PRICE_BRAND_MONTHLY` | `price_1UmPiiGwnCpc8mdOWBVJ6dRo` | $10 / month |
 | `STRIPE_PRICE_BRAND_YEARLY` | `price_1UmPiiGwnCpc8mdOO6KGAKFt` | $100 / year |
 
-**Tiers (Joe 12-13: "add tiers"; Prime priced 12-13 at $25 / month and $250 / year).** The four prices above are the **General** tier (checkout default, secret names unchanged). **Prime** prices are live on the SAME two products as General (venue `prod_Vo1lfoyCaGJ1mr`, brand `prod_Vo1m9rF6fUZjev`). KODE sets the secrets at go-live; they are NOT set yet. While unset, a Prime checkout returns 503 and nothing is created.
+**Tiers (Joe 12-13: "add tiers").** The four prices above are the **General** tier (checkout default, secret names unchanged). **Prime is NOT a flat price.** Joe's latest word (12-13): Prime pricing is "based on ranking by county and city", so Prime is a ranked placement per area with a price grid still to come. See plan section 13 (DRAFT, not applied). The flat `STRIPE_PRICE_*_PRIME_*` secrets below are placeholders only and stay UNSET; do not create or wire flat Prime prices. A Prime checkout returns 503 until the grid exists. The webhook must pass `priceMapFromEnv(Deno.env.toObject())` as the third argument of `listingRpc`, so the tier follows the subscription's current price (a Customer Portal switch Prime to General drops the ads and nothing else). Placeholder names: `STRIPE_PRICE_VENUE_PRIME_MONTHLY`, `STRIPE_PRICE_VENUE_PRIME_YEARLY`, `STRIPE_PRICE_BRAND_PRIME_MONTHLY`, `STRIPE_PRICE_BRAND_PRIME_YEARLY`.
 
 | Secret | Live price id | Amount |
 |---|---|---|

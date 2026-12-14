@@ -3,8 +3,8 @@
 <head>
 <link rel="stylesheet" href="/assets/css/tokens.css?v=20260826a"/><meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-  <meta name="description" content="CONNECT on KEEPITIL — find people, brands, venues and communities, and join the rooms where they talk."/>
-<title>CONNECT — People, Brands, Venues & Community | KEEPITIL</title>
+  <meta name="description" content="CONNECT on KEEPITIL — find people, brands and venues."/>
+<title>CONNECT — People, Brands & Venues | KEEPITIL</title>
 <link rel="preconnect" href="https://ovmqtzjfpzrbzrlkxwgw.supabase.co"/>
 <link rel="preconnect" href="https://cdn.jsdelivr.net"/>
 <link rel="icon" type="image/png" href="/assets/images/logo-purple-nav.png"/>
@@ -125,173 +125,9 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 .seg button{font-family:var(--fh);font-size:.98rem;letter-spacing:.09em;color:var(--ink2);background:none;border:0;cursor:pointer;padding:8px 16px;border-radius:9px;transition:all .18s;}
 .seg button:hover{color:#fff;}
 /* [data-k=all] removed with the ALL tab (2026-08-31). */
-/* ══ COMMUNITY (Founder 2026-08-31) ══════════════════════════════════════════════════════
-   Community is a filter inside CONNECT, not a sixth destination. It replaces the directory
-   grid when its tab is selected and hands the grid back when another tab is. Mobile-first;
-   desktop widens the same components rather than running a second code path. */
-#commPane{display:none}
-body.comm-on #grid{display:none}
-body.comm-on #commPane{display:block}
-body.comm-on .subfilters{display:none}
-/* Community brings its own search, scoped to communities. Leaving the directory's
-   'name, city or genre' box above it puts two search fields on screen that do different
-   things. The count belongs to the directory too. */
-/* Community keeps the shared search (Founder 2026-09-05). It used to hide the one control
-   bar and render a second, differently-styled search inside the pane, so CONNECT had two
-   search experiences depending on which tab you were on. One bar, four filters. */
-body.comm-on #count{display:none}
-/* ⚠ body ON THIS PAGE IS display:flex, so a bare max-width leaves the pane sized by its
-   CONTENT as a flex item — measured 722px inside a 375px viewport, which is horizontal
-   overflow on every phone. width:100% and min-width:0 are what actually bind it to the
-   viewport; max-width still centres it on desktop. */
-#commPane{width:100%;min-width:0;flex:0 1 auto;max-width:1120px;margin:0 auto;padding:0 16px 40px;box-sizing:border-box}
-/* search */
-.comm-search{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:11px 14px;
-  background:rgba(255,255,255,.05);border:1px solid var(--line,#242433);border-radius:12px}
-.comm-search input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink,#f4f2fb);
-  font:500 .95rem Inter,system-ui,sans-serif}
-.comm-search input::placeholder{color:#8f8aa8}
-/* topic chips — horizontal scroll, never a wrapped block that pushes cards off screen */
-.comm-chips{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;
-  scrollbar-width:none;padding:0 0 4px;margin:0 0 16px}
-.comm-chips::-webkit-scrollbar{display:none}
-.comm-chips button{flex:0 0 auto;height:32px;padding:0 14px;border-radius:999px;cursor:pointer;
-  border:1px solid var(--line,#242433);background:rgba(255,255,255,.05);color:#cfd3df;
-  font:800 .68rem/1 Inter,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;
-  white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
-.comm-chips button.on{background:linear-gradient(90deg,#0f6e56,#00e0a4);border-color:transparent;color:#04120a}
-/* cards */
-/* ⚠ minmax(0,1fr) NOT 1fr. A grid item's min-width defaults to auto, so a card carrying a long
-   community name forces its track to min-content and the whole page scrolls sideways. Measured
-   at 320px: body scrollWidth 740 with the card grid present, 320 with it hidden. 375px happened
-   to survive it, which is why it was not caught the first time. */
-.comm-cards{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:700px){.comm-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:1000px){.comm-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.comm-card{display:flex;gap:12px;align-items:flex-start;min-width:0;padding:14px;border-radius:14px;
-  background:var(--panel,rgba(18,18,28,.7));border:1px solid var(--line,#242433);cursor:pointer;
-  transition:border-color .15s,transform .15s;text-align:left;width:100%;color:inherit;font:inherit}
-.comm-card:hover{border-color:rgba(0,224,164,.45);transform:translateY(-1px)}
-.comm-ic{flex:0 0 52px;width:52px;height:52px;border-radius:12px;overflow:hidden;
-  background:linear-gradient(135deg,#0f6e56,#00e0a4);display:flex;align-items:center;
-  justify-content:center;color:#04120a;font:900 1.1rem Inter,sans-serif}
-.comm-ic img{width:100%;height:100%;object-fit:cover}
-.comm-body{flex:1;min-width:0}
-.comm-name{font:800 .98rem/1.2 Inter,system-ui,sans-serif;color:#fff;margin:0 0 3px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.comm-desc{font:400 .82rem/1.35 Inter,system-ui,sans-serif;color:#a9b3c4;margin:0 0 7px;overflow-wrap:anywhere;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.comm-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  font:800 .625rem/1 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7d8b9c}
-.comm-topic{padding:3px 8px;border-radius:999px;background:rgba(0,224,164,.12);color:#7ff5d0}
-.comm-join{flex:0 0 auto;align-self:center;height:32px;padding:0 14px;border-radius:9px;cursor:pointer;
-  border:1px solid rgba(0,224,164,.45);background:rgba(0,224,164,.12);color:#7ff5d0;
-  font:800 .64rem/1 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
-.comm-join.joined{background:rgba(255,255,255,.06);border-color:var(--line,#242433);color:#9aa6b6}
-.comm-join:disabled{opacity:.5;cursor:default}
-/* empty states — an empty PLATFORM and an empty SEARCH are different sentences */
-.comm-empty{padding:40px 18px;text-align:center;border:1px dashed var(--line,#242433);border-radius:14px}
-.comm-empty b{display:block;font:800 1.05rem Inter,sans-serif;color:#eafff7;margin-bottom:6px}
-.comm-empty span{font:400 .88rem/1.45 Inter,sans-serif;color:#a9b3c4}
-/* ── DETAIL ─────────────────────────────────────────────────────────────────────────── */
-.comm-back{display:inline-flex;align-items:center;gap:7px;margin:0 0 12px;padding:7px 12px;
-  border-radius:9px;border:1px solid var(--line,#242433);background:rgba(255,255,255,.05);
-  color:#cfd3df;font:800 .66rem/1 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
-.comm-head{display:flex;gap:13px;align-items:center;padding:14px;border-radius:14px;margin:0 0 14px;
-  background:var(--panel,rgba(18,18,28,.7));border:1px solid var(--line,#242433)}
-.comm-head .comm-ic{flex:0 0 56px;width:56px;height:56px}
-.comm-head h2{font:900 1.15rem/1.15 var(--fh,Inter),sans-serif;letter-spacing:.03em;color:#fff;margin:0 0 3px}
-.comm-tabs{display:flex;gap:6px;margin:0 0 16px}
-.comm-tabs button{flex:1 1 0;height:38px;border-radius:10px;cursor:pointer;
-  border:1px solid var(--line,#242433);background:rgba(255,255,255,.05);color:#cfd3df;
-  font:800 .68rem/1 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase}
-.comm-tabs button.on{background:linear-gradient(90deg,#0f6e56,#00e0a4);border-color:transparent;color:#04120a}
-/* feed */
-.cpost{padding:13px 14px;border-radius:13px;margin:0 0 10px;
-  background:var(--panel,rgba(18,18,28,.7));border:1px solid var(--line,#242433)}
-.cpost.removed{opacity:.55;border-style:dashed}
-.cpost h4{font:800 .92rem/1.25 Inter,sans-serif;color:#fff;margin:0 0 5px}
-.cpost p{font:400 .87rem/1.45 Inter,sans-serif;color:#c8d1de;margin:0 0 8px;white-space:pre-wrap}
-.cpost img.cmedia{width:100%;border-radius:10px;margin:0 0 8px;display:block}
-.cmeta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;
-  font:700 .64rem/1 Inter,sans-serif;letter-spacing:.06em;color:#7d8b9c}
-.cmeta button{background:none;border:0;color:#7ff5d0;cursor:pointer;font:inherit;padding:0}
-.cmeta .danger{color:#ff8f8f}
-.creply{margin:8px 0 0 14px;padding:9px 11px;border-left:2px solid rgba(0,224,164,.3);
-  background:rgba(255,255,255,.03);border-radius:0 9px 9px 0}
-/* Two levels of visual depth and no more: a phone cannot show a deep tree without the text
-   column collapsing to nothing. */
-.creply .creply{margin-left:12px}
-.creply .creply .creply{margin-left:0}
-.creply p{font:400 .84rem/1.4 Inter,sans-serif;color:#c8d1de;margin:0 0 5px;white-space:pre-wrap}
-.ccomp{display:flex;gap:8px;margin:0 0 14px}
-.ccomp textarea,.ccomp input[type=text]{flex:1;min-width:0;background:rgba(255,255,255,.05);
-  border:1px solid var(--line,#242433);border-radius:10px;padding:10px 12px;color:var(--ink,#f4f2fb);
-  font:400 .88rem Inter,sans-serif;outline:none;resize:vertical}
-.ccomp button{flex:0 0 auto;padding:0 16px;border-radius:10px;border:0;cursor:pointer;
-  background:linear-gradient(90deg,#0f6e56,#00e0a4);color:#04120a;font:800 .68rem Inter,sans-serif;
-  letter-spacing:.1em;text-transform:uppercase}
-.ccomp button:disabled{opacity:.5;cursor:default}
-/* chat */
-#cchat{max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-  padding:4px 2px;margin:0 0 12px}
-.cmsg{display:flex;gap:9px;margin:0 0 10px}
-.cav{flex:0 0 30px;width:30px;height:30px;border-radius:50%;overflow:hidden;
-  background:linear-gradient(135deg,#0f6e56,#00e0a4);display:flex;align-items:center;
-  justify-content:center;color:#04120a;font:900 .72rem Inter,sans-serif}
-.cav img{width:100%;height:100%;object-fit:cover}
-.cmsg-b{flex:1;min-width:0}
-.cmsg-h{font:800 .66rem/1 Inter,sans-serif;color:#7ff5d0;margin-bottom:3px}
-.cmsg-h time{color:#6b7787;font-weight:600;margin-left:7px}
-.cmsg-t{font:400 .87rem/1.4 Inter,sans-serif;color:#c8d1de;white-space:pre-wrap;word-break:break-word}
-/* resources */
-.cres{display:flex;gap:11px;align-items:flex-start;padding:12px 13px;border-radius:12px;margin:0 0 9px;
-  background:var(--panel,rgba(18,18,28,.7));border:1px solid var(--line,#242433)}
-.cres-k{flex:0 0 auto;padding:4px 9px;border-radius:999px;background:rgba(0,224,164,.12);color:#7ff5d0;
-  font:800 .625rem/1 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase}
-.cres b{display:block;font:800 .89rem/1.25 Inter,sans-serif;color:#fff;margin-bottom:3px}
-.cres span{font:400 .8rem/1.4 Inter,sans-serif;color:#a9b3c4}
-.cres a{color:#7ff5d0;text-decoration:none;font:700 .78rem Inter,sans-serif}
-.comm-note{font:400 .82rem/1.45 Inter,sans-serif;color:#a9b3c4;padding:14px;text-align:center}
-/* ── ACCOUNT GATE (Founder 2026-09-01) ──────────────────────────────────────────────────
-   Community discovery is public; entering one is not. A signed-out tap explains that and
-   offers the two ways forward, rather than failing or bouncing the visitor somewhere generic.
-   position:fixed so the directory underneath keeps its search, topic and scroll position —
-   closing returns to exactly where they were. */
-#commGate{position:fixed;inset:0;z-index:1300;display:none;background:rgba(4,8,7,.86);
-  backdrop-filter:blur(6px);align-items:center;justify-content:center;
-  padding:calc(var(--kil-safe-top,0px) + 18px) 18px 18px}
-#commGate.on{display:flex}
-#commGate .g-panel{width:min(420px,100%);background:#0d1613;border:1px solid var(--line,#242433);
-  border-radius:16px;padding:22px 20px;box-shadow:0 18px 50px rgba(0,0,0,.6);position:relative}
-#commGate h3{font:900 1.15rem/1.2 var(--fh,Inter),sans-serif;letter-spacing:.03em;color:#fff;margin:0 0 8px}
-#commGate p{font:400 .88rem/1.45 Inter,sans-serif;color:#a9b3c4;margin:0 0 16px}
-#commGate .g-act{display:flex;flex-direction:column;gap:9px}
-#commGate a.g-primary{display:flex;align-items:center;justify-content:center;height:44px;border-radius:11px;
-  text-decoration:none;background:linear-gradient(90deg,#0f6e56,#00e0a4);color:#04120a;
-  font:800 .72rem Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase}
-#commGate a.g-secondary{display:flex;align-items:center;justify-content:center;height:44px;border-radius:11px;
-  text-decoration:none;border:1px solid var(--line,#242433);background:rgba(255,255,255,.05);
-  color:#cfd3df;font:800 .72rem Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase}
-#commGate button.g-not{background:none;border:0;color:#7d8b9c;cursor:pointer;margin-top:4px;
-  font:700 .72rem Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:8px}
-#commGate .g-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:999px;
-  border:1px solid var(--line,#242433);background:rgba(255,255,255,.06);color:#eafff7;cursor:pointer}
-/* CREATE opportunities surfaced inside a community. Only competitions whose submissions are
-   still open — community_active_competitions() filters on the date, so a closed competition
-   cannot appear here even if the mapping still exists. */
-.copps{display:flex;gap:9px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
-  padding:0 0 4px;margin:0 0 14px}
-.copps::-webkit-scrollbar{display:none}
-.copp{flex:0 0 auto;display:flex;align-items:center;gap:9px;max-width:250px;min-width:0;padding:9px 12px;
-  border-radius:11px;text-decoration:none;border:1px solid rgba(0,224,164,.35);
-  background:rgba(0,224,164,.09);color:#eafff7}
-.copp b{display:block;font:800 .78rem/1.2 Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.copp span{display:block;font:700 .625rem/1 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#7ff5d0;margin-bottom:2px}
 
 .seg button[data-k=artist].on{background:#8256ef;color:#fff;}
 .seg button[data-k=brand].on{background:var(--brand);color:#053a2c;}
-.seg button[data-k=community].on{background:var(--organizer);color:#3a1e08;}
 .seg button[data-k=venue].on{background:var(--venue);color:#052436;}
 .seg button[data-k=event].on{background:#ff5c8a;color:#2a0714;}
 .search{flex:1;min-width:200px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid var(--panel-brd);border-radius:12px;padding:10px 16px;}
@@ -373,7 +209,7 @@ body.comm-on #count{display:none}
    tile the strip left over — a partial-image layout with an empty band under it whenever the
    image was short. The media now fills the ENTIRE card and the name sits on top of it,
    anchored to the bottom over a scrim that guarantees contrast against any photograph.
-   Identical for Artists, Brands, Community and Venues: one card system, four filters. */
+   Identical for Artists, Brands and Venues: one card system. */
 .card .imgw{position:absolute;inset:0;flex:none;min-height:0;z-index:0;}
 .card .imgw img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .card .body{position:absolute;left:0;right:0;bottom:0;z-index:2;flex:none;
@@ -424,7 +260,6 @@ body>*{min-width:0}
   .grid{margin:10px auto 20px;}
   .controls{padding:8px 0;}
   .subfilters{margin:6px 0;}
-  #commPane{margin-top:10px;}
 }
 
 /* ── EXACTLY TWO CONTROL ROWS ON MOBILE (Founder 2026-09-05) ───────────────────────────
@@ -454,20 +289,6 @@ body>*{min-width:0}
    the cards already show. Other kinds keep their contextual chips. */
 @media(min-width:861px){
 
-  /* ── COMMUNITY CARDS ARE CARDS, NOT TEXT ON A BACKDROP ──────────────────────────────
-     Frosted translucent white over the green field: enough opacity to carry body text at
-     readable contrast, still clearly KEEPITIL rather than a light-theme panel. Grid rhythm,
-     one gutter, and a real hierarchy between title, description and meta. */
-  .comm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
-  .comm-card{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    padding:16px 18px;border-radius:16px;gap:14px;
-    box-shadow:0 10px 30px rgba(0,0,0,.28)}
-  .comm-card:hover{background:rgba(255,255,255,.13);border-color:rgba(0,224,164,.5)}
-  .comm-card .comm-nm{font-size:1.06rem;font-weight:800;letter-spacing:.01em;color:#fff}
-  .comm-card .comm-desc{color:rgba(255,255,255,.82);font-size:.86rem;line-height:1.45}
-  .comm-card .comm-meta{color:rgba(255,255,255,.66);font-size:.76rem}
-  #commPane{max-width:1120px;margin-left:auto;margin-right:auto}
 }
 
 /* ── ARTISTS HAS NO GENRE ROW (Founder 2026-09-05) ────────────────────────────────────
@@ -496,15 +317,15 @@ body[data-kind="artist"] .subfilters{display:none!important}
   <meta name="apple-mobile-web-app-title" content="KEEPITIL"/>
 
 <meta property="og:site_name" content="KEEPITIL"/>
-<meta property="og:title" content="CONNECT — People, Brands, Venues & Community | KEEPITIL"/>
-<meta property="og:description" content="CONNECT on KEEPITIL — find people, brands, venues and communities, and join the rooms where they talk."/>
+<meta property="og:title" content="CONNECT — People, Brands & Venues | KEEPITIL"/>
+<meta property="og:description" content="CONNECT on KEEPITIL — find people, brands and venues."/>
 <meta property="og:type" content="website"/>
 <meta property="og:url" content="https://keepitil.com/connect/"/>
 <meta property="og:image" content="https://keepitil.com/keepitil-og.png"/>
 <meta property="og:locale" content="en_US"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:title" content="CONNECT — People, Brands, Venues & Community | KEEPITIL"/>
-<meta name="twitter:description" content="CONNECT on KEEPITIL — find people, brands, venues and communities, and join the rooms where they talk."/>
+<meta name="twitter:title" content="CONNECT — People, Brands & Venues | KEEPITIL"/>
+<meta name="twitter:description" content="CONNECT on KEEPITIL — find people, brands and venues."/>
 <meta name="twitter:image" content="https://keepitil.com/keepitil-og.png"/></head>
 <body>
 <nav id="main-nav"><div class="nav-inner">
@@ -530,9 +351,6 @@ body[data-kind="artist"] .subfilters{display:none!important}
   <div class="stats">
     <div class="stat artist"><b id="cA">0</b><span>Artists</span></div>
     <div class="stat brand"><b id="cB">0</b><span>Brands</span></div>
-    <!-- The stat row mirrors the four filters. #cO keeps its id so nothing that writes to it
-         breaks; only what it counts and what it is called change. -->
-    <div class="stat organizer"><b id="cO">0</b><span>Community</span></div>
     <div class="stat venue"><b id="cV">0</b><span>Venues</span></div>
   </div>
 </header>
@@ -546,7 +364,6 @@ body[data-kind="artist"] .subfilters{display:none!important}
     <div class="seg" id="seg">
       <button data-k="artist">Artists</button>
       <button data-k="brand">Brands</button>
-      <button data-k="community">Community</button>
       <button data-k="venue">Venues</button>
       <button data-k="event">Events</button>
     </div>
@@ -556,7 +373,6 @@ body[data-kind="artist"] .subfilters{display:none!important}
   <div class="subfilters" id="subs"></div>
 </div>
 <main class="grid" id="grid"></main>
-<section id="commPane" aria-label="Community"></section>
 
 <section id="kil-intake" aria-label="Work with KEEPITIL"></section>
 <footer>KEEPITIL <a href="/">keepitil.com</a></footer>
@@ -565,15 +381,11 @@ body[data-kind="artist"] .subfilters{display:none!important}
 <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
 <script src="/assets/js/kil-common-actions.js?v=h434f09e4"></script>
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
-<script src="/assets/js/pages/connect-roster.js?v=h043cc2e1"></script>
+<script src="/assets/js/pages/connect-roster.js?v=h29632f87"></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>
-<script src="/assets/js/keepitil-ai.js?v=20261203b" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261213a" defer></script>
 <script src="/keepitil-shell.js?v=20261211a" defer></script>
-<!-- COMMUNITY: its own tag. The module was briefly placed INSIDE the shell's
-     <script src> element, where inline content is ignored by the browser, so it
-     silently never ran. -->
-<script src="/assets/js/pages/connect-main.js?v=hf47a111d"></script>
 <script src="/assets/js/kil-intake.js?v=20261109a" defer></script>
 </body>
 </html>

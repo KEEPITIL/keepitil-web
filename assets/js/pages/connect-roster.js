@@ -19,10 +19,10 @@ let DATA=[].concat(
 const KL={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',event:'Event'};
 /* BRANDS ABSORBS ORGANIZERS at the filter level (Founder 2026-08-31). One place decides what
    a tab matches, so the count in the header and the list in the grid can never disagree. */
-const KIND_MATCH={artist:['artist'],brand:['brand','organizer'],venue:['venue'],community:['community'],event:['event']};
+const KIND_MATCH={artist:['artist'],brand:['brand','organizer'],venue:['venue'],event:['event']};
 const matchesKind=(x,k)=>(KIND_MATCH[k]||[k]).some(kk=>(x.kinds||[]).includes(kk));
 const cnt=k=>DATA.filter(x=>matchesKind(x,k)).length;
-cA.textContent=cnt('artist');cB.textContent=cnt('brand');cO.textContent=cnt('community');cV.textContent=cnt('venue');
+cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');
 // ---- genre buckets (tightened) ----
 const BUCKETS=[['House',['house','tech house','deep house','bass house','latin house','jackin house','soulful house','organic house','disco tech','afro house','afro','disco']],
 ['Techno',['techno','hard techno','minimal techno','deep techno','dark techno','acid techno','ambient techno','melodic techno','peak-time','hypnotic','industrial','minimal','deep tech','psychedelic industrial techno','acid']],
@@ -36,11 +36,6 @@ function splitv(s){return (s||'').split('/').map(t=>t.trim()).filter(Boolean);}
 function bucketOf(g){g=g.toLowerCase();for(const[b,l]of BUCKETS){if(l.includes(g))return b;}return 'Other';}
 function artistBuckets(){const items=DATA.filter(x=>x.kinds.includes('artist'));const present=new Set();items.forEach(x=>splitv(x.genre).forEach(g=>present.add(bucketOf(g))));return BUCKETS.map(b=>b[0]).concat(['Other']).filter(b=>present.has(b));}
 function typeValues(kind){const items=DATA.filter(x=>matchesKind(x,kind));return [...new Set(items.flatMap(x=>splitv(x.category||x.type)))].sort();}
-/* DEFAULT IS COMMUNITY, ALWAYS (Founder 2026-08-31, confirmed after review).
-   2026-09-03: the landing category is ARTISTS (Founder). This reverses the 2026-08 decision
-   that made COMMUNITY the default. It is still a product decision rather than a function of
-   how much data exists — the decision simply changed. Order stays Artists · Brands ·
-   Community · Venues. */
 /* ── DEEP LINK BY KIND (Founder 2026-09-08) ────────────────────────────────────────
    CONNECT held `kind` as internal state only, so there was no URL that meant "the brands
    view" - which is why an "All Brands" link had nowhere legitimate to point and ended up
@@ -50,7 +45,7 @@ function typeValues(kind){const items=DATA.filter(x=>matchesKind(x,kind));return
 let kind='artist',q='',sub=null; // sub={facet:'genre'|'type',val}
 try{
   var _k=new URLSearchParams(location.search).get('kind');
-  if(_k && ['artist','brand','community','venue','event'].indexOf(_k)!==-1) kind=_k;
+  if(_k && ['artist','brand','venue','event'].indexOf(_k)!==-1) kind=_k;
 }catch(e){}
 function initials(n){return (n||'?').split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();}
 function desc(x){return x.genre||x.category||x.type||'';}
@@ -106,17 +101,26 @@ function pinnedCard(){
     +'<div class="body"><div class="nm">Get Featured</div><div class="desc">Free artist article</div>'
     +'<div class="loc">\u25CD KEEPITIL Connect</div></div></a>';
 }
+/* HIDE A TAB WHILE IT HAS NO ENTRIES (owner order 2026-12-13): an empty tab would only ever show
+   "No matches". The tab the URL or the visitor asked for is kept while it has entries; if it has
+   none, the first tab that does is shown instead, and the requested one comes back as soon as its
+   rows arrive (the venue/brand/event rows load after first paint). */
+let _want=kind,_picked=false;
+function syncTabs(){
+  var seg=document.getElementById('seg'); if(!seg) return;
+  var btns=[...seg.children];
+  /* Artists is the landing tab and always carries the pinned Get Featured card, so it is never empty. */
+  var has=k=>k==='artist'||cnt(k)>0;
+  btns.forEach(b=>{b.style.display=has(b.dataset.k)?'':'none';});
+  var open=btns.filter(b=>has(b.dataset.k)).map(b=>b.dataset.k);
+  if(open.length&&!_picked) kind=open.includes(_want)?_want:open[0];
+  else if(open.length&&!open.includes(kind)) kind=open[0];
+  btns.forEach(b=>b.classList.toggle('on',b.dataset.k===kind));
+}
 function render(){
-  /* COMMUNITY takes over the main area; the directory grid is not a fit for it and the two
-     must not both be on screen. body.comm-on is the single switch. */
-  document.body.classList.toggle('comm-on', kind==='community');
+  syncTabs();
   /* Published so CSS can scope per-filter rules without a second switch. */
   try{ document.body.dataset.kind = kind; }catch(e){}
-  if(kind==='community'){
-    document.getElementById('count').textContent='';
-    if(window.__commActivate) window.__commActivate();
-    return;
-  }
   const ql=q.trim().toLowerCase();
   const list=DATA.filter(x=>{
     if(!matchesKind(x,kind))return false;
@@ -131,13 +135,9 @@ function render(){
   /* The artists-lead sort applied to the ALL view, which no longer exists: every view is now
      single-category, so there is nothing left to lead with. */
   const g=document.getElementById('grid');
-  /* BROKEN != EMPTY. Community has no rows until its own phase ships; saying "No matches"
-     there would read as a search failure rather than a section that has not opened yet. */
-  var emptyHtml = (kind==='community' && cnt('community')===0)
-    ? '<div class="empty"><div class="big">Community is opening soon</div>'
-      + '<div>Learn, ask and share with other creators — communities for DJing, production, '
-      + 'writing, art, events and more.</div></div>'
-    : '<div class="empty"><div class="big">No matches</div><div>Try another search or filter.</div></div>';
+  /* A tab with no entries is hidden (syncTabs), so "No matches" only ever answers a search or a
+     sub-filter, never an empty section. */
+  var emptyHtml = '<div class="empty"><div class="big">No matches</div><div>Try another search or filter.</div></div>';
   var pinned=(kind==='artist'&&!ql&&!sub)?pinnedCard():'';
   g.innerHTML=list.length?(pinned+list.map(card).join('')):(pinned||emptyHtml);
   document.getElementById('count').textContent=list.length+' of '+DATA.length;
@@ -148,15 +148,13 @@ try{
   if(_seg) [..._seg.children].forEach(c=>c.classList.toggle('on', c.dataset.k===kind));
   document.body.dataset.kind=kind;
 }catch(e){}
-document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;sub=null;[...e.currentTarget.children].forEach(c=>c.classList.toggle('on',c===b));renderSubs();render();});
+document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;_want=kind;_picked=true;sub=null;[...e.currentTarget.children].forEach(c=>c.classList.toggle('on',c===b));renderSubs();render();});
 /* Paint the initial selection from defaultKind() rather than hard-coding class="on" in the
    markup, so the two cannot drift apart. */
 [...document.getElementById('seg').children].forEach(c=>c.classList.toggle('on',c.dataset.k===kind));
 document.getElementById('subs').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const f=c.dataset.f,v=c.dataset.v;sub=(sub&&sub.facet===f&&sub.val===v)?null:{facet:f,val:v};renderSubs();render();});
 document.getElementById('q').addEventListener('input',e=>{
   q=e.target.value;
-  /* One box, two lists: Community filters its own rows, everything else filters the grid. */
-  if(kind==='community' && window.__commSetQuery){ window.__commSetQuery(q); return; }
   render();
 });
 renderSubs();render();
@@ -186,7 +184,7 @@ renderSubs();render();
     if(!live.length) throw 0;
     live.sort(function(a,b){return a._order-b._order;});
     DATA=live;
-    cA.textContent=cnt('artist');cB.textContent=cnt('brand');cO.textContent=cnt('community');cV.textContent=cnt('venue');
+    cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');
     renderSubs();render();
   }).catch(function(){/* sheet not shared/unreachable -> keep built-in roster */});
 })();
@@ -194,13 +192,12 @@ renderSubs();render();
 (function(){
   var U='https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
   var K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ';
-  /* One anon key for the page. The Community module reads it from here rather than
-     carrying a second copy that could drift from this one. */
+  /* One anon key for the page. */
   window.__KIL_ANON = K;
   /* Artist articles live at /article/artist/<slug>/ (a directory); without the slash every card costs a 301 hop. */
   function artistHref(a){ var h = a.url || ('/article/artist/'+a.artist_slug); return /^\/article\/artist\/[^\/?#]+$/.test(h) ? h+'/' : h; }
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
-  function _refresh(){ cA.textContent=cnt('artist');cB.textContent=cnt('brand');cO.textContent=cnt('community');cV.textContent=cnt('venue'); renderSubs();render(); }
+  function _refresh(){ cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue'); renderSubs();render(); }
   // claimed artist/brand/organizer profiles from profile_meta
   fetch(U+'/rest/v1/profile_meta?select=slug,display_name,account_type,location,cover_url,avatar_url&account_type=in.(brand,organizer)&status=eq.published',{headers:{apikey:K,Authorization:'Bearer '+K}})
     .then(function(r){return r.json();}).then(function(rows){

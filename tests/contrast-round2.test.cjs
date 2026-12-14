@@ -16,7 +16,6 @@ test("connect: white text on the artist button is >= 4.5:1 and the count/placeho
   const bg = s.match(/\.seg button\[data-k=artist\]\.on\{background:(#[0-9a-f]{6});color:#fff;\}/i); assert.ok(bg, "artist rule");
   assert.ok(ratio(bg[1], "#ffffff") >= 4.5, "artist " + bg[1]);
   const ink3 = s.match(/--ink3:(#[0-9a-f]{6});/i)[1]; assert.ok(ratio(ink3, "#0b0b12") >= 4.5, "ink3 " + ink3);
-  assert.ok(ratio(s.match(/\.comm-search input::placeholder\{color:(#[0-9a-f]{6})\}/i)[1], "#0b0b12") >= 4.5);
 });
 test("create: months with no entries are dimmed without dropping below 4.5:1 (dashed border marks them instead)", () => {
   const m = read("vs-app.js").match(/\.ce-chip\.ce-empty\{opacity:([0-9.]+);border-style:dashed\}/);

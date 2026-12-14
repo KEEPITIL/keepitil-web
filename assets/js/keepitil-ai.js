@@ -638,7 +638,8 @@
       '</div>',
     ].join('');
 
-    document.body.appendChild(btn);
+    /* The floating "Ask KEEPITIL" bubble (#kilo-btn + #kilo-badge) is retired site-wide (owner order
+       2026-12-13). Only the panel is mounted, so Support can still open it through KIL_CHAT_OPEN. */
     document.body.appendChild(panel);
   }
 
@@ -1888,8 +1889,8 @@
     buildWidget();
 
     var panel = document.getElementById('kilo-panel');
-    var btn   = document.getElementById('kilo-btn');
-    var badge = document.getElementById('kilo-badge');
+    var btn   = null;   /* no floating bubble: see buildWidget */
+    var badge = null;
     var close = document.getElementById('kilo-close');
     var input = document.getElementById('kilo-input');
     var send  = document.getElementById('kilo-send');
@@ -1906,7 +1907,7 @@
 
     // Show badge after 4 seconds if not opened
     setTimeout(function() {
-      if (!isOpen) { badge.style.display = 'flex'; }
+      if (!isOpen && badge) { badge.style.display = 'flex'; }
     }, 4000);
 
     /* ── KEYBOARD-AWARE SIZING (§11/§12) ──────────────────────────────────────────────────
@@ -1962,7 +1963,7 @@
       kiloApplyAuthRows();
       panel.classList.add('open');
       document.body.classList.add('kilo-open');
-      badge.style.display = 'none';
+      if (badge) badge.style.display = 'none';
       kiloSyncViewport();
       /* Focus AFTER the panel is laid out, or iOS opens the keyboard against the old
          geometry and the first resize arrives before the panel has a height to shrink. */
@@ -2073,7 +2074,7 @@
        two taps, and the first tap offered a destination that already exists inside CHO as
        ROW 2. The menu is gone. One tap opens the panel; authentication stays where it was,
        on row 2 of the panel itself. */
-    btn.addEventListener('click', function(e) {
+    if (btn) btn.addEventListener('click', function(e) {
       e.stopPropagation();
       if (isOpen) { closePanel(); return; }
       openPanel();
@@ -2100,7 +2101,7 @@
     // closed it again, and Chat appeared not to work at all. Measured: chatOpen=false right
     // after clicking Chat.
     document.addEventListener('click', function(e) {
-      if (isOpen && !panel.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
+      if (isOpen && !panel.contains(e.target) && (!btn || (e.target !== btn && !btn.contains(e.target)))) {
         closePanel();
       }
     });

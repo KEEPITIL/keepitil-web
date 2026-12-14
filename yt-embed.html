@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>KEEPITIL video player</title>
+<!-- Player frame for the iOS app (Joe 12-13, TestFlight 1.0 (4): Culture videos opened the YouTube app). YouTube refuses to play for a page whose referrer is not http(s)
+     ("Error 153"); the app serves its pages from capacitor://, so the app frames THIS https page and this page frames the YouTube player. It also relays
+     the player's postMessage traffic both ways so the Culture sound controls keep working. Not linked from anywhere, not indexed. -->
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+</head>
+<body>
+<script src="/assets/js/yt-embed.js?v=h49a5ba2b"></script>
+</body>
+</html>

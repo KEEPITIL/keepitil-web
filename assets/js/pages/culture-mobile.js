@@ -304,6 +304,12 @@ window.culFetchMedia = culFetchMedia;
     f.src = url + (url.indexOf('?')>-1?'&':'?')
           + 'autoplay=1&mute=' + muteFlag + '&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin='
           + encodeURIComponent(location.origin) + loopQs;
+    /* IN THE iOS APP (Joe 12-13, 1.0 (4): tapping a Culture video opened the YouTube app). The app page's origin is capacitor://, and YouTube refuses to play for a
+       non-http(s) referrer ("Error 153"), so the app used to swap every player for a link out to YouTube. Frame our own https page instead; it hosts the same
+       player inline (playsinline=1) and relays the sound-control messages. Single videos only; a playlist embed keeps the plain src. */
+    if(!/^https?:$/.test(location.protocol) && kvId && kvId[1] !== 'videoseries' && !/[?&](list)=/.test(url)){
+      f.src = 'https://keepitil.com/yt-embed.html?v=' + kvId[1] + '&autoplay=1&mute=' + muteFlag + (loopQs ? '&loop=1' : '');
+    }
     f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
     f.setAttribute('allowfullscreen','');
     /* NOT loading="lazy". This iframe is only ever created for the card that is already the
@@ -452,7 +458,7 @@ window.culFetchMedia = culFetchMedia;
      the first time and the shotgun retry loop is no longer needed. */
   var READY = [];   /* frames that have answered */
   window.addEventListener('message', function(ev){
-    if(!/^https?:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(ev.origin)) return;
+    if(!/^https?:\/\/((www\.)?youtube(-nocookie)?\.com|(www\.)?keepitil\.com)$/.test(ev.origin)) return;   /* keepitil.com = the app's yt-embed.html relay */
     var d = ev.data;
     if(typeof d === 'string'){ try{ d = JSON.parse(d); }catch(e){ return; } }
     /* ── A CLIP THAT CANNOT EMBED IS NOT A CLIP (Founder 2026-09-06) ─────────────────

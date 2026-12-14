@@ -650,6 +650,35 @@
    <=768px (web and app): the open menu covers the whole viewport ABOVE the bottom tab bar, over the month chips, with a Done button at the top,
    the page behind it locked, and the list scrolling inside. Same rows, search box, counts and green checked state as the desktop dropdown.
    JS moves the menu to the end of #evx while it is open (the nav bar it normally sits in is sticky and can clip a fixed child; #evx keeps the menu's styles) and back when it closes. */
+/* ── FILTER = FULL-SCREEN SHEET ON PHONES (Joe 12-13, TestFlight 1.0 (4)) ── same format as the area sheet: opens over the page above the tab bar, Clear + Apply, page behind locked */
+#evx .evx-fbar{display:none}
+#evx .evx-fsheet{display:none}
+@media(max-width:768px){
+  #evx .evx-fbar{display:block;padding:6px 10px}
+  #evx .evx-fbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#e8edf2;cursor:pointer;font:inherit;text-align:left}
+  #evx .evx-fbtn-t{font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+  #evx .evx-fbtn-s{flex:1 1 auto;min-width:0;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green,#00ff88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #evx #evx-locrow,#evx #evx-genres,#evx #evx-subgenres{display:none!important}
+  #evx .evx-fsheet.on{display:flex;flex-direction:column;position:fixed;top:0;left:0;right:0;bottom:var(--kil-bnav-h,64px);box-sizing:border-box;z-index:984;background:#0d0d16;
+    padding:0 14px;padding-top:env(safe-area-inset-top,0px);overflow:hidden}
+  #evx .evx-fsheet-h{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;padding:12px 0 10px;border-bottom:1px solid rgba(255,255,255,.1)}
+  #evx .evx-fsheet .evx-locdone{min-width:72px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(0,255,136,.5);background:rgba(0,255,136,.14);color:var(--green,#00ff88);font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  #evx .evx-fsheet-h span{font-size:.8rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#c8d0d8}
+  #evx .evx-fsheet-body{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 0 18px}
+  #evx .evx-fsec{padding:14px 0 4px}
+  #evx .evx-fsec-t{font-size:.62rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#7d8794;margin:0 0 8px}
+  #evx .evx-fchips{display:flex;flex-wrap:wrap;gap:8px}
+  #evx .evx-fchip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#dbe2e8;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+  #evx .evx-fchip.active{border-color:rgba(0,255,136,.6);background:rgba(0,255,136,.14);color:var(--green,#00ff88)}
+  #evx .evx-farea{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#e8edf2;font:inherit;font-size:.9rem;cursor:pointer}
+  #evx .evx-farea b{color:var(--green,#00ff88);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
+  #evx .evx-fsheet-f{display:flex;gap:10px;flex:0 0 auto;padding:10px 0 12px;border-top:1px solid rgba(255,255,255,.1)}
+  #evx .evx-fsheet-f button{flex:1 1 0;min-height:48px;border-radius:999px;font:inherit;font-size:.82rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  #evx .evx-fclear{border:1px solid rgba(255,255,255,.22);background:transparent;color:#dbe2e8}
+  #evx .evx-fapply{border:1px solid rgba(0,255,136,.5);background:rgba(0,255,136,.14);color:var(--green,#00ff88)}
+  html.evx-fslock,html.evx-fslock body{overflow:hidden!important;overscroll-behavior:none}
+  html.evx-fslock #kilo-btn,html.evx-fslock #kil-top{display:none!important}
+}
 #evx .evx-locsheet-h{display:none}
 #evx .evx-title a.evx-link{color:inherit;text-decoration:none;display:block}
 #evx a.evx-cta{text-decoration:none;display:inline-flex;align-items:center;min-height:30px}
@@ -1911,6 +1940,9 @@
   <!-- "Recently Added" section removed per Founder 2026-07-12 -->
 
   <div class="evx-nav kil-filter-shell">
+    <!-- PHONES (Joe 12-13, TestFlight 1.0 (4)): the month / category / genre chip rows collapse into ONE Filter button that opens a full-screen sheet
+         (month, category, genre and area, Clear + Apply). >768px keeps the rows exactly as they were. -->
+    <div class="evx-fbar" id="evx-fbar"><button type="button" class="evx-fbtn" id="evx-fbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="evx-fsheet"><span class="evx-fbtn-t">&#9776; Filter</span><span class="evx-fbtn-s" id="evx-fsum"></span><span class="evx-catdd-ic" aria-hidden="true">&#9662;</span></button></div>
     <!-- ROW 1 (Founder 2026-08-18): location dropdown FIRST, months on the SAME row to its right.
          Mirrors row 2 exactly — dropdown on the left, its values to the right. -->
     <div class="evx-nav-row evx-locrow" id="evx-locrow">
@@ -2688,6 +2720,74 @@ function initLocDD(){
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') locMenuClose(); });
   window.addEventListener('resize',function(){ var m=document.getElementById('evx-locdd-menu'); if(m&&m.classList.contains('on')&&m.classList.contains('evx-locsheet')!==locIsSheet()){ locMenuClose(); } });
 }
+/* ── Phone Filter sheet (Joe 12-13): ONE button -> full-screen sheet. Every change goes through the SAME setters the chip rows use (gotoMonth / setCat / setGenre / the area sheet),
+   so the cards, counts and the desktop rows can never disagree. Clear resets to the page default (first month, MUSIC, all genres, all areas); Apply closes. */
+function fsIsPhone(){ return locIsSheet(); }
+function fsSummary(){
+  var cur=null; for(var i=0;i<CATS.length;i++){ if(CATS[i][0]===activeCat) cur=CATS[i]; }
+  var bits=[]; if(activeMonth) bits.push(mLabel(activeMonth)); if(cur) bits.push(cur[1]);
+  if(activeGenre){ var g=null; if(cur) cur[2].forEach(function(x){ if(x[0]===activeGenre) g=x; }); if(g) bits.push(g[1]); }
+  var L=locLabel(); if(L && L!=='ALL') bits.push(L);
+  return bits.join(' · ');
+}
+function fsRefreshSummary(){ var el=document.getElementById('evx-fsum'); if(el) el.textContent=fsSummary(); }
+function fsBuild(){
+  var sh=document.getElementById('evx-fsheet'); if(!sh) return;
+  var present={}; EVENTS.forEach(function(e){ present[e.ecat||'music']=1; });
+  var cats=CATS.filter(function(c){ return c[0]==='' || present[c[0]]; });
+  var cur=null; for(var i=0;i<CATS.length;i++){ if(CATS[i][0]===activeCat) cur=CATS[i]; }
+  var _sp={}; EVENTS.forEach(function(e){ if((e.ecat||'music')===activeCat && e.gcat) _sp[e.gcat]=(_sp[e.gcat]||0)+1; });
+  var subs=(cur&&cur[2]||[]).filter(function(x){ return _sp[x[0]]>0; });
+  var body='<div class="evx-fsec"><div class="evx-fsec-t">Month</div><div class="evx-fchips">'
+    +MONTHS.map(function(mk){ return '<button type="button" class="evx-fchip'+(mk===activeMonth?' active':'')+'" data-fm="'+mk+'">'+mFull(mk)+'</button>'; }).join('')+'</div></div>'
+    +'<div class="evx-fsec"><div class="evx-fsec-t">Category</div><div class="evx-fchips">'
+    +cats.map(function(c){ return '<button type="button" class="evx-fchip'+(c[0]===activeCat?' active':'')+'" data-fc="'+c[0]+'">'+c[1]+'</button>'; }).join('')+'</div></div>'
+    +(subs.length?'<div class="evx-fsec"><div class="evx-fsec-t">Genre</div><div class="evx-fchips"><button type="button" class="evx-fchip'+(activeGenre===''?' active':'')+'" data-fg="">ALL</button>'
+      +subs.map(function(x){ return '<button type="button" class="evx-fchip'+(x[0]===activeGenre?' active':'')+'" data-fg="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div></div>':'')
+    +'<div class="evx-fsec"><div class="evx-fsec-t">Area</div><button type="button" class="evx-farea" id="evx-farea"><span>Choose area</span><b>'+h(locLabel())+' &#9656;</b></button></div>';
+  sh.innerHTML='<div class="evx-fsheet-h"><span>Filter</span><button type="button" class="evx-locdone" id="evx-fdone">Done</button></div>'
+    +'<div class="evx-fsheet-body">'+body+'</div>'
+    +'<div class="evx-fsheet-f"><button type="button" class="evx-fclear" id="evx-fclear">Clear</button><button type="button" class="evx-fapply" id="evx-fapply">Apply</button></div>';
+  sh.querySelectorAll('[data-fm]').forEach(function(b){ b.onclick=function(){ gotoMonth(b.dataset.fm); fsBuild(); fsRefreshSummary(); }; });
+  sh.querySelectorAll('[data-fc]').forEach(function(b){ b.onclick=function(){ setCat(b.dataset.fc); fsBuild(); fsRefreshSummary(); }; });
+  sh.querySelectorAll('[data-fg]').forEach(function(b){ b.onclick=function(){ setGenre(b.dataset.fg); fsBuild(); fsRefreshSummary(); }; });
+  document.getElementById('evx-farea').onclick=function(ev){ ev.stopPropagation(); locMenuOpen(); };
+  document.getElementById('evx-fdone').onclick=fsClose;
+  document.getElementById('evx-fapply').onclick=fsClose;
+  document.getElementById('evx-fclear').onclick=function(){
+    selState=null; selCounty={}; selCity={};
+    var lb=document.getElementById('evx-locdd-lb'); if(lb) lb.textContent=locLabel();
+    MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+    activeCat='music'; activeGenre=''; activeMonth=MONTHS[0]||activeMonth;
+    buildMonths(); buildGenres(); buildMustSee(); buildRecent(); buildDays();
+    fsBuild(); fsRefreshSummary();
+  };
+}
+function fsOpen(){
+  if(!fsIsPhone()) return;
+  var sh=document.getElementById('evx-fsheet');
+  if(!sh){ sh=document.createElement('div'); sh.id='evx-fsheet'; sh.className='evx-fsheet'; sh.setAttribute('role','dialog'); sh.setAttribute('aria-modal','true'); sh.setAttribute('aria-label','Filter events');
+    (document.getElementById('evx')||document.body).appendChild(sh); }
+  fsBuild(); sh.classList.add('on');
+  document.documentElement.classList.add('evx-fslock');
+  var b=document.getElementById('evx-fbtn'); if(b) b.setAttribute('aria-expanded','true');
+}
+function fsClose(){
+  var sh=document.getElementById('evx-fsheet'); if(sh) sh.classList.remove('on');
+  document.documentElement.classList.remove('evx-fslock');
+  var b=document.getElementById('evx-fbtn'); if(b) b.setAttribute('aria-expanded','false');
+  fsRefreshSummary();
+}
+function initFilterSheet(){
+  var b=document.getElementById('evx-fbtn'); if(!b||b._wired) return; b._wired=true;
+  b.onclick=function(ev){ ev.stopPropagation(); fsOpen(); };
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var m=document.getElementById('evx-locdd-menu'); if(!(m&&m.classList.contains('on'))) fsClose(); } });
+  window.addEventListener('resize',function(){ if(!fsIsPhone()) fsClose(); });
+  /* the area sheet changes the label; keep the filter sheet and the button summary in step */
+  var lb=document.getElementById('evx-locdd-lb');
+  if(lb && window.MutationObserver){ new MutationObserver(function(){ fsRefreshSummary(); var sh=document.getElementById('evx-fsheet'); if(sh&&sh.classList.contains('on')) fsBuild(); }).observe(lb,{childList:true,characterData:true,subtree:true}); }
+  fsRefreshSummary();
+}
 function daysOf(mk){
   var map={};
   EVENTS.filter(function(e){return e.date.slice(0,7)===mk&&inGenre(e);}).forEach(function(e){(map[e.date]=map[e.date]||[]).push(e);});
@@ -2965,7 +3065,7 @@ function fyEnrich(sb){
     }).catch(function(){});
   }).catch(function(){});
 }
-function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();buildMustSee();buildRecent();buildDays();}
+function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres();buildForYou();buildMustSee();buildRecent();buildDays();}
 /* Calendar = external/Posh music events (baked EVENTS above) + KEEPITIL member-created events layered on top additively. Only Founder-approved (status='published') KEEPITIL events surface. */
 (function(){
   function boot2(){try{boot();}catch(e){}}

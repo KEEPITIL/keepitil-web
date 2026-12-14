@@ -263,4 +263,17 @@ renderSubs();render();
       });
       _refresh();
     }).catch(function(){});
+
+  // brands (free listings, admin-managed; paid owners control their own page) from list_brands -> brand-listing.html. Silent until the brands DB change is applied.
+  fetch(U+'/rest/v1/rpc/list_brands',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'content-type':'application/json'},body:'{}'})
+    .then(function(r){return r.json();}).then(function(rows){
+      if(!Array.isArray(rows)||!rows.length) return;
+      var have=_dedupe();
+      rows.forEach(function(p){
+        var blog='/brand-listing?b='+p.slug;
+        if(have[blog.toLowerCase()]||have[String(p.name||'').toLowerCase()]) return;
+        DATA.push({name:p.name||p.slug, city:p.city||'', county:'', genre:(p.categories||[]).join(', '), ig:'', img:p.cover_url||p.logo_url||'', blog:blog, type:'Brand', kinds:['brand'], keepitil:true});
+      });
+      _refresh();
+    }).catch(function(){});
 })();

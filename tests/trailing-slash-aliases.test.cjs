@@ -5,8 +5,8 @@ const test = require("node:test"), assert = require("node:assert/strict"), fs = 
 const ROOT = path.join(__dirname, ".."), read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8"), exists = (f) => fs.existsSync(path.join(ROOT, f));
 
 // Not content pages: the router itself, the homepage, a search-console file, and pages that only mean something with ?slug= / ?v=
-// (/profile/<handle> and /venue/<slug> are the router's own two-segment forms).
-const NOT_PAGES = new Set(["404", "index", "google2957d72f5752f138", "profile", "venue"]);
+// (/profile/<handle> and /venue/<slug> are the router's own two-segment forms; brand-listing is addressed by ?b=<slug> like venue by ?v=).
+const NOT_PAGES = new Set(["404", "index", "google2957d72f5752f138", "profile", "venue", "brand-listing"]);
 const STUBS = ["about", "artists", "business", "organizer-fees", "signup", "wifi-remote", "wifi-remote-privacy"];
 
 function routerLists() {

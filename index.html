@@ -504,7 +504,12 @@
 #evx .evx-save img{width:46px;height:31px;object-fit:contain;pointer-events:none;display:block;opacity:.92;filter:drop-shadow(0 1px 3px rgba(0,0,0,.85));transition:transform .2s,filter .2s,opacity .2s;}
 #evx .evx-save:hover img{transform:scale(1.08);opacity:1;}
 #evx .evx-save.on img{opacity:1;filter:brightness(1.2) drop-shadow(0 0 9px rgba(0,255,136,.95));}
-#evx .evx-actions{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;gap:6px;padding:12px;background:linear-gradient(0deg,rgba(0,0,0,.95),rgba(0,0,0,.78) 72%,transparent);transform:translateY(101%);transition:transform .25s ease,opacity .2s;opacity:0;}
+/* Desktop hover overlay (Muse 2026-12-14): it used to cover the whole lower card, title included. Now it is one compact row of buttons on the foot line only (beside the save heart),
+   so the date, title and venue stay readable; the foot row (price + Details) hides while the buttons show. */
+#evx .evx-actions{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:row;gap:6px;padding:0 13px 12px 62px;background:none;transform:translateY(101%);transition:transform .25s ease,opacity .2s;opacity:0;}
+#evx .evx-flyer:hover .evx-foot,#evx .evx-flyer.open .evx-foot{visibility:hidden;}
+#evx .evx-actions .evx-act{flex:1 1 0;min-width:0;padding:7px 4px;font-size:.56rem;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#evx .evx-actions .evx-act-vip{display:none;}
 #evx .evx-flyer:hover .evx-actions,#evx .evx-flyer.open .evx-actions{transform:translateY(0);opacity:1;}
 #evx .evx-act{display:block;text-align:center;font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;padding:9px;border-radius:7px;transition:filter .2s;}
 #evx .evx-act-tix{background:var(--green);color:#06120a;}
@@ -2030,7 +2035,8 @@
   <!-- Scroll-to-top moved into keepitil-shell.js (#kil-top) on 2026-08-15 so it can appear on
        every page from one config instead of being copied per page. Do not re-add it here. -->
 
-  <script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
+  <script src="/assets/js/kil-event-facts.js?v=h215ea4cc"></script>
+<script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
   <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
   <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
   <script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
@@ -2491,7 +2497,8 @@ function flyer(e,showPick){
      flyer once, not twice. */
   var im=e.img?('<img class="evx-flyer-bg" src="'+h(e.img)+'" alt="" aria-hidden="true" loading="lazy" decoding="async"/>'
                +'<img class="evx-flyer-img" src="'+h(e.img)+'" alt="'+alt+'" loading="lazy" decoding="async"/>')
-           :'<img class="evx-flyer-img evx-flyer-ph" src="/assets/images/event-placeholder.svg" alt="'+alt+'" loading="lazy" decoding="async"/>';   /* no cover (cover_url null): our own placeholder, not a gradient */
+           :'<img class="evx-flyer-img evx-flyer-ph" src="/assets/images/event-placeholder.svg" alt="'+alt+'" loading="lazy" decoding="async"/>';
+  if(e.img && window.KilEventFacts && window.KilEventFacts.isPlaceholderImg(e.img)) im='<img class="evx-flyer-img evx-flyer-ph" src="/assets/images/event-placeholder.svg" alt="'+alt+'" loading="lazy" decoding="async"/>';   /* the generic art every artwork-less import carries is not a flyer: shown once, as the branded fallback, never blurred into a backdrop */   /* no cover (cover_url null): our own placeholder, not a gradient */
   var ribbon=pk?'<div class="evx-ribbon"><span class="kp">⚡ KEEPITIL PICK</span></div>':'';
   var pr=(e.price&&e.price!=='Tickets')?h(e.price):'';
   var slug=e.slug||slugify(e);
@@ -2507,14 +2514,14 @@ function flyer(e,showPick){
     +'<div class="evx-venue">📍 '+h(e.venue)+(e.city?' · '+h(e.city):'')+'</div>'
     +'<div class="evx-foot"><span class="evx-price">'+pr+'</span><a class="evx-cta evx-link" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'" aria-label="Details: '+h(e.title)+'">Details</a></div></div>'
     +'<div class="evx-actions">'
-      +((e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🎟 Buy Tickets</a>':'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+epage+'">🎟 Buy Tickets</a>')
+      +((e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🎟 '+h(e.ctaShort||'Tickets')+'</a>':'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+epage+'">🎟 '+h(e.ctaShort||'Tickets')+'</a>')
       +((vip&&e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-vip" data-kt="vip_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🍾 Book VIP Table</a>':'')
       /* JOIN EVENT CHAT REMOVED 2026-08-31 (route cleanup). It linked to event-chat.html,
          a page that has never existed in this repo — the same dead route that was taken out
          of tickets.html on 2026-08-28. Every KEEPITIL event card on the homepage carried it,
          so this was a visible button that could only ever produce a 404. */
       /* internal Event Details/Chat only for KEEPITIL events; 3rd-party events go straight to the external ticket link above */
-      +('<a class="evx-act evx-act-page" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">ℹ️ Event Details</a>')   /* every card, 3rd-party too (Muse stress test 12-13: Details opened nothing) */
+      +('<a class="evx-act evx-act-page" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">ℹ️ Details</a>')   /* every card, 3rd-party too (Muse stress test 12-13: Details opened nothing) */
     +'</div></div>';
 }
 function buildMonths(){
@@ -3296,7 +3303,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
         state:e.state||'',county:e.county||'',   /* 2026-08-18: drives the location filter */
         genre:g||'KEEPITIL',gcat:_cl.gcat,ecat:_cl.ecat,img:(window.KilImgHost?window.KilImgHost.clean(e.cover_url||e.img||''):(e.cover_url||e.img||'')),
         ticket:(e.source_url&&!internal)?e.source_url:('/event?e='+encodeURIComponent(e.slug||'')),
-        price:'Tickets',pick:!!e.featured,keepitil:internal,slug:e.slug,owner:e.owner_handle||'',
+        price:(window.KilEventFacts?window.KilEventFacts.priceLabel(e):'')||'Tickets',ctaShort:window.KilEventFacts?window.KilEventFacts.ctaShort(e):'Tickets',ctaLong:window.KilEventFacts?window.KilEventFacts.ctaLabel(e):'Buy tickets',pick:!!e.featured,keepitil:internal,slug:e.slug,owner:e.owner_handle||'',
         api:/^(seatgeek|ticketmaster)$/i.test(String(e.source||''))};   /* API filler: drawn after the sponsor card in each day rail (railOrder) */
     });
   }

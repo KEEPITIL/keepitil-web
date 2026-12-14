@@ -5,6 +5,9 @@ var SB=window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY):null;
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 var V=null, SLUG='';
+/* LISTING_CONTROLS: self-serve venue listings (booking routing, reviews/ask only on a verified paid listing, claim + checkout; assets/js/venue-listing.js).
+   OFF until the listing DB change (venue-listing-DRAFT.sql) is applied; flipping it earlier would call RPCs that do not exist yet. */
+var LISTING_CONTROLS=false;
 
 /* Same not-found state as /event and /profile: a heading, a way out, and noindex. A bare line of
    text in the loading box gave a dead end with no navigation and left the page indexable. */
@@ -96,6 +99,7 @@ function render(){
   $('askSugg').innerHTML=['How many guests fit?','Can I bring outside food?','Can I have alcohol?','Can I tour first?'].map(function(q){return '<button data-click="vAskFromEl" data-a="[&quot;$el&quot;]">'+esc(q)+'</button>';}).join('');
   // claim
   $('vClaim').innerHTML=V.owner_handle?('Managed by <a href="/profile?slug='+esc(V.owner_handle)+'">@'+esc(V.owner_handle)+'</a>'):'Is this your venue? <a data-click="claim">Claim this page →</a>';
+  if(LISTING_CONTROLS&&window.KilVenueListing) KilVenueListing.apply(V,{SB:SB,doc:document});
   $('loading').style.display='none'; $('vBody').style.display='block';
 }
 /* ── Gallery (auto-filled from posts/blogs that tag or mention the venue) ── */
@@ -154,7 +158,7 @@ async function submitBooking(){
   if(!name||!email){ m.className='msg err'; m.textContent='Name and email are required.'; return; }
   var b=$('bSend'); b.disabled=true; b.textContent='Sending…';
   try{
-    var r=await SB.rpc('submit_booking_request',{p_venue_slug:V.slug,p_room:$('bRoom').value||null,p_date:$('bDate').value||null,p_event_type:$('bType').value||null,p_guests:parseInt($('bGuests').value||'0',10)||null,p_name:name,p_email:email,p_phone:$('bPhone').value||null,p_addons:$('bAddons').value||null,p_notes:$('bNotes').value||null});
+    var r=await SB.rpc(LISTING_CONTROLS?'submit_booking_request_v2':'submit_booking_request',{p_venue_slug:V.slug,p_room:$('bRoom').value||null,p_date:$('bDate').value||null,p_event_type:$('bType').value||null,p_guests:parseInt($('bGuests').value||'0',10)||null,p_name:name,p_email:email,p_phone:$('bPhone').value||null,p_addons:$('bAddons').value||null,p_notes:$('bNotes').value||null});
     if(r.error)throw r.error;
     m.className='msg ok'; m.textContent='Request sent ✓ The '+V.name+' team will follow up by email.';
     ['bType','bGuests','bName','bEmail','bPhone','bAddons','bNotes'].forEach(function(id){$(id).value='';});
@@ -180,6 +184,7 @@ function askV(){
   }).catch(function(){ pend.textContent='Something went wrong — try again.'; });
 }
 async function claim(){
+  if(LISTING_CONTROLS&&window.KilVenueListing){ KilVenueListing.openClaim(V,{SB:SB,doc:document,fnBase:SUPA_URL+'/functions/v1'}); return; }
   var c=prompt('Enter your email or phone so the KEEPITIL team can verify you manage '+V.name+':');
   if(!c)return;
   try{ var r=await SB.rpc('claim_venue',{p_slug:V.slug,p_contact:c,p_note:null}); if(r.error)throw r.error; alert('Thanks — your claim was submitted. The KEEPITIL team will reach out to verify.'); }

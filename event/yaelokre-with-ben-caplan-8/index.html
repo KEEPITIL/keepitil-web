@@ -59,6 +59,9 @@
   .eyebrow{font-size:.64rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--green);}
   h1{font-family:var(--head);font-size:clamp(2rem,6vw,3.4rem);line-height:1.02;letter-spacing:.02em;margin:8px 0 12px;}
   .meta{color:var(--grey);font-size:.95rem;margin-bottom:6px;}
+  .ev-price{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 12px;border-radius:12px;background:rgba(34,227,155,.14);color:#22e39b;border:1px solid rgba(34,227,155,.4);margin:8px 0 0 6px;}
+  .flyer .ph-cap{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;font-weight:800;font-size:.8rem;letter-spacing:.04em;text-align:center;background:linear-gradient(0deg,rgba(0,0,0,.78),transparent);color:#fff;pointer-events:none;}
+  .flyer{position:relative;}
   .genre{display:inline-block;font-size:.6rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 11px;border-radius:12px;background:rgba(0,180,255,.14);color:var(--brand-2);border:1px solid rgba(0,180,255,.35);margin-bottom:16px;}
   .cta-row{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px;}
   .cta{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:12px 20px;border-radius:9px;transition:filter .2s;}
@@ -289,6 +292,7 @@
           <div class="meta" id="ev-date">Sun, Dec 20, 2026</div>
           <div class="meta" id="ev-venue">📍 White Oak Music Hall - Downstairs, Houston</div>
           <span class="genre" id="ev-genre" style="display:inline-block;">country folk</span>
+          <span class="ev-price" id="ev-price" style="display:none;"></span>
           <div class="going" id="ev-going" style="display:none"></div>
           <div class="rsvp" id="ev-rsvp" style="display:none"></div>
           <div class="ev-policy" id="ev-policy" hidden></div>   <!-- age / refund policy + online link (kil-event-policies.js; nothing until the DRAFT SQL is applied) -->
@@ -348,7 +352,7 @@
 <script src="/assets/js/kil-report-event.js?v=h3bb017e5"></script>
 <script src="/assets/js/kil-verified.js?v=hf6bafe52"></script>
 <script src="/assets/js/kil-event-policies.js?v=h0c92d4f4"></script>
-<script src="/assets/js/event-page.js?v=h45d6c4ab"></script>
+<script src="/assets/js/event-page.js?v=hf3d70a53"></script>
 <script src="/assets/js/keepitil-ai.js?v=20261127c" defer></script>
 <script src="/keepitil-shell.js?v=20261213a" defer></script>
 <script src="/assets/js/keepitil-radio.js?v=20261124c" defer></script>

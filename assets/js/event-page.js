@@ -12,6 +12,9 @@
   function kilServiceFee(sub){ sub=Math.trunc(Number(sub)); if(!(sub>0)) return 0; return Math.round(sub*500/10000)+50; }
   /* Order-summary fee line (Grok 2026-11-29): an empty or free order shows NO fee line; if the fee cannot be computed, show nothing rather than a made-up fee. Returns '' or 'Service fee $X.XX · Total $Y.YY'. */
   function kilFeeSummary(sub){ try{ sub=Math.trunc(Number(sub)); if(!(sub>0)) return ''; var f=kilServiceFee(sub); if(!(f>=50)||!Number.isFinite(f)) return ''; var m=function(c){ return '$'+(c/100).toFixed(2); }; return 'Service fee '+m(f)+' · Total '+m(sub+f); }catch(e){ return ''; } }
+  /* kil-event-facts.js is loaded from here, not from a <script> tag in event.html: the 1,995 generated pages carry the template's script tags verbatim (tests/event-inline-scripts.test.cjs), so a new tag would mean regenerating all of them. Same-origin, so CSP allows it; paint() runs again when it arrives. */
+  if(!window.KilEventFacts){ try{ var _fs=document.createElement('script'); _fs.src='/assets/js/kil-event-facts.js?v=h215ea4cc'; _fs.async=true; _fs.onload=function(){ try{ paint(); }catch(_fe){} }; document.head.appendChild(_fs); }catch(_fx){} }
+  function KF(){ return window.KilEventFacts||null; }   /* kil-event-facts.js: time / address / lineup / price helpers (nothing invented; empty = section hidden) */
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -61,8 +64,10 @@
       var facts='';
       function fact(k,v){ if(v) facts += '<div class="fact"><b>'+k+'</b><span>'+esc2(v)+'</span></div>'; }
       var when = ev.date ? fmt(ev.date) : '';
-      fact('When', when);
-      fact('Where', [row.venue,row.city,row.state].filter(Boolean).join(', '));
+      var _tm=''; try{ _tm=KF()?KF().timeLabel(row.starts_at,row.tz,row.source_url):''; }catch(_te){}
+      fact('When', when+(_tm&&when?(' · '+_tm):''));
+      var _ad=''; try{ _ad=KF()?KF().addressLine(row):''; }catch(_ae){}
+      fact('Where', _ad ? [row.venue,_ad].filter(Boolean).join(' · ') : [row.venue,row.city,row.state].filter(Boolean).join(', '));
       fact('Genre', row.genres||'');
       var body='';
       if(row.description && String(row.description).trim()){
@@ -196,14 +201,21 @@
     }
     var _cr=$('cr-title'); if(_cr) _cr.textContent = ev.title;
     $('ev-title').textContent = ev.title;
-    $('ev-date').textContent = fmt(ev.date);
-    $('ev-venue').textContent = loc ? ('📍 '+loc) : '';
+    { var _t=''; try{ _t=KF()?KF().timeLabel(ev.startsAt, ev.tz, ev.sourceUrl):''; }catch(_te){}
+      $('ev-date').textContent = fmt(ev.date)+(_t&&ev.date?(' · '+_t):''); }   /* start TIME next to the date (event zone; the seller address is the fallback when starts_at is date-only) */
+    { var _ad=''; try{ _ad=KF()?KF().addressLine({street_address:ev.street,city:ev.city,state:ev.state}):''; }catch(_ae){}
+      $('ev-venue').textContent = loc ? ('📍 '+(_ad?(ev.venue?ev.venue+' · '+_ad:_ad):loc)) : (_ad?('📍 '+_ad):''); }   /* the street only when the row holds one */
+    { var _pe=$('ev-price'), _pl=''; try{ _pl=KF()&&ev.row?KF().priceLabel(ev.row):''; }catch(_pe2){} if(_pe){ if(_pl){ _pe.textContent=_pl; _pe.style.display='inline-block'; } else { _pe.style.display='none'; } } }   /* price or FREE, only from data */
     if(ev.genre){ var gp=$('ev-genre'); gp.textContent=ev.genre; gp.style.display='inline-block'; }
     /* The flyer is the LCP element: a real <img> with fetchpriority=high (a CSS background is discovered late and cannot be prioritised) */
     { /* no cover (cover_url null): show our own placeholder, never a blank or hidden flyer */ var _fl=$('ev-flyer'), _im=_fl.querySelector('img');
       if(!_im){ _im=document.createElement('img'); _im.setAttribute('fetchpriority','high'); _im.decoding='async'; _fl.appendChild(_im); }
       _im.alt=ev.title?('Flyer for '+ev.title):'';   /* re-set on every render: the real title arrives after the first paint */
-      var _u=(ev.img||'/assets/images/event-placeholder.svg').replace(/"/g,''); if(_im.getAttribute('src')!==_u) _im.src=_u; }
+      var _u=(ev.img||'/assets/images/event-placeholder.svg').replace(/"/g,''); if(_im.getAttribute('src')!==_u) _im.src=_u;
+      /* no real flyer: the branded art carries THIS event's own name line, so the hero is not the same generic card for every listing; a real image shows alone */
+      var _cap=_fl.querySelector('.ph-cap'), _isPh=KF()?KF().isPlaceholderImg(ev.img):!ev.img;
+      if(_isPh){ if(!_cap){ _cap=document.createElement('div'); _cap.className='ph-cap'; _fl.appendChild(_cap); } _cap.textContent=[ev.venue,ev.city].filter(Boolean).join(' · ')||ev.title; }
+      else if(_cap){ _cap.remove(); } }
     /* show a REAL organizer description only; the generic filler is dropped from the page */
     var _rd=ev.description||''; var _de=$('ev-desc'); if(_de){ if(_rd){ _de.textContent=_rd; _de.style.display=''; } else { _de.style.display='none'; } }
     /* shareable event QR — scan to open this event page (works on flyers/print) */
@@ -218,7 +230,7 @@
       /* ONE clear tickets action. A 3rd-party listing's action is the organizer's own outside link (Ticketmaster / Eventbrite / DICE / Posh ...), named for where it goes,
          with the leaving notice under it. Our own events keep "Buy Tickets" (their tiers / free RSVP sit in the card). */
       var _eh=''; if(ev.is_external===true){ try{ _eh=new window.URL(ev.ticket).hostname.replace(/^www\./,''); }catch(_x){} }
-      c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener noreferrer'+(ev.is_external===true?' nofollow':'')+'">🎟 '+(_eh?('Get tickets on '+esc(_eh)+' &#8599;'):'Buy Tickets')+'</a>';
+      c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener noreferrer'+(ev.is_external===true?' nofollow':'')+'">🎟 '+(_eh?('Get tickets on '+esc(_eh)+' &#8599;'):(ev.row&&KF()?KF().ctaLabel(ev.row):'Buy tickets'))+'</a>';
       if(_eh) c+='<div class="ev-leaving" id="ev-leaving">Opens '+esc(_eh)+' in a new tab: you are leaving KEEPITIL. The seller handles the order; KEEPITIL does not resell tickets.</div>';
     }
     if(!_ended && ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
@@ -270,7 +282,8 @@
     else if(ev.date) ld.startDate=ev.date;
     if(ev.endsAt) ld.endDate=ev.endsAt;
     if(ev.img) ld.image=isSvgUrl(ev.img)?'https://keepitil.com/keepitil-og.png':ev.img;
-    if(ev.venue) ld.location={"@type":"Place","name":ev.venue,"address":{"@type":"PostalAddress","addressLocality":ev.city||"Los Angeles","addressRegion":"CA","addressCountry":"US"}};
+    if(ev.venue) ld.location={"@type":"Place","name":ev.venue,"address":{"@type":"PostalAddress","addressLocality":ev.city||"Los Angeles","addressRegion":ev.state||"CA","addressCountry":"US"}};
+      if(ev.street) ld.location.address.streetAddress=ev.street;
 
     var offers=tierOffers(tiers);
     if(offers.length){
@@ -422,6 +435,7 @@
           ev.tz=x.tz||ev.tz;   /* event-extras (2026-11-28): the zone the start time is shown in */
           ev.startsAt=x.starts_at||ev.startsAt; ev.endsAt=x.ends_at||ev.endsAt;  /* real timestamps for JSON-LD */
           ev.img=KH(x.cover_url||ev.img); ev.description=x.description||ev.description;
+          ev.sourceUrl=x.source_url||ev.sourceUrl||''; ev.street=x.street_address||''; ev.row=x;   /* kil-event-facts: price / address / lineup fields (db/drafts/2026-12-14-event-facts.sql) */
           ev.id=x.id; ev.reg=Array.isArray(x.reg_questions)?x.reg_questions:[];
           ev.show_lineup=x.show_lineup!==false; ev.show_gallery=x.show_gallery!==false; ev.show_feed=x.show_feed!==false; ev.is_external=x.is_external===true;
           /* the same events row answers every surface: a listing's seller link (source_url) is the ticket action even when the URL carried no &tix= */
@@ -545,7 +559,9 @@
     var slug=ev.slug; if(!slug||!sb) return;
     if(ev.show_lineup!==false)
     sb.rpc('get_event_lineup',{p_slug:slug}).then(function(r){
-      var rows=(r&&r.data)||[]; if(!rows.length) return; var box=$('ev-lineup'); if(!box) return;
+      var rows=(r&&r.data)||[];
+      if(!rows.length){ try{ var _nm=KF()?KF().lineupNames(ev.row||{title:ev.title}):[]; rows=_nm.map(function(n){ return {artist_name:n,image_url:'',profile_slug:''}; }); }catch(_ln){} }   /* no stored lineup: names billed in the title ("with A, B and more"); still empty = section stays hidden */
+      if(!rows.length) return; var box=$('ev-lineup'); if(!box) return;
       box.innerHTML=rows.map(function(a){
         var ini=esc((a.artist_name||'?').charAt(0).toUpperCase());
         var img=a.image_url?'<img class="im" src="'+esc(a.image_url)+'" alt="'+esc(a.artist_name)+'" data-fb="ph" data-ini="'+ini+'">':'<div class="ph">'+ini+'</div>';

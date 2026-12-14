@@ -113,6 +113,19 @@ test('tiers: the webhook reads the tier from the subscription price, so a portal
   assert.equal(listingRpc(ev({ ...sub('x'), metadata: md }), null, {}).args.p_tier, 'general', 'no tier anywhere = general');
 });
 
+test('tiers: General and Prime prices on the SAME product are told apart by price id (the live ids)', () => {
+  const env = { STRIPE_PRICE_VENUE_MONTHLY: 'price_1UmPhtGwnCpc8mdOGENvm', STRIPE_PRICE_VENUE_PRIME_MONTHLY: 'price_1UmTgUGwnCpc8mdOlndZfni4', STRIPE_PRICE_VENUE_PRIME_YEARLY: 'price_1UmTgwGwnCpc8mdOjFdAw7Nb',
+    STRIPE_PRICE_BRAND_PRIME_MONTHLY: 'price_1UmThhGwnCpc8mdOGPdzzR5Z', STRIPE_PRICE_BRAND_PRIME_YEARLY: 'price_1UmTi3GwnCpc8mdOT8dnDe35' };
+  const pm = priceMapFromEnv(env);
+  assert.equal(Object.keys(pm).length, 5, 'one entry per price id, none collapsed by product');
+  assert.deepEqual(pm.price_1UmTgwGwnCpc8mdOjFdAw7Nb, { tier: 'prime', plan: 'yearly' });
+  assert.deepEqual(pm.price_1UmThhGwnCpc8mdOGPdzzR5Z, { tier: 'prime', plan: 'monthly' });
+  const sub = (price) => ({ id: 'sub_1', customer: 'cus_1', status: 'active', items: { data: [{ price: { id: price, product: 'prod_Vo1lfoyCaGJ1mr' } }] }, metadata: md });
+  const ev = (o) => ({ id: 'evt_p', type: 'customer.subscription.updated', data: { object: o } });
+  assert.equal(listingRpc(ev(sub('price_1UmTgUGwnCpc8mdOlndZfni4')), null, pm).args.p_tier, 'prime');
+  assert.equal(listingRpc(ev(sub('price_1UmPhtGwnCpc8mdOGENvm')), null, pm).args.p_tier, 'general');
+});
+
 test('billing path never touches listing owners: no edge/webhook draft mentions listing_owners', () => {
   for (const f of ['listing-checkout/checkout.mjs', 'listing-checkout/index.ts', 'stripe-webhook/listing-billing.mjs', 'verify-listing-site/verify.mjs', 'listing-outbox-drain/drain.mjs'])
     assert.doesNotMatch(readFileSync(new URL('../supabase/functions/' + f, import.meta.url), 'utf8'), /listing_owners/, f);

@@ -1,7 +1,7 @@
 'use strict';
 // Run: node --test tests/stress-test-fixes.test.cjs
 // Muse's 12-13 stress test (logged out, keepitil.com): Discover cards that open nothing, the event page's tickets action, Culture tabs vanishing on auto-scroll,
-// legacy /v31 links in feed articles, and "Open the player" doing nothing on a phone. Each is checked at 390 (phone) and 1280 (desktop).
+// legacy /v31 links in feed articles, and the /create radio play button doing nothing logged out / on a phone. Each is checked at 390 (phone) and 1280 (desktop).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,44 +32,43 @@ test('Event page: ONE tickets action up in the hero card; a 3rd-party listing na
   assert.match(read('event.html'), /\.ev-leaving\{/);
 });
 
+/* /create play button (Joe 12-13): logged out, at 390 and 1280, the click must mount the radio's player and PLAY it, whether or not the shell bar is on screen
+   (it never is on a phone). The old "Open the player" clicked the bar's drawer button and did nothing there. */
 function radioDom(width, barVisible) {
-  const dom = new JSDOM('<!doctype html><body><button id="radioOpen">Open the player</button>' +
-    (barVisible ? '<div id="kil-radio"></div><button id="kr-live"></button>' : '<div id="kil-radio" style="display:none"></div><button id="kr-live"></button>') + '</body>', { runScripts: 'outside-only', pretendToBeVisual: true });
+  const dom = new JSDOM('<!doctype html><body><button id="radioPlay" aria-pressed="false" aria-label="Play KEEPITIL Radio"></button><p id="radioNow"></p>' +
+    (barVisible ? '<div id="kil-radio"></div>' : '<div id="kil-radio" style="display:none"></div>') + '</body>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   w.innerWidth = width;
-  const bar = w.document.getElementById('kil-radio');
-  bar.getBoundingClientRect = () => (barVisible ? { width: 800, height: 54 } : { width: 0, height: 0 });
-  const calls = { live: 0, select: [], song: [] };
-  w.document.getElementById('kr-live').addEventListener('click', () => calls.live++);
-  w.__kilRadioSelect = (i) => { calls.select.push(i); w.document.dispatchEvent(new w.CustomEvent('kil-radio-state', { detail: { index: ((i % 3) + 3) % 3, count: 3, playlist: 'Station ' + i, current: 'Track A' } })); };
-  w.__kilRadioSong = () => false;
+  const calls = { mount: 0, play: 0, pause: 0 };
+  let paused = true; const handlers = {};
+  w.__kilMountRadio = () => { calls.mount++; const f = w.document.createElement('iframe'); f.id = 'kil-sc'; w.document.body.appendChild(f); };
+  w.SC = { Widget: () => ({
+    bind: (ev, fn) => { handlers[ev] = fn; },
+    isPaused: (cb) => cb(paused),
+    play: () => { calls.play++; paused = false; handlers.play && handlers.play(); },
+    pause: () => { calls.pause++; paused = true; handlers.pause && handlers.pause(); },
+    setVolume() {},
+    getCurrentSound: (cb) => cb({ title: 'Song A', user: { username: 'KEEPITIL' } }),
+  }) };
+  w.SC.Widget.Events = { PLAY: 'play', PAUSE: 'pause' };
   w.eval(read('assets/js/pages/radio-page.js'));
   return { w, calls };
 }
 
 for (const width of WIDTHS) {
-  test('Radio "Open the player" at ' + width + 'px: ' + (width < 861 ? 'bar hidden -> in-page player opens and starts a station' : 'bar on screen -> its drawer button is clicked'), () => {
-    const phone = width < 861;
-    const { w, calls } = radioDom(width, !phone);
-    const btn = w.document.getElementById('radioOpen');
-    btn.click();
-    if (phone) {
-      const p = w.document.getElementById('radioInline');
-      assert.ok(p && !p.hidden, 'a player is on the page');
-      assert.equal(calls.live, 0);
-      assert.equal(calls.select.length, 1, 'the click starts the radio');
-      assert.match(w.document.getElementById('radioNow').textContent, /Station 1 · Track A/);
-      assert.equal(btn.getAttribute('aria-expanded'), 'true');
-      w.document.getElementById('radioNextSt').click();
-      assert.equal(calls.select[1], 2);
-      btn.click();   // second click closes it instead of doing nothing
-      assert.equal(w.document.getElementById('radioInline').hidden, true);
-      btn.click();
-      assert.equal(w.document.getElementById('radioInline').hidden, false);
-    } else {
-      assert.equal(calls.live, 1);
-      assert.equal(w.document.getElementById('radioInline'), null);
-    }
+  test('/create play button at ' + width + 'px, logged out: mounts the player and plays; a second press pauses', async () => {
+    const { w, calls } = radioDom(width, width >= 861);
+    const btn = w.document.getElementById('radioPlay');
+    btn.dispatchEvent(new w.Event('click'));
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(calls.mount, 1, 'the click mounts the radio player even when no bar is visible');
+    assert.equal(calls.play, 1, 'and starts it');
+    assert.equal(btn.getAttribute('aria-pressed'), 'true');
+    assert.match(w.document.getElementById('radioNow').textContent, /Now playing: Song A/);
+    btn.dispatchEvent(new w.Event('click'));
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(calls.pause, 1);
+    assert.equal(btn.getAttribute('aria-pressed'), 'false');
   });
 }
 

@@ -1,79 +1,92 @@
-/* KEEPITIL Radio page (/create and /radio): open the player, mount the playlist form, hand questions to the existing KEEPITIL assistant.
-   No new endpoint: the playlist form is keepitil-playlist-submit.js, the assistant is the Echo widget (window.KIL_CHAT_OPEN). */
+/* KEEPITIL /create (and its twin /radio): RADIO play button, CHATS entry, CREATE AN EVENT entry.
+   Nothing here needs a new endpoint. Playing needs no account: the button mounts the radio's own SoundCloud player (the same frame the shell bar uses) and drives it directly,
+   so it works signed out, on phones where the shell hides the bar, and on desktop. The old "Open the player" button clicked the shell bar's drawer, which is a
+   chat/account surface and hidden on phones, so signed out it appeared to do nothing. Chats and Create an event DO need an account: signed out they are sign-in links
+   that come straight back (/apply?next=...); once a session exists they point at the real pages. */
 (function () {
   'use strict';
-  var open = document.getElementById('radioOpen');
-  /* "Open the player" opens the shell bar's drawer where a bar is on screen (desktop). On phones the shell hides the bar on purpose (radio lives only on this page), so the
-     old click went to a hidden button and nothing happened (Muse stress test 12-13, clicked twice). There the button opens a small player right on the page, driven by the
-     radio's own page hooks (__kilRadioSelect / __kilRadioSong / the kil-radio-state event), the same ones EARN uses. */
-  function barOnScreen() {
-    var bar = document.getElementById('kil-radio');
-    if (!bar) return false;
-    var r = bar.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && getComputedStyle(bar).display !== 'none';
-  }
-  function inlinePlayer() {
-    var host = document.getElementById('radioInline');
-    if (host) { host.hidden = !host.hidden; open.setAttribute('aria-expanded', host.hidden ? 'false' : 'true'); return; }
-    host = document.createElement('div');
-    host.id = 'radioInline'; host.className = 'rp-inline'; host.setAttribute('role', 'group'); host.setAttribute('aria-label', 'KEEPITIL Radio player');
-    host.innerHTML =
-      '<div class="rp-now" id="radioNow" role="status" aria-live="polite">Tuning in\u2026</div>' +
-      '<div class="rp-row">' +
-        '<button type="button" class="rp-btn rp-sm" id="radioPrevSt" aria-label="Previous station">\u2039 Station</button>' +
-        '<button type="button" class="rp-btn rp-sm" id="radioPrevSong" aria-label="Previous song">\u23EE</button>' +
-        '<button type="button" class="rp-btn rp-sm" id="radioNextSong" aria-label="Next song">\u23ED</button>' +
-        '<button type="button" class="rp-btn rp-sm" id="radioNextSt" aria-label="Next station">Station \u203A</button>' +
-      '</div>';
-    open.insertAdjacentElement('afterend', host);
-    open.setAttribute('aria-expanded', 'true');
-    var st = { index: 0, count: 0 };
-    document.addEventListener('kil-radio-state', function (e) {
-      var d = (e && e.detail) || {}; st.index = d.index | 0; st.count = d.count | 0;
-      var n = document.getElementById('radioNow'); if (!n) return;
-      n.textContent = (d.playlist ? d.playlist : 'KEEPITIL Radio') + (d.current ? ' \u00B7 ' + d.current : '');
-    });
-    function station(dir) { if (typeof window.__kilRadioSelect === 'function') window.__kilRadioSelect(st.index + dir); }
-    function song(dir) { if (typeof window.__kilRadioSong === 'function' && window.__kilRadioSong(dir)) return; station(dir); }
-    document.getElementById('radioPrevSt').addEventListener('click', function () { station(-1); });
-    document.getElementById('radioNextSt').addEventListener('click', function () { station(1); });
-    document.getElementById('radioPrevSong').addEventListener('click', function () { song(-1); });
-    document.getElementById('radioNextSong').addEventListener('click', function () { song(1); });
-    /* start playing now (this click is the gesture): the first station change mounts the player */
-    station(1);
-  }
-  if (open) open.addEventListener('click', function () {
-    var b = document.getElementById('kr-live');
-    if (b && barOnScreen()) { b.click(); return; }
-    inlinePlayer();
-  });
 
-  var host = document.getElementById('radioPlaylistHost');
-  if (host) {
-    var tries = 0;
-    (function mount() {
-      if (window.KIL_PLAYLIST_SUBMIT) { window.KIL_PLAYLIST_SUBMIT.mount(host, { context: 'earn' }); return; }
-      if (++tries < 40) setTimeout(mount, 150);
-    })();
+  function signedIn() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('-auth-token') > -1) {
+          var j = JSON.parse(localStorage.getItem(k) || 'null');
+          if (j && j.access_token) return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+  if (signedIn()) {
+    var chats = document.getElementById('chatsOpen');
+    if (chats) chats.setAttribute('href', '/profile?tab=chat');
+    var ev = document.getElementById('createEventBtn');
+    if (ev) ev.setAttribute('href', '/create-event');
   }
 
-  function ask(q) {
-    q = String(q || '').trim();
-    if (!q) return;
+  var play = document.getElementById('radioPlay');
+  var now = document.getElementById('radioNow');
+  if (!play) return;
+  var widget = null, busy = false, bound = false;
+
+  function paint(on) {
+    play.setAttribute('aria-pressed', on ? 'true' : 'false');
+    play.setAttribute('aria-label', on ? 'Pause KEEPITIL Radio' : 'Play KEEPITIL Radio');
+    if (now && !on && !widget) now.textContent = 'Press play to listen';
+  }
+  function title() {
+    if (!widget || !now) return;
+    try {
+      widget.getCurrentSound(function (s) {
+        if (s && s.title && now) now.textContent = 'Now playing: ' + s.title + (s.user && s.user.username ? ' · ' + s.user.username : '');
+      });
+    } catch (e) {}
+  }
+  function bind() {
+    if (bound || !widget || !window.SC) return;
+    bound = true;
+    widget.bind(window.SC.Widget.Events.PLAY, function () { paint(true); title(); });
+    widget.bind(window.SC.Widget.Events.PAUSE, function () { paint(false); });
+  }
+  /* Get the frame in the page (the radio mounts it on its own first gesture, but only when its bar is visible; ask for it directly so phones work). */
+  function ensureFrame() {
+    if (!document.getElementById('kil-sc') && typeof window.__kilMountRadio === 'function') window.__kilMountRadio();
+    return document.getElementById('kil-sc');
+  }
+  function start() {
     var tries = 0;
-    (function go() {
-      if (typeof window.KIL_CHAT_OPEN === 'function') { window.KIL_CHAT_OPEN(q); return; }
-      if (++tries < 40) setTimeout(go, 150);
+    (function wait() {
+      var f = ensureFrame();
+      if (f && window.SC && f.contentWindow) {
+        try { widget = window.SC.Widget(f); } catch (e) { widget = null; }
+      }
+      if (widget) {
+        bind();
+        widget.isPaused(function (paused) {
+          busy = false;
+          if (paused) { try { widget.setVolume(80); } catch (e) {} widget.play(); }
+          else widget.pause();
+        });
+        return;
+      }
+      if (++tries < 80) { setTimeout(wait, 150); return; }
+      busy = false;
+      if (now) now.textContent = 'The radio could not start. Check your connection and press play again.';
     })();
   }
-  var form = document.getElementById('radioAskForm');
-  var input = document.getElementById('radioAskInput');
-  if (form) form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var q = input && input.value;
-    if (input) input.value = '';
-    ask(q);
+  play.addEventListener('click', function () {
+    if (busy) return;
+    if (widget) {
+      busy = true;
+      widget.isPaused(function (paused) {
+        busy = false;
+        if (paused) { try { widget.setVolume(80); } catch (e) {} widget.play(); } else widget.pause();
+      });
+      return;
+    }
+    busy = true;
+    if (now) now.textContent = 'Tuning in…';
+    start();
   });
-  var chips = document.querySelectorAll('.rp-chips button[data-q]');
-  for (var i = 0; i < chips.length; i++) chips[i].addEventListener('click', function () { ask(this.getAttribute('data-q')); });
 })();

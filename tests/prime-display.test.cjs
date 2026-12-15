@@ -32,3 +32,27 @@ test('pages carry the flag file, the module and the two slots', () => {
   assert.match(R('index.html'), /data-kil-ad="discover"/); assert.match(R('connect/index.html'), /data-kil-ad="connect"/);
   assert.ok(!/cannabis|weed|service_role/i.test(src));
 });
+
+// ---- Prime-first ordering (rows shaped like the #643 prime_slots proof: profile_slug, scope, rank) ----
+function runOrder(on, slots, hrefs) {
+  const cards = hrefs.map((h) => { const c = card(h); c.id = h; return c; });
+  const grid = el(); grid.children = cards.slice(); grid.appendChild = (c) => { const i = grid.children.indexOf(c); if (i > -1) grid.children.splice(i, 1); grid.children.push(c); }; grid.querySelectorAll = () => grid.children;
+  const doc = { readyState: 'complete', getElementById: (id) => (id === 'grid' ? grid : null), createElement: () => el(), querySelectorAll: () => [], addEventListener() {} };
+  const calls = []; const ctx = { window: { KIL_FLAGS: { primeUi: on } }, document: doc, encodeURIComponent, fetch: (u) => { calls.push(u); return Promise.resolve({ ok: true, json: () => Promise.resolve(slots) }); } };
+  vm.createContext(ctx); vm.runInContext(src, ctx); return { grid, calls, order: () => grid.children.map((c) => c.id) };
+}
+const P = (n) => '/profile?slug=' + n;
+test('ordering OFF: no request, order unchanged', async () => { const r = runOrder(false, [{ profile_slug: 'b', scope: 'county', rank: 1 }], [P('a'), P('b')]); await tick(); assert.deepEqual(r.calls, []); assert.deepEqual(r.order(), [P('a'), P('b')]); });
+test('ordering ON: holders first by best rank (county before city at equal rank), the rest keep their order, a double holder counts once at its best rank', async () => {
+  const slots = [{ profile_slug: 'c', scope: 'city', rank: 1 }, { profile_slug: 'b', scope: 'county', rank: 1 }, { profile_slug: 'e', scope: 'county', rank: 3 }, { profile_slug: 'e', scope: 'city', rank: 2 }, { profile_slug: 'zz', scope: 'county', rank: 9 }];
+  const r = runOrder(true, slots, [P('a'), P('e'), P('b'), P('x'), P('c'), P('y')]); await tick();
+  assert.deepEqual(r.order(), [P('b'), P('c'), P('e'), P('a'), P('x'), P('y')]);
+});
+test('ordering ON with no holders or no cards: nothing moves and nothing throws', async () => {
+  let r = runOrder(true, [], [P('a'), P('b')]); await tick(); assert.deepEqual(r.order(), [P('a'), P('b')]);
+  r = runOrder(true, [{ profile_slug: 'q', scope: 'city', rank: 2 }], [P('a'), P('b')]); await tick(); assert.deepEqual(r.order(), [P('a'), P('b')]);
+});
+test('ordering ON: only same-site profile links are reordered, and the fetch asks for scope and rank', async () => {
+  const r = runOrder(true, [{ profile_slug: 'b', scope: 'county', rank: 1 }], ['https://evil.example/profile?slug=b', P('a'), P('b')]); await tick();
+  assert.deepEqual(r.order(), [P('b'), 'https://evil.example/profile?slug=b', P('a')]); assert.ok(r.calls.some((u) => /prime_slots\?select=profile_slug,scope,rank&status=eq\.active/.test(u)));
+});

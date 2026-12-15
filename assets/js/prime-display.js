@@ -17,13 +17,26 @@ function chipAll(root,holders){
     c.setAttribute('data-sp','1'); var w=c.querySelector('.imgw')||c; var b=document.createElement('span'); b.className='kil-sp'; b.setAttribute('style',CHIP); b.textContent='SPONSORED'; w.appendChild(b);
   });
 }
+/* Prime-first ordering: holders move to the front, best rank first (county before city at the same rank); every other card keeps its existing relative order. */
+function rankKey(r){var n=Number(r.rank); if(!(n>=1&&n<=5)) return 99; return n*2+(r.scope==='city'?1:0);}
+function reorder(grid,h){
+  var kids=[].slice.call(grid.children||[]), hold=[], rest=[];
+  kids.forEach(function(c,i){var s=c.getAttribute&&c.getAttribute('href')?slugOf(c):''; if(s&&h[s]!==undefined) hold.push({c:c,k:h[s],i:i}); else rest.push(c);});
+  if(!hold.length) return false;
+  hold.sort(function(a,b){return a.k-b.k||a.i-b.i;});
+  var want=hold.map(function(x){return x.c;}).concat(rest), same=want.every(function(c,i){return c===kids[i];});
+  if(same) return false;
+  want.forEach(function(c){grid.appendChild(c);});   /* appending in order puts them in this order; a no-op move for cards already in place */
+  return true;
+}
 function chips(){
   var grid=document.getElementById('grid'); if(!grid) return;
-  get('prime_slots?select=profile_slug&status=eq.active&limit=1000').then(function(rows){
-    var h={}; rows.forEach(function(r){h[String(r.profile_slug||'').toLowerCase()]=1;});
+  get('prime_slots?select=profile_slug,scope,rank&status=eq.active&limit=1000').then(function(rows){
+    var h={}; rows.forEach(function(r){var s=String(r.profile_slug||'').toLowerCase(), k=rankKey(r); if(s&&(h[s]===undefined||k<h[s])) h[s]=k;});
     if(!Object.keys(h).length) return;
-    chipAll(grid,h);
-    if(window.MutationObserver) new MutationObserver(function(){chipAll(grid,h);}).observe(grid,{childList:true,subtree:true});
+    var obs=null, run=function(){ if(obs) obs.disconnect(); chipAll(grid,h); reorder(grid,h); if(obs) obs.observe(grid,{childList:true,subtree:true}); };
+    if(window.MutationObserver) obs=new MutationObserver(run);
+    run();
   }).catch(function(){});
 }
 

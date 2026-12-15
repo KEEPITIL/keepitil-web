@@ -22,11 +22,11 @@ test('profile.html: every image upload path starts with the signed-in user id (a
 });
 test('create-event.html: the flyer path is <uid>/event-flyers/..., the uid comes from the session, and a signed-out user is told to sign in instead of uploading', () => {
   const src = READ('create-event.html');
-  assert.match(src, /supa\.auth\.getSession\(\)\.then\(function\(sr\)\{/); assert.match(src, /Sign in to upload a flyer/);
+  assert.match(src, /supa\.auth\.getSession\(\)\.then\(function\(sr\)\{/); assert.match(src, /Log in to upload a flyer/);
   const decl = line(src, /var path=uid\+'\/event-flyers\/'\+Date\.now\(\)\+'-'\+file\.name\.toLowerCase\(\)\.replace\(\/\[\^a-z0-9\._-\]\+\/g,'-'\);/, 'path declaration');
   const path = run(decl.replace(/^var path=/, '').replace(/;$/, ''), { uid: UID, Date, file: { name: 'Flyer 1.PNG' } });
   assert.match(path, new RegExp('^' + UID + '/event-flyers/\\d+-flyer-1\\.png$')); assert.equal(policyAllows(path, UID), true); assert.equal(policyAllows(path, OTHER), false);
-  assert.ok(src.indexOf("alert('Sign in to upload a flyer.')") < src.indexOf("storage.from('chat-images').upload("), 'the signed-out guard comes before the upload');
+  assert.ok(src.indexOf("alert('Log in to upload a flyer") < src.indexOf("storage.from('chat-images').upload("), 'the signed-out guard comes before the upload');
 });
 test('NEGATIVE CONTROL: the previous paths (event-flyers/..., profiles/<slug>/...) are refused by the policy mirror, and so is a path with a different first segment', () => {
   assert.equal(policyAllows('event-flyers/1700000000000-flyer.jpg', UID), false);

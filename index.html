@@ -621,7 +621,11 @@
   #evx .evx-catdd{position:relative;}
   #evx .evx-catdd-menu{z-index:970;min-width:160px;}
   /* rows below: horizontal only — no vertical drift, no page pan */
-  #evx .evx-row{touch-action:pan-x;overflow-y:hidden;overscroll-behavior-x:contain;}
+  /* pan-x pan-y, NOT pan-x (Founder 2026-12-13: "have to touch off event cards to continue scrolling
+     down"). pan-x alone told the browser a finger that lands on a card may only scroll sideways, so a
+     vertical swipe that started on a card moved nothing. Both axes are allowed; the browser locks to
+     whichever direction the swipe actually goes. */
+  #evx .evx-row{touch-action:pan-x pan-y;overflow-y:hidden;overscroll-behavior-x:contain;}
 }
 /* ── ROW 1: location dropdown + months, one row (Founder 2026-08-18) ───────────────────────
    #evx-months moved INSIDE #evx-locrow, so it is no longer the row itself — it is the scroller
@@ -781,12 +785,16 @@
       and nothing below it reflows. -110% rather than -100% so the 1px border and the
       backdrop-blur edge clear the top of the screen too.
       Mobile only: the class is applied by kil-fbar.js, which no-ops above 860px. */
+/* SUPERSEDED 2026-12-13 (Founder: "filter bar jumps placement instead of a smooth scroll in place" and
+   "does not lock at top of screen when scrolling up"). The hide-on-scroll-down transform slid the bar
+   away and back, which read as a jump, and on iOS momentum scrolling the reveal often missed. The bar is
+   now simply pinned by sticky in both directions: it never moves once it reaches the top. */
 @media (max-width: 860px) {
-  #evx .evx-nav { transition: transform .22s ease; }
-  body.kil-fbar-hidden #evx .evx-nav { transform: translateY(-110%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  #evx .evx-nav { transition: none; }
+  #evx .evx-nav { transform: none !important; }
+  /* Belt and braces for iOS WebKit: <html> keeps overflow-x:clip (the viewport still clips sideways
+     overflow), and <body> carries no overflow at all, so no ancestor of the bar can become the box
+     sticky resolves against. */
+  html body { overflow: visible !important; }
 }
 </style>
 
@@ -3834,87 +3842,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
     .catch(function(){});
 })();
 </script>
-<script>
-/* ── MOBILE FILTER BAR DIRECTION WATCHER (Founder 2026-09-22: "lock at the top of the screen
-   when scrolling up only") ──────────────────────────────────────────────────────────────────
-   Scrolling UP  -> bar is pinned at the top (its CSS sticky does the pinning).
-   Scrolling DOWN-> bar is translated out of view, giving the screen back to the listings.
-   The CSS half of this, and why sticky was inert on mobile at all, is documented in the
-   stylesheet above next to the overflow-x:clip rule.
-
-   DELIBERATE CHOICES:
-   - A THRESHOLD, not every scroll event. iOS reports sub-pixel jitter and rubber-band
-     bounces as direction changes; without a threshold the bar flickers on a slow drag.
-   - NEVER HIDDEN NEAR THE TOP of the page. Above the bar's own resting offset there is
-     nothing to reveal, and hiding there makes the first flick look like a glitch.
-   - NEVER HIDDEN WHILE A DROPDOWN IS OPEN. #evx-locdd-menu / #evx-catdd-menu hang below the
-     bar; sliding the bar away with a menu open would take the menu with it mid-interaction.
-     Tested by visibility rather than a class name, because the menus are toggled by display
-     and there is no open-state class to rely on.
-   - rAF-COALESCED and passive: one class write per frame at most, and the listener never
-     blocks scrolling.
-   - NO-OP ABOVE 860px. Desktop sticky already works and the Founder asked for mobile only;
-     the media query is re-read on resize so rotating a phone does the right thing. */
-(function () {
-  var bar = document.querySelector('#evx .evx-nav');
-  if (!bar) return;
-
-  var mq = window.matchMedia('(max-width: 860px)');
-  var THRESHOLD = 6;      // px of travel before a direction is believed
-  var lastY = window.scrollY || 0;
-  var hidden = false;
-  var queued = false;
-
-  function menuOpen() {
-    var menus = bar.querySelectorAll('.evx-catdd-menu');
-    for (var i = 0; i < menus.length; i++) {
-      // offsetParent is null for display:none; a visible menu has layout.
-      if (menus[i].offsetParent !== null && menus[i].getBoundingClientRect().height > 0) return true;
-    }
-    return false;
-  }
-
-  function setHidden(next) {
-    if (next === hidden) return;
-    hidden = next;
-    document.body.classList.toggle('kil-fbar-hidden', hidden);
-  }
-
-  function evaluate() {
-    queued = false;
-    var y = window.scrollY || 0;
-
-    if (!mq.matches) { setHidden(false); lastY = y; return; }
-
-    // Where the bar sits when nothing is pinned. Above this there is nothing to reveal.
-    var revealFloor = bar.offsetTop || 0;
-    if (y <= revealFloor + 8) { setHidden(false); lastY = y; return; }
-
-    var dy = y - lastY;
-    if (Math.abs(dy) < THRESHOLD) return;   // keep lastY: let small moves accumulate
-    lastY = y;
-
-    if (dy > 0) {                            // scrolling down
-      if (!menuOpen()) setHidden(true);
-    } else {                                 // scrolling up -> lock at top
-      setHidden(false);
-    }
-  }
-
-  function onScroll() {
-    if (queued) return;
-    queued = true;
-    window.requestAnimationFrame(evaluate);
-  }
-
-  window.addEventListener('scroll', onScroll, { passive: true });
-  // Rotating or resizing past the breakpoint must not leave the bar stuck off-screen.
-  (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(function () {
-    setHidden(false); lastY = window.scrollY || 0;
-  });
-  window.addEventListener('orientationchange', function () { setHidden(false); });
-})();
-</script>
+<!-- Mobile filter-bar direction watcher removed 2026-12-13: the bar stays pinned (see the .evx-nav note in the stylesheet). -->
 <script src="/assets/js/prime-flags.js?v=hab8f68e4"></script>
 <script src="/assets/js/prime-display.js?v=h6b4c834e"></script>
 </body>

@@ -17,12 +17,10 @@ test("404.html has exactly one <main> in the markup; the revealed box gets role=
   assert.match(s, /box\.setAttribute\('role','main'\)/);
   assert.equal(count("<main a><main b>", /<main[\s>]/g), 2, "negative control: the old markup would count 2");
 });
-test("#kilo-input has an accessible name", () => {
+test("#kilo-input is gone with the AI chat (2026-12-13), so there is no unlabelled input left behind", () => {
   const s = read("assets/js/keepitil-ai.js");
-  const m = s.match(/<input id="kilo-input"[^>]*>/);
-  assert.ok(m, "input found");
-  assert.match(m[0], /aria-label="Ask KEEPITIL"/);
-  assert.doesNotMatch('<input id="kilo-input" type="text" placeholder="x"/>'.match(/<input id="kilo-input"[^>]*>/)[0], /aria-label/, "negative control");
+  assert.doesNotMatch(s, /<input id="kilo-input"/);
+  assert.match('<input id="kilo-input" type="text"/>', /<input id="kilo-input"/, "negative control");
 });
 test("footer links, social icons, footer brand, shell nav links and Forgot password are at least 24px", () => {
   const s = read("keepitil-shell.js");

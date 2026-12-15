@@ -116,5 +116,5 @@
   document.getElementById('topics').addEventListener('click', function(e){
     var b = e.target.closest('.chip'); if(b) open(b.getAttribute('data-q'));
   });
-  document.getElementById('ask').addEventListener('click', function(){ open(); });
+  var askBtn = document.getElementById('ask'); if (askBtn) askBtn.addEventListener('click', function(){ open(); });   /* AI chat removed 2026-12-13: the button is gone, email is the route */
 })();

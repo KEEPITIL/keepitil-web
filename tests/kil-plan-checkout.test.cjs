@@ -35,13 +35,13 @@ test('webhook: a paid session with plan_order_id marks the row paid once; unpaid
   const { handlePlanOrder, planOrderId } = await load('supabase/functions/stripe-webhook/plan-order.mjs');
   const ev = (o, t) => ({ type: t || 'checkout.session.completed', data: { object: Object.assign({ id: 'cs_1', payment_status: 'paid', amount_total: 1000, metadata: { plan_order_id: '7', item: 'general_monthly', profile_slug: 'a' } }, o) } });
   assert.equal(planOrderId(ev({ metadata: { event_id: '3' } })), null); assert.equal(planOrderId(ev({ metadata: { plan_order_id: '7; drop' } })), null); assert.equal(planOrderId(ev({}, 'charge.refunded')), null);
-  const calls = []; const db = { markPaid: async (id, amt, sid) => { calls.push([id, amt, sid]); return 1; } };
+  const calls = []; const db = { markPaid: async (id, amt, sid) => { calls.push([id, amt, sid]); return 1; } };   // no setTier: services never need one
   assert.equal((await handlePlanOrder(ev({}), db)).outcome, 'plan_order_paid'); assert.deepEqual(calls, [[7, 1000, 'cs_1']]);
   assert.equal((await handlePlanOrder(ev({ payment_status: 'unpaid' }), db)).outcome, 'plan_order_awaiting_payment'); assert.equal(calls.length, 1);
   assert.equal((await handlePlanOrder(ev({}), { markPaid: async () => 0 })).outcome, 'needs_review');
-  let tiered = 0; await handlePlanOrder(ev({}), { markPaid: async () => 1, tierGeneral: async () => { tiered++; } }); assert.equal(tiered, 1);
-  await handlePlanOrder(ev({ metadata: { plan_order_id: '7', item: 'logo-design', profile_slug: 'a' } }), { markPaid: async () => 1, tierGeneral: async () => { tiered++; } }); assert.equal(tiered, 1, 'a service never sets a tier');
-  const idx = R('supabase/functions/stripe-webhook/index.ts'); assert.match(idx, /planOrderId\(event\) != null/); assert.match(idx, /\.eq\("status", "pending"\)\.eq\("cents"/);
+  const tiers = []; await handlePlanOrder(ev({}), { markPaid: async () => 1, periodEnd: async () => 2000000000, setTier: async (slug, until) => { tiers.push([slug, until]); } }); assert.deepEqual(tiers, [['a', '2033-05-18T03:33:20.000Z']]);
+  await handlePlanOrder(ev({ metadata: { plan_order_id: '7', item: 'logo-design', profile_slug: 'a' } }), { markPaid: async () => 1, setTier: async (s, u) => { tiers.push([s, u]); } }); assert.equal(tiers.length, 1, 'a service never sets a tier');
+  const idx = R('supabase/functions/stripe-webhook/index.ts'); assert.match(idx, /planOrderId\(event\) != null/); assert.match(idx, /\.in\("status", \["pending", "paid"\]\)\.eq\("cents"/);
   assert.ok(idx.indexOf('planOrderId(event)') < idx.indexOf('if (kind === "remove_ads")'));
 });
 test('front end: flag payments defaults ON; an explicit false touches nothing; it posts only {profile_slug,item}; buttons keep their email fallback', () => {

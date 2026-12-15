@@ -51,7 +51,7 @@ test('owner panel: flag OFF is inert (does not even look for supabase); ON hides
   n = mk(true, [{ profile_slug: 'mine' }], false); for (let i = 0; i < 8; i++) await tick(); assert.match(n[0].innerHTML, /Ad images are part of Prime/); assert.ok(!/data-save/.test(n[0].innerHTML));
 });
 test('ad saves use https-only checks and upsert on the (profile, placement) key', () => {
-  assert.match(owner, /httpsOk\(img\)/); assert.match(owner, /onConflict:'profile_slug,placement'/); assert.ok(!/innerHTML=[^;]*\.value/.test(owner));
+  assert.match(owner, /oursOk\(url\)/); assert.match(owner, /storage\/v1\/object\/public\/chat-images\//); assert.match(owner, /fileOk\(file\)/); assert.match(owner, /upload\(uid\+'\/ads\/'\+slug/); assert.ok(!/data-f="image" placeholder/.test(owner), 'no free-text image URL field'); assert.match(owner, /onConflict:'profile_slug,placement'/); assert.ok(!/innerHTML=[^;]*\.value/.test(owner));
 });
 
 test('state/county/city ranks, industry picker, state by arrangement, and a guarded fallback when the new columns are missing', async () => {

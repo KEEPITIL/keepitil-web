@@ -1,0 +1,26 @@
+// node db/drafts/2026-12-14-plan-orders.proof.mjs  (PGlite; not run by CI)
+import { PGlite } from '@electric-sql/pglite'; import fs from 'node:fs';
+const d = new PGlite(); const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
+const O = '00000000-0000-0000-0000-000000000001', X = '00000000-0000-0000-0000-000000000002', A = '00000000-0000-0000-0000-0000000000aa';
+const as = async (role, uid, sql) => { await d.exec(`select set_config('test.uid','${uid || ''}',false)`); await d.exec(`set role ${role}`); try { return await d.query(sql); } finally { await d.exec('reset role'); } };
+const err = async (role, uid, sql) => { try { await as(role, uid, sql); return null; } catch (e) { return e.message; } };
+await d.exec(`create role anon; create role authenticated; create role svc_role bypassrls; create schema auth;
+grant usage on schema auth, public to anon, authenticated, svc_role;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$; grant execute on function auth.uid() to anon, authenticated, svc_role;
+create table public.app_admins(user_id uuid); insert into public.app_admins values ('${A}');
+create function public.is_admin() returns boolean language sql stable security definer as $$ select exists(select 1 from public.app_admins a where a.user_id = auth.uid()) $$;`);
+await d.exec(fs.readFileSync(new URL('./2026-12-14-plan-orders.sql', import.meta.url), 'utf8'));
+await d.exec(`grant all on public.plan_orders to svc_role; grant usage on all sequences in schema public to svc_role;`);
+await as('svc_role', '', `insert into public.plan_orders(profile_slug,owner_id,item,cents,mode) values ('a','${O}','general_monthly',1000,'subscription'),('b','${X}','logo-design',4900,'payment')`);
+ok((await as('authenticated', O, 'select * from public.plan_orders')).rows.length === 1, 'an owner reads only their own order');
+ok((await as('authenticated', A, 'select * from public.plan_orders')).rows.length === 2, 'an admin reads all');
+ok((await as('anon', '', 'select 1 from public.plan_orders').catch(() => null)) === null, 'anon cannot read');
+ok(/permission|policy/i.test((await err('authenticated', O, `insert into public.plan_orders(profile_slug,owner_id,item,cents,mode) values ('a','${O}','x',1,'payment')`)) || ''), 'an owner cannot insert directly');
+await as('authenticated', O, `update public.plan_orders set status='paid'`);
+ok((await as('svc_role', '', `select count(*)::int c from public.plan_orders where status='paid'`)).rows[0].c === 0, 'an owner cannot mark their order paid');
+await as('authenticated', A, `update public.plan_orders set status='cancelled' where profile_slug='a'`);
+ok((await as('svc_role', '', `select count(*)::int c from public.plan_orders where status='cancelled'`)).rows[0].c === 1, 'an admin can update');
+ok(/check/i.test((await err('svc_role', '', `insert into public.plan_orders(profile_slug,owner_id,item,cents,mode,status) values ('c','${O}','x',1,'payment','weird')`)) || ''), 'status is constrained');
+ok(/unique/i.test((await err('svc_role', '', `insert into public.plan_orders(profile_slug,owner_id,item,cents,mode,stripe_session_id) values ('c','${O}','x',1,'payment','cs_1'),('d','${O}','x',1,'payment','cs_1')`)) || ''), 'one order per Stripe session');
+await d.exec(fs.readFileSync(new URL('./2026-12-14-plan-orders.rollback.sql', import.meta.url), 'utf8'));
+ok((await d.query(`select to_regclass('public.plan_orders') r`)).rows[0].r === null, 'rollback drops the table');

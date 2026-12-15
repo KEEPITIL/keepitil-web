@@ -5,9 +5,10 @@ const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const flags = R('assets/js/prime-flags.js'), grid = R('assets/js/pages/prime-grid.js'), owner = R('assets/js/pages/prime-owner.js');
 const tick = () => new Promise((r) => setImmediate(r));
 
-test('the flag file ships primeUi:false and the pages load it', () => {
+test('the flag file ships primeUi:true (kill switch = one word) and the pages load it', () => {
   const w = { KIL_FLAGS: undefined }; vm.runInNewContext(flags, { window: w });
-  assert.strictEqual(w.KIL_FLAGS.primeUi, false);
+  assert.strictEqual(w.KIL_FLAGS.primeUi, true);
+  const wOff = { KIL_FLAGS: { primeUi: false } }; vm.runInNewContext(flags, { window: wOff }); assert.strictEqual(wOff.KIL_FLAGS.primeUi, false, 'a page-level override can switch it off');
   const w2 = {}; w2.KIL_FLAGS = { primeUi: true, other: 1 }; vm.runInNewContext(flags, { window: w2 });
   assert.strictEqual(w2.KIL_FLAGS.primeUi, true, 'a page-level override still wins');
   assert.ok(/prime-flags\.js/.test(R('prime-ranks/index.html')) && /prime-grid\.js/.test(R('prime-ranks/index.html')));

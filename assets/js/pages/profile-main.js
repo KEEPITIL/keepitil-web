@@ -623,7 +623,7 @@ var PROFILE = IS_DEMO ? {
 };
 function applyProfile(){
   var g=function(id){return document.getElementById(id);};
-  try{document.title=(PROFILE.name?PROFILE.name+' — ':'')+'Artist Profile | KEEPITIL';}catch(e){}
+  try{var _tl={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',services:'Services'}[PROFILE.account_type]||{artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',services:'Services'}[PROFILE.entity_category]||'Profile'; document.title=(PROFILE.name?PROFILE.name+' — ':'')+_tl+' | KEEPITIL';}catch(e){}
   /* ProfilePage JSON-LD (KODE 2026-09-14). Public profiles carried no structured data at all.
      Only fields that actually hold a value are emitted -- an empty name or a blank image is
      worse than an absent one, because it publishes a claim the page cannot support.
@@ -719,7 +719,7 @@ function loadProfileMeta(){
       PROFILE.avatar=d.avatar_url||PROFILE.avatar; PROFILE.cover=d.cover_url||PROFILE.cover; PROFILE.cover_mobile=d.cover_mobile_url||PROFILE.cover_mobile;
       if(d.socials&&typeof d.socials==='object')PROFILE.socials=Object.assign({},PROFILE.socials,d.socials);
       if(Array.isArray(d.links))PROFILE.links=d.links;
-      PROFILE.status=d.status||PROFILE.status; PROFILE.account_type=d.account_type||PROFILE.account_type; PROFILE.entity_category=d.entity_category||PROFILE.entity_category;
+      PROFILE.status=d.status||PROFILE.status; try{ pubNudge(); }catch(e){} PROFILE.account_type=d.account_type||PROFILE.account_type; PROFILE.entity_category=d.entity_category||PROFILE.entity_category;
       if(Array.isArray(d.highlights)&&d.highlights.length)PROFILE.highlights=d.highlights;
     }
     applyProfile(); loadCategories();
@@ -738,10 +738,23 @@ function loadCategories(){
   }).catch(function(){});
 }
 function renderCategories(){ var box=document.getElementById('pfCats'); if(!box)return;
-  var L={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue'};
+  var L={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',services:'Services'};
   box.innerHTML=(PROFILE.categories||[]).filter(function(k){return Object.prototype.hasOwnProperty.call(L,k);}).map(function(k){return '<span class="pf-catbadge '+esc(k)+'">'+esc(L[k])+'</span>';}).join('');
 }
+/* Next-step nudge for an owner whose listing is not public yet (instant publish): points at Edit Profile, where Publish lives. Plain listener, not a delegated handler. */
+function pubNudge(){
+  try{
+    var cta=document.querySelector('.pf-cta'), el=document.getElementById('pfPubNudge'), st=String(PROFILE.status||'review').toLowerCase();
+    var show=CAN_EDIT()&&cta&&(st==='review'||st==='draft');
+    if(!show){ if(el) el.style.display='none'; return; }
+    if(!el){ el=document.createElement('div'); el.id='pfPubNudge'; el.style.cssText='margin:10px 0;padding:12px 14px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(0,0,0,.45);font-size:.88rem;line-height:1.45';
+      el.innerHTML='<b>Finish your listing.</b> It is not public yet. Add a photo, a category and a short description, then Publish. <button type="button" id="pfPubNudgeBtn" style="margin-left:6px;background:none;border:0;color:var(--accent,#00b4ff);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:0">Open Edit Profile</button>';
+      cta.parentNode.insertBefore(el,cta.nextSibling); el.querySelector('#pfPubNudgeBtn').addEventListener('click',function(){ openEditProfile(); }); }
+    el.style.display='';
+  }catch(e){}
+}
 function updateOwnerUI(){
+  pubNudge();
   ['pfDashWrap','pfEditPage'].forEach(function(id){ var e=document.getElementById(id); if(e)e.style.display=CAN_EDIT()?'':'none'; });
   var _pc=document.getElementById('pfCreate'); if(_pc)_pc.style.display='none';
   /* __feedCatPaint call removed with #feed-cat, 2026-08-27. */
@@ -977,7 +990,7 @@ function pubRender(){
   if(PUB_OWNER_STATES.indexOf(st)<0){ note.textContent='This listing is hidden by KEEPITIL staff. Contact support to have it restored.'; btn.style.display='none'; return; }
   btn.style.display='';
   if(st==='published'){ note.textContent='Your listing is live: it shows publicly in the directory.'; btn.textContent='Unpublish listing'; }
-  else { note.textContent='Your listing is not public yet. Publish it when you are ready; it goes live right away.'; btn.textContent='Publish listing'; }
+  else { note.textContent='Your listing is not public yet. Publish it when you are ready; it goes live right away. Creating events is free for every account.'; btn.textContent='Publish listing'; }
 }
 /* The database publish gate answers with: 'profile "x" cannot be published — missing: public name, entity category' or '... needs at least 2 of: image, location, ...'. Say it in plain words. */
 function pubMissingWords(msg){
@@ -998,7 +1011,7 @@ function togglePublishListing(){
     var row=r&&!r.error&&r.data&&r.data[0];
     if(r&&r.error){ var gm=pubMissingWords(r.error.message); toast(gm||'Could not change your listing visibility.'); pubNote(gm); return; }
     if(!row||row.status!==target){ toast('Could not change your listing visibility.'); return; }
-    PROFILE.status=row.status; pubRender(); toast(target==='published'?'Your listing is live.':'Your listing is unpublished.');
+    PROFILE.status=row.status; pubRender(); pubNudge(); toast(target==='published'?'Your listing is live.':'Your listing is unpublished.');
   },function(){ if(btn) btn.disabled=false; toast('Could not change your listing visibility.'); });
 }
 function toggleCat(){ document.querySelectorAll('.kil-catbox').forEach(function(box){ var on=document.querySelector('.epCat[value="'+box.getAttribute('data-cat')+'"]'); box.style.display=(on&&on.checked)?'block':'none'; }); }

@@ -1,0 +1,34 @@
+'use strict';
+// SPONSORED chips + Prime ad slots. Run against the same row shapes the #643 PGlite proof produces (prime_slots: profile_slug; profile_ads: placement/image_url/link_url/alt). OFF = inert.
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
+const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), src = R('assets/js/prime-display.js');
+const tick = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
+function el(attrs = {}) { const e = { attrs, style: {}, children: [], innerHTML: '', setAttribute(k, v) { e.attrs[k] = v; }, getAttribute: (k) => e.attrs[k] ?? null, appendChild(c) { e.children.push(c); }, querySelector: () => null, querySelectorAll: () => [] }; return e; }
+function run(on, { slots = [], ads = [], cards = [], adEls = [] } = {}) {
+  const calls = []; const grid = el(); grid.querySelectorAll = () => cards;
+  const doc = { readyState: 'complete', getElementById: (id) => (id === 'grid' ? grid : null), createElement: () => el(), querySelectorAll: () => adEls, addEventListener() {} };
+  const ctx = { window: { KIL_FLAGS: { primeUi: on } }, document: doc, encodeURIComponent, Math: Object.assign(Object.create(Math), { random: () => 0 }),
+    fetch: (u) => { calls.push(u); return Promise.resolve({ ok: true, json: () => Promise.resolve(u.includes('prime_slots') ? slots : ads) }); } };
+  vm.createContext(ctx); vm.runInContext(src, ctx); return { calls, grid };
+}
+const card = (href) => { const w = el(); const c = el({ href }); c.querySelector = (q) => (q === '.imgw' ? w : null); c.wrap = w; return c; };
+
+test('OFF: no request and no change', async () => { const c = card('/profile?slug=acme'); const r = run(false, { slots: [{ profile_slug: 'acme' }], cards: [c], adEls: [el({ 'data-kil-ad': 'connect' })] }); await tick(); assert.deepEqual(r.calls, []); assert.equal(c.wrap.children.length, 0); });
+test('ON: only cards of active Prime holders get a SPONSORED chip, once, and external/odd links never do', async () => {
+  const a = card('/profile?slug=acme'), b = card('/profile?slug=nobody'), x = card('https://evil.example/profile?slug=acme'), y = card('/profile?slug=ACME');
+  run(true, { slots: [{ profile_slug: 'acme' }], cards: [a, b, x, y] }); await tick();
+  assert.equal(a.wrap.children.length, 1); assert.equal(a.wrap.children[0].textContent, 'SPONSORED'); assert.equal(b.wrap.children.length, 0); assert.equal(x.getAttribute('data-sp'), null); assert.equal(y.wrap.children.length, 1);
+});
+test('ON: ad slot renders one live ad with a SPONSORED label, rel=sponsored; non-https images and javascript: links are dropped', async () => {
+  const slot = el({ 'data-kil-ad': 'discover' });
+  run(true, { ads: [{ profile_slug: 'a', image_url: 'http://x.com/a.png', link_url: null, alt: 'bad' }, { profile_slug: 'b', image_url: 'https://cdn.example.com/b.png?x=1&y=2', link_url: 'javascript:alert(1)', alt: '"><script>' }], adEls: [slot] }); await tick();
+  assert.match(slot.innerHTML, /SPONSORED/); assert.match(slot.innerHTML, /src="https:\/\/cdn\.example\.com\/b\.png\?x=1&amp;y=2"/);
+  assert.ok(!/<a /.test(slot.innerHTML), 'unsafe link not rendered'); assert.ok(!/<script/.test(slot.innerHTML)); assert.ok(!/http:\/\/x\.com/.test(slot.innerHTML));
+  const s2 = el({ 'data-kil-ad': 'connect' }); run(true, { ads: [{ image_url: 'https://cdn.example.com/c.png', link_url: 'https://example.com/go', alt: 'C' }], adEls: [s2] }); return tick().then(() => assert.match(s2.innerHTML, /<a href="https:\/\/example\.com\/go" target="_blank" rel="sponsored noopener">/));
+});
+test('placement is whitelisted before it reaches the query', async () => { const r = run(true, { adEls: [el({ 'data-kil-ad': 'x&select=*' })] }); await tick(); assert.ok(!r.calls.some((u) => u.includes('profile_ads'))); });
+test('pages carry the flag file, the module and the two slots', () => {
+  for (const f of ['index.html', 'connect/index.html']) { const h = R(f); assert.match(h, /prime-flags\.js(\?v=h[0-9a-f]{8})?"><\/script>\s*<script src="\/assets\/js\/prime-display\.js\?v=h[0-9a-f]{8}"/); }
+  assert.match(R('index.html'), /data-kil-ad="discover"/); assert.match(R('connect/index.html'), /data-kil-ad="connect"/);
+  assert.ok(!/cannabis|weed|service_role/i.test(src));
+});

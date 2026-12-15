@@ -71,6 +71,8 @@ function page(o) {
     throw new Error('unexpected fetch in test: ' + u);
   };
   if (!o.noPayoutsScript) w.eval(KP);
+  // Guest-draft helpers (sign in at the final step, 2026-12-13) are not under test here: stubbed so init() runs its real path.
+  w.eval('var GUEST; var GUEST_BANNERS = []; function guestBanner(t){ GUEST_BANNERS.push(t); } function restoreGuestDraft(){ return false; }');
   w.eval(PAGE_FUNCS);
   p.card = () => w.document.getElementById('payoutsCard');
   p.text = () => [...p.card().children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');   // badge, heading, note, button
@@ -139,7 +141,10 @@ test('signed out or anonymous: nothing is sent to connect-status', async () => {
   assert.equal(anon.sent.length, 0); assert.equal(anon.text().includes('Set up payouts to sell tickets'), true);
   const out = page({ stored: false, session: null, status: J({ state: 'connected' }) });
   await out.boot();
-  assert.equal(out.sent.length, 0); assert.equal(out.card() === null, true, 'signed out: the gate, no card'); assert.equal(out.doc.getElementById('gate').style.display, 'block');
+  assert.equal(out.sent.length, 0); assert.equal(out.card() === null, true, 'signed out: no payouts card');
+  // signed out builds the event first and logs in at the final step (2026-12-13): the form shows, the gate does not
+  assert.equal(out.doc.getElementById('gate').style.display, 'none'); assert.equal(out.doc.getElementById('form').style.display, 'block');
+  assert.equal(out.w.GUEST, true);
 });
 
 test('"Finish payout setup" and "Set up payouts" both run the existing startPayouts: Authorization only (works against the deployed v52), and the button gets its own label back on failure', async () => {

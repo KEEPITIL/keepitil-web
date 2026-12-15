@@ -1,0 +1,55 @@
+'use strict';
+// Prime grid page + owner ad/stats panel ship behind KIL_FLAGS.primeUi (default OFF). OFF = no requests, no panel. ON = rendered from the three new tables, escaped.
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
+const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const flags = R('assets/js/prime-flags.js'), grid = R('assets/js/pages/prime-grid.js'), owner = R('assets/js/pages/prime-owner.js');
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('the flag file ships primeUi:false and the pages load it', () => {
+  const w = { KIL_FLAGS: undefined }; vm.runInNewContext(flags, { window: w });
+  assert.strictEqual(w.KIL_FLAGS.primeUi, false);
+  const w2 = {}; w2.KIL_FLAGS = { primeUi: true, other: 1 }; vm.runInNewContext(flags, { window: w2 });
+  assert.strictEqual(w2.KIL_FLAGS.primeUi, true, 'a page-level override still wins');
+  assert.ok(/prime-flags\.js/.test(R('prime-ranks/index.html')) && /prime-grid\.js/.test(R('prime-ranks/index.html')));
+  assert.ok(/prime-flags\.js"><\/script>\s*<script src="\/assets\/js\/pages\/prime-owner\.js\?v=h[0-9a-f]{8}"/.test(R('profile.html')) || /prime-owner\.js/.test(R('profile.html')));
+});
+test('/prime-ranks is noindex, not in the sitemap, and says nothing about cannabis', () => {
+  const h = R('prime-ranks/index.html');
+  assert.match(h, /<meta name="robots" content="noindex"\/>/); assert.ok(!/prime-ranks/.test(R('sitemap.xml'))); assert.ok(!/cannabis|weed/i.test(h + grid + owner));
+});
+function gridRun(on, rowsBySlot) {
+  const calls = []; const root = { innerHTML: '', querySelector: () => list };
+  const list = { innerHTML: '' }; const q = { value: '', addEventListener: (_e, f) => { q.fire = f; } };
+  const els = { primeRoot: root, primeList: list, primeQ: q };
+  const ctx = { window: { KIL_FLAGS: { primeUi: on } }, document: { getElementById: (id) => els[id] || null }, encodeURIComponent, fetch: (u) => { calls.push(u); return Promise.resolve({ ok: true, json: () => Promise.resolve(u.includes('prime_slots') ? rowsBySlot : [{ slug: 'mine', display_name: '<b>Evil</b> Co' }]) }); } };
+  vm.createContext(ctx); vm.runInContext(grid, ctx); return { calls, root, list, q };
+}
+test('flag OFF: the grid page makes no request and shows a neutral note', () => {
+  const g = gridRun(false, []); assert.deepEqual(g.calls, []); assert.match(g.root.innerHTML, /not available yet/);
+});
+test('flag ON: ranks render with SPONSORED, open ranks show the grid price, names are escaped, bad slugs are dropped', async () => {
+  const g = gridRun(true, [{ scope: 'county', region: 'Orange County, CA', rank: 1, profile_slug: 'mine' }, { scope: 'county', region: 'Orange County, CA', rank: 2, profile_slug: '"><script>' }]);
+  await tick(); await tick(); await tick();
+  const h = g.list.innerHTML;
+  assert.match(h, /#1<\/b> <a href="\/profile\?slug=mine">&lt;b&gt;Evil&lt;\/b&gt; Co<\/a> <span class="pr-sp">SPONSORED/);
+  assert.match(h, /#3<\/b> Open: \$150\/month or \$1,500\/year/); assert.match(h, /#5<\/b> Open: \$50\/month or \$500\/year/);
+  assert.ok(!/<script/.test(h) && !/#2<\/b> <a/.test(h), 'a hostile slug never becomes a link');
+  assert.ok(g.calls.some((u) => /prime_slots\?select=.*status=eq\.active/.test(u)));
+});
+test('owner panel: flag OFF is inert (does not even look for supabase); ON hides itself from non-owners; Prime gets the editor, others get the upsell', async () => {
+  let touched = 0; const mk = (on, ownerRows, prime) => {
+    const nodes = []; const doc = { readyState: 'complete', querySelector: () => ({ parentNode: { insertBefore: (el) => nodes.push(el) }, nextSibling: null }), getElementById: () => null, createElement: () => ({ style: {}, querySelectorAll: () => [] }), addEventListener() {} };
+    const chain = (data) => { const c = { select: () => c, eq: () => c, limit: () => Promise.resolve({ data }), then: (f) => Promise.resolve({ data }).then(f) }; return c; };
+    const sb = { auth: { getSession: () => Promise.resolve({ data: { session: { user: { id: 'u' } } } }) }, from: (t) => chain(t === 'profile_owners' ? ownerRows : []), rpc: (n) => Promise.resolve({ data: n === 'is_prime' ? prime : [{ views: 3 }, { views: 4 }] }) };
+    const w = { KIL_FLAGS: { primeUi: on }, get supabase() { touched++; return { createClient: () => sb }; } };
+    vm.runInNewContext(owner, { window: w, document: doc, location: { search: '?slug=mine' }, URLSearchParams, encodeURIComponent }); return nodes;
+  };
+  mk(false, [{}], true); assert.strictEqual(touched, 0, 'OFF: supabase never touched');
+  let n = mk(true, [], true); await tick(); await tick(); await tick(); assert.strictEqual(n.length, 0, 'not an owner: nothing mounted');
+  n = mk(true, [{ profile_slug: 'mine' }], true); for (let i = 0; i < 8; i++) await tick(); assert.strictEqual(n.length, 1);
+  assert.match(n[0].innerHTML, /last 30 days: <b>7<\/b>/); assert.match(n[0].innerHTML, /data-save="culture"/); assert.match(n[0].innerHTML, /SPONSORED/);
+  n = mk(true, [{ profile_slug: 'mine' }], false); for (let i = 0; i < 8; i++) await tick(); assert.match(n[0].innerHTML, /Ad images are part of Prime/); assert.ok(!/data-save/.test(n[0].innerHTML));
+});
+test('ad saves use https-only checks and upsert on the (profile, placement) key', () => {
+  assert.match(owner, /httpsOk\(img\)/); assert.match(owner, /onConflict:'profile_slug,placement'/); assert.ok(!/innerHTML=[^;]*\.value/.test(owner));
+});

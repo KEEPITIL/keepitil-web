@@ -8,6 +8,7 @@
 import Stripe from "npm:stripe@16";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { classify, handle } from "./webhook.mjs";
+import { planOrderId, handlePlanOrder } from "./plan-order.mjs";
 import { makeTicketEmailSender } from "./ticket-email.mjs";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -58,6 +59,25 @@ Deno.serve(async (req) => {
   }
 
   const kind = classify(event);
+  // ── (F) KEEPITIL plan / service payment (kil-plan-checkout): metadata.plan_order_id. Records the payment; no tier column exists on profile_meta, so nothing else changes.
+  if (planOrderId(event) != null) {
+    try {
+      const supabase = admin();
+      const res = await handlePlanOrder(event, {
+        markPaid: async (id: number, amount: number | null, sessionId: string) => {
+          const { data, error } = await supabase.from("plan_orders").update({ status: "paid", stripe_session_id: sessionId })
+            .eq("id", id).eq("status", "pending").eq("cents", amount ?? -1).select("id");
+          if (error) throw new Error(error.message);
+          return (data || []).length;
+        },
+      });
+      await ledger(event, res!.outcome, { session: (event.data.object as Stripe.Checkout.Session).id });
+      return new Response("ok", { status: 200 });
+    } catch (e) {
+      console.error("plan order handler error", String(e));
+      return new Response("handler error", { status: 500 });   // Stripe retries; the update is idempotent
+    }
+  }
   try {
     // ── (A) wifi-remote licence — UNCHANGED from v53 ──────────────────────────
     if (kind === "remove_ads") {

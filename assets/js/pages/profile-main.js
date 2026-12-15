@@ -733,13 +733,17 @@ function loadProfileMeta(){
 }
 function loadCategories(){
   if(!SB) return;
+  /* General badge: plan_tier is read on its own so a database without the column (not applied yet) cannot break the profile select. */
+  SB.from('profile_meta').select('plan_tier,plan_paid_until').eq('slug',PROFILE_SLUG).maybeSingle().then(function(r){
+    var d=r&&r.data; if(d&&d.plan_tier==='general'&&d.plan_paid_until&&new Date(d.plan_paid_until).getTime()>Date.now()){ PROFILE.generalActive=true; renderCategories(); }
+  }).catch(function(){});
   SB.from('profile_content').select('data').eq('profile_slug',PROFILE_SLUG).eq('kind','profile_categories').limit(1).then(function(r){
     if(r&&r.data&&r.data[0]&&r.data[0].data){ var cd=r.data[0].data; PROFILE.categories=cd.categories||[]; PROFILE.cat_details=cd.details||{}; renderCategories(); renderBasic(); }
   }).catch(function(){});
 }
 function renderCategories(){ var box=document.getElementById('pfCats'); if(!box)return;
   var L={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',services:'Services'};
-  box.innerHTML=(PROFILE.categories||[]).filter(function(k){return Object.prototype.hasOwnProperty.call(L,k);}).map(function(k){return '<span class="pf-catbadge '+esc(k)+'">'+esc(L[k])+'</span>';}).join('');
+  box.innerHTML=(PROFILE.categories||[]).filter(function(k){return Object.prototype.hasOwnProperty.call(L,k);}).map(function(k){return '<span class="pf-catbadge '+esc(k)+'">'+esc(L[k])+'</span>';}).join('')+(PROFILE.generalActive?'<span class="pf-catbadge pf-general">General</span>':'');
 }
 /* Next-step nudge for an owner whose listing is not public yet (instant publish): points at Edit Profile, where Publish lives. Plain listener, not a delegated handler. */
 function pubNudge(){

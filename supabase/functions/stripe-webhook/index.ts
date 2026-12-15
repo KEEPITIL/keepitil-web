@@ -8,7 +8,7 @@
 import Stripe from "npm:stripe@16";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { classify, handle } from "./webhook.mjs";
-import { planOrderId, handlePlanOrder } from "./plan-order.mjs";
+import { planOrderId, handlePlanOrder, invoiceOrderId, handleInvoicePaid } from "./plan-order.mjs";
 import { makeTicketEmailSender } from "./ticket-email.mjs";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -42,6 +42,11 @@ async function ledger(event: Stripe.Event, outcome: string, detail: Record<strin
   }
 }
 
+async function setPlanTier(slug: string, untilIso: string) {
+  const { error } = await admin().from("profile_meta").update({ plan_tier: "general", plan_paid_until: untilIso }).eq("slug", slug);
+  if (error) throw new Error(error.message);
+}
+
 Deno.serve(async (req) => {
   const sig = req.headers.get("stripe-signature");
   const body = await req.text();
@@ -59,6 +64,26 @@ Deno.serve(async (req) => {
   }
 
   const kind = classify(event);
+  // ── (G) subscription renewals: invoice.paid with the plan metadata records a new paid plan_orders row (idempotent on stripe_invoice_id) and extends plan_paid_until.
+  if (invoiceOrderId(event) != null) {
+    try {
+      const supabase = admin();
+      const res = await handleInvoicePaid(event, {
+        findOrder: async (id: number) => (await supabase.from("plan_orders").select("owner_id,profile_slug,item").eq("id", id).maybeSingle()).data,
+        insertInvoiceOrder: async (row: Record<string, unknown>) => {
+          const { error } = await supabase.from("plan_orders").insert(row);
+          if (error) { if (error.code === "23505") return 0; throw new Error(error.message); }   // unique stripe_invoice_id: this invoice was already recorded
+          return 1;
+        },
+        setTier: setPlanTier,
+      });
+      await ledger(event, res!.outcome, { invoice: (event.data.object as Stripe.Invoice).id });
+      return new Response("ok", { status: 200 });
+    } catch (e) {
+      console.error("plan invoice handler error", String(e));
+      return new Response("handler error", { status: 500 });
+    }
+  }
   // ── (F) KEEPITIL plan / service payment (kil-plan-checkout): metadata.plan_order_id. Records the payment; no tier column exists on profile_meta, so nothing else changes.
   if (planOrderId(event) != null) {
     try {
@@ -66,10 +91,15 @@ Deno.serve(async (req) => {
       const res = await handlePlanOrder(event, {
         markPaid: async (id: number, amount: number | null, sessionId: string) => {
           const { data, error } = await supabase.from("plan_orders").update({ status: "paid", stripe_session_id: sessionId })
-            .eq("id", id).eq("status", "pending").eq("cents", amount ?? -1).select("id");
+            .eq("id", id).in("status", ["pending", "paid"]).eq("cents", amount ?? -1).select("id");   // idempotent: a retry re-matches the paid row
           if (error) throw new Error(error.message);
           return (data || []).length;
         },
+        periodEnd: async (session: Stripe.Checkout.Session) => {
+          if (typeof session.subscription !== "string") return null;
+          try { return (await stripe.subscriptions.retrieve(session.subscription)).current_period_end; } catch (_e) { return null; }
+        },
+        setTier: setPlanTier,
       });
       await ledger(event, res!.outcome, { session: (event.data.object as Stripe.Checkout.Session).id });
       return new Response("ok", { status: 200 });

@@ -44,10 +44,10 @@ test('webhook: a paid session with plan_order_id marks the row paid once; unpaid
   const idx = R('supabase/functions/stripe-webhook/index.ts'); assert.match(idx, /planOrderId\(event\) != null/); assert.match(idx, /\.eq\("status", "pending"\)\.eq\("cents"/);
   assert.ok(idx.indexOf('planOrderId(event)') < idx.indexOf('if (kind === "remove_ads")'));
 });
-test('front end: flag payments defaults OFF and then touches nothing; ON posts only {profile_slug,item}; buttons keep their email fallback', () => {
+test('front end: flag payments defaults ON; an explicit false touches nothing; it posts only {profile_slug,item}; buttons keep their email fallback', () => {
   const run = (flags) => { const listeners = []; const w = { KIL_FLAGS: flags }; vm.runInNewContext(js, { window: w, document: { addEventListener: (e, f) => listeners.push(f) }, localStorage: { getItem: () => null }, location: { search: '' }, fetch: () => { throw new Error('no fetch'); } }); return { w, listeners }; };
-  const off = run(undefined); assert.equal(off.w.KIL_FLAGS.payments, false); assert.equal(off.listeners.length, 0);
-  assert.equal(run({ payments: true }).listeners.length, 1);
+  assert.equal(run(undefined).w.KIL_FLAGS.payments, true); assert.equal(run(undefined).listeners.length, 1);
+  const off = run({ payments: false }); assert.equal(off.w.KIL_FLAGS.payments, false); assert.equal(off.listeners.length, 0);
   assert.match(js, /JSON\.stringify\(\{profile_slug:slug,item:item\}\)/); assert.match(js, /checkout\\\.stripe\\\.com/);
   const svc = R('services/index.html'), pr = R('pricing/index.html');
   assert.ok(/kil-payments\.js/.test(svc) && /kil-payments\.js/.test(pr));

@@ -20,7 +20,7 @@ function chipAll(root,holders){
   });
 }
 /* Prime-first ordering: holders move to the front, best rank first (county before city at the same rank); every other card keeps its existing relative order. */
-function rankKey(r){var n=Number(r.rank); if(!(n>=1&&n<=5)) return 99; return n*2+(r.scope==='city'?1:0);}
+function rankKey(r){var n=Number(r.rank); if(!(n>=1&&n<=5)) return 99; return n*3+(r.scope==='state'?0:r.scope==='county'?1:2);}   /* best rank first; at equal rank the wider area first: state, county, city */
 function reorder(grid,h){
   var kids=[].slice.call(grid.children||[]), hold=[], rest=[];
   kids.forEach(function(c,i){var s=c.getAttribute&&c.getAttribute('href')?slugOf(c):''; if(s&&h[s]!==undefined) hold.push({c:c,k:h[s],i:i}); else rest.push(c);});

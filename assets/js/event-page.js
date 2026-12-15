@@ -82,6 +82,11 @@
         body = '<p>'+bits.join(' ')+'.</p>';
       }
       var src = host ? '<div class="src">Listing and ticketing via <b>'+esc2(host)+'</b>. KEEPITIL links to the official seller — we do not resell tickets.</div>'+(evEnded(row.starts_at, row.ends_at) ? '' : sellerLinkHtml(row.source_url, ev.ticket)) : '';
+      var sg = /(^|\.)seatgeek\.com$/i.test(host) || /^seatgeek$/i.test(String(row.source||''));
+      if(sg){   /* SeatGeek API terms: attribution that links to seatgeek.com wherever their data shows; and no search indexing of it */
+        src += '<a class="sg-badge" href="https://seatgeek.com" target="_blank" rel="noopener noreferrer nofollow" aria-label="Tickets by SeatGeek (opens seatgeek.com)">Tickets by <img class="sg-logo" src="/assets/images/seatgeek-logo-knockout.png" alt="SeatGeek" width="48" height="34" loading="lazy" decoding="async"></a>';   /* SeatGeek's official logo, unmodified (seatgeek.com/press, SeatGeek_Logos.zip); only scaled by CSS */
+        var rb = document.querySelector('meta[name="robots"]'); if(rb) rb.setAttribute('content','noindex,follow');
+      }
       about.innerHTML = body + facts + src;
       sec.style.display='';
     }

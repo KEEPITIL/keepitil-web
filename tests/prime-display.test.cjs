@@ -21,11 +21,12 @@ test('ON: only cards of active Prime holders get a SPONSORED chip, once, and ext
 });
 test('ON: ad slot renders one live ad with a SPONSORED label, rel=sponsored; non-https images and javascript: links are dropped', async () => {
   const slot = el({ 'data-kil-ad': 'discover' });
-  run(true, { ads: [{ profile_slug: 'a', image_url: 'http://x.com/a.png', link_url: null, alt: 'bad' }, { profile_slug: 'b', image_url: 'https://cdn.example.com/b.png?x=1&y=2', link_url: 'javascript:alert(1)', alt: '"><script>' }], adEls: [slot] }); await tick();
-  assert.match(slot.innerHTML, /SPONSORED/); assert.match(slot.innerHTML, /src="https:\/\/cdn\.example\.com\/b\.png\?x=1&amp;y=2"/);
+  run(true, { ads: [{ profile_slug: 'a', image_url: 'http://x.com/a.png', link_url: null, alt: 'bad' }, { profile_slug: 'b', image_url: 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/u/b.png?x=1&y=2', link_url: 'javascript:alert(1)', alt: '"><script>' }], adEls: [slot] }); await tick();
+  assert.match(slot.innerHTML, /SPONSORED/); assert.match(slot.innerHTML, /src="https:\/\/ovmqtzjfpzrbzrlkxwgw\.supabase\.co\/storage\/v1\/object\/public\/chat-images\/u\/b\.png\?x=1&amp;y=2"/);
   assert.ok(!/<a /.test(slot.innerHTML), 'unsafe link not rendered'); assert.ok(!/<script/.test(slot.innerHTML)); assert.ok(!/http:\/\/x\.com/.test(slot.innerHTML));
-  const s2 = el({ 'data-kil-ad': 'connect' }); run(true, { ads: [{ image_url: 'https://cdn.example.com/c.png', link_url: 'https://example.com/go', alt: 'C' }], adEls: [s2] }); return tick().then(() => assert.match(s2.innerHTML, /<a href="https:\/\/example\.com\/go" target="_blank" rel="sponsored noopener">/));
+  const s2 = el({ 'data-kil-ad': 'connect' }); run(true, { ads: [{ image_url: 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/u/c.png', link_url: 'https://example.com/go', alt: 'C' }], adEls: [s2] }); return tick().then(() => assert.match(s2.innerHTML, /<a href="https:\/\/example\.com\/go" target="_blank" rel="sponsored noopener">/));
 });
+test('an ad image on another host (even https) is never shown', async () => { const slot = el({ 'data-kil-ad': 'discover' }); run(true, { ads: [{ image_url: 'https://cdn.example.com/x.png', alt: 'x' }, { image_url: 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/../../x.png', alt: 'y' }], adEls: [slot] }); await tick(); assert.equal(slot.innerHTML, ''); });
 test('placement is whitelisted before it reaches the query', async () => { const r = run(true, { adEls: [el({ 'data-kil-ad': 'x&select=*' })] }); await tick(); assert.ok(!r.calls.some((u) => u.includes('profile_ads'))); });
 test('pages carry the flag file, the module and the two slots', () => {
   for (const f of ['index.html', 'connect/index.html']) { const h = R(f); assert.match(h, /prime-flags\.js(\?v=h[0-9a-f]{8})?"><\/script>\s*<script src="\/assets\/js\/prime-display\.js\?v=h[0-9a-f]{8}"/); }

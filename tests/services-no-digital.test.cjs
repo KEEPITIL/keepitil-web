@@ -13,7 +13,7 @@ test('/services has no digital-product card, buy link, or digital wording', () =
   assert.deepEqual(offers(h), ['social-media-management-standard', 'social-media-management-premium', 'artist-launch-package', 'merch-store-build',
     'merch-store-management', 'brand-presence-pass', 'brand-presence-management', 'event-promo-package', 'release-strategy-session',
     'release-graphics-pack', 'soundcloud-audit']);
-  assert.match(h, /release help from \$29\./, 'the "from" price matches the cheapest card left');
+  assert.match(h, /listing setup from \$10/, 'the meta description leads with the cheapest menu item');
 });
 
 test('shop-hub.js only fills cards already on the page (it cannot add one back from offers.json)', () => {

@@ -53,3 +53,19 @@ test('owner panel: flag OFF is inert (does not even look for supabase); ON hides
 test('ad saves use https-only checks and upsert on the (profile, placement) key', () => {
   assert.match(owner, /httpsOk\(img\)/); assert.match(owner, /onConflict:'profile_slug,placement'/); assert.ok(!/innerHTML=[^;]*\.value/.test(owner));
 });
+
+test('state/county/city ranks, industry picker, state by arrangement, and a guarded fallback when the new columns are missing', async () => {
+  const calls = [];
+  const rows = [{ scope: 'state', region: 'CA', state: 'California', rank: 1, profile_slug: null, category: 'Venues' }, { scope: 'county', region: 'x', county: 'Orange County, CA', rank: 1, profile_slug: null }, { scope: 'city', region: 'x', city: 'Irvine, CA', rank: 2, profile_slug: null }];
+  const list = { innerHTML: '' }, root = { innerHTML: '', querySelector: () => list }, q = { value: '', addEventListener() {} }, catEl = { value: '', addEventListener(_e, f) { catEl.fire = f; } };
+  const els = { primeRoot: root, primeList: list, primeQ: q, primeCat: catEl };
+  const ctx = { window: { KIL_FLAGS: { primeUi: true } }, document: { getElementById: (id) => els[id] || null }, encodeURIComponent, fetch: (u) => { calls.push(u); if (/,state,county,city,category/.test(u)) return Promise.resolve({ ok: false, status: 400, json: async () => ({}) }); return Promise.resolve({ ok: true, json: async () => (/prime_slots/.test(u) ? rows : []) }); } };
+  vm.createContext(ctx); vm.runInContext(grid, ctx);
+  for (let i = 0; i < 6; i++) await tick();
+  assert.ok(calls.some((u) => /,state,county,city,category/.test(u)) && calls.some((u) => /prime_slots\?select=scope,region,rank,profile_slug&status/.test(u)), 'falls back to the old columns on a 400');
+  assert.match(root.innerHTML, /id="primeCat"/); assert.match(root.innerHTML, /Marketing &amp; Media/);
+  const h = list.innerHTML;
+  assert.match(h, /California <small>State<\/small>/); assert.match(h, /#1<\/b> Open: by arrangement/); assert.match(h, /Orange County, CA <small>County<\/small>/); assert.match(h, /Irvine, CA <small>City<\/small>/);
+  assert.ok(h.indexOf('>State<') < h.indexOf('>County<') && h.indexOf('>County<') < h.indexOf('>City<'));
+  catEl.value = 'Brands'; catEl.fire(); assert.ok(!/>State</.test(list.innerHTML), 'a Venues-only state slot is hidden under Brands');
+});

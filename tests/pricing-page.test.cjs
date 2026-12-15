@@ -16,12 +16,12 @@ test('three tiers with the approved prices', () => {
   assert.ok(/href="\/signup" id="cta-free"/.test(html));
 });
 test('Prime grid: county $250/$200/$150/$100/$50, city $125/$100/$75/$50/$25, yearly = 10x', () => {
-  const rows = [...html.matchAll(/<tr><td>#(\d)<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><\/tr>/g)].map((m) => m.slice(1).map((x) => +x.replace(/,/g, '')));
+  const rows = [...html.matchAll(/<tr><td>#(\d)<\/td><td>By arrangement<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><\/tr>/g)].map((m) => m.slice(1).map((x) => +x.replace(/,/g, '')));
   assert.deepStrictEqual(rows.map((r) => [r[1], r[3]]), [[250, 125], [200, 100], [150, 75], [100, 50], [50, 25]]);
   for (const r of rows) { assert.strictEqual(r[2], r[1] * 10); assert.strictEqual(r[4], r[3] * 10); }
   assert.ok(/SPONSORED/.test(html) && /Statewide|first come/i.test(html + ' First come'));
 });
-test('statewide is described as a random rotation of county and city Prime listings', () => { assert.ok(/Statewide placement is not sold: it is a random rotation of county and city Prime listings/.test(html)); });
+test('state placement is by arrangement, ranks are per industry, and no random-rotation line remains', () => { assert.ok(/State placement is by arrangement/.test(html)); assert.ok(!/random rotation of county/i.test(html)); assert.ok(/for each of the 8 industries/.test(html)); assert.equal((html.match(/By arrangement/g) || []).length, 5); });
 test('all 8 industries, no commission/fee promises broken, events free for every account', () => {
   for (const i of ['Venues', 'Brands', 'Artists', 'Promoters', 'Creators', 'Marketing &amp; Media', 'Event Services', 'Communities']) assert.ok(html.includes('<span>' + i + '</span>'), i);
   assert.ok(/No booking commissions, no onboarding fees, no long-term contracts, no hidden fees/.test(text));

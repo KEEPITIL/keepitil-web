@@ -1,9 +1,9 @@
 (function(){
 'use strict';
-/* KEEPITIL plan / service checkout buttons. OFF by default: with KIL_FLAGS.payments false nothing is touched and every button keeps its email fallback. The client sends only
+/* KEEPITIL plan / service checkout buttons. ON (Joseph 2026-12-14); with KIL_FLAGS.payments false nothing is touched and every button keeps its email fallback. The client sends only
    {profile_slug, item}; the price lives in the edge function. Prime is never sold here (staff assign slots first-come). */
 window.KIL_FLAGS = window.KIL_FLAGS || {};
-if (typeof window.KIL_FLAGS.payments === 'undefined') window.KIL_FLAGS.payments = false;
+if (typeof window.KIL_FLAGS.payments === 'undefined') window.KIL_FLAGS.payments = true;
 if (!window.KIL_FLAGS.payments) return;
 var BASE='https://ovmqtzjfpzrbzrlkxwgw.supabase.co', REF='ovmqtzjfpzrbzrlkxwgw';
 function token(){ try{ var r=JSON.parse(localStorage.getItem('sb-'+REF+'-auth-token')||'null'); return r&&r.access_token||''; }catch(e){ return ''; } }

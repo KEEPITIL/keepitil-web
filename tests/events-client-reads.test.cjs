@@ -13,8 +13,8 @@ const F = "show_on_explore.is.null,show_on_explore.eq.true";
 
 const LISTS = [   // lists: must carry the listing filter in the query itself
   ["index.html", /from\('events'\)\.select\('slug,title[^\n]*/],
-  ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz[a-z_,]*'\)\s*\n\s*\.eq\('venue'[^\n]*/],
-  ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz[a-z_,]*'\)\s*\n\s*\.eq\('city'[^\n]*/],
+  ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz'\)\s*\n\s*\.eq\('venue'[^\n]*/],
+  ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz'\)\s*\n\s*\.eq\('city'[^\n]*/],
   ["assets/js/pages/connect-roster.js", /fetch\(U\+'\/rest\/v1\/events\?[^\n]*/],   // Connect Events category (member-created, published, listed)
 ];
 test("every list read of events filters unlisted rows in the query", () => {
@@ -28,14 +28,14 @@ test("the sitemap and prerender list asks for show_on_explore and drops unlisted
   assert.match(s, /select=slug,show_on_explore/); assert.match(s, /unlisted\.has/);
 });
 
-test("the retired CHO chat (2026-12-13) no longer reads events at all, so it cannot leak unlisted ones", () => {
+test("CHO open/find <title> filters unlisted events in its REST query", () => {
   const ai = read("assets/js/keepitil-ai.js");
-  assert.doesNotMatch(ai, /choRest\(\s*['"`]events\?/);
-  assert.match("choRest('events?select=slug'", /choRest\(\s*['"`]events\?/, "negative control");
+  const m = ai.match(/choRest\('events\?[^\n]*/);
+  assert.ok(m, "the CHO events query exists"); assert.ok(m[0].includes("or=(" + F + ")"), m[0].slice(0, 140));
 });
 
 test("event.html carries the current shell stamp (the generated pages follow it)", () => {
-  assert.match(read("event.html"), /keepitil-shell\.js\?v=20261213a/);
+  assert.match(read("event.html"), /keepitil-shell\.js\?v=20261214a/);
 });
 
 test("the single-event read by id uses get_public_event, not the events table", () => {
@@ -65,6 +65,7 @@ test("no NEW direct read of the events table exists outside this inventory (NEGA
   const known = {
     "index.html": 1, "assets/js/event-page.js": 2, "assets/js/kil-discover.js": 2,   // lists, filtered
     "scripts/build-event-pages.mjs": 1,                                                // prerender slug list (listed events only; the sitemap also excludes unlisted)
+    "assets/js/keepitil-ai.js": 1,                                                      // CHO "open/find <title>": REST events?... with the listed filter (tested below)
     "assets/js/pages/connect-roster.js": 1,                                            // Connect Events category: published + member-created, with the listed filter (LISTS above)
     "assets/js/pages/profile-ig.js": 1,                                                // My tickets: events(...) embed, covered by events_ticket_holder_read
   };

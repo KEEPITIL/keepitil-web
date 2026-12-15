@@ -93,9 +93,49 @@ test("K2 the events sitemap never lists an unlisted event", async () => {
   assert.match(src, /buildEventsSitemap\(rows\.filter\(\(r\) => !unlisted\.has\(r\.slug\)\)/);
 });
 
-test("K2 the CHO 'open / find <title>' path is retired with the AI chat (2026-12-13): no choOpenNamed, so no unlisted-event lookup", () => {
+test("K2 CHO 'open / find <title>' never returns an unlisted event (executes the real choOpenNamed against a fake PostgREST that applies the or= filter)", async () => {
   const src = read("assets/js/keepitil-ai.js");
-  assert.equal(src.indexOf("function choOpenNamed(t)"), -1);
+  const start = src.indexOf("function choOpenNamed(t)");
+  assert.ok(start > 0);
+  let depth = 0, end = -1;
+  for (let i = src.indexOf("{", start); i < src.length; i++) { if (src[i] === "{") depth++; else if (src[i] === "}" && --depth === 0) { end = i + 1; break; } }
+  const fnSrc = src.slice(start, end);
+  const rows = [
+    { slug: "secret-night", title: "Secret Night", status: "published", show_on_explore: false },
+    { slug: "open-night", title: "Open Night", status: "published", show_on_explore: true },
+    { slug: "old-night", title: "Old Night", status: "published", show_on_explore: null },
+    { slug: "draft-night", title: "Draft Night", status: "draft", show_on_explore: true },
+  ];
+  const calls = [];
+  // a tiny PostgREST: status=eq.x, title=ilike.*x*, or=(show_on_explore.is.null,show_on_explore.eq.true), limit
+  const rest = (p) => {
+    calls.push(p);
+    const [table, q] = p.split("?"); const qs = new URLSearchParams(q);
+    if (table !== "events") return Promise.resolve([]);
+    let out = rows.filter((r) => r.status === qs.get("status").replace(/^eq\./, ""));
+    const t = decodeURIComponent(qs.get("title").replace(/^ilike\./, "")).replace(/\*/g, "").toLowerCase();
+    out = out.filter((r) => r.title.toLowerCase().includes(t));
+    const or = qs.get("or");
+    if (or === "(show_on_explore.is.null,show_on_explore.eq.true)") out = out.filter((r) => r.show_on_explore === null || r.show_on_explore === true);
+    else if (or) throw new Error("unexpected or filter " + or);
+    return Promise.resolve(out.slice(0, Number(qs.get("limit") || 1)));
+  };
+  const make = (restFn) => {
+    const went = [];
+    const ctx = { choRest: restFn, choGo: (href, label) => { went.push([href, label]); return { href, label }; }, Promise, encodeURIComponent, decodeURIComponent };
+    vm.createContext(ctx);
+    vm.runInContext(fnSrc, ctx);
+    return { go: (t) => ctx.choOpenNamed(t).then(() => went.slice()), went };
+  };
+  const c = make(rest);
+  assert.deepEqual(await c.go("find event secret night"), [], "an unlisted title is never returned");
+  assert.deepEqual(await make(rest).go("find event open night"), [["/event?e=open-night", "Open Night"]]);
+  assert.deepEqual(await make(rest).go("find event old night"), [["/event?e=old-night", "Old Night"]], "a null flag counts as listed");
+  assert.deepEqual(await make(rest).go("find event draft night"), []);
+  assert.ok(calls.some((p) => /^events\?/.test(p) && p.includes("show_on_explore.eq.true")));
+  // NEGATIVE CONTROL: the old query (no or=) WOULD have returned it, so the fake backend can tell the difference
+  const oldRest = (p) => rest(p.replace("&or=(show_on_explore.is.null,show_on_explore.eq.true)", ""));
+  assert.deepEqual(await make(oldRest).go("find event secret night"), [["/event?e=secret-night", "Secret Night"]]);
 });
 
 test("K2 no REST-style read of events?... lists events without the listed filter (whole repo scan)", () => {

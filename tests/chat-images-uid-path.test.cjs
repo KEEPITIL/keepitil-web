@@ -16,7 +16,9 @@ test('profile.html: every image upload path starts with the signed-in user id (a
   const path = run(expr, { SESSION: { user: { id: UID } }, PROFILE_SLUG: 'groove-trooper', Date, file: { name: 'My Photo.JPG' } });
   assert.match(path, new RegExp('^' + UID + '/profiles/groove-trooper/\\d+-My_Photo\\.JPG$'));
   assert.equal(policyAllows(path, UID), true); assert.equal(policyAllows(path, OTHER), false, 'someone else folder is refused');
-  assert.equal((src.match(/storage\.from\('chat-images'\)\.upload\(/g) || []).length, 1, 'one upload call, so every profile image shares the prefixed path');
+  // two upload calls now: profile-main's uploadImage (the prefixed path asserted above) and the Prime ad-image editor (prime-owner.js, flag OFF), whose path is also <uid>/ads/<slug>/...
+  assert.equal((src.match(/storage\.from\('chat-images'\)\.upload\(/g) || []).length, 2, 'exactly these two upload calls');
+  assert.match(src, /\.upload\(uid\+'\/ads\/'\+slug\+'\/'\+Date\.now\(\)/, 'the ad editor path starts with the signed-in uid');
 });
 test('create-event.html: the flyer path is <uid>/event-flyers/..., the uid comes from the session, and a signed-out user is told to sign in instead of uploading', () => {
   const src = READ('create-event.html');
@@ -34,8 +36,8 @@ test('NEGATIVE CONTROL: the previous paths (event-flyers/..., profiles/<slug>/..
 });
 test('only these two pages upload to chat-images (the list KODE asked for): nothing else writes to the bucket, so no other feature needs a new path', () => {
   const { execSync } = require('child_process');
-  const hits = execSync("git grep -l \"chat-images\" -- . ':!*.test.*' ':!*.md' ':!.github' ':!app' || true", { cwd: ROOT }).toString().trim().split('\n').filter(Boolean).sort();
+  const hits = execSync("git grep -l \"chat-images\" -- . ':!*.test.*' ':!*.md' ':!.github' ':!app' ':!db' || true", { cwd: ROOT }).toString().trim().split('\n').filter(Boolean).filter((h) => h !== 'assets/js/prime-display.js' /* read-only: only compares an ad image URL to the bucket prefix, never writes */).sort();
   // profile.html's scripts live in assets/js/pages/profile-*.js since the CSP inline-script migration: those files count as the profile page
   const pages = [...new Set(hits.map((h) => (/^assets\/js\/pages\/profile-/.test(h) ? 'profile.html' : h)))].sort();
-  assert.deepEqual(pages, ['create-event.html', 'profile.html']);
+  assert.deepEqual(pages, ['assets/js/pages/prime-owner.js', 'create-event.html', 'profile.html']);  // prime-owner.js = Prime ad images, uid-prefixed path, loaded by profile.html
 });

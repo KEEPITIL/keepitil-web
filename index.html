@@ -506,6 +506,7 @@
 #evx .evx-save.on img{opacity:1;filter:brightness(1.2) drop-shadow(0 0 9px rgba(0,255,136,.95));}
 /* Desktop hover overlay (Muse 2026-12-14): it used to cover the whole lower card, title included. Now it is one compact row of buttons on the foot line only (beside the save heart),
    so the date, title and venue stay readable; the foot row (price + Details) hides while the buttons show. */
+#evx .evx-sg{position:relative;z-index:5;display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-size:.7rem;color:#cfcfcf;text-decoration:none}#evx .evx-sg .sg-logo{display:block;height:22px;width:auto}
 #evx .evx-actions{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:row;gap:6px;padding:0 13px 12px 62px;background:none;transform:translateY(101%);transition:transform .25s ease,opacity .2s;opacity:0;}
 #evx .evx-flyer:hover .evx-foot,#evx .evx-flyer.open .evx-foot{visibility:hidden;}
 #evx .evx-actions .evx-act{flex:1 1 0;min-width:0;padding:7px 4px;font-size:.56rem;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -2521,6 +2522,7 @@ function flyer(e,showPick){
     +'<div class="evx-body"><div class="evx-date">'+h(fmtLong(e.date))+'</div>'
     +'<div class="evx-title"><a class="evx-link" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">'+h(e.title)+'</a></div>'
     +'<div class="evx-venue">📍 '+h(e.venue)+(e.city?' · '+h(e.city):'')+'</div>'
+    +(e.sg?'<a class="evx-sg" href="https://seatgeek.com" target="_blank" rel="noopener noreferrer nofollow" aria-label="Tickets by SeatGeek (opens seatgeek.com)">Tickets by <img class="sg-logo" src="/assets/images/seatgeek-logo-knockout.png" alt="SeatGeek" width="32" height="23" loading="lazy" decoding="async"></a>':'')   /* SeatGeek API terms: attribution link on every card with their data */
     +'<div class="evx-foot"><span class="evx-price">'+pr+'</span><a class="evx-cta evx-link" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'" aria-label="Details: '+h(e.title)+'">Details</a></div></div>'
     +'<div class="evx-actions">'
       +((e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🎟 '+h(e.ctaShort||'Tickets')+'</a>':'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+epage+'">🎟 '+h(e.ctaShort||'Tickets')+'</a>')
@@ -3313,6 +3315,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
         genre:g||'KEEPITIL',gcat:_cl.gcat,ecat:_cl.ecat,img:(window.KilImgHost?window.KilImgHost.clean(e.cover_url||e.img||''):(e.cover_url||e.img||'')),
         ticket:(e.source_url&&!internal)?e.source_url:('/event?e='+encodeURIComponent(e.slug||'')),
         price:(window.KilEventFacts?window.KilEventFacts.priceLabel(e):'')||'Tickets',ctaShort:window.KilEventFacts?window.KilEventFacts.ctaShort(e):'Tickets',ctaLong:window.KilEventFacts?window.KilEventFacts.ctaLabel(e):'Buy tickets',pick:!!e.featured,keepitil:internal,slug:e.slug,owner:e.owner_handle||'',
+        sg:/^seatgeek$/i.test(String(e.source||''))||/^https?:\/\/([a-z0-9-]+\.)*seatgeek\.com(\/|$)/i.test(String(e.source_url||'')),
         api:/^(seatgeek|ticketmaster)$/i.test(String(e.source||''))};   /* API filler: drawn after the sponsor card in each day rail (railOrder) */
     });
   }

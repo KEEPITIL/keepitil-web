@@ -57,3 +57,13 @@ test('ordering ON: only same-site profile links are reordered, and the fetch ask
   const r = runOrder(true, [{ profile_slug: 'b', scope: 'county', rank: 1 }], ['https://evil.example/profile?slug=b', P('a'), P('b')]); await tick();
   assert.deepEqual(r.order(), [P('b'), 'https://evil.example/profile?slug=b', P('a')]); assert.ok(r.calls.some((u) => /prime_slots\?select=profile_slug,scope,rank&status=eq\.active/.test(u)));
 });
+
+test('ordering ON, state keys: at equal rank state goes before county before city; rank still wins over scope', async () => {
+  const slots = [{ profile_slug: 'city1', scope: 'city', rank: 1 }, { profile_slug: 'cty1', scope: 'county', rank: 1 }, { profile_slug: 'st1', scope: 'state', rank: 1 }, { profile_slug: 'st3', scope: 'state', rank: 3 }, { profile_slug: 'city2', scope: 'city', rank: 2 }, { profile_slug: 'cty2', scope: 'county', rank: 2 }, { profile_slug: 'st2', scope: 'state', rank: 2 }];
+  const r = runOrder(true, slots, [P('x'), P('st3'), P('city2'), P('city1'), P('y'), P('st2'), P('cty2'), P('cty1'), P('st1')]); await tick();
+  assert.deepEqual(r.order(), ['st1', 'cty1', 'city1', 'st2', 'cty2', 'city2', 'st3'].map(P).concat([P('x'), P('y')]));
+});
+test('ordering ON: a profile holding a state #3 and a city #1 sorts at its best (city #1)', async () => {
+  const r = runOrder(true, [{ profile_slug: 'm', scope: 'state', rank: 3 }, { profile_slug: 'm', scope: 'city', rank: 1 }, { profile_slug: 'n', scope: 'county', rank: 2 }], [P('n'), P('m')]); await tick();
+  assert.deepEqual(r.order(), [P('m'), P('n')]);
+});

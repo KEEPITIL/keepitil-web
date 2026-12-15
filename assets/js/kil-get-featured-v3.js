@@ -63,7 +63,7 @@
     var socPick = SOCS.map(function (x) { return '<label class="gf-dd-opt"><input type="checkbox" name="gf_soc" value="' + x[0] + '"' + (x[0] === 'instagram' ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('');
     var socFields = SOCS.map(function (x) { return '<div class="gf-soc" data-soc="' + x[0] + '"' + (x[0] === 'instagram' ? '' : ' hidden') + '>' + field(x[1], textIn(x[0], x[2])) + '</div>'; }).join('');
     mount.innerHTML += '<div class="gf-card"><h2>Get Featured on KEEPITIL Connect</h2>' +
-      '<p class="gf-sub">A free artist feature on keepitil.com, shared across our pages. Artwork and artists of all kinds — tell us your story and upload your best photos. Your main photo becomes your article cover.</p>' +
+      '<p class="gf-sub">A free listing on keepitil.com, shared across our pages, for any account type: artists, brands, organizers, venues and services. Tell us your story and upload your best photos. Your main photo becomes your article cover. Want more reach? Upgrade to General or Prime any time.</p>' +
       '<form id="gf-form" novalidate>' +
       '<label>I am a… (select all that apply) *</label><div class="gf-dd" data-dd="cat"><button type="button" class="gf-dd-btn"><span class="gf-dd-txt">Select your category</span><span>\u25BE</span></button><div class="gf-dd-panel" hidden>' + cats + '</div></div>' +
       field('Artist / stage / brand name *', textIn('stage_name', 'Your public name', true)) +

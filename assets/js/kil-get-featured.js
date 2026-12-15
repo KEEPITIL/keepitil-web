@@ -49,7 +49,7 @@
     var style = document.createElement('style'); style.textContent = CSS; mount.appendChild(style);
     var cats = CATS.map(function (c, i) { return '<label><input type="radio" name="category" value="' + c[0] + '"' + (i === 0 ? ' checked' : '') + '> ' + esc(c[1]) + '</label>'; }).join('');
     mount.innerHTML += '<div class="gf-card"><h2>Get Featured on KEEPITIL Connect</h2>' +
-      '<p class="gf-sub">A free artist feature on keepitil.com, shared across our pages. Artwork and artists of all kinds — tell us your story and upload your best photos. Your main photo becomes your article cover.</p>' +
+      '<p class="gf-sub">A free listing on keepitil.com, shared across our pages, for any account type: artists, brands, organizers, venues and services. Tell us your story and upload your best photos. Your main photo becomes your article cover. Want more reach? Upgrade to General or Prime any time.</p>' +
       '<form id="gf-form" novalidate>' +
       '<label>I am a…</label><div class="gf-cats">' + cats + '</div>' +
       field('Artist / stage / brand name *', textIn('stage_name', 'Your public name', true)) +

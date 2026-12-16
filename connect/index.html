@@ -131,8 +131,8 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 .seg button[data-k=venue].on{background:var(--venue);color:#052436;}
 .seg button[data-k=services].on{background:#ffd23f;color:#2a2204;}
 .seg button[data-k=event].on{background:#ff5c8a;color:#2a0714;}
-.search{flex:1;min-width:200px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid var(--panel-brd);border-radius:12px;padding:10px 16px;}
-.search input{flex:1;background:none;border:0;color:var(--ink);font-family:var(--fb);font-size:.95rem;outline:none;}
+.search{flex:1;min-width:200px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid var(--panel-brd);border-radius:12px;padding:8px 16px;}
+.search input{flex:1;background:none;border:0;color:var(--ink);font-family:var(--fb);font-size:.95rem;outline:none;min-height:24px;}  /* punch list 12-11: the field itself is at least 24px tall (was 19px); the label's vertical padding below gives that height back so the bar stays ~41px */
 .search input::placeholder{color:var(--ink3);}
 .count{font-size:.76rem;color:var(--ink3);white-space:nowrap;}
 @media(max-width:768px){#count{display:none!important}}

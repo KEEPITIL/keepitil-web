@@ -371,9 +371,10 @@
     +  'border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.6),0 0 18px var(--kra-glow);'
     +  'z-index:10000;}'
     +'.kr-volpop[hidden]{display:none;}'
-    +'.kr-volpop .kr-vol{-webkit-appearance:slider-vertical;appearance:slider-vertical;'
+    +'.kr-volpop .kr-vol{'
     +  'writing-mode:vertical-lr;direction:rtl;width:26px;height:96px;margin:0;padding:0;'
     +  'flex:0 0 auto;accent-color:var(--kra);cursor:pointer;background:transparent;}'
+    +'@supports (font:-apple-system-body){.kr-volpop .kr-vol{-webkit-appearance:slider-vertical;}}'   /* Safari only: the vertical slider look. Chrome draws it from writing-mode above and warns about the slider-vertical appearance value (punch list 12-11) */
     +'.kr-volnum{font-size:.52rem;font-weight:800;letter-spacing:.08em;color:var(--kra-txt);'
     +  'font-variant-numeric:tabular-nums;}'
     +'.kr-wave i:nth-child(6n+1){height:8px;animation-delay:0s}'

@@ -374,7 +374,6 @@
     +'.kr-volpop .kr-vol{'
     +  'writing-mode:vertical-lr;direction:rtl;width:26px;height:96px;margin:0;padding:0;'
     +  'flex:0 0 auto;accent-color:var(--kra);cursor:pointer;background:transparent;}'
-    +'@supports (font:-apple-system-body){.kr-volpop .kr-vol{-webkit-appearance:slider-vertical;}}'   /* Safari only: the vertical slider look. Chrome draws it from writing-mode above and warns about the slider-vertical appearance value (punch list 12-11) */
     +'.kr-volnum{font-size:.52rem;font-weight:800;letter-spacing:.08em;color:var(--kra-txt);'
     +  'font-variant-numeric:tabular-nums;}'
     +'.kr-wave i:nth-child(6n+1){height:8px;animation-delay:0s}'
@@ -609,6 +608,8 @@
     +  '#kr-drawer{max-height:58vh;}'
     +'}';
   document.head.appendChild(css);
+  /* Safari only, decided at run time: its vertical slider look needs the prefixed value. Chrome warns about that value even inside a non-matching @supports, so it is never in the stylesheet text. */
+  try{ if(window.CSS&&CSS.supports&&CSS.supports('font','-apple-system-body')) css.appendChild(document.createTextNode('.kr-volpop .kr-vol{-webkit-appearance:slider-vertical;}')); }catch(e){}
 
   /* SHUFFLE and REPEAT were the characters ⇄ and ↺, sized by --kr-util-glyph, while VOLUME and
      CHAT are SVGs sized by --kr-util-ic. Two knobs for one row of four icons cannot be matched:

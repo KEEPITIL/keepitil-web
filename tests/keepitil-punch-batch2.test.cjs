@@ -44,9 +44,10 @@ test('/connect/ search: the input is at least 24px tall and the label keeps the 
   assert.match(h, /\.search\{flex:1;min-width:200px;[^}]*padding:8px 16px/);
   assert.match(h, /@media \(pointer:coarse\)\{[\s\S]*?\.search\{min-height:44px\}/, 'touch screens keep their 44px bar');
 });
-test('radio volume slider: no unprefixed appearance:slider-vertical; the vertical look comes from writing-mode, Safari keeps its prefixed value behind a Safari-only @supports', () => {
-  const js = read('assets/js/keepitil-radio.js');
-  assert.doesNotMatch(js, /[^-]appearance:slider-vertical/);
+test('radio volume slider: the stylesheet text never contains slider-vertical; only a runtime Safari check (CSS.supports font -apple-system-body) appends it', () => {
+  const js = read('assets/js/keepitil-radio.js'), lines = js.split('\n').filter((l) => /slider-vertical/.test(l.replace(/\/\*.*?\*\//g, '')));
+  assert.equal(lines.length, 1, 'one place only');
+  assert.match(lines[0], /CSS\.supports\('font','-apple-system-body'\)/, 'guarded at run time on that same line');
   assert.match(js, /\.kr-volpop \.kr-vol\{'\s*\+\s*'writing-mode:vertical-lr;direction:rtl;width:26px;height:96px/);
-  assert.match(js, /@supports \(font:-apple-system-body\)\{\.kr-volpop \.kr-vol\{-webkit-appearance:slider-vertical;\}\}/);
+  assert.doesNotMatch(js, /@supports[^\n]*slider-vertical/);
 });

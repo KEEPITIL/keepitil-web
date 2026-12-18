@@ -13,7 +13,7 @@ const BLOCKS = [
 // 2026-12-14 (instant-publish listings): Services tab + Venue/Services profile_meta rows on Connect. Was 054941e8…a5c9.
 // 2026-12-14 (batch 1): Services stat on Connect. Was previous hash.
 // 2026-12-18 (rendering truth): hero counts read a dash until every roster fetch settles, then an empty category is hidden. Was 811a640c…8196b.
-"hash": "592e370ffbf8f4bd8e6f1c49e1500fe81a37172aea517163a2168d9fa4c7e67c"
+"hash": "d6aa902d24be9fdc574ba97b4e73cda7424da66e89b8ae7ade8ae2d0b3e8e1c4"
 },
 {
 "page": "earn/index.html",

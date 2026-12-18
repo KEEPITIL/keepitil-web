@@ -29,14 +29,14 @@ test("it pushes to prerender/run-<id>, or (only with EVENT_PRERENDER_PUSH on) th
   const mainStep = code.slice(code.indexOf("Publish the generated files to main"));
   assert.match(mainStep, /if: \$\{\{ vars\.EVENT_PRERENDER_PUSH == 'on' && steps\.dedupe\.outputs\.skip != 'none' \}\}/);
   assert.match(mainStep, /grep -vE '\^\(event\/\|sitemap-events/, "refuses to commit anything outside the generated paths");
-  assert.match(mainStep, /git add event sitemap-events\.xml/); assert.match(mainStep, /gh workflow run pages\.yml --ref main/);
+  assert.match(mainStep, /git add event sitemap-events\.xml index\.html/); assert.match(mainStep, /gh workflow run pages\.yml --ref main/);
 });
 test("it only runs when the repository variable EVENT_PRERENDER is on", () => {
   assert.match(code, /if: \$\{\{ vars\.EVENT_PRERENDER == 'on' \}\}/);
 });
 test("the prerender branch carries the regenerated events sitemap too", () => {
-  assert.match(code, /git status --porcelain event sitemap-events\.xml/);
-  assert.match(code, /git add event sitemap-events\.xml/);
+  assert.match(code, /git status --porcelain event sitemap-events\.xml index\.html/);
+  assert.match(code, /git add event sitemap-events\.xml index\.html/);
 });
 test("scheduled every 30 minutes (offset from the hour), plus manual and dispatch triggers", () => {
   assert.match(code, /cron: '11,41 \* \* \* \*'/); assert.match(code, /workflow_dispatch:/); assert.match(code, /types: \[event-changed\]/);

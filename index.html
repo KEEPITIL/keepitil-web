@@ -1404,9 +1404,9 @@
 
 
         <div class="hero-stats" aria-label="KEEPITIL at a glance">
-          <div class="stat"><b id="dEV">—</b><span>Events</span></div>
-          <div class="stat"><b id="dVE">—</b><span>Venues</span></div>
-          <div class="stat"><b id="dCI">—</b><span>Cities</span></div>
+          <div class="stat"><b id="dEV">1.8K</b><span>Events</span></div>
+          <div class="stat"><b id="dVE">650</b><span>Venues</span></div>
+          <div class="stat"><b id="dCI">42</b><span>Cities</span></div>
         </div>
       </div>
     </div>
@@ -3284,7 +3284,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
   try{ var m=document.documentElement.innerHTML.match(/eyJ[A-Za-z0-9._-]{60,}/); K=m?m[0]:''; }catch(e){}
   if(!K) return;
   function fmtN(n){ n=Number(n)||0; return n>=1000 ? (n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,'')+'K' : String(n); }
-  function set(id,v){ var e=document.getElementById(id); if(e && v!=null) e.textContent=fmtN(v); }
+  function set(id,v){ var e=document.getElementById(id); if(!e) return; var box=e.parentNode; if(!(Number(v)>0)){ if(box) box.style.display='none'; return; } e.textContent=fmtN(v); if(box) box.style.display=''; }
   fetch(U+'/rest/v1/rpc/discovery_page_stats',{method:'POST',
     headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:'{}'})
     .then(function(r){ return r.ok?r.json():null; })

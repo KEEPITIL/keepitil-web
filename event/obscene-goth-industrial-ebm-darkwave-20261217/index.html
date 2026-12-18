@@ -270,7 +270,7 @@
 </style>
 </head>
 <body>
-<div id="kil-pwgate"><div class="box"><h2>🔒 Private event</h2><p>This event is password protected — enter the password from your host.</p><input id="kil-pw" type="password" autocomplete="off" placeholder="Event password"/><button id="kil-pwgo">Unlock</button><div class="err" id="kil-pwerr"></div></div></div>
+<div id="kil-pwgate"></div>
 
 <header id="main-nav"><div class="hd"><a href="/" class="brand">⚡ KEEPITIL</a> <a class="back" id="ev-back" href="/">&larr; My events</a></div></header>
 <main class="wrap">
@@ -297,14 +297,15 @@
           <div class="ev-policy" id="ev-policy" hidden></div>   <!-- age / refund policy + online link (kil-event-policies.js; nothing until the DRAFT SQL is applied) -->
           <p class="desc" id="ev-desc" style="display:none"></p>
         </div>
+        <p class="ev-notix" id="ev-notix">No tickets listed on KEEPITIL for this event.</p>
         <div class="tixcard" id="sec-tickets" style="display:none">
-          <div class="tixhd">Tickets</div>
+          <div class="tixhd" id="tix-hd"></div>
           <div class="tixrows" id="ev-tickets"></div>
           <div class="tixfoot" id="ev-tixfoot" style="display:none">
             <span class="tf-count" id="tf-count"></span>
             <span class="tf-sub" id="tf-sub"></span>
             <span class="tf-tax" id="tf-tax" hidden></span>
-            <button class="tf-buy" id="tf-buy" type="button" disabled>Buy</button>
+            <button class="tf-buy" id="tf-buy" type="button" disabled></button>
           </div>
           <div class="tix-terms" id="tix-terms" style="display:none">By purchasing you agree to the <a href="/ticket-terms">Ticket Terms</a> &amp; <a href="/refund">Refund Policy</a>.</div>
         </div>

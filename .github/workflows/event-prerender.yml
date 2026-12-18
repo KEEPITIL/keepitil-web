@@ -35,20 +35,22 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22 }
       - name: Generate event pages
-        run: node scripts/build-event-pages.mjs --out .
+        run: |
+          node scripts/build-event-pages.mjs --out .
+          node scripts/build-home-stats.mjs
       - name: Skip when a prerender branch already carries exactly these pages
         id: dedupe
         run: |
-          if [ -z "$(git status --porcelain event sitemap-events.xml)" ]; then echo "skip=none" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$(git status --porcelain event sitemap-events.xml index.html)" ]; then echo "skip=none" >> "$GITHUB_OUTPUT"; exit 0; fi
           if b=$(sh scripts/prerender-dedupe.sh); then echo "skip=$b" >> "$GITHUB_OUTPUT"; echo "Already waiting on branch \`$b\` (same pages): nothing pushed." >> "$GITHUB_STEP_SUMMARY"; else echo "skip=no" >> "$GITHUB_OUTPUT"; fi
       - name: Push the generated pages to a branch if anything changed
         if: ${{ steps.dedupe.outputs.skip == 'no' && vars.EVENT_PRERENDER_PUSH != 'on' }}
         run: |
-          if [ -z "$(git status --porcelain event sitemap-events.xml)" ]; then echo "no change"; echo "No event page changed." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          if [ -z "$(git status --porcelain event sitemap-events.xml index.html)" ]; then echo "no change"; echo "No event page changed." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           git config user.name "keepitil-bot"; git config user.email "keepitil-bot@users.noreply.github.com"
           branch="prerender/run-${{ github.run_id }}"
           git checkout -b "$branch"
-          git add event sitemap-events.xml
+          git add event sitemap-events.xml index.html
           git commit -m "Event pages: regenerate prerendered event pages (run ${{ github.run_id }})"
           git push origin "$branch"
           echo "Pushed branch \`$branch\`. Open a PR: https://github.com/${{ github.repository }}/compare/main...$branch?expand=1" >> "$GITHUB_STEP_SUMMARY"
@@ -58,10 +60,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          if git status --porcelain | awk '{print $2}' | grep -vE '^(event/|sitemap-events\.xml$)'; then echo "Unexpected change outside event/ and sitemap-events.xml: nothing published." >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
-          if [ -z "$(git status --porcelain event sitemap-events.xml)" ]; then echo "no change"; exit 0; fi
+          if git status --porcelain | awk '{print $2}' | grep -vE '^(event/|sitemap-events\.xml$|index\.html$)'; then echo "Unexpected change outside event/, sitemap-events.xml and index.html: nothing published." >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          if [ -z "$(git status --porcelain event sitemap-events.xml index.html)" ]; then echo "no change"; exit 0; fi
           git config user.name "keepitil-bot"; git config user.email "keepitil-bot@users.noreply.github.com"
-          git add event sitemap-events.xml
+          git add event sitemap-events.xml index.html
           git commit -m "Event pages: regenerate prerendered event pages (run ${{ github.run_id }})"
           for i in 1 2 3; do
             if git push origin HEAD:main; then pushed=yes; break; fi

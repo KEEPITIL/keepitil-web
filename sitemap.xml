@@ -4,6 +4,7 @@
      and every /public/profile/* and /blog/agent-* entry pointed at profiles deleted on 2026-08-14.
      Every URL below was fetched and confirmed to return a real page, not the router. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://keepitil.com/download</loc><lastmod>2026-12-18</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://keepitil.com/pricing</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://keepitil.com/</loc><lastmod>2026-09-02</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
   <!-- Discover directory (2026-11-07). Lists are fetched in the browser on each visit,

@@ -86,6 +86,8 @@ export function renderEventPage(template, row) {
   h = replaceOnce(h, '<div class="meta" id="ev-venue"></div>', '<div class="meta" id="ev-venue">' + esc(loc ? '📍 ' + loc : '') + '</div>', 'venue');
   if (genre) h = replaceOnce(h, '<span class="genre" id="ev-genre" style="display:none;"></span>', '<span class="genre" id="ev-genre" style="display:inline-block;">' + esc(genre) + '</span>', 'genre');
   if (desc) h = replaceOnce(h, '<p class="desc" id="ev-desc" style="display:none"></p>', '<p class="desc" id="ev-desc">' + esc(desc) + '</p>', 'desc');
+  // an imported / external event has no KEEPITIL ticket tiers: say so in the HTML (the live script removes this line once it hydrates; the page links out itself)
+  if (row.is_external === true || isSeatGeekRow(row)) h = replaceOnce(h, '<div class="tixcard" id="sec-tickets"', '<p class="ev-notix" id="ev-notix">No tickets listed on KEEPITIL for this event.</p>\n        <div class="tixcard" id="sec-tickets"', 'notix');
   if (isSeatGeekRow(row)) h = replaceOnce(h, '<meta name="robots" content="index,follow">', '<meta name="robots" content="noindex,follow">', 'robots');
   return h;
 }

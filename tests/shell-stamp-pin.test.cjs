@@ -18,6 +18,7 @@ const PINS = [   // append-only: [stamp, sha1 of keepitil-shell.js with LF line 
   ['20261211a', '7535153297c947801c052533206697ef369e4d41'],   // nav: Profile is the 5th button, Earn in the footer, no Login in the top nav (Joe 12-11)
   ['20261213a', '41257590fb16a5fe68fb4453c14303f180430537'],   // Culture "Discuss in Community" CTA removed (Community is gone)
   ['20261214a', '3b8b73844cb8fe2381220eaa590a98386ded3c94'],   // heroes fit above the bottom nav in the app + AI chat route hidden (Founder 12-13, #616)
+  ['20261218a', '4a5e3a6fe071bb94a975a9dec53805055b47b18a'],   // Support link in the footer legal row and profile menu (KODE 12-18)
 ];
 const hash = () => crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 

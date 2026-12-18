@@ -978,7 +978,9 @@ function openEditProfile(){
   function bindPrev(fileId,prevId){var f=document.getElementById(fileId);if(!f)return;f.addEventListener('change',function(){var file=f.files&&f.files[0];if(!file)return;var rd=new FileReader();rd.onload=function(){var p=document.getElementById(prevId);if(p)p.src=rd.result;};rd.readAsDataURL(file);});}
   bindPrev('epAvatarFile','epAvatarPrev'); bindPrev('epCoverFile','epCoverPrev'); bindPrev('epCoverMFile','epCoverMPrev');
   document.getElementById('epSave').onclick=saveEditProfile;
-  var _ac=document.getElementById('epAcct'); if(_ac&&PROFILE.account_type) _ac.value=PROFILE.account_type;
+  var _ac=document.getElementById('epAcct');
+  if(_ac&&PROFILE.account_type){ var _has=false; [].slice.call(_ac.options).forEach(function(o){ if(o.value===PROFILE.account_type) _has=true; }); if(!_has){ var _o=document.createElement('option'); _o.value=PROFILE.account_type; _o.textContent=PROFILE.account_type; _ac.appendChild(_o); } _ac.value=PROFILE.account_type; }
+  EP_SNAP=kilProfileSnapshot(PROFILE);
   // prefill categories + per-category details
   var cats=(PROFILE.categories||[]), det=(PROFILE.cat_details||{});
   document.querySelectorAll('.epCat').forEach(function(c){ c.checked=cats.indexOf(c.value)>-1; });
@@ -1068,6 +1070,41 @@ function saveCategories(){
     SB.from('profile_content').insert({profile_slug:PROFILE_SLUG,kind:'profile_categories',data:cd,created_by:SESSION.user.id});
   }).catch(function(){});
 }
+/* ── Save sends CHANGED columns only (KEEPITIL web, 2026-12-18) ──
+   The old save upserted ~19 columns every time, so an untouched save could rewrite stored content (an account_type
+   that is not a dropdown option became NULL; badges/highlights/links/socials were rebuilt from the form).
+   Now: snapshot the stored row when the form opens, diff the built payload against it, send only what changed,
+   and send nothing at all for a no-op save. */
+var EP_SNAP=null;
+var KIL_PM_COLS=['display_name','handle','location','bio','tagline','pronouns','about','links','links_label','badges','account_type','avatar_url','cover_url','cover_mobile_url','socials','highlights','entity_category'];
+var KIL_SOCIAL_KEYS=['instagram','soundcloud','tiktok','website'];
+function kilProfileSnapshot(P){
+  P=P||{};
+  return JSON.parse(JSON.stringify({display_name:P.name,handle:P.handle,location:P.location,bio:P.bio,tagline:P.tagline,pronouns:P.pronouns,about:P.about,links:P.links,links_label:P.links_label,badges:P.badges,account_type:P.account_type,avatar_url:P.avatar,cover_url:P.cover,cover_mobile_url:P.cover_mobile,socials:P.socials,highlights:P.highlights,entity_category:P.entity_category}));
+}
+function kilNorm(v){ return (v===undefined||v===null||v==='')?null:v; }
+function kilProfileDiff(meta,snap){
+  snap=snap||{}; var diff={};
+  KIL_PM_COLS.forEach(function(k){
+    if(!(k in meta)) return;
+    var next=meta[k], prev=snap[k];
+    if(k==='socials'){
+      var merged=Object.assign({},prev||{}), ch=false;
+      KIL_SOCIAL_KEYS.forEach(function(sk){ var a=String((prev&&prev[sk])||''), b=String((next&&next[sk])||''); if(a!==b){ merged[sk]=b; ch=true; } });
+      if(ch) diff.socials=merged; return;
+    }
+    if(k==='links'){
+      var pv=(Array.isArray(prev)?prev:[]).filter(function(u){return /^https?:\/\//.test(u);}).slice(0,5);
+      if(JSON.stringify(pv)!==JSON.stringify(Array.isArray(next)?next:[])) diff.links=next; return;
+    }
+    if(k==='badges'&&kilNorm(prev)===null&&JSON.stringify(next)==='["Member"]') return; /* form shows Member ticked when none stored */
+    if(k==='highlights'&&kilNorm(prev)===null&&Array.isArray(next)&&!next.length) return;
+    if(k==='account_type'&&!next) return; /* never blank a stored type */
+    if(JSON.stringify(kilNorm(next))!==JSON.stringify(kilNorm(prev))) diff[k]=next;
+  });
+  return diff;
+}
+var KIL_PM_TO_PROFILE={display_name:'name',handle:'handle',location:'location',bio:'bio',tagline:'tagline',pronouns:'pronouns',about:'about',links:'links',links_label:'links_label',badges:'badges',account_type:'account_type',avatar_url:'avatar',cover_url:'cover',cover_mobile_url:'cover_mobile',socials:'socials',highlights:'highlights',entity_category:'entity_category'};
 function saveEditProfile(){
   var g=function(id){var e=document.getElementById(id);return e?e.value.trim():'';};
   var btn=document.getElementById('epSave'); if(btn){btn.disabled=true;btn.textContent='Saving…';}
@@ -1093,14 +1130,22 @@ function saveEditProfile(){
           socials:{ instagram:g('epIG'), soundcloud:g('epSC'), tiktok:g('epTT'), website:g('epWeb') },
           highlights: hlDone, updated_at:new Date().toISOString() };
         var _ec=pickEntityCategory((document.getElementById('epAcct')||{}).value||'', [].slice.call(document.querySelectorAll('.epCat:checked')).map(function(c){return c.value;}), PROFILE.entity_category);
-        if(_ec){ meta.entity_category=_ec; PROFILE.entity_category=_ec; }
+        if(_ec){ meta.entity_category=_ec; }
         /* book_email is private (no column privilege for visitors OR owners): it is never in the profile_meta payload; an edited field goes through set_my_profile_contact below. */
         var _bk=document.getElementById('epBook')?g('epBook'):undefined;
         if(!SB||!SESSION){ Object.assign(PROFILE,{name:meta.display_name,handle:meta.handle,location:meta.location,bio:meta.bio,tagline:meta.tagline,pronouns:meta.pronouns,avatar:meta.avatar_url,cover:meta.cover_url,cover_mobile:meta.cover_mobile_url,socials:meta.socials,highlights:meta.highlights}); applyProfile(); closeModal(); toast('Saved locally — sign in as owner to publish.'); return; }
-        SB.from('profile_meta').upsert(meta).then(function(r){
+        var diff=kilProfileDiff(meta,EP_SNAP||kilProfileSnapshot(PROFILE)), changed=Object.keys(diff).length>0;
+        var saveRow=changed
+          ? SB.from('profile_meta').update(Object.assign({},diff,{updated_at:meta.updated_at})).eq('slug',PROFILE_SLUG).select('slug').then(function(r){
+              if(r&&r.error) return r;
+              if(r&&Array.isArray(r.data)&&r.data.length) return r;
+              return SB.from('profile_meta').upsert(meta); /* no row yet: create it whole */
+            })
+          : Promise.resolve({});
+        saveRow.then(function(r){
           if(r&&r.error){ toast('Could not save profile: '+(r.error.message||'')); if(btn){btn.disabled=false;btn.textContent='Save changes';} return; }
-          Object.assign(PROFILE,{name:meta.display_name,handle:meta.handle,location:meta.location,bio:meta.bio,tagline:meta.tagline,pronouns:meta.pronouns,avatar:meta.avatar_url,cover:meta.cover_url,cover_mobile:meta.cover_mobile_url,socials:meta.socials,highlights:meta.highlights});
-          applyProfile();
+          Object.keys(diff).forEach(function(k){ PROFILE[KIL_PM_TO_PROFILE[k]]=diff[k]; });
+          if(changed){ EP_SNAP=kilProfileSnapshot(PROFILE); applyProfile(); }
           saveCategories();
           if(_bk!==undefined&&_bk!==(PROFILE.book_email||'')){ SB.rpc('set_my_profile_contact',{p_slug:PROFILE_SLUG,p_book_email:_bk}).then(function(c){ if(c&&c.error) toast('Profile saved. Contact email not saved: '+(c.error.message||'')); else PROFILE.book_email=_bk; }); }
           // account email/password

@@ -34,7 +34,7 @@ test('save writes entity_category only when known (an empty pick must not null a
 });
 test('existing account_type / entity_category are loaded and the account-type select is prefilled', () => {
   assert.ok(/PROFILE\.account_type=d\.account_type\|\|PROFILE\.account_type; PROFILE\.entity_category=d\.entity_category/.test(src));
-  assert.ok(/getElementById\('epAcct'\); if\(_ac&&PROFILE\.account_type\) _ac\.value=PROFILE\.account_type/.test(src));
+  assert.ok(/getElementById\('epAcct'\);\s*if\(_ac&&PROFILE\.account_type\)\{[^]*?_ac\.value=PROFILE\.account_type;/.test(src));
 });
 test('no review/publish status is written by the edit form', () => {
   const m = src.match(/var meta=\{[\s\S]*?updated_at:new Date\(\)\.toISOString\(\) \};/)[0];

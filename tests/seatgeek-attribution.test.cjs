@@ -1,4 +1,4 @@
-// SeatGeek API terms compliance: attribution link on cards + detail page, noindex + no sitemap entry for SeatGeek-sourced event pages.
+// SeatGeek: noindex + no sitemap entry for SeatGeek-sourced event pages. The logo / attribution link was REMOVED 2026-12-18 (their affiliate application was declined Sep 22); the checks below now prove it is gone.
 const test = require('node:test'); const assert = require('node:assert/strict'); const fs = require('fs'); const path = require('path');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 let B; test.before(async () => { B = await import('../scripts/build-event-pages.mjs'); });
@@ -21,11 +21,10 @@ test('sitemap omits SeatGeek events and keeps the rest', () => {
   const x = B.buildEventsSitemap([row({ slug: 'sg', source: 'seatgeek' }), row({ slug: 'ra', source: 'ra' })], new Date('2098-01-01'));
   assert.doesNotMatch(x, /\/event\/sg\//); assert.match(x, /\/event\/ra\//);
 });
-test('detail page script adds the SeatGeek link + client noindex; home card carries the attribution link', () => {
-  const js = R('assets/js/event-page.js');
-  assert.match(js, /class="sg-badge" href="https:\/\/seatgeek\.com"/); assert.match(js, /src="\/assets\/images\/seatgeek-logo-knockout\.png" alt="SeatGeek"/); assert.match(js, /setAttribute\('content','noindex,follow'\)/);
-  const home = R('index.html');
-  assert.match(home, /e\.sg\?'<a class="evx-sg" href="https:\/\/seatgeek\.com"/); assert.match(home, /evx-sg[^\n]*seatgeek-logo-knockout\.png" alt="SeatGeek"/);
+test('no SeatGeek logo or attribution link anywhere on the detail page script or the home cards; client noindex stays', () => {
+  const js = R('assets/js/event-page.js'), home = R('index.html'), ev = R('event.html');
+  assert.doesNotMatch(js, /sg-badge|seatgeek-logo|Tickets by/); assert.match(js, /setAttribute\('content','noindex,follow'\)/);
+  assert.doesNotMatch(home, /evx-sg|seatgeek-logo|Tickets by/); assert.doesNotMatch(ev, /sg-badge|sg-logo/);
   assert.match(home, /sg:\/\^seatgeek\$\/i\.test\(String\(e\.source/);
 });
 test('every committed prerendered SeatGeek page is noindex and absent from the sitemap', () => {
@@ -35,8 +34,6 @@ test('every committed prerendered SeatGeek page is noindex and absent from the s
   assert.ok(n >= 0);
 });
 
-test('the logo is SeatGeek\'s official Knockout PNG, byte for byte (seatgeek.com/press SeatGeek_Logos.zip), not recoloured or resized', () => {
-  const b = fs.readFileSync(path.join(__dirname, '..', 'assets/images/seatgeek-logo-knockout.png'));
-  assert.equal(require('crypto').createHash('sha256').update(b).digest('hex'), '052383dc848dd07e82f3245d5bbcdb2ac7e24e74952d2eaa1a7ad02e4f1400b8');
-  assert.equal(b.readUInt32BE(16), 1352); assert.equal(b.readUInt32BE(20), 960);   // the file as shipped, scaled only by CSS height
+test('the SeatGeek logo file is gone from the repo', () => {
+  assert.equal(fs.existsSync(path.join(__dirname, '..', 'assets/images/seatgeek-logo-knockout.png')), false);
 });

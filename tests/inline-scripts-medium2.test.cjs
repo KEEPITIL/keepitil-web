@@ -39,7 +39,8 @@ const BLOCKS = [
 {
 "page": "404.html",
 "file": "assets/js/pages/404-reveal.js",
-"hash": "a70808de70d06fb53cef60db4687180d581cd61b76610031f702dd68ad984fc7"
+// 2026-12-18: the FMW panel was removed from 404.html, so the reveal script only ever shows #fourohfour.
+"hash": "c09b07304e13a16ef63ba15ab61b131873ead4ecbe7483c8857ed2dce86386d4"
 }
 ];   // [page, file, sha256 of main's inline block (outer newlines trimmed)]
 const body = (file) => read(file).replace(/^\/\*[\s\S]*?\*\/\n/, "").replace(/^\n+|\n+$/g, "");

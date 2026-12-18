@@ -58,7 +58,7 @@ test('the Pick ribbon still goes to the first pick drawn, and only one per day',
   assert.deepEqual(order, ['[ownpick*]', '[o2]', '[SPONSOR]', '[sgpick]']);
 });
 
-test('the page asks for the source column and marks only SeatGeek / Ticketmaster rows as API filler', () => {
+test('the page asks for the source column and marks only SeatGeek rows as API filler (the empty Ticketmaster path was removed 2026-12-18: no Ticketmaster rows exist and Discovery is not cleared)', () => {
   assert.match(HTML, /\.select\('slug,title,starts_at,tz,venue,city,state,county,genres,cover_url,source_url,featured,owner_handle,source'\)/);
   const map = fnSrc(HTML, 'mapRows');
   const ctx = { classify: () => ({ gcat: 'music', ecat: 'music' }), _kld: (s) => s.slice(0, 10), window: {}, encodeURIComponent, out: null };
@@ -69,7 +69,7 @@ test('the page asks for the source column and marks only SeatGeek / Ticketmaster
     { slug: 'd', starts_at: '2026-12-05T20:00:00Z', source: 'TicketMaster', source_url: 'https://ticketmaster.com/y' },
     { slug: 'e', starts_at: '2026-12-05T20:00:00Z' },
   ] }));
-  assert.deepEqual(ctx.out.map((e) => [e.slug, e.api]), [['a', true], ['b', false], ['c', false], ['d', true], ['e', false]]);
+  assert.deepEqual(ctx.out.map((e) => [e.slug, e.api]), [['a', true], ['b', false], ['c', false], ['d', false], ['e', false]]);
 });
 
 test('NEGATIVE CONTROL: the pre-fix dayRow (sponsor appended after every card) fails the order check', () => {

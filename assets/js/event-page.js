@@ -430,6 +430,7 @@
           return;
         }
         if(r&&r.data&&r.data[0]){ var x=r.data[0];
+          try{ var _nn=$('ev-notix'); if(_nn&&_nn.parentNode) _nn.parentNode.removeChild(_nn); }catch(_nx){}   /* prerendered 'No tickets listed' is for readers without JS; the live page shows its own tiers / buy link */
           if(x.status==='cancelled'){ ev.cancelled=true; document.body.classList.add('ev-cancelled'); document.title='Cancelled: '+document.title;
             var _an=$('ev-ann'); if(_an){ _an.insertAdjacentHTML('afterbegin','<div class="ev-cancelled-banner" role="status"><b>This event has been cancelled.</b> Ask the organizer about refunds or a new date.</div>'); } }
           if(x.slug){ ev.slug=x.slug; }  /* canonicalize slug so lineup/social/tickets resolve even when the URL slug differs */
@@ -503,6 +504,7 @@
               return '<div class="tixrow'+(free?' free':'')+(dis?' closed':'')+'" data-tier="'+t.id+'" data-unit="'+unit+'" data-free="'+(free?1:0)+'" data-max="'+maxq+'" data-name="'+esc(t.name)+'">'+
                 '<div class="trtop"><span class="trprice">'+esc(pl)+'</span><span class="trname">'+esc(t.name)+'</span>'+right+'</div>'+more+'</div>';
             }).join('');
+            var _th=$('tix-hd'); if(_th&&!_th.textContent) _th.textContent='Tickets'; var _tb=$('tf-buy'); if(_tb&&!_tb.textContent) _tb.textContent='Buy';   /* the static HTML carries no Tickets/Buy words: crawlers must not read a ticket shell with no tiers */
             sec.style.display=''; $('ev-tixfoot').style.display='flex'; if(anyPaid){ var tt=$('tix-terms'); if(tt){ if(!$('tix-fee')){ var fl=document.createElement('div'); fl.id='tix-fee'; fl.className='tix-terms'; fl.textContent='Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable. You see the fee and the total here before you pay.'; tt.parentNode.insertBefore(fl,tt); } tt.style.display=''; } }
             var ctas=$('ev-ctas'); if(ctas){ ctas.querySelectorAll('.cta-tix,.cta-vip').forEach(function(a){ a.remove(); }); }
             function money(c){ var s=(c/100).toFixed(2); return '$'+s.replace(/\.00$/,''); }

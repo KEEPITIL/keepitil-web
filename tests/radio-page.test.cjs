@@ -48,7 +48,7 @@ test('CHATS is a real section with one clear button; signed out it goes to sign-
 
 test('CREATE AN EVENT: one card, one button; signed out the button goes to sign-in and then back to /create-event', () => {
   const s = /<section[^>]*id="createHub"[\s\S]*?<\/section>/.exec(MAIN)[0];
-  assert.equal((s.match(/<a\b/g) || []).length, 1, 'exactly one button');
+  assert.equal((s.match(/<a\b[^>]*class="rp-btn/g) || []).length, 1, 'exactly one button (the plain /pricing/ text link is not a button)');
   assert.match(s, /id="createEventBtn" href="\/apply\?next=%2Fcreate-event"/);
   assert.match(read('create-event.html'), /href="\/apply\?next=%2Fcreate-event"/, 'the wizard accepts the return trip');
 });

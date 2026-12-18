@@ -22,7 +22,10 @@ test("event.html: no executable inline script; the three external scripts are in
 });
 
 test("moved code is unchanged: preload and password blocks byte-identical, the page script identical apart from the two documented lines and the slug shim", () => {
-  assert.equal(sha(body("event-preload").trim()), OLD.pre); assert.equal(sha(body("event-password").trim()), OLD.pw);
+  // documented later change (2026-12-18, Muse gaps): the "Private event" overlay markup left event.html and is built by event-password.js only when the event needs a password; reversed here so the original block is still proven byte-identical (the markup itself is covered by tests/muse-gaps-1218.test.cjs)
+  const PWBUILD = /      \/\* the overlay text is built here[^\n]*\n      if\(!g\.firstChild\)\{\n[\s\S]*?\n      \}\n      g\.style\.display='flex';\n/;
+  const pwBody = body("event-password"); assert.match(pwBody, PWBUILD);
+  assert.equal(sha(body("event-preload").trim()), OLD.pre); assert.equal(sha(pwBody.replace(PWBUILD, "      g.style.display='flex';\n").trim()), OLD.pw);
   let main = body("event-page");
   const shim = main.slice(0, main.indexOf("})();\n") + 6); assert.match(shim, /kil-prerender-slug/); main = main.slice(shim.length);
   // documented later change (rendering truth, 2026-12-18): a ticket-less event with no seller link and no RSVP gets one plain line, and the order summary prompts instead of reading "0 tickets $0.00"; both reversed FIRST so every earlier documented change is still proven against the pre-migration hash.

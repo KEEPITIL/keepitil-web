@@ -15,3 +15,7 @@ test("standalone footers link /support/", () => {
   for (const f of ["games/index.html", "connect/get-featured/index.html"])
     assert.match(rd(f).match(/<footer[\s\S]*?<\/footer>/)[0], /href="\/support\/"/, f);
 });
+test("static page footers link /support/", () => {
+  for (const f of ["about.html","app/index.html","app/submit/index.html","apps/index.html","artists.html","business.html","download/index.html","pricing/index.html","prime-ranks/index.html","signup.html","venues/index.html"])
+    assert.match(rd(f).match(/<footer[\s\S]*?<\/footer>/)[0], /href="\/support\/"/, f);
+});

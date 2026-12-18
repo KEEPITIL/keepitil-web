@@ -98,7 +98,7 @@ test('1280: the Filter button does nothing (the chip rows stay), so no sheet eve
 });
 
 test('the Filter button is in the page, in the sticky nav, before the chip rows; boot wires it', () => {
-  assert.match(HTML, /<div class="evx-nav kil-filter-shell">\s*<!--[\s\S]*?-->\s*<div class="evx-fbar" id="evx-fbar"><button type="button" class="evx-fbtn" id="evx-fbtn"/);
+  assert.match(HTML, /<div class="evx-nav kil-filter-shell">\s*(?:<!--[\s\S]*?-->\s*)?<div class="evx-fbar" id="evx-fbar"><button type="button" class="evx-fbtn" id="evx-fbtn"/);
   assert.match(HTML, /function boot\(\)\{fyLoad\(\);initLocDD\(\);initFilterSheet\(\);/);
 });
 

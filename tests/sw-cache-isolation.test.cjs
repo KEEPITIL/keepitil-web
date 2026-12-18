@@ -32,7 +32,7 @@ function createWorker(initialCaches = []) {
 
 test('activation only removes obsolete main-site kil-* caches', async () => {
   const current = [
-    'kil-pwa-v123-20261214a', 'kil-pages-v60', 'kil-assets-v42', 'kil-code-v103',
+    'kil-pwa-v124-20261218a', 'kil-pages-v61', 'kil-assets-v42', 'kil-code-v104',
   ];
   const otherApps = [
     'kwars-v88', 'kwars1-v88', 'tuitea-release-20261023',
@@ -81,7 +81,7 @@ test('cache names: PAGES and CODE changed for the shell restamp, and the name is
   const src = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
   const names = (s) => ({ pages: (s.match(/var PAGES = '([^']+)'/) || [])[1], code: (s.match(/var CODE = '([^']+)'/) || [])[1] });
   const n = names(src);
-  assert.equal(n.pages, 'kil-pages-v60'); assert.equal(n.code, 'kil-code-v103');
+  assert.equal(n.pages, 'kil-pages-v61'); assert.equal(n.code, 'kil-code-v104');
   assert.notEqual(n.pages, 'kil-pages-v58'); assert.notEqual(n.code, 'kil-code-v101');
   assert.match(src, /var KEEP = \[VERSION, PAGES, ASSETS, CODE\];/);
   assert.deepEqual([...src.matchAll(/caches\.open\(([A-Za-z_]+)\)/g)].map((m) => m[1]).filter((v) => !['VERSION', 'PAGES', 'ASSETS', 'CODE'].includes(v)), [], 'every caches.open uses a named constant');
@@ -89,7 +89,7 @@ test('cache names: PAGES and CODE changed for the shell restamp, and the name is
   assert.ok(!/cache\.add\([^)]*shell|cache\.add\([^)]*\.html/i.test(src), 'install does not fetch the shell or page HTML (so no HTTP-cache staleness at install)');
 });
 test('NEGATIVE CONTROL: the previous names (v58 / v101) would be flagged, and an install that precaches the shell would be', () => {
-  const old = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').replace("kil-pages-v60", "kil-pages-v58").replace("kil-code-v103", "kil-code-v101");
+  const old = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').replace("kil-pages-v61", "kil-pages-v58").replace("kil-code-v104", "kil-code-v101");
   assert.match(old, /var PAGES = 'kil-pages-v58'/); assert.match(old, /var CODE = 'kil-code-v101'/);
   assert.ok(/cache\.add\([^)]*shell/i.test("cache.add('/keepitil-shell.js')"));
 });

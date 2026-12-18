@@ -13,7 +13,7 @@ const BLOCKS = [
 // 2026-12-14 (instant-publish listings): Services tab + Venue/Services profile_meta rows on Connect. Was 054941e8…a5c9.
 // 2026-12-14 (batch 1): Services stat on Connect. Was previous hash.
 // 2026-12-18 (rendering truth): hero counts read a dash until every roster fetch settles, then an empty category is hidden. Was 811a640c…8196b.
-"hash": "592e370ffbf8f4bd8e6f1c49e1500fe81a37172aea517163a2168d9fa4c7e67c"
+"hash": "d6aa902d24be9fdc574ba97b4e73cda7424da66e89b8ae7ade8ae2d0b3e8e1c4"
 },
 {
 "page": "earn/index.html",
@@ -39,7 +39,8 @@ const BLOCKS = [
 {
 "page": "404.html",
 "file": "assets/js/pages/404-reveal.js",
-"hash": "a70808de70d06fb53cef60db4687180d581cd61b76610031f702dd68ad984fc7"
+// 2026-12-18: the FMW panel was removed from 404.html, so the reveal script only ever shows #fourohfour.
+"hash": "c09b07304e13a16ef63ba15ab61b131873ead4ecbe7483c8857ed2dce86386d4"
 }
 ];   // [page, file, sha256 of main's inline block (outer newlines trimmed)]
 const body = (file) => read(file).replace(/^\/\*[\s\S]*?\*\/\n/, "").replace(/^\n+|\n+$/g, "");

@@ -61,10 +61,10 @@ test('a missing FMW page redirects to the same path on findmyweedapp.com (query 
   for (const p of ['/app/findmyweedx/page', '/findmyweedx', '/findmyweed-guide', '/x/findmyweed']) assert.deepEqual(run(p).replaced, [], p);
 });
 
-test('the no-JS FMW panel links to the Find My Weed home on findmyweedapp.com', () => {
-  const panel = html.match(/<div class="wrap" id="fmwfourohfour"[\s\S]*?\n<\/div>/)[0];
-  assert.match(panel, /href="https:\/\/findmyweedapp\.com\/"[^>]*>Back to Find My Weed</);
-  assert.doesNotMatch(panel, /\/app\/findmyweed\//, 'no link back into the old copy');
+test('the served 404 carries no Find My Weed panel or router notes (KEEPITIL wording only); the redirect lives in the router script', () => {
+  const raw = fs.readFileSync(path.join(__dirname, '..', '404.html'), 'utf8');   // the file as served, not the assembled page (which inlines the router script)
+  assert.doesNotMatch(raw, /Find My Weed|fmwfourohfour|findmyweedapp|THIS IS THE KEEPITIL URL ROUTER|Developer note/i);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'pages', '404-router.js'), 'utf8'), /https:\/\/findmyweedapp\.com/);
 });
 
 test('other missing paths keep the KEEPITIL panel', () => {
@@ -80,24 +80,11 @@ test('clean URLs still route', () => {
   assert.deepEqual(run('/profile/someone').replaced, ['/profile?slug=someone']);
 });
 
-// a11y sweep 2026-11-25: exactly ONE <main> in the markup (the KEEPITIL box); the FMW box is a div that gets role=main only when revealed. NEGATIVE CONTROL below.
+// a11y sweep 2026-11-25: exactly ONE <main> in the markup, and it is the box that gets role=main when revealed.
 test('404 has one <main> in the markup and the revealed panel is the main landmark', () => {
   const h = __A(fs.readFileSync(require('path').join(__dirname, '..', '404.html'), 'utf8'));
   assert.equal((h.match(/<main[\s>]/g) || []).length, 1);
   assert.match(h, /<main class="wrap" id="fourohfour"/);
-  assert.match(h, /<div class="wrap" id="fmwfourohfour"/);
-  const old = h.replace('<div class="wrap" id="fmwfourohfour"', '<main class="wrap" id="fmwfourohfour"');
-  assert.equal((old.match(/<main[\s>]/g) || []).length, 2, 'the pre-fix markup had two mains');
-});
-
-test('the FMW 404 uses the Find My Weed LIGHT palette and wordmark, scoped so every other 404 stays KEEPITIL dark', () => {
-  const html = __A(fs.readFileSync(path.join(__dirname, '..', '404.html'), 'utf8'));
-  assert.match(html, /html\[data-fmw\],html\[data-fmw\] body\{background:#eef6ee;color:#0d1f14\}/);
-  assert.match(html, /<div class="fmw-logo">Find <span>My<\/span> Weed<\/div>/);
-  assert.match(html, /class="fmw-back" href="https:\/\/findmyweedapp\.com\/">Back to Find My Weed/);
-  assert.match(html, /html,body\{margin:0;height:100%;background:#0a0a0f;color:#eef;/, 'the default page is still the KEEPITIL dark one');
-  const rules = html.slice(html.indexOf('/* Find My Weed 404'), html.indexOf('</style>', html.indexOf('/* Find My Weed 404')));
-  for (const sel of rules.split('\n').filter((l) => /^[^\/\s]/.test(l)).map((l) => l.split('{')[0])) assert.match(sel, /data-fmw|fmwfourohfour/, 'every palette rule is scoped to the FMW 404: ' + sel);
 });
 
 test('the FMW branch never fetches or writes the old copy\'s 404 page; every other path never redirects to findmyweedapp.com', async () => {

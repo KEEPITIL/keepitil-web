@@ -13,7 +13,7 @@ test("404.html has exactly one <main> in the markup; the revealed box gets role=
   const s = __A(read("404.html"));
   assert.equal(count(s, /<main[\s>]/g), 1);
   assert.equal(count(s, /<\/main>/g), 1);
-  assert.match(s, /id="fmwfourohfour"/);
+  assert.match(s, /id="fourohfour"/);
   assert.match(s, /box\.setAttribute\('role','main'\)/);
   assert.equal(count("<main a><main b>", /<main[\s>]/g), 2, "negative control: the old markup would count 2");
 });

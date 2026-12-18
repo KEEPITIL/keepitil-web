@@ -4,55 +4,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>Page not found — KEEPITIL</title>
-<!-- ============================================================================
-     THIS IS THE KEEPITIL URL ROUTER.  It is NOT an error page.
-
-     WHY IT IS CALLED 404.html: GitHub Pages only ever serves ONE file for an
-     unmatched path, and that file MUST be named 404.html at the repo root.
-     The name is fixed by the hosting platform — it cannot be renamed without
-     losing every clean URL on the site.
-
-     WHAT IT DOES: translates pretty URLs into real pages, e.g.
-        /culture              -> /culture/
-        /games                -> /games/
-        /profile/<handle>     -> /profile?slug=<handle>
-        /event/<slug>         -> /event?e=<slug>
-        /venue/<slug>         -> /venue?v=<slug>
-        /unclaimed/profile/<handle>, /culture/feed, and the single-segment clean
-        URLs in CLEAN_URL_PAGES (/apply -> apply.html and so on)
-
-     SHOPIFY STOREFRONT (owner order 2026-11-05):
-        /products/*, /collections/*, /cart → https://www.illestratedlifestyle.com + same path
-        Query string and hash are preserved (UTMs such as launch-wk-2026-11 survive).
-
-     The /radio, /vs and /scene lines that used to sit in this list were removed on
-     2026-09-09. Those surfaces are RETIRED: the router stopped translating them, so
-     this documentation had been describing behaviour the file no longer had. Retired
-     KEEPITIL architectures stay retired - they are not resurrected as aliases.
-
-     DELETE THIS FILE AND EVERY CLEAN URL ABOVE BREAKS AT ONCE.
-     Only if a path matches nothing does it fall through to the "not found"
-     panel below — which is why opening it directly looks blank/dead.
-============================================================================ -->
 <style>html,body{margin:0;height:100%;background:#0a0a0f;color:#eef;font:15px/1.6 'Inter',system-ui,sans-serif}
 .wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
 a{color:#5cc8ff}
-/* Find My Weed 404 (an old /app/findmyweed/ bookmark; JS sends it to findmyweedapp.com): the FMW LIGHT palette and wordmark, not KEEPITIL's dark page. Scoped to html[data-fmw], so every other 404 stays dark. */
-html[data-fmw],html[data-fmw] body{background:#eef6ee;color:#0d1f14}
-html[data-fmw] a{color:#0a7a33}
-#fmwfourohfour .fmw-logo{display:inline-block;margin:0 0 18px;padding:6px 14px;border-radius:10px;background:#000;color:#fff;font-weight:900;font-size:26px;letter-spacing:-.035em}
-#fmwfourohfour .fmw-logo span{color:#39ff14}
-#fmwfourohfour p{color:#3f5446!important}
-#fmwfourohfour .fmw-back{display:inline-block;padding:12px 20px;border:1px solid #064d20!important;border-bottom-width:4px!important;border-radius:12px!important;background:#0a7a33;color:#fff!important;font-weight:800;text-decoration:none}
 </style>
 <script src="/assets/js/pages/404-router.js?v=hc34448da"></script>
 </head><body>
-<div class="wrap" id="fmwfourohfour" style="display:none">
-  <div class="fmw-logo">Find <span>My</span> Weed</div>
-  <h1 style="font-size:2rem;margin:0 0 6px">Page not found</h1>
-  <p style="color:#9aa;margin:0 0 20px;max-width:460px">That Find My Weed page doesn't exist, or it moved.</p>
-  <a class="fmw-back" href="https://findmyweedapp.com/">Back to Find My Weed</a>
-</div>
 <main class="wrap" id="fourohfour" style="display:none">
   <h1 style="font-size:2rem;margin:0 0 6px">Page not found</h1>
   <p style="color:#9aa;margin:0 0 20px;max-width:460px">That link doesn't exist, or it moved. Here's everything on KEEPITIL:</p>
@@ -70,10 +27,6 @@ html[data-fmw] a{color:#0a7a33}
     <a href="/apply" style="padding:9px 15px;border:1px solid #2a3550;border-radius:9px;text-decoration:none">Join</a>
     <a href="/earn/" style="padding:9px 15px;border:1px solid #2a3550;border-radius:9px;text-decoration:none">Earn</a>
   </div>
-  <!-- Developer note: this file is the site's URL router. GitHub Pages requires it to be
-       named 404.html. Do not delete it — every clean URL depends on it.
-       (Kept as a comment: it used to be a visible paragraph, shown to every visitor who
-       reached a dead link. Removed from view 2026-09-24 at the owner's request.) -->
 </main>
-<script src="/assets/js/pages/404-reveal.js?v=h3d786f0b"></script>
+<script src="/assets/js/pages/404-reveal.js?v=h94217aae"></script>
 </body></html>

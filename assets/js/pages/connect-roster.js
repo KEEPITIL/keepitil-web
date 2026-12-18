@@ -145,7 +145,7 @@ function render(){
   var emptyHtml = '<div class="empty"><div class="big">No matches</div><div>Try another search or filter.</div></div>';
   var pinned=(kind==='artist'&&!ql&&!sub)?pinnedCard():'';
   g.innerHTML=list.length?(pinned+list.map(card).join('')):(pinned||emptyHtml);
-  document.getElementById('count').textContent=list.length+' of '+DATA.length;
+  document.getElementById('count').textContent=list.length+' of '+DATA.filter(x=>matchesKind(x,kind)).length;   /* the tab's own total, not every kind (an Artists view read "13 of 17" because 4 events sit in DATA) */
 }
 /* Mark the deep-linked segment active on load, or the URL and the UI disagree. */
 try{

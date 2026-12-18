@@ -75,5 +75,7 @@ test('/create/ says creating events is free, the RSVP vs tickets split, and link
   assert.match(t, /Creating events is free/);
   assert.match(t, /RSVP only for a free guest list, or ticketed to sell tickets/);
   assert.match(rd('create/index.html'), /<a href="\/pricing\/">plans and pricing<\/a>/);
-  assert.doesNotMatch(t, /\bfees?\b|service charge|%\s*of/i);
+  // The one allowed fee word is the plain link to the Organizer fees page (KODE 12-18); no fee amounts or wording on /create/ itself.
+  assert.match(rd('create/index.html'), /<a href="\/organizer-fees">Organizer fees<\/a>/);
+  assert.doesNotMatch(t.replace(/Organizer fees/g, ''), /\bfees?\b|service charge|%\s*of/i);
 });

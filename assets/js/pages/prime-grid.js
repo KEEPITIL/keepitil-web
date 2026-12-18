@@ -3,7 +3,7 @@
 /* Public Prime ranked grid. Flag-gated: with KIL_FLAGS.primeUi false it renders a plain "not available" note and makes NO request. */
 var SUPA_URL='https://ovmqtzjfpzrbzrlkxwgw.supabase.co', SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ';
 var root=document.getElementById('primeRoot'); if(!root) return;
-var PRICE={county:[250,200,150,100,50],city:[125,100,75,50,25]};   /* state has no grid price: by arrangement */
+var PRICE={county:[1000,900,800,700,600],city:[500,400,300,200,100]};   /* state has no grid price: by arrangement */
 var SCOPES={state:'State',county:'County',city:'City'}, ORDER={state:0,county:1,city:2};
 var CATS=['Venues','Brands','Artists','Promoters','Creators','Marketing & Media','Event Services','Communities'];
 var cat='';
@@ -22,7 +22,7 @@ function render(slots,names){
     html+='<section class="pr-region"><h2>'+esc(g.region)+' <small>'+SCOPES[g.scope]+'</small></h2><ol class="pr-ranks">';
     for(var r=1;r<=5;r++){var s=g.ranks[r], p=g.scope==='state'?0:PRICE[g.scope][r-1];
       if(s&&slugOk(s.profile_slug)) html+='<li><b>#'+r+'</b> <a href="/profile?slug='+encodeURIComponent(s.profile_slug)+'">'+esc(names[s.profile_slug]||s.profile_slug)+'</a> <span class="pr-sp">SPONSORED</span></li>';
-      else html+='<li class="open"><b>#'+r+'</b> Open: '+(g.scope==='state'?'by arrangement':money(p)+'/month or '+money(p,true)+'/year')+' <a href="mailto:info@keepitil.com?subject='+encodeURIComponent('Prime '+SCOPES[g.scope]+' #'+r+' - '+g.region+(cat?' - '+cat:''))+'">Request</a></li>';
+      else html+='<li class="open"><b>#'+r+'</b> Open: '+(g.scope==='state'?'by arrangement':money(p)+'/month or '+money(p,true)+'/year')+' <a href="mailto:info@keepitil.com?subject='+encodeURIComponent('Prime '+SCOPES[g.scope]+' #'+r+' - '+g.region+(cat?' - '+cat:''))+'">Contact us to reserve</a></li>';
     }
     html+='</ol></section>';
   });

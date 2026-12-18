@@ -15,9 +15,9 @@ test('three tiers with the approved prices', () => {
   assert.ok(/id="tier-prime"/.test(html));
   assert.ok(/href="\/signup" id="cta-free"/.test(html));
 });
-test('Prime grid: county $250/$200/$150/$100/$50, city $125/$100/$75/$50/$25, yearly = 10x', () => {
+test('Prime grid: county $1000/$900/$800/$700/$600, city $500/$400/$300/$200/$100 (FMW Industry grid), yearly = 10x', () => {
   const rows = [...html.matchAll(/<tr><td>#(\d)<\/td><td>By arrangement<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><td>\$([\d,]+)<\/td><\/tr>/g)].map((m) => m.slice(1).map((x) => +x.replace(/,/g, '')));
-  assert.deepStrictEqual(rows.map((r) => [r[1], r[3]]), [[250, 125], [200, 100], [150, 75], [100, 50], [50, 25]]);
+  assert.deepStrictEqual(rows.map((r) => [r[1], r[3]]), [[1000, 500], [900, 400], [800, 300], [700, 200], [600, 100]]);
   for (const r of rows) { assert.strictEqual(r[2], r[1] * 10); assert.strictEqual(r[4], r[3] * 10); }
   assert.ok(/SPONSORED/.test(html) && /Statewide|first come/i.test(html + ' First come'));
 });

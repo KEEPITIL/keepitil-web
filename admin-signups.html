@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="default">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="robots" content="noindex,nofollow"/>
+<link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
+<title>Signups — KEEPITIL team</title>
+<meta name="description" content="KEEPITIL team page: new account signups and how far each one got."/>
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
+<script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
+<script src="/assets/js/kil-admin-signups.js?v=h4d1e9a50"></script>
+<style>
+/* KEEPITIL team only: new account signups and the furthest step each reached (DRAFT SQL 20261218100000_admin_signups). Not linked from any public page. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg,#0a0a0f);color:var(--text);font-family:var(--font,Inter,sans-serif);line-height:1.55;padding-bottom:90px}
+.wrap{max-width:900px;margin:0 auto;padding:0 var(--sp-3,18px)}
+h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(1.9rem,5vw,2.6rem);letter-spacing:.05em;line-height:1;padding-top:34px}
+.sub{color:var(--muted);font-size:.92rem;margin:6px 0 18px;max-width:640px}
+.su-tabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.su-tab{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font:700 .85rem Inter,sans-serif;cursor:pointer}
+.su-tab.on{border-color:var(--brand);color:var(--brand)}
+.su-row{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.su-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.su-who{display:flex;flex-direction:column;min-width:0}
+.su-email{font-weight:800;overflow-wrap:anywhere}
+.su-name{color:var(--muted);font-size:.85rem}
+.su-stage{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted);white-space:nowrap}
+.su-paid,.su-published{color:var(--brand);border-color:var(--brand)}
+.su-meta{color:var(--muted);font-size:.85rem;margin-top:4px;overflow-wrap:anywhere}
+.su-link{display:inline-block;margin-top:8px;color:var(--brand);font-weight:700;font-size:.85rem}
+.su-empty{color:var(--muted);padding:18px 0}
+</style>
+</head>
+<body>
+<main class="wrap" id="main">
+  <h1>Signups</h1>
+  <p class="sub">New KEEPITIL accounts and the furthest step each one reached: signed up, email confirmed, profile, event, in review, published, paid. Team accounts only. Nothing is emailed from here.</p>
+  <div id="queue"><p class="su-empty">Loading…</p></div>
+</main>
+<script>
+(function(){
+  var SUPA_URL='https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
+  var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ';
+  var box=document.getElementById('queue');
+  var supa=window.supabase?window.supabase.createClient(SUPA_URL,SUPA_KEY):null;
+  if(!supa||!window.KilAdminSignups){ box.textContent='Could not load. Please refresh.'; return; }
+  KilAdminSignups.mount(box, supa, document, {});
+})();
+</script>
+<script src="/keepitil-shell.js?v=20261214a" defer></script>
+</body>
+</html>

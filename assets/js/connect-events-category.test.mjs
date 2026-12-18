@@ -40,7 +40,7 @@ test('rows become Event cards that link to the event page, with a slug guard (be
   ];
   const DATA = []; let refreshed = 0;
   const fake = { then(f) { f({ json: () => rows }); return { then(g) { g(rows); return { catch() {} }; } }; } };   // synchronous stand-in for fetch().then().then().catch()
-  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => ({}), _refresh: () => { refreshed++; }, fetch: () => fake, encodeURIComponent, Array, String, Date });
+  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => ({}), _refresh: () => { refreshed++; }, _done: () => {}, fetch: () => fake, encodeURIComponent, Array, String, Date });
   vm.runInContext(block, ctx);
   assert.equal(DATA.length, 1, 'bad slug dropped');
   const e = DATA[0];

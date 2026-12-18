@@ -24,7 +24,10 @@ const matchesKind=(x,k)=>(KIND_MATCH[k]||[k]).some(kk=>(x.kinds||[]).includes(kk
 const cnt=k=>DATA.filter(x=>matchesKind(x,k)).length;
 /* Services stat shows only once at least one Services listing is published (same rule as the Services tab). */
 const showSvc=()=>{var n=cnt('services'),w=document.getElementById('statSvc'),c=document.getElementById('cS');if(w&&c){c.textContent=n;w.style.display=n>0?'':'none';}};
-cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');showSvc();
+/* HONEST HERO COUNTS (rendering truth, 2026-12-18): the stats read "–" until every roster fetch has settled, so a visitor (or a crawler snapshot) never sees a "0" that only means "not loaded yet". Once settled a category with no published entries is hidden, the same rule syncTabs() applies to its tab. */
+let _settled=false;
+const paintStats=()=>{[['cA','artist'],['cB','brand'],['cV','venue']].forEach(function(p){var el=document.getElementById(p[0]);if(!el)return;var n=cnt(p[1]);el.textContent=_settled?n:(n||'\u2013');var w=el.parentNode;if(w)w.style.display=(_settled&&n===0)?'none':'';});};
+paintStats();showSvc();
 // ---- genre buckets (tightened) ----
 const BUCKETS=[['House',['house','tech house','deep house','bass house','latin house','jackin house','soulful house','organic house','disco tech','afro house','afro','disco']],
 ['Techno',['techno','hard techno','minimal techno','deep techno','dark techno','acid techno','ambient techno','melodic techno','peak-time','hypnotic','industrial','minimal','deep tech','psychedelic industrial techno','acid']],
@@ -186,7 +189,7 @@ renderSubs();render();
     if(!live.length) throw 0;
     live.sort(function(a,b){return a._order-b._order;});
     DATA=live;
-    cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');showSvc();
+    paintStats();showSvc();
     renderSubs();render();
   }).catch(function(){/* sheet not shared/unreachable -> keep built-in roster */});
 })();
@@ -199,12 +202,13 @@ renderSubs();render();
   /* Artist articles live at /article/artist/<slug>/ (a directory); without the slash every card costs a 301 hop. */
   function artistHref(a){ var h = a.url || ('/article/artist/'+a.artist_slug); return /^\/article\/artist\/[^\/?#]+$/.test(h) ? h+'/' : h; }
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
-  function _refresh(){ cA.textContent=cnt('artist');cB.textContent=cnt('brand');cV.textContent=cnt('venue');showSvc(); renderSubs();render(); }
+  var _pending=5; function _done(){ if(--_pending<=0){ _settled=true; _refresh(); } }
+  function _refresh(){ paintStats();showSvc(); renderSubs();render(); }
   // claimed artist/brand/organizer profiles from profile_meta
   /* Instant-publish listings (Joseph 2026-12-14): a business that publishes its own profile shows here. Brand/organizer by account type as before; VENUE and SERVICES by account type OR the entity_category the Edit Profile form now saves. Published only. */
   fetch(U+'/rest/v1/profile_meta?select=slug,display_name,account_type,entity_category,location,cover_url,avatar_url&or=(account_type.in.(brand,organizer,venue,services),entity_category.in.(venue,services))&status=eq.published',{headers:{apikey:K,Authorization:'Bearer '+K}})
     .then(function(r){return r.json();}).then(function(rows){
-      if(!Array.isArray(rows)||!rows.length) return;
+      if(!Array.isArray(rows)||!rows.length){ _done(); return; }
       var have=_dedupe();
       rows.forEach(function(p){
         var blog='/profile?slug='+p.slug;
@@ -213,14 +217,14 @@ renderSubs();render();
         if(!kind) return;
         DATA.push({name:p.display_name||p.slug, city:p.location||'', county:'', genre:'', ig:'', img:p.cover_url||p.avatar_url||'', blog:blog, type:(p.account_type==='artist'?'DJ':''), kinds:[kind], keepitil:true});
       });
-      _refresh();
-    }).catch(function(){});
+      _refresh(); _done();
+    }).catch(function(){ _done(); });
   /* ARTIST CARDS = ARTIST ARTICLES. One fetch, no join: a featured artist may have no
      profile_meta row at all (RAB3L does not), and joining would have silently dropped them.
      The card opens /article/artist/<slug>, never a public profile. */
   fetch(U+'/rest/v1/blog_articles?select=artist_slug,artist_name,artist_avatar,artist_city,artist_genre,image_url,url,title&artist_slug=not.is.null&status=eq.published&published=is.true&order=published_at.desc',{headers:{apikey:K,Authorization:'Bearer '+K}})
     .then(function(r){return r.json();}).then(function(rows){
-      if(!Array.isArray(rows)||!rows.length) return;
+      if(!Array.isArray(rows)||!rows.length){ _done(); return; }
       var have=_dedupe();
       rows.forEach(function(a){
         var href = artistHref(a);
@@ -235,8 +239,8 @@ renderSubs();render();
           type:'DJ', kinds:['artist'], keepitil:true
         });
       });
-      _refresh();
-    }).catch(function(){});
+      _refresh(); _done();
+    }).catch(function(){ _done(); });
 
   /* EVENT POSTS (Joe 12-11 via KODE): one card per PUBLISHED event a member created, read straight from the same `events` row the
      /create-event wizard writes (title, flyer, date, venue, organizer) and linking to its event page. No second entry and no new table: edit,
@@ -244,7 +248,7 @@ renderSubs();render();
      Newest first by created_at. Every string goes through card() / escHtml. */
   fetch(U+'/rest/v1/events?select=slug,title,venue,city,state,starts_at,tz,cover_url,owner_handle,created_at,show_on_explore&status=eq.published&owner_handle=not.is.null&or=(show_on_explore.is.null,show_on_explore.eq.true)&order=created_at.desc&limit=60',{headers:{apikey:K,Authorization:'Bearer '+K}})
     .then(function(r){return r.json();}).then(function(rows){
-      if(!Array.isArray(rows)||!rows.length) return;
+      if(!Array.isArray(rows)||!rows.length){ _done(); return; }
       var have=_dedupe();
       rows.forEach(function(e){
         if(!e||!/^[a-z0-9][a-z0-9-]{0,200}$/.test(String(e.slug||''))) return;
@@ -253,32 +257,32 @@ renderSubs();render();
         var when=''; try{ when=e.starts_at?new Date(e.starts_at).toLocaleDateString('en-US',{timeZone:e.tz||'America/Los_Angeles',weekday:'short',month:'short',day:'numeric',year:'numeric'}):''; }catch(x){}
         DATA.push({name:e.title||e.slug, city:e.city||'', county:'', genre:[when,e.venue].filter(Boolean).join(' \u00B7 '), ig:e.owner_handle||'', img:e.cover_url||'', blog:href, type:'Event', kinds:['event'], keepitil:true});   /* ig = the organizer's handle, shown as @handle on the card */
       });
-      _refresh();
-    }).catch(function(){});
+      _refresh(); _done();
+    }).catch(function(){ _done(); });
 
   // venues (incl. auto-created from events) from the venues table -> venue.html
   fetch(U+'/rest/v1/venues?select=slug,name,city,cover_url,logo_url&status=eq.published',{headers:{apikey:K,Authorization:'Bearer '+K}})
     .then(function(r){return r.json();}).then(function(rows){
-      if(!Array.isArray(rows)||!rows.length) return;
+      if(!Array.isArray(rows)||!rows.length){ _done(); return; }
       var have=_dedupe();
       rows.forEach(function(p){
         var blog='/venue?v='+p.slug;
         if(have[blog.toLowerCase()]||have[String(p.name||'').toLowerCase()]) return;
         DATA.push({name:p.name||p.slug, city:p.city||'', county:'', genre:'', ig:'', img:p.cover_url||p.logo_url||'', blog:blog, type:'Venue', kinds:['venue'], keepitil:true});
       });
-      _refresh();
-    }).catch(function(){});
+      _refresh(); _done();
+    }).catch(function(){ _done(); });
 
   // brands (free listings, admin-managed; paid owners control their own page) from list_brands -> brand-listing.html. Silent until the brands DB change is applied.
   fetch(U+'/rest/v1/rpc/list_brands',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'content-type':'application/json'},body:'{}'})
     .then(function(r){return r.json();}).then(function(rows){
-      if(!Array.isArray(rows)||!rows.length) return;
+      if(!Array.isArray(rows)||!rows.length){ _done(); return; }
       var have=_dedupe();
       rows.forEach(function(p){
         var blog='/brand-listing?b='+p.slug;
         if(have[blog.toLowerCase()]||have[String(p.name||'').toLowerCase()]) return;
         DATA.push({name:p.name||p.slug, city:p.city||'', county:'', genre:(p.categories||[]).join(', '), ig:'', img:p.cover_url||p.logo_url||'', blog:blog, type:'Brand', kinds:['brand'], keepitil:true});
       });
-      _refresh();
-    }).catch(function(){});
+      _refresh(); _done();
+    }).catch(function(){ _done(); });
 })();

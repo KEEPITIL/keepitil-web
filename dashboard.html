@@ -263,6 +263,13 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
       </div></div>
       <div id="admList"></div>
     </div>
+    <div class="panel" id="tab-signups">
+      <div class="head2">Signups <span class="ct" id="suCt"></span><button class="btn" style="margin-left:auto;font-size:.78rem;padding:8px 14px" data-click="signupsRefresh">Refresh</button></div>
+      <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 12px">Every KEEPITIL account and its listing, newest first. Team only. Plan reads from the saved plan and its paid-until date, never from a checkout click.</div>
+      <div class="cbar" id="suFilters" style="flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+      <div class="msg" id="suMsg"></div>
+      <div id="suList"></div>
+    </div>
     <div class="panel" id="tab-recommendations">
       <div class="head2">Recommendations <span class="ct" id="recCt"></span><button class="btn" style="margin-left:auto;font-size:.78rem;padding:8px 14px" data-click="loadRecommendations" data-a="[true]">Refresh</button></div>
       <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 14px">What needs your attention, ranked. The crew recommends — you approve. Nothing here acts on its own.</div>
@@ -404,9 +411,9 @@ async function load(){
 /* ===== Admin console: sub-nav tabs ===== */
 var ZAP_HOOK='', IS_ADMIN=false, TAB_LOADED={};
 var AGENTS=[['cho','CHO'],['atlas','ATLAS'],['fable','FABLE'],['pulse','PULSE'],['xus','XUS'],['sentinel','SENTINEL'],['oracle','ORACLE'],['nova','NOVA'],['luna','LUNA'],['lyric','LYRIC'],['vibe','VIBE'],['scout','SCOUT'],['merch','MERCH'],['beacon','BEACON']];
-var ADMIN_TABS=[['posts','FEED'],['social','Social Command'],['campaigns','Campaigns'],['analytics','Analytics'],['agents','Crew & Brain'],['venues','Venue Bookings'],['chat','Chat'],['access','Access']];
+var ADMIN_TABS=[['posts','FEED'],['social','Social Command'],['campaigns','Campaigns'],['analytics','Analytics'],['agents','Crew & Brain'],['venues','Venue Bookings'],['chat','Chat'],['access','Access'],['signups','Signups']];
 /* Internal tools stay admin-only: staging, nightly heal (QA), knowledge bank, and the rest of the crew console. */
-var ADMIN_PANELS={posts:1,social:1,campaigns:1,analytics:1,agents:1,venues:1,chat:1,access:1,knowledge:1,learning:1,staging:1,qa:1,recommendations:1};
+var ADMIN_PANELS={posts:1,social:1,campaigns:1,analytics:1,agents:1,venues:1,chat:1,access:1,signups:1,knowledge:1,learning:1,staging:1,qa:1,recommendations:1};
 async function buildAdminTabs(){
   try{ var a=await supa.rpc('is_admin'); IS_ADMIN=!!(a&&a.data); }catch(e){}
   /* The dashboard is where profile management lives now (Founder 2026-08-26). DASH used to
@@ -588,7 +595,7 @@ function dashShowTabFromEl(el){ showTab(el.dataset.tab); }
 function dashEnterAddAdmin(e){ if(e.key==='Enter') addAdminUI(); }
 function dashEnterAsk(e){ if(e.key==='Enter') askAgentDash(); }
 function dashEnterPostGroup(e){ if(e.key==='Enter') postGroup(); }
-if(window.KilActions) KilActions.allow(["addAdminUI", "addKnowledge", "approveFeed", "approveSocial", "approveSuggestion", "askAgentDash", "campApprove", "campCalMove", "campCalToday", "campDeny", "campDryRun", "campEdit", "campPublish", "campSchedule", "campScheduleAll", "campShift", "clearAgentLog", "closeCP", "closeCampEdit", "closeSocEdit", "cpMedia", "cpPreview", "cpSave", "cpToggle", "dashBookingStatus", "dashEnterAddAdmin", "dashEnterAsk", "dashEnterPostGroup", "dashShowTabFromEl", "dashSocPlatform", "denyFeed", "denySocial", "dismissSuggestion", "dup", "editSocial", "genSuggestions", "loadRecommendations", "markPostedSocial", "postGroup", "pullPost", "removeAdminUI", "restorePost", "saveAgent", "setCalMode", "setCampPlat", "setCampTheme", "setCampView", "setSocStatus", "showTab", "toggleAgentEdit", "toggleKnow"]);
+if(window.KilActions) KilActions.allow(["addAdminUI", "signupsFilter", "signupsHide", "signupsRefresh", "signupsRestore", "addKnowledge", "approveFeed", "approveSocial", "approveSuggestion", "askAgentDash", "campApprove", "campCalMove", "campCalToday", "campDeny", "campDryRun", "campEdit", "campPublish", "campSchedule", "campScheduleAll", "campShift", "clearAgentLog", "closeCP", "closeCampEdit", "closeSocEdit", "cpMedia", "cpPreview", "cpSave", "cpToggle", "dashBookingStatus", "dashEnterAddAdmin", "dashEnterAsk", "dashEnterPostGroup", "dashShowTabFromEl", "dashSocPlatform", "denyFeed", "denySocial", "dismissSuggestion", "dup", "editSocial", "genSuggestions", "loadRecommendations", "markPostedSocial", "postGroup", "pullPost", "removeAdminUI", "restorePost", "saveAgent", "setCalMode", "setCampPlat", "setCampTheme", "setCampView", "setSocStatus", "showTab", "toggleAgentEdit", "toggleKnow"]);
 function showTab(name){
   if(ADMIN_PANELS[name] && !IS_ADMIN) return;
   var grp=TAB_GROUPS[name]||[name];
@@ -610,6 +617,7 @@ function showTab(name){
     else if(g==='chat'){ clearAgentLog(); loadGroup(); }
     else if(g==='knowledge') loadKnowledge();
     else if(g==='access') loadAdmins();
+    else if(g==='signups') loadSignups();
     else if(g==='insights') loadInsights();
   });
 }
@@ -1201,6 +1209,73 @@ async function removeAdminUI(handle,btn){
     TAB_LOADED.access=false; loadAdmins();
   }catch(e){ if(btn)btn.disabled=false; alert('Error — try again.'); }
 }
+
+/* ===== Admin Signups (team only): one row per account, from get_kil_signups_admin ===== */
+var SU_ROWS=[], SU_FILTER='all';
+var SU_FILTERS=[['all','All'],['new','New (7 days)'],['published_free','Published free'],['paid','Paid'],['prime','Prime'],['venues','Venues'],['unverified','Unverified'],['no_listing','No listing']];
+function suPlan(r){
+  var t=String(r.plan_tier||'free').toLowerCase(), live=false;
+  try{ live=!!r.plan_paid_until && new Date(r.plan_paid_until).getTime()>Date.now(); }catch(e){}
+  if(t==='prime'&&live) return 'prime';
+  if(t&&t!=='free'&&live) return 'paid';
+  return 'free';
+}
+function suMatch(r,f){
+  var plan=suPlan(r);
+  if(f==='new'){ try{ return Date.now()-new Date(r.signed_up_at).getTime()<7*864e5; }catch(e){ return false; } }
+  if(f==='published_free') return r.status==='published'&&plan==='free';
+  if(f==='paid') return plan==='paid'||plan==='prime';
+  if(f==='prime') return plan==='prime';
+  if(f==='venues') return r.entity_category==='venue'||r.account_type==='venue';
+  if(f==='unverified') return !r.email_confirmed_at;
+  if(f==='no_listing') return !r.slug;
+  return true;
+}
+function suDate(v){ try{ return v?new Date(v).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''; }catch(e){ return ''; } }
+function suRender(){
+  var bar=$('suFilters'), box=$('suList'); if(!bar||!box) return;
+  bar.innerHTML=SU_FILTERS.map(function(f){ var n=SU_ROWS.filter(function(r){return suMatch(r,f[0]);}).length; return '<button class="btn'+(f[0]===SU_FILTER?' on':'')+'" style="font-size:.76rem;padding:6px 12px" data-click="signupsFilter" data-a="'+esc(JSON.stringify([f[0]]))+'">'+esc(f[1])+' ('+n+')</button>'; }).join('');
+  var rows=SU_ROWS.filter(function(r){return suMatch(r,SU_FILTER);});
+  $('suCt').textContent=rows.length+(rows.length===1?' account':' accounts');
+  if(!rows.length){ box.innerHTML='<div class="rv-empty">No accounts match this filter.</div>'; return; }
+  box.innerHTML=rows.map(function(r){
+    var plan=suPlan(r), st=String(r.status||'').toLowerCase();
+    var tags='<span class="pill2'+(st==='published'?' pub':(st==='hidden'||st==='removed'?' den':''))+'">'+esc(st||'no listing')+'</span>'
+      +'<span class="pill2">'+esc(plan)+'</span>'
+      +(r.entity_category?'<span class="pill2">'+esc(r.entity_category)+'</span>':'')
+      +(r.email_confirmed_at?'':'<span class="pill2 den">unverified</span>');
+    var acts='';
+    if(r.slug){
+      acts+='<a class="btn" style="font-size:.74rem;padding:6px 10px" href="/profile?slug='+encodeURIComponent(r.slug)+'" target="_blank" rel="noopener noreferrer">View</a> ';
+      if(st==='hidden') acts+='<button data-click="signupsRestore" data-a="'+esc(JSON.stringify([r.slug]))+'">Restore</button>';
+      else if(st==='published') acts+='<button data-click="signupsHide" data-a="'+esc(JSON.stringify([r.slug]))+'">Hide</button>';
+    }
+    return '<div class="rv"><div class="info"><div class="t">'+esc(r.display_name||r.handle||'(no name yet)')+(r.handle?' <span style="opacity:.6">@'+esc(r.handle)+'</span>':'')+'</div>'
+      +'<div class="d">'+esc(r.email||'')+' · signed up '+esc(suDate(r.signed_up_at))+(r.updated_at?' · listing updated '+esc(suDate(r.updated_at)):'')+'</div>'
+      +'<div class="tags">'+tags+'</div></div><div class="acts">'+acts+'</div></div>';
+  }).join('');
+}
+async function loadSignups(){
+  var m=$('suMsg'), box=$('suList'); if(m){ m.className='msg'; m.textContent=''; }
+  try{
+    var r=await supa.rpc('get_kil_signups_admin',{p_limit:500});
+    if(r&&r.error){ SU_ROWS=[]; suRender(); if(m){ m.className='msg err'; m.textContent='Could not load signups: '+(r.error.message||'unknown error'); } return; }
+    SU_ROWS=(r&&r.data)||[]; suRender();
+  }catch(e){ if(box) box.innerHTML='<div class="rv-empty">Could not load signups.</div>'; }
+}
+function signupsRefresh(){ TAB_LOADED.signups=false; loadSignups(); }
+function signupsFilter(f){ SU_FILTER=f; suRender(); }
+async function suSetStatus(slug,status){
+  var m=$('suMsg'); if(m){ m.className='msg'; m.textContent=''; }
+  try{
+    var r=await supa.rpc('admin_set_listing_status',{p_slug:slug,p_status:status}); var d=(r&&r.data)||{};
+    if(r.error||d.ok===false){ if(m){ m.className='msg err'; m.textContent='Could not change status: '+((r.error&&r.error.message)||d.error||'unknown error'); } return; }
+    if(m){ m.className='msg ok'; m.textContent=slug+' is now '+status+'.'; }
+    loadSignups();
+  }catch(e){ if(m){ m.className='msg err'; m.textContent='Error — try again.'; } }
+}
+function signupsHide(slug){ if(confirm('Hide this listing from the public site?')) suSetStatus(slug,'hidden'); }
+function signupsRestore(slug){ suSetStatus(slug,'published'); }
 
 /* ===== Website Brain: per-agent brains (profiles + escalation/handoff review) ===== */
 var AGENT_PROFILES={};

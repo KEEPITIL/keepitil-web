@@ -1097,7 +1097,11 @@ function kilProfileDiff(meta,snap){
       var pv=(Array.isArray(prev)?prev:[]).filter(function(u){return /^https?:\/\//.test(u);}).slice(0,5);
       if(JSON.stringify(pv)!==JSON.stringify(Array.isArray(next)?next:[])) diff.links=next; return;
     }
-    if(k==='badges'&&kilNorm(prev)===null&&JSON.stringify(next)==='["Member"]') return; /* form shows Member ticked when none stored */
+    if(k==='badges'){ /* none stored (null or []) shows Member ticked, and an empty tick set builds null: neither is a change */
+      var pe=(Array.isArray(prev)&&prev.length)?prev:null, ne=(Array.isArray(next)&&next.length)?next:null;
+      if(JSON.stringify(ne)===JSON.stringify(pe)||(pe===null&&JSON.stringify(ne)==='["Member"]')) return;
+      diff.badges=next; return;
+    }
     if(k==='highlights'&&kilNorm(prev)===null&&Array.isArray(next)&&!next.length) return;
     if(k==='account_type'&&!next) return; /* never blank a stored type */
     if(JSON.stringify(kilNorm(next))!==JSON.stringify(kilNorm(prev))) diff[k]=next;

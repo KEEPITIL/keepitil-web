@@ -59,3 +59,15 @@ test('null and empty text count as the same value', () => {
   const m = untouched(); m.tagline = ''; m.about = ''; m.pronouns = null;
   assert.deepEqual(J(kilProfileDiff(m, kilProfileSnapshot(PROFILE))), {});
 });
+
+test('a stored empty badges list is not rewritten on an untouched save (neither [] nor Member)', () => {
+  const stored = { ...PROFILE, badges: [] };
+  for (const built of [null, ['Member']]) {
+    const m = untouched(); m.badges = built;
+    assert.equal('badges' in kilProfileDiff(m, kilProfileSnapshot(stored)), false, J(built));
+  }
+});
+test('a real badge change is still sent', () => {
+  const m = untouched(); m.badges = ['Staff'];
+  assert.deepEqual(J(kilProfileDiff(m, kilProfileSnapshot({ ...PROFILE, badges: [] }))), { badges: ['Staff'] });
+});

@@ -468,7 +468,17 @@
                this resolved, so without this the offers would always describe the pre-query
                state. */
             try{ writeEventLd((tr&&tr.data)||[]); }catch(_e){}
-            if(!(tr&&tr.data&&tr.data.length)) return;
+            if(!(tr&&tr.data&&tr.data.length)){
+              /* NO TICKETS SAYS SO (rendering truth 2026-12-18): an event with no tiers of its own, no seller link and no RSVP gets one plain line instead of silence (the ticket card stays hidden; it never shows "0 tickets $0.00 Buy"). Waits a beat so the seller link and the RSVP block have mounted first. */
+              setTimeout(function(){ try{
+                var rs=$('ev-rsvp'), rsOn=!!(rs && rs.style.display!=='none' && rs.children.length);
+                if(ev.cancelled || document.querySelector('#ev-ctas .cta-tix') || (ev.ticket && ev.ticket!=='#') || rsOn || $('ev-noticket')) return;
+                var p=document.createElement('p'); p.id='ev-noticket'; p.className='ev-noticket'; p.style.cssText='margin:14px 0;font-size:14px;opacity:.85';
+                p.textContent='No tickets are listed for this event.';
+                var s=$('sec-tickets'); if(s&&s.parentNode) s.parentNode.insertBefore(p,s);
+              }catch(_nt){} },1200);
+              return;
+            }
             var sec=$('sec-tickets'), box=$('ev-tickets'); if(!sec||!box) return;
             var now=Date.now(), anyPaid=tr.data.some(function(t){return t.price_cents>0;});
             box.innerHTML=tr.data.map(function(t){
@@ -505,8 +515,9 @@
                 count+=n; sub+=n*unit;
                 var lineEl=row.querySelector('.trline'); if(lineEl) lineEl.textContent=money(n*unit);
               });
-              $('tf-count').textContent=count+' ticket'+(count===1?'':'s');
-              $('tf-sub').textContent=money(sub);
+              /* nothing picked yet: a prompt, not "0 tickets $0.00" */
+              $('tf-count').textContent=count>0?(count+' ticket'+(count===1?'':'s')):'Select tickets';
+              $('tf-sub').textContent=count>0?money(sub):'';
               var feeLine=kilFeeSummary(sub), taxEl=$('tf-tax'); taxEl.textContent=feeLine; taxEl.hidden=!feeLine;
               $('tf-buy').disabled=(count<=0);
             }

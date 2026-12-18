@@ -12,7 +12,8 @@ const BLOCKS = [
 // 2026-12-11 (Joe via KODE): Connect gets an Events category (member-created published events, read from the same events row); the Events fetch + kind were added. Was aa4ccdd5…47e1.
 // 2026-12-14 (instant-publish listings): Services tab + Venue/Services profile_meta rows on Connect. Was 054941e8…a5c9.
 // 2026-12-14 (batch 1): Services stat on Connect. Was previous hash.
-"hash": "811a640c235a406f52273c0cf29b01046c08aafaf62f3f8aac4ca102ad38196b"
+// 2026-12-18 (rendering truth): hero counts read a dash until every roster fetch settles, then an empty category is hidden. Was 811a640c…8196b.
+"hash": "592e370ffbf8f4bd8e6f1c49e1500fe81a37172aea517163a2168d9fa4c7e67c"
 },
 {
 "page": "earn/index.html",

@@ -30,7 +30,7 @@ function run(rows, have = {}) {
   const i = JS.indexOf("fetch(U+'/rest/v1/profile_meta?"), j = JS.indexOf('/* ARTIST CARDS = ARTIST ARTICLES');
   const block = JS.slice(i, j); const DATA = []; let refreshed = 0;
   const fake = { then(f) { f({ json: () => rows }); return { then(g) { g(rows); return { catch() {} }; } }; } };
-  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => have, _refresh: () => { refreshed++; }, fetch: () => fake, Array, String });
+  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => have, _refresh: () => { refreshed++; }, _done: () => {}, fetch: () => fake, Array, String });
   vm.runInContext(block, ctx); return { DATA, refreshed };
 }
 test('rows become Venue / Services / Brand / Organizer cards linking to the profile; unknown categories are dropped', () => {

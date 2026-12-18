@@ -33,7 +33,7 @@ test('flag ON: ranks render with SPONSORED, open ranks show the grid price, name
   await tick(); await tick(); await tick();
   const h = g.list.innerHTML;
   assert.match(h, /#1<\/b> <a href="\/profile\?slug=mine">&lt;b&gt;Evil&lt;\/b&gt; Co<\/a> <span class="pr-sp">SPONSORED/);
-  assert.match(h, /#3<\/b> Open: \$150\/month or \$1,500\/year/); assert.match(h, /#5<\/b> Open: \$50\/month or \$500\/year/);
+  assert.match(h, /#3<\/b> Open: \$800\/month or \$8,000\/year/); assert.match(h, /#5<\/b> Open: \$600\/month or \$6,000\/year/);
   assert.ok(!/<script/.test(h) && !/#2<\/b> <a/.test(h), 'a hostile slug never becomes a link');
   assert.ok(g.calls.some((u) => /prime_slots\?select=.*status=eq\.active/.test(u)));
 });

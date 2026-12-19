@@ -22,7 +22,7 @@ function fnSrc(src, name) {
 function drawRail(src, events, withSponsor = true) {
   const ctx = {
     window: withSponsor ? { KIL_SPONSORS: { pick: () => ({ id: 'sp1' }), card: () => '[SPONSOR]' } } : {},
-    SPON_N: 0, SPON_LAST: '', DOW: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MON3: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
+    SPON_N: 0, SPON_LAST: '', RAIL_CAP: 24, dayExpanded: {}, DOW: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MON3: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
     parts: (d) => ({ y: +d.slice(0, 4), m: +d.slice(5, 7), day: +d.slice(8, 10) }),
     flyer: (e, pick) => '[' + e.id + (pick ? '*' : '') + ']',
     Date, out: null,
@@ -74,9 +74,9 @@ test('the page asks for the source column and marks only SeatGeek rows as API fi
 
 test('NEGATIVE CONTROL: the pre-fix dayRow (sponsor appended after every card) fails the order check', () => {
   const pre = HTML
-    .replace(/  var ro=railOrder\(day\.events\);\n.*\n  var cards=draw\(ro\.lead\), filler=draw\(ro\.filler\);/,
+    .replace(/  var ro=railOrder\(day\.events\);\n.*\n[\s\S]*?: '';/,
       "  var cards=day.events.map(function(ev){var sp=ev.pick&&!used;if(sp)used=true;return flyer(ev,sp);}).join('');")
-    .replace(/  cards \+= filler;[^\n]*\n/, '');
+    .replace(/  cards \+= filler;[^\n]*\n/, '').replace('  cards += seeAll;\n', '');
   assert.notEqual(pre, HTML, 'the negative control must actually change the page');
   const { order } = drawRail(pre, [SG('sg1'), OWN('own1')]);
   assert.deepEqual(order, ['[sg1]', '[own1]', '[SPONSOR]']);

@@ -257,6 +257,7 @@
        a shape its artwork was never drawn for. object-fit:cover still guards against a
        non-square source rather than stretching it. 38px is the largest square that fits
        inside 54px with breathing room. */
+    +  '.kr-tkart:not([src]){display:none!important;}'
     +  '.kr-tkart{flex:0 0 auto;width:38px;height:38px;border-radius:5px;object-fit:cover;'
     +    'background:#0e1a14;display:block;}'
     +  '.kr-tk-cur .kr-tkart{width:40px;height:40px;border-radius:6px;'

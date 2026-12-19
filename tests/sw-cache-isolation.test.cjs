@@ -32,7 +32,7 @@ function createWorker(initialCaches = []) {
 
 test('activation only removes obsolete main-site kil-* caches', async () => {
   const current = [
-    'kil-pwa-v124-20261218a', 'kil-pages-v61', 'kil-assets-v42', 'kil-code-v104',
+    'kil-pwa-v125-20261219a', 'kil-pages-v61', 'kil-assets-v42', 'kil-code-v104',
   ];
   const otherApps = [
     'kwars-v88', 'kwars1-v88', 'tuitea-release-20261023',

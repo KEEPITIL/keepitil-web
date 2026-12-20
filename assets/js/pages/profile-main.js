@@ -258,6 +258,9 @@ function pfApplyOwnerBar(isOwner){
      their own data under RLS, so a hidden control grants nothing. */
   document.querySelectorAll('#pfSeg button[data-owner]').forEach(function(b){
     b.style.display = isOwner ? '' : 'none';
+    /* AI chat hidden: an agent profile's owner would get a blank CHAT tab, so that one button stays hidden too. AG_CHAT_HIDDEN is a var
+       assigned further down this file; "not false" also covers a call made before that line has run. */
+    if(IS_AGENT && AG_CHAT_HIDDEN!==false && b.getAttribute('data-cat')==='chat') b.style.display = 'none';
   });
   /* The FEED subfilters differ by view (Founder 2026-08-26): the owner's feed IS their profile,
      so an "all" chip is redundant there; a visitor gets one. Rebuild the row when the answer

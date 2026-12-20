@@ -64,7 +64,7 @@
 /* BUMPED 2026-12-13 for the shell stamp 20261213a (Culture's "Discuss in Community" CTA removed with Community). Previous: kil-pwa-v121-20261211a / kil-pages-v58 / kil-code-v101 */
 /* BUMPED 2026-12-14 for the shell stamp 20261214a (heroes fit above the bottom nav in the app; the homepage filter bar stays pinned; AI chat route hidden). Previous: kil-pwa-v122-20261213a / kil-pages-v59 / kil-code-v102 */
 /* BUMPED 2026-12-18 for the shell stamp 20261218a (Support link in the footer and profile menu). Previous: kil-pwa-v123-20261214a / kil-pages-v60 / kil-code-v103 */
-var VERSION = 'kil-pwa-v127-20261220a';
+var VERSION = 'kil-pwa-v128-20261220b';
 var PAGES = 'kil-pages-v61';
 var ASSETS = 'kil-assets-v42';
 var CODE = 'kil-code-v104';

@@ -22,6 +22,8 @@
   else{swapNavLogos();}
 })();
 (function () {
+  var CHAT_HIDDEN = true;   // Joe 12-13 + 12-20: the AI chat stays hidden until he says otherwise. Flip to false to bring it back (code kept).
+
   /* The §C hard-coded bail-out on profile.html is GONE.
      The owner turned chat back on there, and KIL_FLOATING in keepitil-shell.js is now the one
      place that decides which pages get the chat button and the arrow. A return here would have
@@ -1815,6 +1817,9 @@
   window.__choAct = choAct;
 
   function handleQuery(text) {
+    /* AI CHAT HIDDEN (Founder 2026-12-13, kept hidden 2026-12-20). The look is hidden by CSS, and this is the call: nothing typed or passed in
+       (a chip, the Enter key, KIL_CHAT_OPEN from /support) may reach ask_crew / ask-echo while CHAT_HIDDEN is true. */
+    if (CHAT_HIDDEN) return;
     addMessage('user', text);
     showTyping();
 
@@ -2122,7 +2127,8 @@
     /* Lets a page (keepitil.com/support) open this assistant and optionally ask a first
        question on the customer's behalf. */
     if (window.KIL_SUPPORT_MODE) { try { input.placeholder = 'Ask KEEPITIL Support...'; } catch (e) {} }
-    window.KIL_CHAT_OPEN = function (question) {
+    /* Not defined while the chat is hidden, so /support (support-main.js) falls back to its mailto:info@keepitil.com instead of a dead button. */
+    if (!CHAT_HIDDEN) window.KIL_CHAT_OPEN = function (question) {
       if (!isOpen) openPanel();
       if (question) handleQuery(String(question));
     };

@@ -1996,7 +1996,9 @@ function flyer(e,showPick){
 }
 function buildMonths(){
   var el=document.getElementById('evx-months');
-  el.innerHTML=MONTHS.filter(function(mk){return daysOf(mk).length>0;}).map(function(mk){return '<button class="evx-mo'+(mk===activeMonth?' active':'')+'" data-m="'+mk+'">'+mLabel(mk)+'</button>';}).join('');
+  var shown=MONTHS.filter(function(mk){return daysOf(mk).length>0;});
+  if(shown.length&&shown.indexOf(activeMonth)<0) activeMonth=shown[0]; /* the selected month was filtered out: fall to the first one left */
+  el.innerHTML=shown.map(function(mk){return '<button class="evx-mo'+(mk===activeMonth?' active':'')+'" data-m="'+mk+'">'+mLabel(mk)+'</button>';}).join('');
   el.querySelectorAll('.evx-mo').forEach(function(b){b.onclick=function(){gotoMonth(b.dataset.m);};});
 }
 /* Founder 2026-08-17: the dropdown + inline-subfilter layout is now the filter at EVERY width.
@@ -2425,7 +2427,7 @@ function setCat(c){
   activeCat=c; activeGenre=''; /* switching industry resets the sub-filter */
   if(isDeskFilters()){ buildGenres(); } /* re-render dropdown label + inline subfilters */
   else { document.querySelectorAll('#evx-genres .evx-gn').forEach(function(b){b.classList.toggle('active',b.dataset.c===c);}); buildSubGenres(); }
-  buildMustSee(); buildRecent(); buildDays();
+  buildMonths(); buildMustSee(); buildRecent(); buildDays();
 }
 function setGenre(g){
   activeGenre=g;

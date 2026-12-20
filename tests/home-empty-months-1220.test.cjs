@@ -51,3 +51,18 @@ test('month pills: buildMonths draws only months that have days under the filter
   const sg = HTML.slice(HTML.indexOf('function setGenre(g){'), HTML.indexOf('function setGenre(g){') + 400);
   assert.match(sg, /buildMonths\(\);\s*buildMustSee\(\); buildRecent\(\); buildDays\(\);/);
 });
+
+test('a category change drops an empty pill (setCat rebuilds the months) and a filtered-out active month falls to the first left', () => {
+  const sc = HTML.slice(HTML.indexOf('function setCat(c){'), HTML.indexOf('function setGenre(g){'));
+  assert.match(sc, /buildMonths\(\);\s*buildMustSee\(\); buildRecent\(\); buildDays\(\);\s*\}/);
+  const a = HTML.indexOf('function buildMonths(){'), b = HTML.indexOf('function buildGenres(){');
+  const el = { innerHTML: '', querySelectorAll: () => [] };
+  let cat = ''; const all = { '2026-12': ['m'], '2027-01': ['m'], '2027-02': ['m'] };
+  const ctx = { document: { getElementById: () => el }, MONTHS: Object.keys(all), daysOf: (m) => (cat === 'x' && m === '2026-12' ? [] : all[m]), activeMonth: '2026-12', mLabel: (m) => m, gotoMonth() {} };
+  vm.createContext(ctx); vm.runInContext(HTML.slice(a, b), ctx);
+  vm.runInContext('buildMonths()', ctx); assert.match(el.innerHTML, /data-m="2026-12"/);
+  cat = 'x'; vm.runInContext('buildMonths()', ctx);
+  assert.doesNotMatch(el.innerHTML, /data-m="2026-12"/, 'the emptied month pill is gone');
+  assert.equal(ctx.activeMonth, '2027-01', 'activeMonth reset to the first remaining month');
+  assert.match(el.innerHTML, /evx-mo active" data-m="2027-01"/);
+});

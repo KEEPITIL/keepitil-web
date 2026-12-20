@@ -20,6 +20,7 @@ const PINS = [   // append-only: [stamp, sha1 of keepitil-shell.js with LF line 
   ['20261214a', '3b8b73844cb8fe2381220eaa590a98386ded3c94'],   // heroes fit above the bottom nav in the app + AI chat route hidden (Founder 12-13, #616)
   ['20261218a', '4a5e3a6fe071bb94a975a9dec53805055b47b18a'],   // Support link in the footer legal row and profile menu (KODE 12-18)
   ['20261219a', '45dba473bff786df3193add071dd2a44ad16d03d'],   // radio script stamp bumped so the srcless-art fix reaches cached visitors (KODE 12-19)
+  ['20261219b', 'e373e058afb5f4f7e9bfb0854aec6b69a7594968'],   // cookie consent gate: GA4/Clarity only after Accept, banner + footer Cookie settings (KODE 12-19, #169 redone)
 ];
 const hash = () => crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 

@@ -328,10 +328,62 @@
   /* gtag() must exist BEFORE the tag loads or early calls are lost, so the queue shim is set up
      now and the network request is what gets deferred. */
   try{ window.dataLayer=window.dataLayer||[]; if(!window.gtag){ window.gtag=function(){dataLayer.push(arguments);}; } }catch(e){}
+  /* COOKIE CONSENT (KODE 2026-12-19, #169 redone on this shell). GA4 and Clarity load ONLY after a stored Accept (localStorage kil_cookie_consent = 'accepted').
+     No choice yet -> a banner with equal Accept / No thanks buttons, and nothing loads. 'declined' -> nothing loads and the analytics cookies are removed.
+     A browser that sends Global Privacy Control or Do Not Track never gets a banner and never loads either (the opt-out check above wins over any stored choice).
+     The footer "Cookie settings" link reopens the banner so the choice can be changed. tests/cookie-consent-gate.test.cjs. */
+  var __KIL_CONSENT_KEY = 'kil_cookie_consent';
+  function __kilConsent(){ try{ var v = localStorage.getItem(__KIL_CONSENT_KEY); return (v === 'accepted' || v === 'declined') ? v : ''; }catch(e){ return ''; } }
+  function __kilSetConsent(v){ try{ localStorage.setItem(__KIL_CONSENT_KEY, v); }catch(e){} }
+  function __kilClearAnalyticsCookies(){
+    try{
+      var names = ['_ga','_gid','_gat','_clck','_clsk','CLID','_cltk'];
+      (document.cookie || '').split(';').forEach(function(c){ var n = c.split('=')[0].replace(/^\s+/, ''); if(/^_ga_/.test(n) && names.indexOf(n) < 0) names.push(n); });
+      var host = location.hostname || '', parts = host.split('.'), doms = ['', host];
+      if(parts.length > 2) doms.push('.' + parts.slice(-2).join('.')); else if(parts.length === 2) doms.push('.' + host);
+      names.forEach(function(n){ doms.forEach(function(d){ document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : ''); }); });
+    }catch(e){}
+  }
+  function __kilConsentBanner(){
+    try{
+      if(__kilOptedOut() || document.getElementById('kil-consent')) return;
+      var b = document.createElement('div'); b.id = 'kil-consent'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Cookie choices');
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99985;max-width:560px;margin:0 auto;background:#12121c;color:#eceefb;border:1px solid #2a2a3a;border-radius:14px;padding:14px 16px;font:.85rem/1.45 Inter,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)';
+      var t = document.createElement('p'); t.style.cssText = 'margin:0 0 10px';
+      t.appendChild(document.createTextNode('Can KEEPITIL use Google Analytics and Microsoft Clarity to see how the site is used? Nothing loads unless you accept. '));
+      var a = document.createElement('a'); a.href = '/privacy'; a.textContent = 'Privacy'; a.style.color = '#5cc8ff'; t.appendChild(a); b.appendChild(t);
+      var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px';
+      function btn(label, v){
+        var x = document.createElement('button'); x.type = 'button'; x.textContent = label; x.setAttribute('data-kil-consent', v);
+        x.style.cssText = 'flex:1;min-height:44px;border-radius:10px;border:1px solid #3a3a52;background:#1b1b2b;color:#eceefb;font:700 .9rem Inter,system-ui,sans-serif;cursor:pointer';
+        x.addEventListener('click', function(){
+          __kilSetConsent(v); if(b.parentNode) b.parentNode.removeChild(b);
+          if(v === 'accepted') __kilMountAnalytics(); else __kilClearAnalyticsCookies();
+        });
+        return x;
+      }
+      row.appendChild(btn('Accept', 'accepted')); row.appendChild(btn('No thanks', 'declined')); b.appendChild(row);
+      (document.body || document.documentElement).appendChild(b);
+    }catch(e){}
+  }
+  function __kilStartAnalytics(){
+    if(__kilOptedOut()){ __kilClearAnalyticsCookies(); return; }
+    var c = __kilConsent();
+    if(c === 'accepted') __kilMountAnalytics();
+    else if(c === 'declined') __kilClearAnalyticsCookies();
+    else __kilConsentBanner();
+  }
   try{
-    if(document.readyState === 'complete'){ setTimeout(__kilMountAnalytics, 0); }
-    else { window.addEventListener('load', function(){ setTimeout(__kilMountAnalytics, 0); }, { once:true }); }
-  }catch(e){ __kilMountAnalytics(); }
+    document.addEventListener('click', function(e){
+      var l = e.target && e.target.closest && e.target.closest('#kil-cookie-settings'); if(!l) return;
+      e.preventDefault(); var old = document.getElementById('kil-consent'); if(old && old.parentNode) old.parentNode.removeChild(old);
+      __kilConsentBanner();
+    });
+  }catch(e){}
+  try{
+    if(document.readyState === 'complete'){ setTimeout(__kilStartAnalytics, 0); }
+    else { window.addEventListener('load', function(){ setTimeout(__kilStartAnalytics, 0); }, { once:true }); }
+  }catch(e){ __kilStartAnalytics(); }
   /* BROKEN OUTSIDE PICTURES (Grok 2026-11-24). Imported events and profiles hotlink pictures from other sites; images.ra.co now answers 403, so thumbnails showed as
      broken-image icons (10 on one profile page, 1 on the home page). Any <img> whose address is on ANOTHER host and fails to load is swapped, once, for our own placeholder
      (assets/images/event-placeholder.svg), every time it fails (including when a page script sets the outside address again). Same-site and data: images are never touched. A capture-phase listener sees every image, including ones added later; a sweep after
@@ -849,6 +901,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
         +'<a href="/ticket-terms"><span class="lg-f">Ticket Terms</span><span class="lg-s">Tickets</span></a>'
         +'<a href="/community-guidelines"><span class="lg-f">Community Guidelines</span><span class="lg-s">Rules</span></a>'
         +'<a href="/support/">Support</a>'
+        +'<a href="/privacy#your-choices" id="kil-cookie-settings"><span class="lg-f">Cookie settings</span><span class="lg-s">Cookies</span></a>'
         /* The ONLY way the install prompt/steps open (see the Install block above). Absent when
            the app is already installed, because window.KIL.install is only set when it is not. */
         +(window.KIL&&window.KIL.install?'<button type="button" class="kil-install-link" data-kil-install><span class="lg-f">Install app</span><span class="lg-s">Install</span></button>':'')

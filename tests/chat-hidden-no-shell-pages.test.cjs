@@ -51,3 +51,32 @@ test("askBrain / askEcho (ask_crew / ask-echo) are only called from inside handl
     for (const at of calls) assert.ok(at > lo && at < hi, fn + " is called outside handleQuery at " + at);
   }
 });
+
+// KODE 12-20: Joe's HIDDEN decision covers ALL AI chat, including the artist-profile "Ask <agent>" box (profile-main.js, ask-echo).
+const PROF = fs.readFileSync(path.join(ROOT, "assets/js/pages/profile-main.js"), "utf8");
+
+test("profile-main.js: the artist-profile agent chat is gated by AG_CHAT_HIDDEN (no box drawn, no ask-echo)", () => {
+  assert.match(PROF, /var AG_CHAT_HIDDEN=true;/);
+  const r = PROF.indexOf("function renderAgentChat(){"), s = PROF.indexOf("function agSend(){");
+  assert.ok(r > 0 && s > r);
+  const render = PROF.slice(r, PROF.indexOf("if(document.getElementById('agchat')) return;", r));
+  assert.match(render, /if\(AG_CHAT_HIDDEN\)\{[\s\S]*return;\s*\}/, "returns before the box markup is built");
+  assert.doesNotMatch(render, /class="agchat"/, "the box markup comes after the gate");
+  assert.match(PROF.slice(s, s + 120), /if\(AG_CHAT_HIDDEN\|\|AG_BUSY\) return;/, "agSend returns before any request");
+  const at = PROF.indexOf("functions/v1/ask-echo");
+  assert.ok(at > s, "the ask-echo request sits inside agSend, after the gate");
+});
+
+test("profile-main.js behaviour: an agent profile chat tab draws no box and sends no ask-echo request", () => {
+  const vm = require("node:vm");
+  const a = PROF.indexOf("var AG_BUSY=false;"), b = PROF.indexOf("/* ── CHAT GROUP LIST");
+  assert.ok(a > 0 && b > a);
+  const els = {};
+  const mk = (id) => (els[id] = els[id] || { id, innerHTML: "", style: {}, classList: { add() {}, remove() {} } });
+  const calls = [];
+  const ctx = { document: { getElementById: (id) => (["chat-list", "chat-filter", "dm-new", "agIn", "agGo", "agMsgs", "agChips"].includes(id) ? mk(id) : null) },
+    fetch: (u) => { calls.push(String(u)); return new Promise(() => {}); }, localStorage: { getItem: () => null }, AGENT_INFO: {}, PROFILE_SLUG: "x", PROFILE: { name: "X" }, esc: String, agBubble() {} };
+  vm.createContext(ctx); vm.runInContext(PROF.slice(a, b) + "\nrenderAgentChat(); els_in = document.getElementById('agIn'); els_in.value = 'hello'; agSend(); agAsk('hi');", ctx);
+  assert.ok(!/id="agchat"/.test(els["chat-list"].innerHTML), "no agent chat box");
+  assert.equal(calls.filter((u) => /ask-echo/.test(u)).length, 0);
+});

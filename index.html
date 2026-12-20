@@ -2396,12 +2396,15 @@ function buildDays(){
   SPON_N=0; SPON_LAST='';
   MONTHS.forEach(function(mk){
     var md=daysOf(mk);
+    /* A month with no days under the active genre/category is not drawn: a filter that matches little left a column of empty "0 DAYS" headings (desktop walk 12-20). */
+    if(!md.length){return;}
     html+='<div class="evx-mhead" id="evx-mh-'+mk+'"><span class="evx-mhead-t">'+mFull(mk)+'</span><span class="evx-mhead-c">'+md.length+' day'+(md.length!==1?'s':'')+'</span><span class="evx-mhead-div"></span></div>';
     if(!md.length){return;}
     var exp=!!expanded[mk];var shown=exp?md:md.slice(0,PAGE);
     shown.forEach(function(day,i){html+=dayRow(day,mk,i);});
     if(md.length>PAGE){html+='<button class="evx-more" data-m="'+mk+'">'+(exp?'– Show fewer days':'+ Show all '+md.length+' days in '+MONF[(+mk.slice(5,7))-1])+'</button>';}
   });
+  if(!html){html='<div class="evx-empty">'+((activeGenre||activeCat)?'No events for this genre.':'No upcoming events yet.')+'</div>';}
   list.innerHTML=html;
   list.querySelectorAll('.evx-seeall').forEach(function(b){b.onclick=function(){var d=b.getAttribute('data-day');dayExpanded[d]=!dayExpanded[d];buildDays();var el=document.querySelector('#evx-days-list .evx-seeall[data-day="'+d+'"]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});};});
   list.querySelectorAll('.evx-more').forEach(function(b){b.onclick=function(){var mk=b.dataset.m;expanded[mk]=!expanded[mk];buildDays();var mh=document.getElementById('evx-mh-'+mk);if(mh)mh.scrollIntoView({behavior:'smooth',block:'start'});};});

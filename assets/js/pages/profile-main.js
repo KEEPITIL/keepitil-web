@@ -1843,8 +1843,19 @@ function openArticle(i){
 function scrollCar(id,dir){var el=document.getElementById(id);if(el)el.scrollBy({left:dir*320,behavior:'smooth'});}
 /* ── AGENT Q&A CHAT (14 agents · ask-echo edge fn, agent-scoped brain + personality) ── */
 var AG_BUSY=false;
+/* AI CHAT HIDDEN (Founder 2026-12-13, kept hidden 2026-12-20: it needs more testing). While true the artist-profile "Ask <agent>" box is not drawn and
+   agSend() returns before anything is sent to ask-echo. Code kept: set to false to bring it back. */
+var AG_CHAT_HIDDEN=true;
 function renderAgentChat(){
   var list=document.getElementById('chat-list'); if(!list) return;
+  if(AG_CHAT_HIDDEN){
+    var hb=document.getElementById('chat-filter'); if(hb) hb.innerHTML='';
+    var hn=document.getElementById('dm-new'); if(hn) hn.style.display='none';
+    list.classList.remove('agmode');
+    list.innerHTML='';   /* HIDDEN means nothing drawn: no box, no text, no heading */
+    var hp=document.getElementById('tab-chat'); if(hp) hp.style.display='none';
+    return;
+  }
   var bar=document.getElementById('chat-filter'); if(bar) bar.innerHTML='';
   var nb=document.getElementById('dm-new'); if(nb) nb.style.display='none';
   if(document.getElementById('agchat')) return; /* keep the conversation across tab hops */
@@ -1873,7 +1884,7 @@ function agBubble(kind,who,text,sources){
 }
 function agAsk(q){ var i=document.getElementById('agIn'); if(i) i.value=q; agSend(); }
 function agSend(){
-  if(AG_BUSY) return;
+  if(AG_CHAT_HIDDEN||AG_BUSY) return;
   var i=document.getElementById('agIn'), q=i?i.value.trim():'';
   if(!q) return;
   i.value=''; agBubble('me','',q);

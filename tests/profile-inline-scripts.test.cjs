@@ -22,7 +22,7 @@ const BLOCKS = [
  [
   "main",
   "assets/js/pages/profile-main.js",
-  "38bde5b1a51b230a69467d13a427a10ba70edda4b0d65438e2ccb7c3bafca073"
+  "bd18f6f5af1513b5d270718bf9bc5a027f2b098e25b053d8cb51be96118ffde2"
  ],
  [
   "links",

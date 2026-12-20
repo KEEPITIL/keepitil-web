@@ -1852,7 +1852,8 @@ function renderAgentChat(){
     var hb=document.getElementById('chat-filter'); if(hb) hb.innerHTML='';
     var hn=document.getElementById('dm-new'); if(hn) hn.style.display='none';
     list.classList.remove('agmode');
-    list.innerHTML='<div class="pf-empty">Chat is not available right now.</div>';
+    list.innerHTML='';   /* HIDDEN means nothing drawn: no box, no text, no heading */
+    var hp=document.getElementById('tab-chat'); if(hp) hp.style.display='none';
     return;
   }
   var bar=document.getElementById('chat-filter'); if(bar) bar.innerHTML='';

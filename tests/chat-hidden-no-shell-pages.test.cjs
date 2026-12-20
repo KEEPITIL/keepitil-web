@@ -74,9 +74,11 @@ test("profile-main.js behaviour: an agent profile chat tab draws no box and send
   const els = {};
   const mk = (id) => (els[id] = els[id] || { id, innerHTML: "", style: {}, classList: { add() {}, remove() {} } });
   const calls = [];
-  const ctx = { document: { getElementById: (id) => (["chat-list", "chat-filter", "dm-new", "agIn", "agGo", "agMsgs", "agChips"].includes(id) ? mk(id) : null) },
+  const ctx = { document: { getElementById: (id) => (["chat-list", "tab-chat", "chat-filter", "dm-new", "agIn", "agGo", "agMsgs", "agChips"].includes(id) ? mk(id) : null) },
     fetch: (u) => { calls.push(String(u)); return new Promise(() => {}); }, localStorage: { getItem: () => null }, AGENT_INFO: {}, PROFILE_SLUG: "x", PROFILE: { name: "X" }, esc: String, agBubble() {} };
   vm.createContext(ctx); vm.runInContext(PROF.slice(a, b) + "\nrenderAgentChat(); els_in = document.getElementById('agIn'); els_in.value = 'hello'; agSend(); agAsk('hi');", ctx);
-  assert.ok(!/id="agchat"/.test(els["chat-list"].innerHTML), "no agent chat box");
+  assert.equal(els["chat-list"].innerHTML, "", "no chat section at all: no box, no message, no heading");
+  assert.equal(els["tab-chat"].style.display, "none", "the chat panel itself is hidden");
+  assert.doesNotMatch(PROF.slice(PROF.indexOf("function renderAgentChat(){"), PROF.indexOf("if(document.getElementById('agchat')) return;")), /not available|pf-empty/, "no message text in the hidden branch");
   assert.equal(calls.filter((u) => /ask-echo/.test(u)).length, 0);
 });

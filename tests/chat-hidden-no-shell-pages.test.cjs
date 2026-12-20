@@ -82,3 +82,21 @@ test("profile-main.js behaviour: an agent profile chat tab draws no box and send
   assert.doesNotMatch(PROF.slice(PROF.indexOf("function renderAgentChat(){"), PROF.indexOf("if(document.getElementById('agchat')) return;")), /not available|pf-empty/, "no message text in the hidden branch");
   assert.equal(calls.filter((u) => /ask-echo/.test(u)).length, 0);
 });
+
+test("profile-main.js: pfApplyOwnerBar keeps the data-cat=chat tab hidden for an agent profile while the chat is hidden", () => {
+  const vm = require("node:vm");
+  const a = PROF.indexOf("function pfApplyOwnerBar(isOwner){"), b = PROF.indexOf("\n}\n", a) + 3;
+  assert.ok(a > 0 && b > a);
+  const mkBtn = (cat) => ({ style: {}, getAttribute: (n) => (n === "data-cat" ? cat : null) });
+  const run = (isAgent, flag, isOwner) => {
+    const btns = [mkBtn("chat"), mkBtn("saved")];
+    const ctx = { IS_AGENT: isAgent, AG_CHAT_HIDDEN: flag, PF_CAT: "feed", PF_OWNER: false, pfCat() {}, pfRenderSubs() {}, document: { querySelectorAll: () => btns } };
+    vm.createContext(ctx); vm.runInContext(PROF.slice(a, b) + "\npfApplyOwnerBar(" + isOwner + ");", ctx);
+    return btns.map((x) => x.style.display);
+  };
+  assert.deepEqual(run(true, true, true), ["none", ""], "agent owner: chat hidden, saved shown");
+  assert.deepEqual(run(true, undefined, true), ["none", ""], "before the flag line ran: still hidden");
+  assert.deepEqual(run(true, false, true), ["", ""], "chat back on: shown");
+  assert.deepEqual(run(false, true, true), ["", ""], "non-agent profile keeps its chat tab");
+  assert.deepEqual(run(true, true, false), ["none", "none"], "visitor: owner tabs hidden as before");
+});

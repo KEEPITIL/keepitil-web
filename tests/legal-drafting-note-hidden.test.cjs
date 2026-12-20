@@ -5,7 +5,7 @@
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const BEFORE = {
-  "privacy.html": "f3c2a0535b3cd06c36135726dfd7aa59f6482cf1822cb3ab91065c0f60d306ec",   // 12-19: Your choices gains the "Analytics only after you accept" bullet + id="your-choices" (cookie consent gate, KODE)
+  "privacy.html": "7f07a99b89352b852d7fa238be315d7a7280aeaa0fb3b9ab5449b542041a1cba",   // 12-20: Sharing discloses Cloudflare Web Analytics (cookieless, aggregate) + Google/Microsoft only if you accept; Last updated Dec 20 (KODE 12-20)
   "terms.html": "79fadbd11e173ab7fd675e82cd28de8249f7a9b51ea829deafc3b253be9a79e8",
 };
 const NOTE_RE = /<!-- Internal drafting note, kept out of the visible page \(live walk KIL-W10, 2026-12-07\)\. Wording unchanged:\n {5}(⚖️ [^\n]*?) -->/;

@@ -350,7 +350,7 @@
       var b = document.createElement('div'); b.id = 'kil-consent'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Cookie choices');
       b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99985;max-width:560px;margin:0 auto;background:#12121c;color:#eceefb;border:1px solid #2a2a3a;border-radius:14px;padding:14px 16px;font:.85rem/1.45 Inter,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)';
       var t = document.createElement('p'); t.style.cssText = 'margin:0 0 10px';
-      t.appendChild(document.createTextNode('Can KEEPITIL use Google Analytics and Microsoft Clarity to see how the site is used? Nothing loads unless you accept. '));
+      t.appendChild(document.createTextNode('Can KEEPITIL use Google Analytics and Microsoft Clarity to see how the site is used? Non-essential cookies and tracking wait for your choice. '));
       var a = document.createElement('a'); a.href = '/privacy'; a.textContent = 'Privacy'; a.style.color = '#5cc8ff'; t.appendChild(a); b.appendChild(t);
       var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px';
       function btn(label, v){

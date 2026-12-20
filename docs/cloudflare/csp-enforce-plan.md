@@ -64,6 +64,11 @@ not `eval`/`inline` from an injected script that has no source file on the site.
 
 Stage membership is a Cloudflare rule expression on `http.request.uri.path`; held pages are left out until stage 4.
 
+**Exempt `/yt-embed.html` from `frame-ancestors 'self'`.** The iOS app (`capacitor://localhost`) frames that one page to play videos inline.
+The site-wide enforce policy above says `frame-ancestors 'self'`, which would block the app's frame, and every video would silently fall back to
+the link. The rule for `/yt-embed.html` must send `Content-Security-Policy: frame-ancestors 'self' capacitor://localhost` and no `X-Frame-Options`
+(as `_headers` documents), and the site-wide enforce rule must not apply to that path. Pinned by `tests/csp-enforce-plan-guard.test.cjs`.
+
 Rollback at any stage: delete or disable that stage's rule. The page then falls back to Report-Only (no outage,
 only a pause in protection).
 

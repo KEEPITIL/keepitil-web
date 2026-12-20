@@ -30,3 +30,10 @@ for (const [slug, h1] of [['nickdoe', 'Nick Doe — From Midnight Parties in My 
     assert.ok(mh > mw && mw >= 1200, 'phone hero portrait and sharp');
   });
 }
+
+test('oscarin only: the deck over the white jersey is pure white with a dark halo; the other new page keeps the template deck', () => {
+  const o = read('article/artist/oscarin/index.html'), n = read('article/artist/nickdoe/index.html');
+  assert.match(o, /\.artlead \.deck\{color:#fff;font-weight:500;text-shadow:0 0 2px rgba\(0,0,0,\.95\)/);
+  assert.doesNotMatch(n, /\.artlead \.deck\{color:#fff/);
+  assert.doesNotMatch(o, /artlead::(before|after)/, 'no landing scrim (template rule)');
+});

@@ -29,3 +29,13 @@ test("control: a changed block would not match the documented hash", () => {
   const h = "sha256-" + crypto.createHash("sha256").update("window.KMOB_LT = { html: performance.now() };;").digest("base64");
   assert.equal(doc.includes("'" + h + "'"), false);
 });
+
+test("enforcing frame-ancestors must exempt /yt-embed.html (the iOS app frames it from capacitor://localhost)", () => {
+  assert.match(m[1], /frame-ancestors 'self'(;|$)/, "the enforce block is site-wide frame-ancestors 'self'");
+  assert.match(doc, /Exempt `\/yt-embed\.html`/);
+  assert.match(doc, /frame-ancestors 'self' capacitor:\/\/localhost/);
+  const h = fs.readFileSync(path.join(ROOT, "_headers"), "utf8");
+  const blk = h.slice(h.indexOf("\n/yt-embed.html\n"));
+  assert.match(blk, /! X-Frame-Options/);
+  assert.match(blk, /Content-Security-Policy: frame-ancestors 'self' capacitor:\/\/localhost/);
+});

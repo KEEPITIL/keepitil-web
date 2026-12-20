@@ -23,18 +23,24 @@ test('keepitil-ai.js mounts the panel only: the floating button is never appende
   assert.match(AI, /var badge = null;/);
 });
 
-test('behavioural: running the assistant script leaves NO #kilo-btn / #kilo-badge, but the panel and KIL_CHAT_OPEN (Support, Radio) still work', async () => {
+test('behavioural: running the assistant script leaves NO #kilo-btn / #kilo-badge, but the panel is mounted and KIL_CHAT_OPEN is NOT defined while the chat is hidden (Support falls back to mailto)', async () => {
   const dom = new JSDOM('<!doctype html><html><head></head><body><main></main></body></html>', { runScripts: 'outside-only', url: 'https://keepitil.com/', pretendToBeVisual: true });
   const w = dom.window;
-  w.fetch = () => new Promise(() => {});
+  const calls = [];
+  w.fetch = (u) => { calls.push(String(u)); return new Promise(() => {}); };
   w.matchMedia = w.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   w.eval(AI);
   await new Promise((r) => setTimeout(r, 50));
   const d = w.document;
   assert.equal(d.getElementById('kilo-btn'), null, 'no floating bubble');
   assert.equal(d.getElementById('kilo-badge'), null, 'no badge');
-  assert.ok(d.getElementById('kilo-panel'), 'panel is still mounted so Support/Radio can open it');
-  assert.equal(typeof w.KIL_CHAT_OPEN, 'function');
+  assert.ok(d.getElementById('kilo-panel'), 'panel is still mounted (code kept)');
+  assert.equal(typeof w.KIL_CHAT_OPEN, 'undefined', 'Duet #679: no way to open or ask while the chat is hidden');
+  const input = d.querySelector('#kilo-panel input'); const send = [...d.querySelectorAll('#kilo-panel button')].find((b) => /send/i.test(b.getAttribute('aria-label') || b.textContent || ''));
+  if (input) { input.value = 'hello'; input.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter' })); }
+  if (send) send.click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(calls.filter((u) => /ask-echo|ask_crew|nexus-relay|agent-tool-invoke/.test(u)).length, 0, 'typing or sending reaches no assistant endpoint');
 });
 
 test('NEGATIVE CONTROL: the old code path (append the button) would be caught by the check above', () => {

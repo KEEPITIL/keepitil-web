@@ -18,7 +18,7 @@ test('CSS: the Filter button and sheet exist ONLY inside the phone media query; 
   assert.match(css, /#evx \.evx-fbar\{display:none\}/);
   assert.equal(css.slice(0, css.indexOf('@media(max-width:768px)')).includes('position:fixed'), false);
   assert.match(mobileCss, /#evx \.evx-fbar\{display:block/);
-  assert.match(mobileCss, /#evx #evx-locrow,#evx #evx-genres,#evx #evx-subgenres\{display:none!important\}/);
+  assert.match(mobileCss, /#evx #evx-locrow,#evx #evx-genres,#evx #evx-subgenres,#evx #evx-xrow\{display:none!important\}/);
   assert.match(mobileCss, /\.evx-fsheet\.on\{[^}]*position:fixed;top:0;left:0;right:0;bottom:var\(--kil-bnav-h,64px\)/, 'full screen above the tab bar');
   assert.match(mobileCss, /z-index:984/, 'below the area sheet (985) so Area opens on top of it');
   assert.match(mobileCss, /\.evx-fchip\{min-height:44px/, '44px tap targets');
@@ -44,6 +44,10 @@ function boot(width) {
     function inGenre(){return true;}
     function gotoMonth(m){activeMonth=m;calls.push('month:'+m);} function setCat(c){activeCat=c;activeGenre='';calls.push('cat:'+c);} function setGenre(g){activeGenre=g;calls.push('genre:'+g);}
     function locMenuOpen(){areaOpened++;}
+    var selWhen='', selPrice='', selVenue='', WHEN_OPTS=[['','Any date'],['weekend','This weekend']], PRICE_OPTS=[['','Any price'],['free','Free']];
+    function optLabel(list,v){ for(var i=0;i<list.length;i++){ if(list[i][0]===v) return list[i][1]; } return ''; }
+    function KF2(){ return null; } function venueScope(){ return []; } function priceKnown(){ return false; } function kilDefaultArea(){ return ''; } function buildExtras(){}
+    function setWhen(k){selWhen=k;calls.push('when:'+k);} function setPrice(k){selPrice=k;} function setVenue(v){selVenue=v;}
     function buildMonths(){calls.push('buildMonths');} function buildGenres(){calls.push('buildGenres');} function buildMustSee(){} function buildRecent(){} function buildDays(){calls.push('buildDays');}
   `);
   w.eval(slice()); w.eval('initFilterSheet()');
@@ -58,7 +62,7 @@ test('390: the Filter button opens a full-screen sheet with Month, Category, Gen
   const s = t.sheet(); assert.ok(s && s.classList.contains('on'));
   assert.equal(s.parentNode.id, 'evx'); assert.ok(t.html().classList.contains('evx-fslock'));
   assert.equal(t.btn().getAttribute('aria-expanded'), 'true');
-  const titles = [...s.querySelectorAll('.evx-fsec-t')].map((x) => x.textContent); assert.deepEqual(titles, ['Month', 'Category', 'Genre', 'Area']);
+  const titles = [...s.querySelectorAll('.evx-fsec-t')].map((x) => x.textContent); assert.deepEqual(titles, ['Month', 'Category', 'Genre', 'When', 'Venue', 'Area']);
   assert.deepEqual([...s.querySelectorAll('[data-fm]')].map((b) => b.textContent), ['Dec 2026', 'Jan 2027']);
   assert.deepEqual([...s.querySelectorAll('[data-fc]')].map((b) => b.dataset.fc), ['', 'music', 'sftu']);
   assert.deepEqual([...s.querySelectorAll('[data-fg]')].map((b) => b.dataset.fg), ['', 'house', 'techno'], 'only genres that have events');

@@ -343,6 +343,7 @@
     var zone = safeTz(e.tz || tz);
     try {
       var day = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+      if (/^https?:\/\/(?:www\.)?seatgeek\.com\/[^?#]*-20\d\d-\d\d-\d\d-3-30-am(?:[\/?#]|$)/i.test(String((e && e.source_url) || ''))) return day;   /* SeatGeek "time TBD" is filed at 3:30 AM: date only */
       var time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' }).format(d);
       return day + ' · ' + time;
     } catch (err) {

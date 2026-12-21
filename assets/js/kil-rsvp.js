@@ -220,6 +220,7 @@
   }
   function extrasTime(ev, doc) {
     doc = doc || root.document; var el = doc && doc.getElementById('ev-date'); if (!el || !ev || !ev.startsAt) return;
+    if (/^https?:\/\/(?:www\.)?seatgeek\.com\/[^?#]*-20\d\d-\d\d-\d\d-3-30-am(?:[\/?#]|$)/i.test(String(ev.sourceUrl || ''))) return;   /* SeatGeek time TBD: date only */
     var t = timeLabel(ev.startsAt, ev.tz); if (!t) return;
     var base = String(el.textContent || '').replace(/\s·\s.*$/, ''); if (!base) return;
     el.textContent = base + ' · ' + t;

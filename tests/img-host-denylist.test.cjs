@@ -44,3 +44,11 @@ test("no preconnect or dns-prefetch to a denied host (a connection to a host we 
   for (const f of ["event.html", "index.html", "profile.html"]) for (const h of H.DENY) assert.doesNotMatch(read(f), new RegExp('<link rel="(preconnect|dns-prefetch)" href="https://' + h.replace(/\./g, "\\.")), f + " " + h);
   assert.match('<link rel="preconnect" href="https://images.ra.co"/>', /rel="preconnect" href="https:\/\/images\.ra\.co/, "negative control: the old tag is what the check rejects");
 });
+
+test("discover card: a SeatGeek time-TBD event (3:30 AM placeholder) shows the date only; a real time still shows", () => {
+  const base = { slug: "e1", title: "Night", venue: "Hall", city: "Los Angeles", starts_at: "2027-01-02T11:30:00Z", tz: "America/Los_Angeles", status: "published", show_on_explore: true };
+  const html = (u, at) => D.renderLists({ upcoming: [Object.assign({}, base, { starts_at: at || base.starts_at, source_url: u })], tz: "America/Los_Angeles" });
+  const tbd = html("https://seatgeek.com/n-tickets/v-2027-01-02-3-30-am/concert/1"), real = html("https://seatgeek.com/n-tickets/v-2027-01-02-6-30-pm/concert/1", "2027-01-03T02:30:00Z");
+  assert.doesNotMatch(tbd, /3:30 AM/); assert.match(tbd, /Sat, Jan 2\b/);
+  assert.match(real, /6:30 PM/, "negative control");
+});

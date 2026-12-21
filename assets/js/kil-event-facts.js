@@ -65,8 +65,15 @@
     return h + ':' + (m[2] || '00') + ' ' + m[3].toUpperCase();
   }
 
+  /* SeatGeek has no time for the event ("time TBD"): it files it at 3:30 AM, and that placeholder is also the time in the listing address (.../2026-12-21-3-30-am/...). Such an event shows its DATE ONLY, never "3:30 AM". */
+  function isTbdTime(sourceUrl, flag) {
+    if (flag === true) return true;
+    return /^https?:\/\/(?:www\.)?seatgeek\.com\/[^?#]*-20\d\d-\d\d-\d\d-3-30-am(?:[\/?#]|$)/i.test(String(sourceUrl || ''));
+  }
+
   /* Start time in the event's zone, e.g. "7:30 PM EST". '' when the start has no time (midnight sharp in the event's zone: imports carry date only). */
-  function timeLabel(iso, tz, sourceUrl) {
+  function timeLabel(iso, tz, sourceUrl, tbdFlag) {
+    if (isTbdTime(sourceUrl, tbdFlag)) return '';
     try {
       var d = new Date(iso);
       if (iso && !isNaN(d.getTime())) {
@@ -110,5 +117,5 @@
   }
 
   return { isPlaceholderImg: isPlaceholderImg, priceLabel: priceLabel, sellerHost: sellerHost, ctaLabel: ctaLabel, ctaShort: ctaShort,
-           timeFromSourceUrl: timeFromSourceUrl, timeLabel: timeLabel, addressLine: addressLine, lineupFromTitle: lineupFromTitle, lineupNames: lineupNames };
+           timeFromSourceUrl: timeFromSourceUrl, isTbdTime: isTbdTime, timeLabel: timeLabel, addressLine: addressLine, lineupFromTitle: lineupFromTitle, lineupNames: lineupNames };
 });

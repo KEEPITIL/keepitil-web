@@ -14,7 +14,8 @@ const BLOCKS = [
 // 2026-12-14 (batch 1): Services stat on Connect. Was previous hash.
 // 2026-12-18 (rendering truth): hero counts read a dash until every roster fetch settles, then an empty category is hidden. Was 811a640c…8196b.
 // 2026-12-21 (Joe via KODE): Connect search folds accents on the query and the name+city+genre haystack (OSCARIN finds OSCARÍN); fold() + two lines in render(), test: assets/js/connect-search-accents.test.mjs. Was d6aa902d…e1c4.
-"hash": "1a3e7407c223319ee29638a33743642726531afefa70d3c3e2d457be5d0ce5c1"
+// 2026-12-21 (Muse via KODE): first paint shows skeleton cards until the roster fetches settle (skels(), loading flag in render()) plus a 10 s settle fallback; test: assets/js/connect-loading-state.test.mjs. Was 1a3e7407…e5c1.
+"hash": "cb4a2028c2288c186ba3cfeda685b95c428c95b1d187f71b962e4e20557b6a28"
 },
 {
 "page": "earn/index.html",

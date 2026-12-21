@@ -124,6 +124,7 @@ function syncTabs(){
 }
 /* search folds case AND accents on both sides: "oscarin", "OSCARÍN" and "oscar" all find OSCARÍN */
 function fold(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function skels(){var s='<div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div>',o='';for(var i=0;i<6;i++)o+=s;return o;}
 function render(){
   syncTabs();
   /* Published so CSS can scope per-filter rules without a second switch. */
@@ -146,7 +147,10 @@ function render(){
      sub-filter, never an empty section. */
   var emptyHtml = '<div class="empty"><div class="big">No matches</div><div>Try another search or filter.</div></div>';
   var pinned=(kind==='artist'&&!ql&&!sub)?pinnedCard():'';
-  g.innerHTML=list.length?(pinned+list.map(card).join('')):(pinned||emptyHtml);
+  /* FIRST PAINT: until every roster fetch has settled, an empty result means "not loaded yet", never "no matches": show skeleton cards (after the pinned card), not a blank grid or the empty message. */
+  var loading=!_settled&&!list.length;
+  g.innerHTML=list.length?(pinned+list.map(card).join('')):(loading?(pinned+skels()):(pinned||emptyHtml));
+  g.setAttribute('aria-busy',loading?'true':'false');
   document.getElementById('count').textContent=list.length+' of '+DATA.filter(x=>matchesKind(x,kind)).length;   /* the tab's own total, not every kind (an Artists view read "13 of 17" because 4 events sit in DATA) */
 }
 /* Mark the deep-linked segment active on load, or the URL and the UI disagree. */
@@ -206,6 +210,8 @@ renderSubs();render();
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
   var _pending=5; function _done(){ if(--_pending<=0){ _settled=true; _refresh(); } }
   function _refresh(){ paintStats();showSvc(); renderSubs();render(); }
+  /* If the fetches hang (offline / blocked), stop showing skeletons after 10 s and fall back to the honest state. */
+  setTimeout(function(){ if(!_settled){ _settled=true; _refresh(); } },10000);
   // claimed artist/brand/organizer profiles from profile_meta
   /* Instant-publish listings (Joseph 2026-12-14): a business that publishes its own profile shows here. Brand/organizer by account type as before; VENUE and SERVICES by account type OR the entity_category the Edit Profile form now saves. Published only. */
   fetch(U+'/rest/v1/profile_meta?select=slug,display_name,account_type,entity_category,location,cover_url,avatar_url&or=(account_type.in.(brand,organizer,venue,services),entity_category.in.(venue,services))&status=eq.published',{headers:{apikey:K,Authorization:'Bearer '+K}})

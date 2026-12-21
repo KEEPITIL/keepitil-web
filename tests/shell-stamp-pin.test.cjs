@@ -23,6 +23,7 @@ const PINS = [   // append-only: [stamp, sha1 of keepitil-shell.js with LF line 
   ['20261219b', 'e373e058afb5f4f7e9bfb0854aec6b69a7594968'],   // cookie consent gate: GA4/Clarity only after Accept, banner + footer Cookie settings (KODE 12-19, #169 redone)
   ['20261220a', '7e1556a9b03de843af0c71a0437173e45605d11b'],   // consent banner wording true: non-essential cookies and tracking wait for your choice (CF Web Analytics disclosed in privacy.html) (KODE 12-20)
   ['20261221a', 'bfeba1e59bb24865cdb46dec34a631a00610e86d'],   // bottom nav: icons 29px, labels 12px, empty band under the labels cut (bottom pad = max(inset-18,6), like FMW #1090) (Joe 12-20 via KODE)
+  ['20261221b', '08f849eaad429f2f4e9f2b34c8ca52847a548e36'],   // nav logo box reserved (width/height + aspect-ratio 3/2): a late-loading logo PNG no longer pushes DISCOVER 66px right (Muse via KODE 12-21)
 ];
 const hash = () => crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 

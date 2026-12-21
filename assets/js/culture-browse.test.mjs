@@ -135,6 +135,9 @@ test('hung verdict: the sheet is not left empty, the iframe mounts as unknown by
   assert.match(f.src, /embed\/aaaaaaaaaaa\?/); assert.match(f.src, /mute=1/);
   assert.equal(w.document.getElementById('cbMute').textContent, 'Tap for sound');
   const sent = []; Object.defineProperty(f, 'contentWindow', { value: { postMessage: (m) => sent.push(JSON.parse(m).func) } });
+  f.dispatchEvent(new w.Event('load'));   /* the iframe load handler must keep a soft-muted mount muted */
+  assert.ok(!sent.includes('unMute'), 'load did not unmute: ' + sent);
+  sent.length = 0;
   w.document.getElementById('cbMute').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   assert.deepEqual(sent, ['unMute', 'setVolume']); assert.equal(w.document.getElementById('cbMute').textContent, 'Sound on');
 }, { timeout: 10000 });

@@ -208,7 +208,7 @@ renderSubs();render();
   /* Artist articles live at /article/artist/<slug>/ (a directory); without the slash every card costs a 301 hop. */
   function artistHref(a){ var h = a.url || ('/article/artist/'+a.artist_slug); return /^\/article\/artist\/[^\/?#]+$/.test(h) ? h+'/' : h; }
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
-  var _pending=5; function _done(){ if(--_pending<=0){ _settled=true; _refresh(); } }
+  var _pending=4; function _done(){ if(--_pending<=0){ _settled=true; _refresh(); } }
   function _refresh(){ paintStats();showSvc(); renderSubs();render(); }
   /* If the fetches hang (offline / blocked), stop showing skeletons after 10 s and fall back to the honest state. */
   setTimeout(function(){ if(!_settled){ _settled=true; _refresh(); } },10000);
@@ -281,16 +281,5 @@ renderSubs();render();
       _refresh(); _done();
     }).catch(function(){ _done(); });
 
-  // brands (free listings, admin-managed; paid owners control their own page) from list_brands -> brand-listing.html. Silent until the brands DB change is applied.
-  fetch(U+'/rest/v1/rpc/list_brands',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'content-type':'application/json'},body:'{}'})
-    .then(function(r){return r.json();}).then(function(rows){
-      if(!Array.isArray(rows)||!rows.length){ _done(); return; }
-      var have=_dedupe();
-      rows.forEach(function(p){
-        var blog='/brand-listing?b='+p.slug;
-        if(have[blog.toLowerCase()]||have[String(p.name||'').toLowerCase()]) return;
-        DATA.push({name:p.name||p.slug, city:p.city||'', county:'', genre:(p.categories||[]).join(', '), ig:'', img:p.cover_url||p.logo_url||'', blog:blog, type:'Brand', kinds:['brand'], keepitil:true});
-      });
-      _refresh(); _done();
-    }).catch(function(){ _done(); });
+  /* No list_brands RPC call: that function does not exist on prod (404 on every Connect load, a wasted request and a console error). Published brand profiles already come from profile_meta above; Brands stays hidden while empty. Re-add a fetch here only together with the function and bump _pending. */
 })();

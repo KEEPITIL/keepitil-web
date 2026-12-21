@@ -16,7 +16,8 @@ const BLOCKS = [
 // 2026-12-21 (Joe via KODE): Connect search folds accents on the query and the name+city+genre haystack (OSCARIN finds OSCARÍN); fold() + two lines in render(), test: assets/js/connect-search-accents.test.mjs. Was d6aa902d…e1c4.
 // 2026-12-21 (Muse via KODE): first paint shows skeleton cards until the roster fetches settle (skels(), loading flag in render()) plus a 10 s settle fallback; test: assets/js/connect-loading-state.test.mjs. Was 1a3e7407…e5c1.
 // 2026-12-21 (KODE): hero stats layout-stable: an empty Brands/Venues stat is hidden from first paint (no dash that later vanishes); test: assets/js/connect-hero-stable.test.mjs. Was cb4a2028…6a28.
-"hash": "578ae498bcd4139796405dff2a3b4744bf1b3e5c052c59e9f35950e4c735a29e"
+// 2026-12-21 (KODE): the rpc/list_brands call is gone (function absent on prod, 404 on every load); _pending 5 -> 4; test: assets/js/connect-no-list-brands.test.mjs. Was 578ae498…a29e.
+"hash": "64a51ac661a93f57d1b76202d2ad287ab92d9d77c9503226684baeb8be3910fc"
 },
 {
 "page": "earn/index.html",

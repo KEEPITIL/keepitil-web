@@ -36,12 +36,15 @@
     var d = new Date(iso); if (!iso || isNaN(d)) return '';
     return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
   }
-  /* The set of ids to hide: anything flagged bad on this device. */
-  function visible(rows, bad) { return (rows || []).filter(function (r) { var id = ytId(r); return !(id && bad && bad[id]); }); }
+  /* Verdicts are remembered on this device WITH an expiry (a number, ms since epoch). 1 = legacy "bad, no expiry". */
+  var DAY = 86400000, TTL_OEMBED = DAY, TTL_PLAYER = 7 * DAY;
+  function isBad(bad, id, now) { var v = bad && bad[id]; return !!v && (v === 1 || v > (now == null ? Date.now() : now)); }
+  /* The rows to show: anything flagged bad (and not expired) on this device is hidden. */
+  function visible(rows, bad, now) { return (rows || []).filter(function (r) { var id = ytId(r); return !(id && isBad(bad, id, now)); }); }
   /* YouTube player error codes that mean "cannot play embedded". */
   function isBlockedCode(c) { c = Number(c); return c === 100 || c === 101 || c === 150; }
   /* oEmbed status -> can it embed? 200 yes; 401 (embedding off / age-restricted) and 404 (gone / private) no; anything else: unknown, keep. */
-  function oembedVerdict(status) { return status === 401 || status === 403 || status === 404 ? 'bad' : (status === 200 ? 'ok' : 'unknown'); }
+  function oembedVerdict(status) { return status === 401 || status === 404 ? 'bad' : (status === 200 ? 'ok' : 'unknown'); }   /* 403 / 429 / 5xx = rate limit or outage: never cached, never hides */
   /* One shared mute state. el can be a native <video>/<audio> (muted property) or a YouTube iframe (postMessage). */
   function applyMute(el, muted) {
     if (!el) return;
@@ -53,7 +56,7 @@
   function nextPlayable(list, row, bad) {
     var vis = visible(list, bad), i = -1;
     for (var k = 0; k < (list || []).length; k++) { if (list[k] === row || (row && list[k].id === row.id)) { i = k; break; } }
-    for (var j = i + 1; j < list.length; j++) { var id = ytId(list[j]); if (!(id && bad && bad[id]) && (id || isNative(list[j]))) return list[j]; }
+    for (var j = i + 1; j < list.length; j++) { var id = ytId(list[j]); if (!(id && isBad(bad, id)) && (id || isNative(list[j]))) return list[j]; }
     return vis.length && i < 0 ? vis[0] : null;
   }
   function cardVideo(r, short) {
@@ -71,7 +74,7 @@
   }
 
   var api = { esc: esc, ytId: ytId, isNative: isNative, thumb: thumb, fmtDate: fmtDate, visible: visible, isBlockedCode: isBlockedCode,
-    oembedVerdict: oembedVerdict, nextPlayable: nextPlayable, applyMute: applyMute, cardVideo: cardVideo, cardArticle: cardArticle, CHIPS: CH };
+    isBad: isBad, TTL_OEMBED: TTL_OEMBED, TTL_PLAYER: TTL_PLAYER, oembedVerdict: oembedVerdict, nextPlayable: nextPlayable, applyMute: applyMute, cardVideo: cardVideo, cardArticle: cardArticle, CHIPS: CH };
   if (!root.document || typeof root.document.getElementById !== 'function') return api;
 
   /* ── browser part ── */
@@ -113,7 +116,7 @@
     $('cbVideoGrid').innerHTML = v.slice(0, vn).map(function (r) { return cardVideo(r, false); }).join('');
     $('cbShortRow').innerHTML = s.slice(0, state.shown.short).map(function (r) { return cardVideo(r, true); }).join('');
     $('cbArtGrid').innerHTML = a.slice(0, t === 'all' ? 6 : 60).map(cardArticle).join('');
-    var more = $('cbMoreVideo'); if (more) more.hidden = !(t === 'video' && v.length > vn) && !(t === 'all' && v.length > 8);
+    var more = $('cbMoreVideo'); if (more) { var showMore = (t === 'video' && v.length > vn) || (t === 'all' && v.length > 8); more.style.visibility = showMore ? 'visible' : 'hidden'; more.style.display = (t === 'all' || t === 'video') ? '' : 'none'; more.textContent = t === 'all' ? 'See all videos' : 'Show more videos'; }
     [].forEach.call(box.querySelectorAll('.cb-chip'), function (b) { var on = b.getAttribute('data-ch') === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     [].forEach.call(doc.querySelectorAll('.stats .stat'), function (b) { b.classList.toggle('on', b.getAttribute('data-ch') === t); });
     paintCounts(); verifyVisible();
@@ -130,20 +133,33 @@
     if (box && box.scrollIntoView && root.scrollY > box.offsetTop) box.scrollIntoView({ block: 'start' });
   }
 
-  /* ── embed check: only for cards that scroll into view, 3 at a time, remembered on this device ── */
-  var queue = [], running = 0, io = null;
-  function drop(id) {
-    bad[id] = 1; save();
+  /* ── embed check ──
+     verdict(id) -> Promise 'ok' | 'bad' | 'unknown'. Cached on this device with an expiry (ok and oEmbed-bad 24h; player-error bad 7d).
+     A 403 / 429 / 5xx is NOT cached and never hides anything. Used before first paint (first screen), before a tap opens the player,
+     and for cards that scroll into view. */
+  var pending = {};
+  function verdict(id) {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) return Promise.resolve('unknown');
+    var now = Date.now();
+    if (isBad(bad, id, now)) return Promise.resolve('bad');
+    if (okIds[id] && okIds[id] > now) return Promise.resolve('ok');
+    if (pending[id]) return pending[id];
+    pending[id] = root.fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id))
+      .then(function (r) {
+        var v = oembedVerdict(r.status);
+        if (v === 'bad') { bad[id] = Date.now() + TTL_OEMBED; save(); } else if (v === 'ok') { okIds[id] = Date.now() + TTL_OEMBED; save(); }
+        return v;
+      }).catch(function () { return 'unknown'; }).then(function (v) { delete pending[id]; return v; });
+    return pending[id];
+  }
+  function dropDom(id) {
     [].forEach.call(doc.querySelectorAll('.cb-card[data-id="' + id + '"]'), function (c) { if (c.parentNode) c.parentNode.removeChild(c); });
   }
+  function drop(id, ttl) { bad[id] = Date.now() + (ttl || TTL_PLAYER); save(); dropDom(id); }
+  var queue = [], running = 0, io = null;
   function pump() {
     while (running < 3 && queue.length) {
-      (function (id) {
-        running++;
-        root.fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id))
-          .then(function (r) { var v = oembedVerdict(r.status); if (v === 'bad') drop(id); else if (v === 'ok') { okIds[id] = 1; save(); } })
-          .catch(function () {}).then(function () { running--; pump(); });
-      })(queue.shift());
+      (function (id) { running++; verdict(id).then(function (v) { if (v === 'bad') dropDom(id); }).then(function () { running--; pump(); }); })(queue.shift());
     }
   }
   function verifyVisible() {
@@ -152,7 +168,7 @@
       es.forEach(function (e) {
         if (!e.isIntersecting) return; io.unobserve(e.target);
         var id = e.target.getAttribute('data-id');
-        if (id && /^[A-Za-z0-9_-]{11}$/.test(id) && !okIds[id] && !bad[id] && queue.indexOf(id) < 0) { queue.push(id); pump(); }
+        if (id && queue.indexOf(id) < 0) { queue.push(id); pump(); }
       });
     }, { rootMargin: '300px' });
     [].forEach.call(box.querySelectorAll('.cb-vid[data-id], .cb-short[data-id]'), function (c) { io.observe(c); });
@@ -171,9 +187,26 @@
     p.hidden = true; $('cbPlayerBody').innerHTML = ''; doc.documentElement.classList.remove('cb-lock'); cur = null;
     if (A) A.cultureAudioArmed = true;
   }
-  function openPlayer(row, short) {
+  /* Tap: the sheet opens at once (empty), the oEmbed verdict is awaited, a bad video is dropped silently and the next one is tried; the iframe never loads for a video that cannot embed. */
+  function openPlayer(row, short, hops) {
     var p = $('cbPlayer'), body = $('cbPlayerBody'); if (!p || !body) return;
-    cur = row; curShort = !!short; body.className = 'cb-pbody ' + (short ? 'cb-p916' : 'cb-p169');
+    cur = row; curShort = !!short; body.className = 'cb-pbody ' + (short ? 'cb-p916' : 'cb-p169'); body.innerHTML = '';
+    p.hidden = false; doc.documentElement.classList.add('cb-lock'); paintMute(); A.cultureAudioArmed = true;
+    var id = ytId(row), mine = row;
+    if (isNative(row) || !id) { mountPlayer(row, short); return; }
+    verdict(id).then(function (v) {
+      if (cur !== mine) return;   /* closed or switched meanwhile */
+      if (v === 'bad') {
+        dropDom(id);
+        var next = (hops || 0) < 8 ? nextPlayable(short ? state.short : state.video, row, bad) : null;
+        if (next) openPlayer(next, short, (hops || 0) + 1); else closePlayer();
+        return;
+      }
+      mountPlayer(row, short);
+    });
+  }
+  function mountPlayer(row, short) {
+    var p = $('cbPlayer'), body = $('cbPlayerBody'); if (!p || !body) return;
     var id = ytId(row), mute = !!A.userMuted;
     if (isNative(row)) {
       body.innerHTML = '<video controls playsinline autoplay src="' + esc(row.embed_url) + '"></video>';
@@ -189,8 +222,6 @@
       });
     } else { return; }
     $('cbPlayerTitle').textContent = row.title || '';
-    p.hidden = false; doc.documentElement.classList.add('cb-lock'); paintMute();
-    A.cultureAudioArmed = true;   /* the visitor tapped: sound is allowed from here on */
     $('cbClose').focus();
   }
   root.addEventListener('message', function (ev) {
@@ -200,7 +231,7 @@
       var code = d.info != null && typeof d.info === 'object' ? d.info.errorCode : d.info;
       if (isBlockedCode(code)) {
         /* Customers never see a fallback message: drop the card silently and play the next one in the same row. */
-        var id = ytId(cur), row = cur, short = curShort; if (id) drop(id);
+        var id = ytId(cur), row = cur, short = curShort; if (id) drop(id, TTL_PLAYER);
         var next = nextPlayable(short ? state.short : state.video, row, bad);
         if (next) openPlayer(next, short); else closePlayer();
       }
@@ -212,7 +243,7 @@
     doc.body.classList.add('cul-browse');
     box.addEventListener('click', function (e) {
       var chip = e.target.closest && e.target.closest('.cb-chip'); if (chip) { setType(chip.getAttribute('data-ch')); return; }
-      var more = e.target.closest && e.target.closest('[data-more]'); if (more) { var k = more.getAttribute('data-more'); state.shown[k] += 12; render(); return; }
+      var more = e.target.closest && e.target.closest('[data-more]'); if (more) { if (state.type === 'all') { setType('video'); return; } state.shown.video += 12; render(); return; }
       var card = e.target.closest && e.target.closest('.cb-vid, .cb-short');
       if (card) {
         var rid = card.getAttribute('data-rid'), list = state.video.concat(state.short), row = list.filter(function (r) { return r.id === rid; })[0];
@@ -240,8 +271,11 @@
       if (r[0]) { state.video = r[0].rows; state.total.video = r[0].n; }
       if (r[1]) { state.short = r[1].rows; state.total.short = r[1].n; }
       if (r[2]) { state.article = r[2].rows; state.total.article = r[2].n; }
-      box.classList.add('cb-ready'); render();
-    });
+      /* First screen is verified BEFORE it paints (the skeleton holds the space, so nothing moves): the first 8 videos and first 8 shorts, 1.5 s at most. */
+      var first = visible(state.video, bad).slice(0, 8).concat(visible(state.short, bad).slice(0, 8)).map(ytId).filter(Boolean);
+      var cap = new Promise(function (res) { root.setTimeout(res, 1500); });
+      return Promise.race([Promise.all(first.map(verdict)), cap]);
+    }).then(function () { box.classList.add('cb-ready'); render(); });
   }
   if (doc.readyState !== 'loading') init(); else doc.addEventListener('DOMContentLoaded', init);
   return api;

@@ -122,15 +122,17 @@ function syncTabs(){
   else if(open.length&&!open.includes(kind)) kind=open[0];
   btns.forEach(b=>b.classList.toggle('on',b.dataset.k===kind));
 }
+/* search folds case AND accents on both sides: "oscarin", "OSCARÍN" and "oscar" all find OSCARÍN */
+function fold(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
 function render(){
   syncTabs();
   /* Published so CSS can scope per-filter rules without a second switch. */
   try{ document.body.dataset.kind = kind; }catch(e){}
-  const ql=q.trim().toLowerCase();
+  const ql=fold(q.trim());
   const list=DATA.filter(x=>{
     if(!matchesKind(x,kind))return false;
     if(!matchSub(x))return false;
-    if(ql){const h=((x.name||'')+' '+(x.city||'')+' '+desc(x)).toLowerCase();if(!h.includes(ql))return false;}
+    if(ql){const h=fold((x.name||'')+' '+(x.city||'')+' '+desc(x));if(!h.includes(ql))return false;}
     return true;
   });
   /* ARTISTS LEAD (Founder 2026-08-26: "by default all artist profile at the top of the connect

@@ -26,7 +26,7 @@ const cnt=k=>DATA.filter(x=>matchesKind(x,k)).length;
 const showSvc=()=>{var n=cnt('services'),w=document.getElementById('statSvc'),c=document.getElementById('cS');if(w&&c){c.textContent=n;w.style.display=n>0?'':'none';}};
 /* HONEST HERO COUNTS (rendering truth, 2026-12-18): the stats read "–" until every roster fetch has settled, so a visitor (or a crawler snapshot) never sees a "0" that only means "not loaded yet". Once settled a category with no published entries is hidden, the same rule syncTabs() applies to its tab. */
 let _settled=false;
-const paintStats=()=>{[['cA','artist'],['cB','brand'],['cV','venue']].forEach(function(p){var el=document.getElementById(p[0]);if(!el)return;var n=cnt(p[1]);el.textContent=_settled?n:(n||'\u2013');var w=el.parentNode;if(w)w.style.display=(_settled&&n===0)?'none':'';});};
+const paintStats=()=>{[['cA','artist'],['cB','brand'],['cV','venue']].forEach(function(p){var el=document.getElementById(p[0]);if(!el)return;var n=cnt(p[1]);el.textContent=_settled?n:(n||'\u2013');var w=el.parentNode;if(w)w.style.display=(n===0&&(_settled||p[1]!=='artist'))?'none':'';});};   /* LAYOUT-STABLE HERO (Duet/KODE 2026-12-21): the row is centred on phones, so a stat that shows as a dash and then disappears (empty Brands/Venues) shifted the whole row. Only Artists (never empty) shows a dash while loading; an empty brand/venue count stays hidden from the first paint, so the swap from dash to number changes no box. */
 paintStats();showSvc();
 // ---- genre buckets (tightened) ----
 const BUCKETS=[['House',['house','tech house','deep house','bass house','latin house','jackin house','soulful house','organic house','disco tech','afro house','afro','disco']],

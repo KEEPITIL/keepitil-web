@@ -432,6 +432,10 @@
 #evx .evx-gn{flex-shrink:0;padding:6px 14px;border-radius:20px;background:transparent;border:1px solid rgba(255,255,255,.12);color:#909ca8;font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;white-space:nowrap;}
 #evx .evx-gn:hover{border-color:var(--green);color:#fff;}
 #evx .evx-gn.active{background:var(--green);border-color:var(--green);color:#06120a;}
+#evx .evx-xrow{align-items:center;gap:8px;flex-wrap:wrap;}
+#evx .evx-xl{flex:0 0 auto;font-size:.5rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#7d8794;margin-left:6px;}
+#evx .evx-xsel{flex:0 1 220px;min-width:0;max-width:240px;padding:6px 10px;border-radius:20px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#c8d0d8;font:inherit;font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;}
+#evx .evx-xsel:focus{outline:none;border-color:var(--green);}
 #evx .evx-dtab{flex-shrink:0;padding:9px 14px;background:transparent;border:none;border-bottom:2px solid transparent;color:#5a6570;font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:color .2s;}
 #evx .evx-dtab:hover{color:#fff;}
 #evx .evx-dtab.active{color:var(--green);border-bottom-color:var(--green);}
@@ -665,7 +669,7 @@
   #evx .evx-fbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#e8edf2;cursor:pointer;font:inherit;text-align:left}
   #evx .evx-fbtn-t{font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
   #evx .evx-fbtn-s{flex:1 1 auto;min-width:0;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green,#00ff88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #evx #evx-locrow,#evx #evx-genres,#evx #evx-subgenres{display:none!important}
+  #evx #evx-locrow,#evx #evx-genres,#evx #evx-subgenres,#evx #evx-xrow{display:none!important}
   #evx .evx-fsheet.on{display:flex;flex-direction:column;position:fixed;top:0;left:0;right:0;bottom:var(--kil-bnav-h,64px);box-sizing:border-box;z-index:984;background:#0d0d16;
     padding:0 14px;padding-top:env(safe-area-inset-top,0px);overflow:hidden}
   #evx .evx-fsheet-h{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;padding:12px 0 10px;border-bottom:1px solid rgba(255,255,255,.1)}
@@ -678,6 +682,7 @@
   #evx .evx-fchip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#dbe2e8;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
   #evx .evx-fchip.active{border-color:rgba(0,255,136,.6);background:rgba(0,255,136,.14);color:var(--green,#00ff88)}
   #evx .evx-farea{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#e8edf2;font:inherit;font-size:.9rem;cursor:pointer}
+  #evx .evx-fsel{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#dbe2e8;font:inherit;font-size:16px;font-weight:700}
   #evx .evx-farea b{color:var(--green,#00ff88);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
   #evx .evx-fsheet-f{display:flex;gap:10px;flex:0 0 auto;padding:10px 0 12px;border-top:1px solid rgba(255,255,255,.1)}
   #evx .evx-fsheet-f button{flex:1 1 0;min-height:48px;border-radius:999px;font:inherit;font-size:.82rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
@@ -1440,6 +1445,7 @@
     </div>
     <div class="evx-nav-row" id="evx-genres"></div>
     <div class="evx-nav-row evx-subrow" id="evx-subgenres"></div>
+    <div class="evx-nav-row evx-xrow" id="evx-xrow"></div>
   </div>
 
   <div class="evx-state" id="evx-state" role="status" aria-live="polite" hidden></div>
@@ -1505,6 +1511,7 @@
 
 
   <script src="/assets/js/kil-event-facts.js?v=h215ea4cc"></script>
+  <script src="/assets/js/kil-ev-filters.js?v=he2a6b223"></script>
 <script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
   <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
   <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
@@ -1921,6 +1928,54 @@ function mFull(mk){return MONF[(+mk.slice(5,7))-1]+' '+mk.slice(0,4);}
    two things visibly means. An intersection would return zero (no event is in both) and look
    broken. With nothing sub-selected, the whole state passes. */
 var selState=null, selCounty={}, selCity={};
+/* Joe 12-20/21: more filters (date range, price, venue) and a default area. Pure rules live in assets/js/kil-ev-filters.js (unit tested); the cards only carry what the row says. */
+var selWhen='', selPrice='', selVenue='', _areaDone=false;
+var WHEN_OPTS=[['','Any date'],['today','Today'],['weekend','This weekend'],['week','Next 7 days'],['month','This month']];
+var PRICE_OPTS=[['','Any price'],['free','Free'],['paid','Paid']];
+function KF2(){ return window.KilEvFilters||null; }
+function inExtra(e){
+  var k=KF2(); if(!k) return true;
+  return k.inRange(e.date,selWhen) && k.priceOk(e.price,selPrice) && k.venueOk(e.venue,selVenue);
+}
+/* Free/Paid is offered only when some event actually carries a price. Prod events have no price columns until db/drafts/2026-12-14-event-facts.sql is applied, and a filter that always empties would be worse than none. */
+var _priceKnown=null;
+function priceKnown(){ if(_priceKnown===null){ var k=KF2(); _priceKnown=!!(k&&EVENTS.some(function(e){ return k.priceKind(e.price); })); } return _priceKnown; }
+function extraCount(){ return (selWhen?1:0)+(selPrice?1:0)+(selVenue?1:0); }
+function optLabel(list,v){ for(var i=0;i<list.length;i++){ if(list[i][0]===v) return list[i][1]; } return ''; }
+/* The area a visitor lands on: California for now. A later step sets window.KIL_REGION={state:'NY'} (the visitor's state or country) before the page loads. Not re-applied once the visitor picks an area themselves (sessionStorage). */
+function kilDefaultArea(){ var k=KF2(); return k? k.defaultState(EVENTS,window.KIL_REGION) : ''; }
+function markAreaPicked(){ try{ sessionStorage.setItem('kil_area_pick','1'); }catch(e){} }
+function applyDefaultArea(){
+  if(_areaDone) return; _areaDone=true;
+  var picked=''; try{ picked=sessionStorage.getItem('kil_area_pick')||''; }catch(e){}
+  if(picked) return;
+  var ds=kilDefaultArea(); if(ds) selState=ds;
+}
+function applyExtraChange(){
+  MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+  if(MONTHS.indexOf(activeMonth)<0) activeMonth=MONTHS[0]||activeMonth;
+  buildMonths(); buildMustSee(); buildRecent(); buildDays(); buildExtras(); fsRefreshSummary();
+}
+function setWhen(k){ selWhen=k; applyExtraChange(); }
+function setPrice(k){ selPrice=k; applyExtraChange(); }
+function setVenue(v){ selVenue=v; applyExtraChange(); }
+/* Venues offered = venues that still have events under every OTHER active filter (area, category, date, price), so picking one never lands on an empty list. */
+function venueScope(){ var k=KF2(); return EVENTS.filter(function(e){ return inLoc(e) && (!activeCat || (e.ecat||'music')===activeCat) && (!k || (k.inRange(e.date,selWhen) && k.priceOk(e.price,selPrice))); }); }
+/* Desktop: one more row under the genre chips (phones use the Filter sheet, see fsBuild). */
+function buildExtras(){
+  var el=document.getElementById('evx-xrow'); if(!el) return;
+  var k=KF2(); if(!k){ el.innerHTML=''; return; }
+  var vs=k.venues(venueScope(),80);
+  if(selVenue && !vs.some(function(x){return x.v===selVenue;})) selVenue='';
+  function chips(list,cur,attr){ return list.map(function(o){ return '<button type="button" class="evx-gn'+(o[0]===cur?' active':'')+'" '+attr+'="'+o[0]+'">'+h(o[1])+'</button>'; }).join(''); }
+  el.innerHTML='<span class="evx-xl">When</span>'+chips(WHEN_OPTS,selWhen,'data-xw')
+    +(priceKnown()?'<span class="evx-xl">Price</span>'+chips(PRICE_OPTS,selPrice,'data-xp'):'')
+    +'<span class="evx-xl">Venue</span><select class="evx-xsel" id="evx-xvenue" aria-label="Venue"><option value="">All venues</option>'
+    +vs.map(function(x){ return '<option value="'+h(x.v)+'"'+(x.v===selVenue?' selected':'')+'>'+h(x.v)+' ('+x.n+')</option>'; }).join('')+'</select>';
+  el.querySelectorAll('[data-xw]').forEach(function(b){ b.onclick=function(){ setWhen(b.dataset.xw); }; });
+  el.querySelectorAll('[data-xp]').forEach(function(b){ b.onclick=function(){ setPrice(b.dataset.xp); }; });
+  var sel=document.getElementById('evx-xvenue'); if(sel) sel.onchange=function(){ setVenue(sel.value); };
+}
 function locOf(e,kind){ return (kind==='state'?e.state:kind==='county'?e.county:e.city)||''; }
 function anySel(o){ for(var k in o){ if(o[k]) return true; } return false; }
 function inLoc(e){
@@ -1945,6 +2000,7 @@ function locLabel(){
 
 function inGenre(e){
   if(!inLoc(e)) return false;
+  if(!inExtra(e)) return false;
   if(activeCat && (e.ecat||'music')!==activeCat) return false;
   if(activeGenre){
     var g=String(e.gcat||'').toLowerCase();
@@ -2139,6 +2195,7 @@ function buildLocMenu(q){
     b.onclick=function(ev){
       ev.stopPropagation();
       var k=b.dataset.k, v=b.dataset.v;
+      markAreaPicked(); selVenue='';   /* the visitor chose an area: keep it, and a venue from the old area no longer applies */
       if(k==='all'){ selState=null; selCounty={}; selCity={}; }
       else if(k==='state'){
         if(selState===v){ selState=null; }         /* click the open state again to back out */
@@ -2207,6 +2264,7 @@ function fsSummary(){
   var bits=[]; if(activeMonth) bits.push(mLabel(activeMonth)); if(cur) bits.push(cur[1]);
   if(activeGenre){ var g=null; if(cur) cur[2].forEach(function(x){ if(x[0]===activeGenre) g=x; }); if(g) bits.push(g[1]); }
   var L=locLabel(); if(L && L!=='ALL') bits.push(L);
+  if(selWhen) bits.push(optLabel(WHEN_OPTS,selWhen)); if(selPrice) bits.push(optLabel(PRICE_OPTS,selPrice)); if(selVenue) bits.push(selVenue);
   return bits.join(' · ');
 }
 function fsRefreshSummary(){ var el=document.getElementById('evx-fsum'); if(el) el.textContent=fsSummary(); }
@@ -2223,6 +2281,12 @@ function fsBuild(){
     +cats.map(function(c){ return '<button type="button" class="evx-fchip'+(c[0]===activeCat?' active':'')+'" data-fc="'+c[0]+'">'+c[1]+'</button>'; }).join('')+'</div></div>'
     +(subs.length?'<div class="evx-fsec"><div class="evx-fsec-t">Genre</div><div class="evx-fchips"><button type="button" class="evx-fchip'+(activeGenre===''?' active':'')+'" data-fg="">ALL</button>'
       +subs.map(function(x){ return '<button type="button" class="evx-fchip'+(x[0]===activeGenre?' active':'')+'" data-fg="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div></div>':'')
+    +'<div class="evx-fsec"><div class="evx-fsec-t">When</div><div class="evx-fchips">'
+      +WHEN_OPTS.map(function(o){ return '<button type="button" class="evx-fchip'+(o[0]===selWhen?' active':'')+'" data-fw="'+o[0]+'">'+h(o[1])+'</button>'; }).join('')+'</div></div>'
+    +(priceKnown()?'<div class="evx-fsec"><div class="evx-fsec-t">Price</div><div class="evx-fchips">'
+      +PRICE_OPTS.map(function(o){ return '<button type="button" class="evx-fchip'+(o[0]===selPrice?' active':'')+'" data-fp="'+o[0]+'">'+h(o[1])+'</button>'; }).join('')+'</div></div>':'')
+    +'<div class="evx-fsec"><div class="evx-fsec-t">Venue</div><select class="evx-fsel" id="evx-fvenue" aria-label="Venue"><option value="">All venues</option>'
+      +(KF2()?KF2().venues(venueScope(),80):[]).map(function(x){ return '<option value="'+h(x.v)+'"'+(x.v===selVenue?' selected':'')+'>'+h(x.v)+' ('+x.n+')</option>'; }).join('')+'</select></div>'
     +'<div class="evx-fsec"><div class="evx-fsec-t">Area</div><button type="button" class="evx-farea" id="evx-farea"><span>Choose area</span><b>'+h(locLabel())+' &#9656;</b></button></div>';
   sh.innerHTML='<div class="evx-fsheet-h"><span>Filter</span><button type="button" class="evx-locdone" id="evx-fdone">Done</button></div>'
     +'<div class="evx-fsheet-body">'+body+'</div>'
@@ -2230,15 +2294,19 @@ function fsBuild(){
   sh.querySelectorAll('[data-fm]').forEach(function(b){ b.onclick=function(){ gotoMonth(b.dataset.fm); fsBuild(); fsRefreshSummary(); }; });
   sh.querySelectorAll('[data-fc]').forEach(function(b){ b.onclick=function(){ setCat(b.dataset.fc); fsBuild(); fsRefreshSummary(); }; });
   sh.querySelectorAll('[data-fg]').forEach(function(b){ b.onclick=function(){ setGenre(b.dataset.fg); fsBuild(); fsRefreshSummary(); }; });
+  sh.querySelectorAll('[data-fw]').forEach(function(b){ b.onclick=function(){ setWhen(b.dataset.fw); fsBuild(); }; });
+  sh.querySelectorAll('[data-fp]').forEach(function(b){ b.onclick=function(){ setPrice(b.dataset.fp); fsBuild(); }; });
+  var fv=document.getElementById('evx-fvenue'); if(fv) fv.onchange=function(){ setVenue(fv.value); fsBuild(); };
   document.getElementById('evx-farea').onclick=function(ev){ ev.stopPropagation(); locMenuOpen(); };
   document.getElementById('evx-fdone').onclick=fsClose;
   document.getElementById('evx-fapply').onclick=fsClose;
   document.getElementById('evx-fclear').onclick=function(){
-    selState=null; selCounty={}; selCity={};
+    selState=kilDefaultArea()||null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue='';
     var lb=document.getElementById('evx-locdd-lb'); if(lb) lb.textContent=locLabel();
+    activeCat='music'; activeGenre='';
     MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
-    activeCat='music'; activeGenre=''; activeMonth=MONTHS[0]||activeMonth;
-    buildMonths(); buildGenres(); buildMustSee(); buildRecent(); buildDays();
+    activeMonth=MONTHS[0]||activeMonth;
+    buildMonths(); buildGenres(); buildExtras(); buildMustSee(); buildRecent(); buildDays();
     fsBuild(); fsRefreshSummary();
   };
 }
@@ -2559,7 +2627,7 @@ function fyEnrich(sb){
     }).catch(function(){});
   }).catch(function(){});
 }
-function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres();buildForYou();buildMustSee();buildRecent();buildDays();}
+function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres();buildExtras();{var _lb=document.getElementById('evx-locdd-lb'); if(_lb) _lb.textContent=locLabel();} fsRefreshSummary();buildForYou();buildMustSee();buildRecent();buildDays();}
 /* Calendar = external/Posh music events (baked EVENTS above) + KEEPITIL member-created events layered on top additively. Only Founder-approved (status='published') KEEPITIL events surface. */
 (function(){
   function boot2(){try{boot();}catch(e){}}
@@ -2841,6 +2909,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
       if(db.length){
         EVENTS=db;
         EVENTS.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
+        _priceKnown=null; applyDefaultArea();   /* California first (Joe 12-20): the very first paint is already the CA calendar */
         MONTHS=(function(){var s={};EVENTS.forEach(function(x){if(x.date)s[x.date.slice(0,7)]=1;});return Object.keys(s).sort();})();
         if(MONTHS.indexOf(activeMonth)<0)activeMonth=MONTHS[0]||activeMonth;
         boot2(); evxState('ok');

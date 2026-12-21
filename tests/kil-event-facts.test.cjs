@@ -27,6 +27,16 @@ test("time: from the start in the event zone; Jingle Ball DC is 7:30 PM ET", () 
   assert.match(F.timeLabel("2026-12-15T00:30:00+00:00", "America/New_York"), /^7:30 PM E[SD]?T$/);
   assert.equal(F.timeLabel("2026-12-15T05:00:00+00:00", "America/New_York", ""), "", "midnight sharp = date only, no time claimed");
 });
+test("time TBD: a SeatGeek event filed at 3:30 AM shows the DATE ONLY (no 3:30 AM from the start, none from the listing address); a real time and a non-SeatGeek 3:30 AM are untouched", () => {
+  const tbd = "https://seatgeek.com/immaginarium-tickets/sacramento-california-cal-expo-race-track-2026-12-21-3-30-am/concert/19005508";
+  assert.equal(F.isTbdTime(tbd), true);
+  assert.equal(F.timeLabel("2026-12-21T11:30:00+00:00", "America/Los_Angeles", tbd), "", "the start would read 3:30 AM PST: hidden");
+  assert.equal(F.timeLabel("2026-12-21T05:00:00+00:00", "America/Los_Angeles", tbd), "", "midnight start + 3-30-am address: no time claimed either");
+  assert.equal(F.timeLabel("2026-12-21T11:30:00+00:00", "America/Los_Angeles", "", true), "", "importer flag features.time_tbd");
+  assert.equal(F.isTbdTime("https://seatgeek.com/x-tickets/y-2026-12-21-6-30-pm/concert/1"), false);
+  assert.equal(F.timeLabel("2026-12-22T02:30:00+00:00", "America/Los_Angeles", "https://seatgeek.com/x-tickets/y-2026-12-21-6-30-pm/concert/1"), "6:30 PM PST", "negative control: a real SeatGeek time is shown");
+  assert.match(F.timeLabel("2026-12-21T11:30:00+00:00", "America/Los_Angeles", "https://example.com/show-2026-12-21-3-30-am/1"), /^3:30 AM PST$/, "only SeatGeek's placeholder is treated as TBD");
+});
 test("time: falls back to the seller listing address when the start has no time", () => {
   const u = "https://seatgeek.com/iheartradio-jingle-ball-tickets/washington-district-of-columbia-capital-one-arena-2026-12-14-7-30-pm/concert/18621884";
   assert.equal(F.timeFromSourceUrl(u), "7:30 PM");

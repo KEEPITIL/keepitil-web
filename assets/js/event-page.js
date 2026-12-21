@@ -13,7 +13,7 @@
   /* Order-summary fee line (Grok 2026-11-29): an empty or free order shows NO fee line; if the fee cannot be computed, show nothing rather than a made-up fee. Returns '' or 'Service fee $X.XX · Total $Y.YY'. */
   function kilFeeSummary(sub){ try{ sub=Math.trunc(Number(sub)); if(!(sub>0)) return ''; var f=kilServiceFee(sub); if(!(f>=50)||!Number.isFinite(f)) return ''; var m=function(c){ return '$'+(c/100).toFixed(2); }; return 'Service fee '+m(f)+' · Total '+m(sub+f); }catch(e){ return ''; } }
   /* kil-event-facts.js is loaded from here, not from a <script> tag in event.html: the 1,995 generated pages carry the template's script tags verbatim (tests/event-inline-scripts.test.cjs), so a new tag would mean regenerating all of them. Same-origin, so CSP allows it; paint() runs again when it arrives. */
-  if(!window.KilEventFacts){ try{ var _fs=document.createElement('script'); _fs.src='/assets/js/kil-event-facts.js?v=h215ea4cc'; _fs.async=true; _fs.onload=function(){ try{ paint(); }catch(_fe){} }; document.head.appendChild(_fs); }catch(_fx){} }
+  if(!window.KilEventFacts){ try{ var _fs=document.createElement('script'); _fs.src='/assets/js/kil-event-facts.js?v=h681aa9be'; _fs.async=true; _fs.onload=function(){ try{ paint(); }catch(_fe){} }; document.head.appendChild(_fs); }catch(_fx){} }
   function KF(){ return window.KilEventFacts||null; }   /* kil-event-facts.js: time / address / lineup / price helpers (nothing invented; empty = section hidden) */
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -64,7 +64,7 @@
       var facts='';
       function fact(k,v){ if(v) facts += '<div class="fact"><b>'+k+'</b><span>'+esc2(v)+'</span></div>'; }
       var when = ev.date ? fmt(ev.date) : '';
-      var _tm=''; try{ _tm=KF()?KF().timeLabel(row.starts_at,row.tz,row.source_url):''; }catch(_te){}
+      var _tm=''; try{ _tm=KF()?KF().timeLabel(row.starts_at,row.tz,row.source_url,!!(row.features&&row.features.time_tbd)):''; }catch(_te){}
       fact('When', when+(_tm&&when?(' · '+_tm):''));
       var _ad=''; try{ _ad=KF()?KF().addressLine(row):''; }catch(_ae){}
       fact('Where', _ad ? [row.venue,_ad].filter(Boolean).join(' · ') : [row.venue,row.city,row.state].filter(Boolean).join(', '));
@@ -205,7 +205,7 @@
     }
     var _cr=$('cr-title'); if(_cr) _cr.textContent = ev.title;
     $('ev-title').textContent = ev.title;
-    { var _t=''; try{ _t=KF()?KF().timeLabel(ev.startsAt, ev.tz, ev.sourceUrl):''; }catch(_te){}
+    { var _t=''; try{ _t=KF()?KF().timeLabel(ev.startsAt, ev.tz, ev.sourceUrl, !!(ev.row&&ev.row.features&&ev.row.features.time_tbd)):''; }catch(_te){}
       $('ev-date').textContent = fmt(ev.date)+(_t&&ev.date?(' · '+_t):''); }   /* start TIME next to the date (event zone; the seller address is the fallback when starts_at is date-only) */
     { var _ad=''; try{ _ad=KF()?KF().addressLine({street_address:ev.street,city:ev.city,state:ev.state}):''; }catch(_ae){}
       $('ev-venue').textContent = loc ? ('📍 '+(_ad?(ev.venue?ev.venue+' · '+_ad:_ad):loc)) : (_ad?('📍 '+_ad):''); }   /* the street only when the row holds one */

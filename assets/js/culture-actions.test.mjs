@@ -17,7 +17,7 @@ for (const m of PAGE.matchAll(/\sdata-(click|change|input|keydown|over|out)="(\w
 
 test('all 16 delegated handlers are in the page, exactly as many per event:action as the inline handlers they replaced', () => {
   assert.deepEqual(used, EXPECTED);
-  /* 16 originally; the CREATE tab and the three header stats (now plain JS in browse-culture.js) left the delegated set: 16 - 4 = 12 */
+  /* 16 originally; the CREATE tab and the three header stats (now plain JS in culture-browse.js) left the delegated set: 16 - 4 = 12 */
   assert.equal(Object.values(used).reduce((a, b) => a + b, 0), 12);
 });
 

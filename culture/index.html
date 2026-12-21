@@ -617,8 +617,6 @@ body.cul-browse .hero{min-height:0!important;padding-bottom:18px}
 .cb-p169{width:100%;aspect-ratio:16/9}
 .cb-p916{height:min(78dvh,760px);aspect-ratio:9/16;max-width:100%}
 .cb-pbody iframe,.cb-pbody video{width:100%;height:100%;border:0;display:block}
-.cb-blocked{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#e7dcff;text-align:center;padding:20px}
-.cb-blocked a{color:#c084fc;font-weight:700}
 html.cb-lock,html.cb-lock body{overflow:hidden}
 @media(max-width:640px){.cb-grid{grid-template-columns:1fr}}
 </style>  <!-- PWA manifest — STATIC, deliberately (Founder 2026-08-15).
@@ -683,7 +681,7 @@ html.cb-lock,html.cb-lock body{overflow:hidden}
 
 <main class="wrap">
   <h1 class="kil-sr-only">CULTURE: stories, media and community</h1>
-  <!-- BROWSE LAYOUT (Joe 12-21): Culture = Videos, Shorts, Articles, laid out like FMW Learn. browse-culture.js fills it from the tables Culture already reads.
+  <!-- BROWSE LAYOUT (Joe 12-21): Culture = Videos, Shorts, Articles, laid out like FMW Learn. culture-browse.js fills it from the tables Culture already reads.
        Every box below has its final size before any data arrives, so the first paint is the final layout. No CREATE filter. -->
   <section id="culBrowse" class="cb" aria-label="Culture">
     <div class="cb-chips" role="tablist" aria-label="Culture sections">
@@ -702,7 +700,7 @@ html.cb-lock,html.cb-lock body{overflow:hidden}
   </section>
   <div id="cbPlayer" class="cb-player" role="dialog" aria-modal="true" aria-label="Player" hidden>
     <div class="cb-pin">
-      <div class="cb-ptop"><span id="cbPlayerTitle" class="cb-ptitle"></span><button type="button" id="cbMute" class="cb-pbtn" aria-pressed="false">Sound on</button><a id="cbPlayerLink" class="cb-pbtn" target="_blank" rel="noopener" hidden>YouTube</a><button type="button" id="cbClose" class="cb-pbtn" aria-label="Close player">Close</button></div>
+      <div class="cb-ptop"><span id="cbPlayerTitle" class="cb-ptitle"></span><button type="button" id="cbMute" class="cb-pbtn" aria-pressed="false">Sound on</button><button type="button" id="cbClose" class="cb-pbtn" aria-label="Close player">Close</button></div>
       <div id="cbPlayerBody" class="cb-pbody cb-p169"></div>
     </div>
   </div>
@@ -1513,7 +1511,7 @@ html.cb-lock,html.cb-lock body{overflow:hidden}
      return 0 and read as "no content" rather than as a permissions result.
      Failure is silent and the zeros stay: a broken stat must never blank the hero. -->
 <script src="/assets/js/pages/culture-supabase-cfg.js?v=h69c7c591"></script>
-<script src="/assets/js/pages/browse-culture.js?v=ha52ddb1b"></script>
+<script src="/assets/js/pages/culture-browse.js?v=ha1c125e7"></script>
 
 <!-- R4.0 — geometry readout, OFF unless ?kildebug=1 (KODE 2026-08-24).
      Added because the Culture framing was twice reasoned about without being able to read

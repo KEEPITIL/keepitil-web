@@ -6,7 +6,7 @@
    Playback opens in one player sheet. It is started by the visitor's tap, so sound is allowed; ONE shared mute state
    (KIL_CULTURE_AUDIO.userMuted, kept for the session) drives YouTube iframes and native <video> alike, and the legacy feed's sound button reads it too.
    Videos that cannot be embedded (YouTube error 100/101/150, or oEmbed 401/404 = embedding off, age-restricted, private, gone)
-   are hidden and remembered on this device, so a visitor never lands on "Watch this video on YouTube".
+   are dropped silently (the player moves on to the next item) and remembered on this device. A customer never sees an error or a fallback link.
    Pure helpers are exported on window.KilCultureBrowse for the unit tests. */
 (function (root, factory) {
   var api = factory(root);
@@ -49,6 +49,13 @@
     try { el.contentWindow.postMessage(JSON.stringify({ event: 'command', func: muted ? 'mute' : 'unMute', args: [] }), '*'); } catch (e) {}
     if (!muted) { try { el.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [50] }), '*'); } catch (e) {} }
   }
+  /* The item after `row` in `list` that can still play (skips hidden ones); none -> null. */
+  function nextPlayable(list, row, bad) {
+    var vis = visible(list, bad), i = -1;
+    for (var k = 0; k < (list || []).length; k++) { if (list[k] === row || (row && list[k].id === row.id)) { i = k; break; } }
+    for (var j = i + 1; j < list.length; j++) { var id = ytId(list[j]); if (!(id && bad && bad[id]) && (id || isNative(list[j]))) return list[j]; }
+    return vis.length && i < 0 ? vis[0] : null;
+  }
   function cardVideo(r, short) {
     var t = thumb(r), id = ytId(r);
     return '<a class="cb-card ' + (short ? 'cb-short' : 'cb-vid') + '" href="' + esc(r.source_url || '#') + '" data-id="' + esc(id || r.id) + '" data-rid="' + esc(r.id) + '" rel="noopener">'
@@ -64,7 +71,7 @@
   }
 
   var api = { esc: esc, ytId: ytId, isNative: isNative, thumb: thumb, fmtDate: fmtDate, visible: visible, isBlockedCode: isBlockedCode,
-    oembedVerdict: oembedVerdict, applyMute: applyMute, cardVideo: cardVideo, cardArticle: cardArticle, CHIPS: CH };
+    oembedVerdict: oembedVerdict, nextPlayable: nextPlayable, applyMute: applyMute, cardVideo: cardVideo, cardArticle: cardArticle, CHIPS: CH };
   if (!root.document || typeof root.document.getElementById !== 'function') return api;
 
   /* ── browser part ── */
@@ -152,7 +159,7 @@
   }
 
   /* ── player sheet ── */
-  var cur = null;
+  var cur = null, curShort = false;
   function paintMute() {
     var b = $('cbMute'); if (!b) return;
     b.setAttribute('aria-pressed', A.userMuted ? 'true' : 'false');
@@ -166,7 +173,7 @@
   }
   function openPlayer(row, short) {
     var p = $('cbPlayer'), body = $('cbPlayerBody'); if (!p || !body) return;
-    cur = row; body.className = 'cb-pbody ' + (short ? 'cb-p916' : 'cb-p169');
+    cur = row; curShort = !!short; body.className = 'cb-pbody ' + (short ? 'cb-p916' : 'cb-p169');
     var id = ytId(row), mute = !!A.userMuted;
     if (isNative(row)) {
       body.innerHTML = '<video controls playsinline autoplay src="' + esc(row.embed_url) + '"></video>';
@@ -182,7 +189,6 @@
       });
     } else { return; }
     $('cbPlayerTitle').textContent = row.title || '';
-    var link = $('cbPlayerLink'); link.href = row.source_url || '#'; link.hidden = !row.source_url;
     p.hidden = false; doc.documentElement.classList.add('cb-lock'); paintMute();
     A.cultureAudioArmed = true;   /* the visitor tapped: sound is allowed from here on */
     $('cbClose').focus();
@@ -193,8 +199,10 @@
     if (d && d.event === 'onError') {
       var code = d.info != null && typeof d.info === 'object' ? d.info.errorCode : d.info;
       if (isBlockedCode(code)) {
-        var id = ytId(cur), row = cur; if (id) drop(id);
-        $('cbPlayerBody').innerHTML = '<div class="cb-blocked"><p>This video can\u2019t be played here.</p>' + (row.source_url ? '<a href="' + esc(row.source_url) + '" target="_blank" rel="noopener">Open on YouTube</a>' : '') + '</div>';
+        /* Customers never see a fallback message: drop the card silently and play the next one in the same row. */
+        var id = ytId(cur), row = cur, short = curShort; if (id) drop(id);
+        var next = nextPlayable(short ? state.short : state.video, row, bad);
+        if (next) openPlayer(next, short); else closePlayer();
       }
     }
   });

@@ -50,8 +50,8 @@ test('flag on: claim link appears and opens the brand claim', async () => {
   const { w, d } = await run({ slug: 'acme', name: 'Acme', contact_mode: 'hide', socials: {} }, { listFlag: true });
   const a = d.querySelector('#vClaim a'); assert.ok(a); a.click(); assert.deepEqual(JSON.parse(JSON.stringify(w.__claim)), ['acme', 'brand']);
 });
-test('Connect Brands tab reads published brands through list_brands and links to /brand-listing', () => {
-  assert.match(ROSTER, /rpc\/list_brands/); assert.match(ROSTER, /kinds:\['brand'\]/); assert.match(ROSTER, /\/brand-listing\?b=/);
+test('Connect Brands tab reads published brands from profile_meta (no list_brands RPC: the function is absent on prod)', () => {
+  assert.doesNotMatch(ROSTER, /rpc\/list_brands/); assert.match(ROSTER, /account_type\.in\.\(brand,organizer,venue,services\)/); assert.match(ROSTER, /BRND\.map\(x=>Object\.assign\(\{\},x,\{kinds:\['brand'\]\}\)\)/);
 });
 test('owner panel: brand fields + brand RPCs, brand photo folder, categories parsed', async () => {
   assert.deepEqual(O.patchFrom({ categories: 'apparel, merch , ', city: ' LA ' }), { city: 'LA', categories: ['apparel', 'merch'] });

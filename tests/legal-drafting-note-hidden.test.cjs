@@ -6,7 +6,7 @@ const test = require("node:test"), assert = require("node:assert/strict"), fs = 
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const BEFORE = {
   "privacy.html": "7f07a99b89352b852d7fa238be315d7a7280aeaa0fb3b9ab5449b542041a1cba",   // 12-20: Sharing discloses Cloudflare Web Analytics (cookieless, aggregate) + Google/Microsoft only if you accept; Last updated Dec 20 (KODE 12-20)
-  "terms.html": "79fadbd11e173ab7fd675e82cd28de8249f7a9b51ea829deafc3b253be9a79e8",
+  "terms.html": "a38d18bcd8bce482f308581a8e638e99d110932f2435065c5255f92d675b4430",   // 12-21 (Joe 14:12 PT via Muse/KODE): the Find My Weed referral sentence + link removed from Terms §6, the cannabis prohibition sentence kept. Was 79fadbd1…79e8.
 };
 const NOTE_RE = /<!-- Internal drafting note, kept out of the visible page \(live walk KIL-W10, 2026-12-07\)\. Wording unchanged:\n {5}(⚖️ [^\n]*?) -->/;
 const visible = (h) => h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]+>/g, " ");

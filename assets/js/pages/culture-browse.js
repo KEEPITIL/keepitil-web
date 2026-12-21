@@ -227,7 +227,7 @@
       f.addEventListener('load', function () {
         try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (e) {}
         ['onError'].forEach(function (ev) { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: [ev] }), '*'); } catch (e) {} });
-        applyMute(f, !!A.userMuted);
+        applyMute(f, !!A.userMuted || softMuted);   /* a soft-muted mount (gesture spent awaiting the verdict) stays muted until the "Tap for sound" tap */
       });
     } else { return; }
     $('cbPlayerTitle').textContent = row.title || '';

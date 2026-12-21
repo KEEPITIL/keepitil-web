@@ -1589,14 +1589,14 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'#v3shell-nav .v3s-cta.v3s-hamb{display:inline-flex;align-items:center;padding:7px 12px}'
     +'#v3shell-nav .v3s-cta.v3s-hamb svg{width:22px;height:22px;display:block}'
     /* mobile bottom nav (Instagram model) — replaces the radio bar UI on ≤860px; radio audio keeps playing off-screen */
-    +'#kil-bnav{display:none;position:fixed;top:auto!important;height:auto!important;min-height:0!important;max-height:96px;left:0;right:0;bottom:0;z-index:980;background:rgba(10,10,16,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.08);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));align-items:center;justify-content:space-around}'
+    +'#kil-bnav{display:none;position:fixed;top:auto!important;height:auto!important;min-height:0!important;max-height:96px;left:0;right:0;bottom:0;z-index:980;background:rgba(10,10,16,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.08);padding:6px 4px max(calc(env(safe-area-inset-bottom,0px) - 18px),6px);align-items:center;justify-content:space-around}'
     /* Equal spacing (Founder 2026-08-15): flex:1 1 0 gives every slot an identical share of the
        bar, so the five icon+label columns are evenly distributed regardless of how long the
        words are. justify-content alone could not do this — space-around distributes the LEFTOVER
        space around items of differing intrinsic width, so "DISCOVER" and "EARN" pushed their
        neighbours off-centre. min-width:0 stops a long word from widening its own slot. */
     +'#kil-bnav a{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;color:rgba(255,255,255,.72);text-decoration:none;transition:color .15s,transform .1s}'
-    +'#kil-bnav a svg{width:23px;height:23px;display:block}'
+    +'#kil-bnav a svg{width:29px;height:29px;display:block}'
     /* INVARIANT (Founder 2026-09-05): nothing from a page may render over the bottom nav.
        Page-level sticky chrome kept raising its own z-index until it outranked the nav -
        DISCOVER's filter reached 960 and its dropdown 970 against a nav at 950 - and each
@@ -1608,9 +1608,10 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +  '#evx .evx-nav{z-index:940!important}'
     +  '#evx .evx-catdd-menu{z-index:945!important}'
     +'}'
-    +'#kil-bnav .kb-l{font-size:10px;line-height:1;letter-spacing:.04em;font-weight:700;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-    +'#kil-bnav a img{height:23px;width:auto;mix-blend-mode:screen;display:block}'
-    +'#kil-bnav a#kb-home img.kb-logo{display:block;height:23px!important;width:auto!important;max-width:none!important;mix-blend-mode:screen}'
+    +'#kil-bnav .kb-l{font-size:12px;line-height:1;letter-spacing:.04em;font-weight:700;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    +'@media(max-width:350px){#kil-bnav .kb-l{font-size:10px}}'  /* 320px phones: 12px would ellipsize DISCOVER/CONNECT/CULTURE */
+    +'#kil-bnav a img{height:29px;width:auto;mix-blend-mode:screen;display:block}'
+    +'#kil-bnav a#kb-home img.kb-logo{display:block;height:29px!important;width:auto!important;max-width:none!important;mix-blend-mode:screen}'
     /* No visible scrollbars on any horizontal rail (Founder 2026-08-15). */
     +'.kil-drail,.evx-nav-row,#evx .evx-row,.rad-scroll,.cul-scroll,.sc-scroll,#kil-bnav{scrollbar-width:none;-ms-overflow-style:none}'
     +'.kil-drail::-webkit-scrollbar,.evx-nav-row::-webkit-scrollbar,#evx .evx-row::-webkit-scrollbar,.rad-scroll::-webkit-scrollbar,.cul-scroll::-webkit-scrollbar,.sc-scroll::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}'

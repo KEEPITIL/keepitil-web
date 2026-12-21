@@ -80,7 +80,9 @@ test("culture/index.html: no executable inline script; the 16 scripts are refere
   const h = read("culture/index.html"); assert.equal(BLOCKS.length, 16);
   assert.deepEqual(executableInline(h).map((m) => m[2].slice(0, 40)), []);
   const mine = BLOCKS.map((b) => b.file);
-  const order = [...mask(h).matchAll(/<script src="\/(assets\/js\/pages\/culture-[\w-]+\.js)\?v=h[0-9a-f]{8}"><\/script>/g)].map((m) => m[1]);
+  /* NEW code that was never an inline block is listed here on purpose, so the pin keeps guarding the 16 moved blocks: culture-browse.js (Joe 12-21, Videos/Shorts/Articles layout) has its own tests in assets/js/culture-browse.test.mjs. */
+  const ADDED = ["assets/js/pages/culture-browse.js"];
+  const order = [...mask(h).matchAll(/<script src="\/(assets\/js\/pages\/culture-[\w-]+\.js)\?v=h[0-9a-f]{8}"><\/script>/g)].map((m) => m[1]).filter((f) => !ADDED.includes(f));
   assert.deepEqual(order, mine);
 });
 test("every moved script is byte-identical to the inline block it replaced; parses; cannot close its own <script>", () => {

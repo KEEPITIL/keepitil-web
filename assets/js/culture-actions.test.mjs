@@ -11,13 +11,14 @@ const __assemble = __cr(import.meta.url)('../../tests/helpers/event-assembled.cj
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const PAGE = __assemble(readFileSync(join(dir, '../../culture/index.html'), 'utf8'));
-const EXPECTED = {"click:__culCloseWall": 1, "click:culBell": 1, "click:culSection": 4, "click:setCulContentType": 6, "click:setCulType": 2, "click:toggleCulGear": 1, "click:toggleFeedDD": 1};
+const EXPECTED = {"click:__culCloseWall": 1, "click:culBell": 1, "click:culSection": 4, "click:setCulContentType": 2, "click:setCulType": 2, "click:toggleCulGear": 1, "click:toggleFeedDD": 1};
 const used = {};
 for (const m of PAGE.matchAll(/\sdata-(click|change|input|keydown|over|out)="(\w+)"/g)) used[m[1] + ':' + m[2]] = (used[m[1] + ':' + m[2]] || 0) + 1;
 
 test('all 16 delegated handlers are in the page, exactly as many per event:action as the inline handlers they replaced', () => {
   assert.deepEqual(used, EXPECTED);
-  assert.equal(Object.values(used).reduce((a, b) => a + b, 0), 16);
+  /* 16 originally; the CREATE tab and the three header stats (now plain JS in culture-browse.js) left the delegated set: 16 - 4 = 12 */
+  assert.equal(Object.values(used).reduce((a, b) => a + b, 0), 12);
 });
 
 test('every action is allowed and defined as a function; the allow list has no dead entries; kil-actions.js loads first', () => {

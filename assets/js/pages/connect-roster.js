@@ -124,6 +124,7 @@ function syncTabs(){
 }
 /* search folds case AND accents on both sides: "oscarin", "OSCARÍN" and "oscar" all find OSCARÍN */
 function fold(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function skels(){var s='<div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div>',o='';for(var i=0;i<6;i++)o+=s;return o;}
 function render(){
   syncTabs();
   /* Published so CSS can scope per-filter rules without a second switch. */
@@ -146,7 +147,10 @@ function render(){
      sub-filter, never an empty section. */
   var emptyHtml = '<div class="empty"><div class="big">No matches</div><div>Try another search or filter.</div></div>';
   var pinned=(kind==='artist'&&!ql&&!sub)?pinnedCard():'';
-  g.innerHTML=list.length?(pinned+list.map(card).join('')):(pinned||emptyHtml);
+  /* FIRST PAINT: until every roster fetch has settled, an empty result means "not loaded yet", never "no matches": show skeleton cards (after the pinned card), not a blank grid or the empty message. */
+  var loading=!_settled&&!list.length;
+  g.innerHTML=list.length?(pinned+list.map(card).join('')):(loading?(pinned+skels()):(pinned||emptyHtml));
+  g.setAttribute('aria-busy',loading?'true':'false');
   document.getElementById('count').textContent=list.length+' of '+DATA.filter(x=>matchesKind(x,kind)).length;   /* the tab's own total, not every kind (an Artists view read "13 of 17" because 4 events sit in DATA) */
 }
 /* Mark the deep-linked segment active on load, or the URL and the UI disagree. */

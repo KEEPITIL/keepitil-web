@@ -217,6 +217,12 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
   padding:26px 12px 10px;
   background:linear-gradient(180deg,transparent,rgba(0,0,0,.72) 55%,rgba(0,0,0,.92));}
 .card .nm{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85);}
+/* LOADING STATE (first paint): skeleton cards stand in until the roster fetches settle, so the grid is never blank and never says "No matches" before data exists. Shimmer only without reduced-motion. */
+.skel{border-radius:8px;overflow:hidden;background:var(--panel);border:1px solid var(--panel-brd);}
+.skel-img{aspect-ratio:1/1;background:rgba(255,255,255,.07);}
+.skel-line{height:12px;margin:10px 8px 12px;width:60%;border-radius:4px;background:rgba(255,255,255,.07);}
+@media(prefers-reduced-motion:no-preference){.skel-img,.skel-line{animation:skelpulse 1.2s ease-in-out infinite;}}
+@keyframes skelpulse{0%,100%{opacity:.55}50%{opacity:1}}
 .empty{grid-column:1/-1;text-align:center;color:var(--ink3);padding:56px 0;}
 .empty .big{font-family:var(--fh);font-size:1.7rem;letter-spacing:.06em;color:var(--ink2);}
 footer{border-top:1px solid rgba(255,255,255,.06);padding:32px 30px;text-align:center;color:var(--ink3);font-size:.82rem;
@@ -376,7 +382,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
   <div class="subfilters" id="subs"></div>
 </div>
 <div data-kil-ad="connect"></div>
-<main class="grid" id="grid"></main>
+<main class="grid" id="grid" aria-busy="true"><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div></main>
 
 <section id="kil-intake" aria-label="Work with KEEPITIL"></section>
 <footer>KEEPITIL <a href="/">keepitil.com</a></footer>
@@ -387,7 +393,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
 <script src="/assets/js/prime-flags.js?v=hab8f68e4"></script>
 <script src="/assets/js/prime-display.js?v=h6b4c834e"></script>
-<script src="/assets/js/pages/connect-roster.js?v=h4e4a370b"></script>
+<script src="/assets/js/pages/connect-roster.js?v=h2c94ce62"></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
 <script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
 <script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>

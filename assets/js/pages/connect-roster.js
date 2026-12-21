@@ -210,6 +210,8 @@ renderSubs();render();
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
   var _pending=5; function _done(){ if(--_pending<=0){ _settled=true; _refresh(); } }
   function _refresh(){ paintStats();showSvc(); renderSubs();render(); }
+  /* If the fetches hang (offline / blocked), stop showing skeletons after 10 s and fall back to the honest state. */
+  setTimeout(function(){ if(!_settled){ _settled=true; _refresh(); } },10000);
   // claimed artist/brand/organizer profiles from profile_meta
   /* Instant-publish listings (Joseph 2026-12-14): a business that publishes its own profile shows here. Brand/organizer by account type as before; VENUE and SERVICES by account type OR the entity_category the Edit Profile form now saves. Published only. */
   fetch(U+'/rest/v1/profile_meta?select=slug,display_name,account_type,entity_category,location,cover_url,avatar_url&or=(account_type.in.(brand,organizer,venue,services),entity_category.in.(venue,services))&status=eq.published',{headers:{apikey:K,Authorization:'Bearer '+K}})

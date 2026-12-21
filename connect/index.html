@@ -81,7 +81,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 .hero h1{font-family:var(--fh);font-size:clamp(3.6rem,13vw,8rem);line-height:.88;letter-spacing:.02em;filter:drop-shadow(0 4px 26px rgba(0,0,0,.7));background:linear-gradient(120deg,#CFFFE4 12%,#39FF9E 48%,#00E0A4);-webkit-background-clip:text;background-clip:text;color:transparent;}
 .hero p{max-width:640px;color:var(--ink2);margin-top:12px;font-size:1.02rem;}
 .stats{display:flex;gap:46px;margin-top:22px;flex-wrap:wrap;}
-.stat b{font-family:var(--fh);font-size:clamp(2.4rem,6vw,3.6rem);letter-spacing:.02em;line-height:1;display:block;text-shadow:0 2px 18px rgba(0,0,0,.7);}
+.stat b{font-variant-numeric:tabular-nums;min-width:2ch;font-family:var(--fh);font-size:clamp(2.4rem,6vw,3.6rem);letter-spacing:.02em;line-height:1;display:block;text-shadow:0 2px 18px rgba(0,0,0,.7);}
 .stat span{display:block;font-size:.78rem;letter-spacing:.18em;text-transform:uppercase;color:#c9c2e0;margin-top:5px;font-weight:800;text-shadow:0 1px 8px rgba(0,0,0,.7);}
 .stat.artist b{color:var(--artist);}.stat.brand b{color:var(--brand);}.stat.organizer b{color:var(--organizer);}.stat.venue b{color:var(--venue);}.stat.services b{color:#ffd23f;}
 /* MOBILE METRICS — one centred row, matching /create and /earn (Founder 2026-08-22/23).
@@ -358,8 +358,8 @@ body[data-kind="artist"] .subfilters{display:none!important}
   </div>
   <div class="stats">
     <div class="stat artist"><b id="cA">&ndash;</b><span>Artists</span></div>
-    <div class="stat brand"><b id="cB">&ndash;</b><span>Brands</span></div>
-    <div class="stat venue"><b id="cV">&ndash;</b><span>Venues</span></div>
+    <div class="stat brand" style="display:none"><b id="cB">&ndash;</b><span>Brands</span></div>
+    <div class="stat venue" style="display:none"><b id="cV">&ndash;</b><span>Venues</span></div>
     <div class="stat services" id="statSvc" style="display:none" hidden></div>
   </div>
 </header>
@@ -394,7 +394,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
 <script src="/assets/js/prime-flags.js?v=hab8f68e4"></script>
 <script src="/assets/js/prime-display.js?v=h6b4c834e"></script>
-<script src="/assets/js/pages/connect-roster.js?v=hc500222d"></script>
+<script src="/assets/js/pages/connect-roster.js?v=h2a8c49e7"></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
 <script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
 <script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>

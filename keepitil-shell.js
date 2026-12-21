@@ -850,7 +850,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
       hdr.innerHTML =
         '<div class="v3s-inner">'
         +'<div class="v3s-brand">'
-          +'<button class="v3s-logobtn" id="v3s-logobtn" title="Change style" aria-label="Home / change site style"><img class="v3s-logo" src="/keepitil-x-blue.png" alt="KEEPITIL"></button>'
+          +'<button class="v3s-logobtn" id="v3s-logobtn" title="Change style" aria-label="Home / change site style"><img class="v3s-logo" src="/keepitil-x-blue.png" alt="KEEPITIL" width="66" height="44"></button>'
           /* Founder 2026-08-19: the wordmark IS the home slot (see the note above — Discovery is
              deliberately not repeated in the links row), so renaming the destination means
              renaming this text. It read KEEPITIL, which is why the footer said Discovery and the
@@ -1449,7 +1449,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'#v3shell-nav .v3s-logobtn:hover{filter:drop-shadow(0 0 8px var(--brand,#00b4ff))}'
     +'#v3shell-nav .v3s-brandtext{font-family:"Bebas Neue",sans-serif;font-weight:400;letter-spacing:.13em;font-size:1.5rem;text-decoration:none;color:#fff}'
     +'#v3shell-nav .v3s-brandtext.on{color:var(--brand-2,#5cc8ff)}'
-    +'#v3shell-nav .v3s-logo{height:44px;width:auto;mix-blend-mode:screen}'
+    +'#v3shell-nav .v3s-logo{height:44px;width:auto;aspect-ratio:3/2;mix-blend-mode:screen}'   /* box reserved before the PNG (150x100) loads: a late logo used to push DISCOVER 66px right */
     +'#v3shell-nav .v3t-pop{display:none;position:absolute;top:52px;left:0;flex-direction:row;gap:9px;background:#15151f;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.5);z-index:1001}'
     +'#v3shell-nav .v3t-pop.open{display:flex}'
     +'#v3shell-nav .v3t-sw{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.22);cursor:pointer;padding:0;transition:transform .15s}'

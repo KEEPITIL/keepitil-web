@@ -35,13 +35,15 @@ test('Stripe sources are cited with their URLs', () => {
   for (const u of ['stripe.com/pricing', 'docs.stripe.com/connect/destination-charges', 'docs.stripe.com/connect/identity-verification', 'docs.stripe.com/connect/payouts-connected-accounts', 'docs.stripe.com/payouts', 'docs.stripe.com/refunds', 'docs.stripe.com/disputes', 'stripe.com/legal/restricted-businesses']) assert.ok(page.includes('https://' + u), u);
 });
 const CANN = /KEEPITIL does not host or sell tickets to cannabis events\. Cannabis events and businesses belong on Find My Weed \(findmyweedapp\.com\)\./;
+/* Joe 2026-12-21 14:12 PT (via Muse/KODE): the Find My Weed referral sentence and link are gone from the legal pages (terms, ticket-terms, organizer-fees); the prohibition sentence stays everywhere. create-event.html is not a legal page and keeps CANN. */
+const PROHIB = /KEEPITIL does not host or sell tickets to cannabis events\./;
+const REFERRAL = /Cannabis events and businesses belong on|Find My Weed|findmyweedapp/;
 test('Stripe restrictions section: every category that can touch an event or ticket is summarized in plain words, with the live list as the source of truth and the "can change / every paid ticket" line', () => {
   const t = rendered(page);
   assert.match(page, /<h2 id="stripe-restrictions">/);
   for (const m of [/applies to every paid ticket/, /Stripe can change this list/, /live list is the source of truth/, /stripe\.com\/legal\/restricted-businesses/, /Prohibited: Stripe does not allow these at all/, /Restricted: Stripe allows these only after extra review/,
     /Cannabis \(marijuana\)/, /Illegal products and services/, /drug paraphernalia/, /Adult content and services/, /Gambling and prize games/, /raffles, lotteries, prize draws or prize tournaments/, /Weapons and dangerous materials/, /Counterfeit and unlicensed goods/, /Financial schemes and risky finance/, /pyramid schemes/, /Fundraising/, /Tobacco and CBD/, /Legal firearms and other weapons/, /Health/, /Money and stored value/, /sanctions/, /Alcohol is not on Stripe's US list/]) assert.match(t, m, String(m));
-  assert.match(t, CANN);
-  assert.match(page, /href="https:\/\/findmyweedapp\.com"/);
+  assert.match(t, PROHIB); assert.doesNotMatch(t, REFERRAL); assert.doesNotMatch(page, /findmyweedapp/);
 });
 test('KEEPITIL rules from the code are listed', () => {
   const t = rendered(page);
@@ -59,14 +61,19 @@ test('organizer-funded (Joe 2026-11-27): refunds, Stripe lost fee, lost-dispute 
   assert.doesNotMatch(page, /OPEN FOR GROK/);
   assert.doesNotMatch(rendered(page), /You pay it|offset against/);
 });
-test('cannabis (Joe): KEEPITIL does not host or sell tickets to cannabis events and points to Find My Weed, on the organizer page, Terms, Ticket Terms and create-event, each linking findmyweedapp.com', () => {
-  for (const f of ['organizer-fees.html', 'terms.html', 'ticket-terms.html', 'create-event.html']) { assert.match(rendered(raw(f)), CANN, f); assert.match(raw(f), /href="https:\/\/findmyweedapp\.com"/, f); }
+test('cannabis (Joe): the legal pages keep the prohibition sentence and no longer refer to Find My Weed (no sentence, no link); create-event keeps its notice', () => {
+  const count = (h) => (rendered(h).match(/KEEPITIL does not host or sell tickets to cannabis events\./g) || []).length;
+  for (const [f, n] of [['terms.html', 1], ['ticket-terms.html', 1], ['organizer-fees.html', 2]]) { const h = raw(f); assert.equal(count(h), n, f + ' keeps the prohibition sentence'); assert.doesNotMatch(rendered(h), REFERRAL, f + ': no referral'); assert.doesNotMatch(h, /findmyweedapp/, f + ': no link'); }
+  assert.match(rendered(raw('create-event.html')), CANN, 'create-event.html is out of scope and unchanged'); assert.match(raw('create-event.html'), /href="https:\/\/findmyweedapp\.com"/);
   assert.match(raw('create-event.html'), /href="\/organizer-fees#stripe-restrictions"/, 'create-event links the Stripe restrictions section');
 });
 test('NEGATIVE CONTROLS: the old "contact us before publishing cannabis tickets" wording and a page without the sentence are caught', () => {
   assert.doesNotMatch('If your event involves cannabis in any way, contact info@keepitil.com before you publish paid tickets.', CANN);
   assert.doesNotMatch(rendered('<p>Cannabis events belong somewhere else.</p>'), CANN);
   assert.doesNotMatch(rendered(raw('refund.html')), CANN, 'a page that should not carry it does not');
+  /* the absence check can fail: the old referral sentence put back is caught */
+  const old = raw('terms.html').replace('cannabis events.</strong>', 'cannabis events. Cannabis events and businesses belong on <a href="https://findmyweedapp.com" rel="noopener">Find My Weed</a> (findmyweedapp.com).</strong>');
+  assert.notEqual(old, raw('terms.html'), 'the mutation applied'); assert.match(rendered(old), REFERRAL); assert.match(old, /findmyweedapp/);
 });
 test('the old fee text is gone everywhere and the buyer-paid text is on create-event, Ticket Terms and the page; links to the page exist', () => {
   for (const f of ['create-event.html', 'ticket-terms.html', 'organizer-fees.html']) { assert.doesNotMatch(raw(f), /5% \+ \$0\.99|2\.5% \+ \$0\.49/, f); }

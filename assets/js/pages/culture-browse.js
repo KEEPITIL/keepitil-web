@@ -137,7 +137,12 @@
      verdict(id) -> Promise 'ok' | 'bad' | 'unknown'. Cached on this device with an expiry (ok and oEmbed-bad 24h; player-error bad 7d).
      A 403 / 429 / 5xx is NOT cached and never hides anything. Used before first paint (first screen), before a tap opens the player,
      and for cards that scroll into view. */
-  var pending = {};
+  var pending = {}, VERDICT_CAP = 2000;
+  function cachedOk(id) { return !!(okIds[id] && okIds[id] > Date.now()); }
+  /* verdict() capped: if YouTube has not answered in capMs the caller gets 'unknown' (the fetch itself keeps going and still fills the cache). */
+  function verdictCapped(id, capMs) {
+    return new Promise(function (res) { var done = false, t = root.setTimeout(function () { if (!done) { done = true; res('unknown'); } }, capMs); verdict(id).then(function (v) { if (!done) { done = true; root.clearTimeout(t); res(v); } }); });
+  }
   function verdict(id) {
     if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) return Promise.resolve('unknown');
     var now = Date.now();
@@ -175,16 +180,16 @@
   }
 
   /* ── player sheet ── */
-  var cur = null, curShort = false;
+  var cur = null, curShort = false, softMuted = false;   /* softMuted: started muted only because the tap gesture was spent awaiting the verdict */
   function paintMute() {
     var b = $('cbMute'); if (!b) return;
     b.setAttribute('aria-pressed', A.userMuted ? 'true' : 'false');
     b.setAttribute('aria-label', A.userMuted ? 'Unmute' : 'Mute');
-    b.textContent = A.userMuted ? 'Sound off' : 'Sound on';
+    b.textContent = softMuted ? 'Tap for sound' : (A.userMuted ? 'Sound off' : 'Sound on');
   }
   function closePlayer() {
     var p = $('cbPlayer'); if (!p) return;
-    p.hidden = true; $('cbPlayerBody').innerHTML = ''; doc.documentElement.classList.remove('cb-lock'); cur = null;
+    p.hidden = true; softMuted = false; $('cbPlayerBody').innerHTML = ''; doc.documentElement.classList.remove('cb-lock'); cur = null;
     if (A) A.cultureAudioArmed = true;
   }
   /* Tap: the sheet opens at once (empty), the oEmbed verdict is awaited, a bad video is dropped silently and the next one is tried; the iframe never loads for a video that cannot embed. */
@@ -194,7 +199,10 @@
     p.hidden = false; doc.documentElement.classList.add('cb-lock'); paintMute(); A.cultureAudioArmed = true;
     var id = ytId(row), mine = row;
     if (isNative(row) || !id) { mountPlayer(row, short); return; }
-    verdict(id).then(function (v) {
+    /* Verdict already known good: create and mount the iframe SYNCHRONOUSLY inside the tap, so iOS still counts it as the gesture and sound plays. */
+    if (cachedOk(id)) { mountPlayer(row, short); return; }
+    /* Otherwise await the verdict, at most 2 s (then mount as unknown, so the sheet is never empty). The gesture may be spent by then, so start muted: the next tap on "Tap for sound" turns it on. */
+    verdictCapped(id, VERDICT_CAP).then(function (v) {
       if (cur !== mine) return;   /* closed or switched meanwhile */
       if (v === 'bad') {
         dropDom(id);
@@ -202,12 +210,13 @@
         if (next) openPlayer(next, short, (hops || 0) + 1); else closePlayer();
         return;
       }
-      mountPlayer(row, short);
+      mountPlayer(row, short, !A.userMuted);
     });
   }
-  function mountPlayer(row, short) {
+  function mountPlayer(row, short, startMuted) {
     var p = $('cbPlayer'), body = $('cbPlayerBody'); if (!p || !body) return;
-    var id = ytId(row), mute = !!A.userMuted;
+    var id = ytId(row), mute = !!A.userMuted || !!startMuted;
+    softMuted = !!startMuted;
     if (isNative(row)) {
       body.innerHTML = '<video controls playsinline autoplay src="' + esc(row.embed_url) + '"></video>';
       var v = body.querySelector('video'); v.muted = mute; v.volume = 0.5;
@@ -222,6 +231,7 @@
       });
     } else { return; }
     $('cbPlayerTitle').textContent = row.title || '';
+    paintMute();
     $('cbClose').focus();
   }
   root.addEventListener('message', function (ev) {
@@ -253,7 +263,10 @@
     $('cbClose').addEventListener('click', closePlayer);
     $('cbPlayer').addEventListener('click', function (e) { if (e.target === $('cbPlayer')) closePlayer(); });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur) closePlayer(); });
-    $('cbMute').addEventListener('click', function () { A.setSharedMute(!A.userMuted); });
+    $('cbMute').addEventListener('click', function () {
+      if (softMuted) { softMuted = false; var f = $('cbPlayerBody').querySelector('iframe,video'); if (f) applyMute(f, !!A.userMuted); paintMute(); return; }   /* this tap is the gesture: sound on (unless the visitor muted) */
+      A.setSharedMute(!A.userMuted);
+    });
     /* The header counts (Articles / Videos / Shorts) are doors into the same chips. */
     function statGo(e) {
       var st = e.target.closest && e.target.closest('.stats .stat[data-ch]'); if (!st) return;

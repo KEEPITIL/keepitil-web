@@ -109,3 +109,43 @@ test('tap: the oEmbed verdict is awaited BEFORE any iframe is mounted; a bad vid
   assert.doesNotMatch(w.document.getElementById('cbPlayerBody').textContent, /\S/, 'no message in the player body');
   assert.ok(!w.document.querySelector('.cb-vid[data-id="aaaaaaaaaaa"]'), 'the bad card was removed');
 });
+
+function harness(fetchImpl) {
+  const { JSDOM } = createRequire(import.meta.url)('jsdom');
+  const dom = new JSDOM('<!doctype html><body><section id="culBrowse"><div id="cbSecVideo"><div id="cbVideoGrid"></div><button id="cbMoreVideo"></button></div><div id="cbSecShort"><div id="cbShortRow"></div></div><div id="cbSecArticle"><div id="cbArtGrid"></div></div></section><div id="cbPlayer" hidden><span id="cbPlayerTitle"></span><button id="cbMute"></button><button id="cbClose"></button><div id="cbPlayerBody"></div></div></body>', { runScripts: 'outside-only', url: 'https://keepitil.com/culture/' });
+  const w = dom.window;
+  const row = (c, i) => ({ id: 'r' + i, title: c, embed_url: 'https://www.youtube.com/embed/' + c.repeat(11), source_url: 'https://www.youtube.com/watch?v=' + c.repeat(11), published_at: '2026-12-20T00:00:00Z' });
+  const videos = ['a', 'b'].map(row);
+  w.fetch = (url) => (/oembed/.test(url) ? fetchImpl(url) : Promise.resolve({ ok: true, headers: { get: () => null }, json: () => Promise.resolve(/videos\?/.test(url) && /is_short=eq.false/.test(url) ? videos : []) }));
+  return w;
+}
+const tap = (w, id) => w.document.querySelector('#cbVideoGrid .cb-vid[data-id="' + id.repeat(11) + '"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('hung verdict: the sheet is not left empty, the iframe mounts as unknown by 2 s, starting muted with a "Tap for sound" button that turns sound on', async () => {
+  const w = harness(() => new Promise(() => {}));   /* oEmbed never answers */
+  w.eval(fs.readFileSync(new URL('./pages/culture-browse.js', import.meta.url), 'utf8'));
+  await wait(1700);   /* the 1.5 s cap on the pre-paint check */
+  tap(w, 'a');
+  await wait(100);
+  assert.equal(w.document.querySelector('#cbPlayerBody iframe'), null, 'still waiting at 0.1 s');
+  await wait(2100);
+  const f = w.document.querySelector('#cbPlayerBody iframe');
+  assert.ok(f, 'mounted by 2 s');
+  assert.match(f.src, /embed\/aaaaaaaaaaa\?/); assert.match(f.src, /mute=1/);
+  assert.equal(w.document.getElementById('cbMute').textContent, 'Tap for sound');
+  const sent = []; Object.defineProperty(f, 'contentWindow', { value: { postMessage: (m) => sent.push(JSON.parse(m).func) } });
+  w.document.getElementById('cbMute').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.deepEqual(sent, ['unMute', 'setVolume']); assert.equal(w.document.getElementById('cbMute').textContent, 'Sound on');
+}, { timeout: 10000 });
+
+test('verdict already cached ok: the iframe is created SYNCHRONOUSLY inside the tap (iOS gesture), unmuted', async () => {
+  const w = harness(() => Promise.resolve({ status: 200 }));
+  w.eval(fs.readFileSync(new URL('./pages/culture-browse.js', import.meta.url), 'utf8'));
+  await wait(400);   /* pre-paint check answered 200 and cached it */
+  tap(w, 'a');
+  const f = w.document.querySelector('#cbPlayerBody iframe');   /* no await between the tap and this read */
+  assert.ok(f, 'mounted in the same task as the tap');
+  assert.match(f.src, /mute=0/);
+  assert.equal(w.document.getElementById('cbMute').textContent, 'Sound on');
+});

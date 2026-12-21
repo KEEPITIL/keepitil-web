@@ -48,7 +48,7 @@ export function buildRow(e, city, img, nowIso, placeholderUrl = DEFAULT_PLACEHOL
     cover_url: cover, genres: genresOf(e), source: 'seatgeek', source_url: String(e?.url ?? '').trim(),
     status: cover ? 'published' : 'review',   /* events_integrity_guard still demotes a published row that fails another gate */
     review_reason: cover ? null : 'no_cover',
-    features: { cover_source: img ? img.source : (ph ? 'placeholder' : 'none'), ingested_at: nowIso },
+    features: Object.assign({ cover_source: img ? img.source : (ph ? 'placeholder' : 'none'), ingested_at: nowIso }, e?.time_tbd ? { time_tbd: true } : {}),   /* SeatGeek files a time-TBD event at 3:30 AM local; the site shows the date only for it */
   };
 }
 

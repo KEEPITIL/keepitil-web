@@ -1,5 +1,5 @@
-/* CULTURE browse layout (Joe via KODE 12-21): Culture = Videos, Shorts, Articles, laid out like FMW Learn / YouTube.
-   Chips on top; rows of 16:9 Videos; a row of 9:16 Shorts; Article cover cards. KEEPITIL dark/neon look.
+/* CULTURE browse layout (Joe via KODE 12-21/22, Muse's YouTube-mobile design): three sections in this order: Articles, Videos, Shorts (an empty one is hidden).
+   Chips on top (All / Articles / Videos / Shorts, the only filter); full-width 16:9 video cards with a duration badge, a round channel avatar, a bold 2-line title and a grey 'channel · date' line; a horizontal row of 9:16 Shorts; Article cover cards. Whole card is the tap target. KEEPITIL dark/purple look.
    Reads the tables Culture already reads (public.videos: approved + embed_status active; public.blog_articles: published).
    Nothing is invented: a card shows only what its row carries. The skeleton in culture/index.html has the SAME box sizes, so the first
    paint is the final layout and the data only fills it in (no layout shift).
@@ -17,7 +17,7 @@
 
   /* the public anon config Culture already ships (culture-supabase-cfg.js); RLS limits anon to approved + active rows */
   var SB = { U: 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co', K: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ' };
-  var CH = ['all', 'video', 'short', 'article'];
+  var CH = ['all', 'article', 'video', 'short'];
   var BAD_KEY = 'kil_cul_bad', OK_KEY = 'kil_cul_ok', MUTE_KEY = 'kil_cul_muted';
 
   /* ── pure helpers ── */
@@ -32,6 +32,14 @@
     if (row && row.thumbnail_url) return row.thumbnail_url;
     var id = ytId(row); return id ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : '';
   }
+  /* 75 -> 1:15, 3725 -> 1:02:05; nothing when the row has no duration (never a made-up one) */
+  function fmtDur(sec) {
+    sec = Math.round(Number(sec)); if (!(sec > 0) || sec > 359999) return '';
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return h ? h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s : m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  /* round channel avatar: the channel's first letter (the tables carry no channel picture) */
+  function initial(name) { var m = String(name || '').trim().match(/[A-Za-z0-9]/); return m ? m[0].toUpperCase() : ''; }
   function fmtDate(iso) {
     var d = new Date(iso); if (!iso || isNaN(d)) return '';
     return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
@@ -59,22 +67,24 @@
     for (var j = i + 1; j < list.length; j++) { var id = ytId(list[j]); if (!(id && isBad(bad, id)) && (id || isNative(list[j]))) return list[j]; }
     return vis.length && i < 0 ? vis[0] : null;
   }
+  function metaLine(who, iso) { return esc(who || '') + (who && iso ? ' · ' : '') + esc(fmtDate(iso)); }
   function cardVideo(r, short) {
-    var t = thumb(r), id = ytId(r);
-    return '<a class="cb-card ' + (short ? 'cb-short' : 'cb-vid') + '" href="' + esc(r.source_url || '#') + '" data-id="' + esc(id || r.id) + '" data-rid="' + esc(r.id) + '" rel="noopener">'
-      + '<span class="cb-thumb">' + (t ? '<img src="' + esc(t) + '" alt="" loading="lazy" decoding="async"/>' : '') + '<span class="cb-play" aria-hidden="true"></span></span>'
-      + '<span class="cb-t">' + esc(r.title || 'Untitled') + '</span>'
-      + '<span class="cb-m">' + esc(r.creator_name || '') + (r.creator_name && r.published_at ? ' · ' : '') + esc(fmtDate(r.published_at)) + '</span></a>';
+    var t = thumb(r), id = ytId(r), d = fmtDur(r.duration_seconds), who = r.creator_name, ini = initial(who);
+    var head = '<a class="cb-card ' + (short ? 'cb-short' : 'cb-vid') + '" href="' + esc(r.source_url || '#') + '" data-id="' + esc(id || r.id) + '" data-rid="' + esc(r.id) + '" rel="noopener">'
+      + '<span class="cb-thumb">' + (t ? '<img src="' + esc(t) + '" alt="" loading="lazy" decoding="async"/>' : '') + '<span class="cb-play" aria-hidden="true"></span>' + (d ? '<span class="cb-dur">' + d + '</span>' : '') + '</span>';
+    var title = '<span class="cb-t">' + esc(r.title || 'Untitled') + '</span>', meta = '<span class="cb-m">' + metaLine(who, r.published_at) + '</span>';
+    if (short) return head + title + meta + '</a>';
+    return head + '<span class="cb-info"><span class="cb-av" aria-hidden="true">' + esc(ini) + '</span><span class="cb-tx">' + title + meta + '</span></span></a>';
   }
   function cardArticle(r) {
     return '<a class="cb-card cb-art" href="' + esc(r.url || '#') + '">'
       + '<span class="cb-thumb">' + (r.image_url ? '<img src="' + esc(r.image_url) + '" alt="" loading="lazy" decoding="async"/>' : '') + '</span>'
-      + '<span class="cb-t cb-t-art">' + esc(r.title || 'Untitled') + '</span>'
-      + '<span class="cb-m">' + esc(r.artist_name || '') + (r.artist_name && r.published_at ? ' · ' : '') + esc(fmtDate(r.published_at)) + '</span></a>';
+      + '<span class="cb-body"><span class="cb-t cb-t-art">' + esc(r.title || 'Untitled') + '</span>'
+      + '<span class="cb-m">' + metaLine(r.artist_name, r.published_at) + '</span></span></a>';
   }
 
   var api = { esc: esc, ytId: ytId, isNative: isNative, thumb: thumb, fmtDate: fmtDate, visible: visible, isBlockedCode: isBlockedCode,
-    isBad: isBad, TTL_OEMBED: TTL_OEMBED, TTL_PLAYER: TTL_PLAYER, oembedVerdict: oembedVerdict, nextPlayable: nextPlayable, applyMute: applyMute, cardVideo: cardVideo, cardArticle: cardArticle, CHIPS: CH };
+    isBad: isBad, TTL_OEMBED: TTL_OEMBED, TTL_PLAYER: TTL_PLAYER, oembedVerdict: oembedVerdict, nextPlayable: nextPlayable, applyMute: applyMute, cardVideo: cardVideo, fmtDur: fmtDur, initial: initial, cardArticle: cardArticle, CHIPS: CH };
   if (!root.document || typeof root.document.getElementById !== 'function') return api;
 
   /* ── browser part ── */
@@ -103,28 +113,27 @@
       return r.json().then(function (rows) { return { rows: rows, n: isNaN(n) ? rows.length : n }; });
     });
   }
-  var VSEL = 'videos?select=id,provider,title,creator_name,source_url,embed_url,thumbnail_url,published_at,is_short&review_status=eq.approved&embed_status=eq.active&order=published_at.desc';
+  var VSEL = 'videos?select=id,provider,title,creator_name,source_url,embed_url,thumbnail_url,duration_seconds,published_at,is_short&review_status=eq.approved&embed_status=eq.active&order=published_at.desc';
 
   function render() {
     if (!box) return;
     var t = state.type;
     var v = visible(state.video, bad), s = visible(state.short, bad), a = state.article;
     var showV = t === 'all' || t === 'video', showS = t === 'all' || t === 'short', showA = t === 'all' || t === 'article';
-    function sec(id, on) { var e = $(id); if (e) e.hidden = !on; }
-    sec('cbSecVideo', showV); sec('cbSecShort', showS); sec('cbSecArticle', showA);
+    var ready = box.classList.contains('cb-ready');
+    box.classList.toggle('cb-viewall', t === 'all');
+    /* a section with no items is hidden (never filled with fake ones); before the data lands the skeleton keeps its space */
+    function sec(id, on, n) { var e = $(id); if (e) e.hidden = !on || (ready && !n); }
+    sec('cbSecArticle', showA, a.length); sec('cbSecVideo', showV, v.length); sec('cbSecShort', showS, s.length);
     var vn = t === 'all' ? 8 : state.shown.video;
     $('cbVideoGrid').innerHTML = v.slice(0, vn).map(function (r) { return cardVideo(r, false); }).join('');
     $('cbShortRow').innerHTML = s.slice(0, state.shown.short).map(function (r) { return cardVideo(r, true); }).join('');
     $('cbArtGrid').innerHTML = a.slice(0, t === 'all' ? 6 : 60).map(cardArticle).join('');
-    var more = $('cbMoreVideo'); if (more) { var showMore = (t === 'video' && v.length > vn) || (t === 'all' && v.length > 8); more.style.visibility = showMore ? 'visible' : 'hidden'; more.style.display = (t === 'all' || t === 'video') ? '' : 'none'; more.textContent = t === 'all' ? 'See all videos' : 'Show more videos'; }
+    var more = $('cbMoreVideo'); if (more) { more.style.visibility = (t === 'video' && v.length > vn) ? 'visible' : 'hidden'; more.style.display = t === 'video' ? '' : 'none'; more.textContent = 'Show more videos'; }
+    /* "See all" in a section head opens that section (only in the All view) */
+    [].forEach.call(box.querySelectorAll('.cb-all'), function (b) { b.style.visibility = t === 'all' ? 'visible' : 'hidden'; });
     [].forEach.call(box.querySelectorAll('.cb-chip'), function (b) { var on = b.getAttribute('data-ch') === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    [].forEach.call(doc.querySelectorAll('.stats .stat'), function (b) { b.classList.toggle('on', b.getAttribute('data-ch') === t); });
-    paintCounts(); verifyVisible();
-  }
-  function paintCounts() {
-    var m = { video: state.total.video, short: state.total.short, article: state.total.article };
-    [['cbKV', m.video], ['cbKS', m.short], ['cbKA', m.article]].forEach(function (p) { var e = $(p[0]); if (e && p[1]) e.textContent = p[1] >= 1000 ? (p[1] / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(p[1]); });
-    [].forEach.call(box.querySelectorAll('.cb-chip .cb-n'), function (e) { var n = m[e.getAttribute('data-k')]; e.textContent = n ? String(n) : ''; });
+    verifyVisible();
   }
   function setType(t) {
     if (CH.indexOf(t) < 0) t = 'all';
@@ -253,7 +262,8 @@
     doc.body.classList.add('cul-browse');
     box.addEventListener('click', function (e) {
       var chip = e.target.closest && e.target.closest('.cb-chip'); if (chip) { setType(chip.getAttribute('data-ch')); return; }
-      var more = e.target.closest && e.target.closest('[data-more]'); if (more) { if (state.type === 'all') { setType('video'); return; } state.shown.video += 12; render(); return; }
+      var all = e.target.closest && e.target.closest('.cb-all'); if (all) { setType(all.getAttribute('data-ch')); return; }
+      var more = e.target.closest && e.target.closest('[data-more]'); if (more) { state.shown.video += 12; render(); return; }
       var card = e.target.closest && e.target.closest('.cb-vid, .cb-short');
       if (card) {
         var rid = card.getAttribute('data-rid'), list = state.video.concat(state.short), row = list.filter(function (r) { return r.id === rid; })[0];
@@ -267,13 +277,6 @@
       if (softMuted) { softMuted = false; var f = $('cbPlayerBody').querySelector('iframe,video'); if (f) applyMute(f, !!A.userMuted); paintMute(); return; }   /* this tap is the gesture: sound on (unless the visitor muted) */
       A.setSharedMute(!A.userMuted);
     });
-    /* The header counts (Articles / Videos / Shorts) are doors into the same chips. */
-    function statGo(e) {
-      var st = e.target.closest && e.target.closest('.stats .stat[data-ch]'); if (!st) return;
-      if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault(); setType(st.getAttribute('data-ch'));
-    }
-    doc.addEventListener('click', statGo); doc.addEventListener('keydown', statGo);
     var q = null; try { q = new URL(root.location.href).searchParams.get('t'); } catch (e) {}
     if (q && CH.indexOf(q) > 0) state.type = q;
     Promise.all([

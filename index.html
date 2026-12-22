@@ -2491,7 +2491,7 @@ function buildDays(){
     shown.forEach(function(day,i){html+=dayRow(day,mk,i);});
     if(md.length>PAGE){html+='<button class="evx-more" data-m="'+mk+'">'+(exp?'– Show fewer days':'+ Show all '+md.length+' days in '+MONF[(+mk.slice(5,7))-1])+'</button>';}
   });
-  if(!html){html='<div class="evx-empty">'+((activeGenre||activeCat||selState||extraCount()||EVENTS.length)?'No events for this filter. <button type="button" class="evx-showall" id="evx-showall">Show all</button>':'No upcoming events yet.')+'</div>';}
+  if(!html){html='<div class="evx-empty">'+((activeGenre||activeCat||selState||extraCount())?'No events for this filter. <button type="button" class="evx-showall" id="evx-showall">Show all</button>':'No upcoming events yet.')+'</div>';}
   list.innerHTML=html;
   var _sa=document.getElementById('evx-showall'); if(_sa) _sa.onclick=showAllEvents;
   list.querySelectorAll('.evx-seeall').forEach(function(b){b.onclick=function(){var d=b.getAttribute('data-day');dayExpanded[d]=!dayExpanded[d];buildDays();var el=document.querySelector('#evx-days-list .evx-seeall[data-day="'+d+'"]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});};});

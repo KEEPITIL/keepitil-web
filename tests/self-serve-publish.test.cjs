@@ -82,8 +82,11 @@ test("every self-serve migration has a rollback; the Connect rollback never drop
 });
 
 test("the create form says KEEPITIL never hosts cannabis events (and the calendar form too), and shows an RPC error message instead of ignoring it", () => {
-  const NOTICE = /KEEPITIL does not host or sell tickets to cannabis events\. Cannabis events and businesses belong on <a href="https:\/\/findmyweedapp\.com" rel="noopener">Find My Weed<\/a>\./;
+  const NOTICE = /KEEPITIL does not host or sell tickets to cannabis events\./;   // Joe 12-21: the Find My Weed referral sentence + link were removed from the forms; only the prohibition stays
   assert.match(create, NOTICE); assert.match(read("submit-event.html"), NOTICE);
+  for (const h of [create, read("submit-event.html")]) { assert.doesNotMatch(h, /Cannabis events and businesses belong on|findmyweedapp/); }
+  // NEGATIVE CONTROL: the old notice with the referral put back would be caught by the absence check
+  assert.match(create.replace("cannabis events.", 'cannabis events. Cannabis events and businesses belong on <a href="https://findmyweedapp.com" rel="noopener">Find My Weed</a>.'), /Cannabis events and businesses belong on/);
   assert.match(create, /var res=rc\.data\|\|\{\}; if\(res\.error\) throw new Error\(res\.message\|\|res\.error\)/);
   assert.match(create, /du\.message\|\|du\.error/); assert.match(create, /res2\.message\|\|res2\.error/);
   // NEGATIVE CONTROL: the old line that ignored a returned error would not match

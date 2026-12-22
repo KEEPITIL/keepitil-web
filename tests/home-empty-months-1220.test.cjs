@@ -16,7 +16,7 @@ function run(daysByMonth, filt) {
     document: { getElementById: (id) => (id === 'evx-days-list' ? list : null) }, setTimeout: () => 0, markScroll() {}, bindCarousels() {},
     MONTHS: Object.keys(daysByMonth), PAGE: 7, expanded: {}, dayExpanded: {}, SPON_N: 0, SPON_LAST: '',
     daysOf: (mk) => daysByMonth[mk], mFull: (mk) => 'M' + mk, dayRow: (d) => '<div class="day">' + d + '</div>', MONF: [],
-    activeGenre: '', activeCat: '',
+    activeGenre: '', activeCat: '', selState: null, extraCount: () => 0, markAreaPicked() {},
   }, filt || {});
   vm.createContext(ctx); vm.runInContext(HTML.slice(a, b) + '\nbuildDays();', ctx);
   return list.innerHTML;

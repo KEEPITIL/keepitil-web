@@ -75,29 +75,22 @@ function boot(url = 'https://keepitil.com/connect/') {
 }
 const visibleTabs = (w) => [...w.document.getElementById('seg').children].filter((b) => b.style.display !== 'none').map((b) => b.dataset.k);
 
-test('a tab with 0 entries is hidden; the grid never shows "No matches" on a default view', () => {
+test('Joe 12-22: Artists/Brands/Venues/Events tabs show even with 0 entries (empty state, not a hidden tab); Services stays hidden until it has a listing', () => {
   const w = boot();
-  const t = w.__t;
-  for (const b of w.document.getElementById('seg').children) {
-    const k = b.dataset.k;
-    assert.equal(b.style.display === 'none', k !== 'artist' && t.cnt(k) === 0, k + ' is hidden exactly when it has 0 entries (Artists always has the pinned Get Featured card)');
-  }
-  assert.ok(visibleTabs(w).includes('artist'));
-  assert.ok(!visibleTabs(w).includes('venue'), 'no seeded venues: Venues stays hidden until a venue row exists');
+  const shown = [...w.document.getElementById('seg').children].filter((b) => b.style.display !== 'none').map((b) => b.dataset.k);
+  assert.deepEqual(shown, ['artist', 'brand', 'venue', 'event']);
   assert.doesNotMatch(w.document.getElementById('grid').innerHTML, /No matches/);
 });
 
-test('rows arriving later bring the tab back, and a deep link to it is honoured once it has entries', () => {
+test('a deep link to an empty category is honoured; rows arriving later fill it', () => {
   const w = boot('https://keepitil.com/connect/?kind=venue');
-  assert.equal(w.document.body.dataset.kind, 'artist', 'no venues yet: shows the first tab that has entries');
+  assert.equal(w.document.body.dataset.kind, 'venue');
   w.__t.DATA = w.__t.DATA.concat([{ name: 'Room A', city: 'LB', kinds: ['venue'], blog: '/venue?v=room-a' }]);
   w.__t.render();
-  assert.ok(visibleTabs(w).includes('venue'));
-  assert.equal(w.document.body.dataset.kind, 'venue', 'the requested tab returns when its rows load');
   assert.match(w.document.getElementById('grid').innerHTML, /Room A/);
 });
 
-test('once a visitor picks a tab, later data does not yank them away; emptying the tab hides it and moves them on', () => {
+test('a visitor-picked tab stays picked, also when it empties out', () => {
   const w = boot();
   w.__t.DATA = w.__t.DATA.concat([{ name: 'Room A', city: 'LB', kinds: ['venue'], blog: '/venue?v=room-a' }]);
   w.__t.render();
@@ -105,8 +98,8 @@ test('once a visitor picks a tab, later data does not yank them away; emptying t
   assert.equal(w.document.body.dataset.kind, 'venue');
   w.__t.DATA = w.__t.DATA.filter((x) => !x.kinds.includes('venue'));
   w.__t.render();
-  assert.ok(!visibleTabs(w).includes('venue'));
-  assert.notEqual(w.document.body.dataset.kind, 'venue');
+  assert.ok(visibleTabs(w).includes('venue'));
+  assert.equal(w.document.body.dataset.kind, 'venue');
 });
 
 test('sitemaps carry no Community deep link', () => {

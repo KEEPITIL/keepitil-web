@@ -26,7 +26,9 @@ const cnt=k=>DATA.filter(x=>matchesKind(x,k)).length;
 const showSvc=()=>{var n=cnt('services'),w=document.getElementById('statSvc'),c=document.getElementById('cS');if(w&&c){c.textContent=n;w.style.display=n>0?'':'none';}};
 /* HONEST HERO COUNTS (rendering truth, 2026-12-18): the stats read "–" until every roster fetch has settled, so a visitor (or a crawler snapshot) never sees a "0" that only means "not loaded yet". Once settled a category with no published entries is hidden, the same rule syncTabs() applies to its tab. */
 let _settled=false;
-const paintStats=()=>{[['cA','artist'],['cB','brand'],['cV','venue']].forEach(function(p){var el=document.getElementById(p[0]);if(!el)return;var n=cnt(p[1]);el.textContent=_settled?n:(n||'\u2013');var w=el.parentNode;if(w)w.style.display=(n===0&&(_settled||p[1]!=='artist'))?'none':'';});};   /* LAYOUT-STABLE HERO (Duet/KODE 2026-12-21): the row is centred on phones, so a stat that shows as a dash and then disappears (empty Brands/Venues) shifted the whole row. Only Artists (never empty) shows a dash while loading; an empty brand/venue count stays hidden from the first paint, so the swap from dash to number changes no box. */
+const curKind=()=>{try{return kind;}catch(e){return 'artist';}};   /* kind is declared further down; the first paintStats() runs before it */
+/* HERO COUNT FOLLOWS THE SELECTED TAB (Joe 12-22): one stat, the tab's own count ("15 ARTISTS", "N BRANDS", "N VENUES", "N EVENTS"). While loading it reads a dash in the same box; once settled an empty category reads 0 (its tab stays, with an empty state). */
+const paintStats=()=>{var k=curKind();[['cA','artist'],['cB','brand'],['cV','venue'],['cE','event']].forEach(function(p){var el=document.getElementById(p[0]);if(!el)return;var n=cnt(p[1]);el.textContent=_settled?n:(n||'\u2013');var w=el.parentNode;if(w)w.style.display=(p[1]===k)?'':'none';});};
 paintStats();showSvc();
 // ---- genre buckets (tightened) ----
 const BUCKETS=[['House',['house','tech house','deep house','bass house','latin house','jackin house','soulful house','organic house','disco tech','afro house','afro','disco']],
@@ -106,7 +108,7 @@ function pinnedCard(){
     +'<div class="body"><div class="nm">Get Featured</div><div class="desc">Free artist article</div>'
     +'<div class="loc">\u25CD KEEPITIL Connect</div></div></a>';
 }
-/* HIDE A TAB WHILE IT HAS NO ENTRIES (owner order 2026-12-13): an empty tab would only ever show
+/* TABS (Joe 12-22: the four categories always show; this was 'hide a tab while it has no entries', owner order 2026-12-13, kept only for Services): an empty tab would only ever show
    "No matches". The tab the URL or the visitor asked for is kept while it has entries; if it has
    none, the first tab that does is shown instead, and the requested one comes back as soon as its
    rows arrive (the venue/brand/event rows load after first paint). */
@@ -115,7 +117,7 @@ function syncTabs(){
   var seg=document.getElementById('seg'); if(!seg) return;
   var btns=[...seg.children];
   /* Artists is the landing tab and always carries the pinned Get Featured card, so it is never empty. */
-  var has=k=>k==='artist'||cnt(k)>0;
+  var has=k=>k!=='services'||cnt(k)>0;   /* Joe 12-22 (replaces the 12-13 hide-when-empty order): Artists, Brands, Venues, Events always show; an empty one gets an empty state. Services still appears only once it has a listing. */
   btns.forEach(b=>{b.style.display=has(b.dataset.k)?'':'none';});
   var open=btns.filter(b=>has(b.dataset.k)).map(b=>b.dataset.k);
   if(open.length&&!_picked) kind=open.includes(_want)?_want:open[0];
@@ -146,6 +148,10 @@ function render(){
   /* A tab with no entries is hidden (syncTabs), so "No matches" only ever answers a search or a
      sub-filter, never an empty section. */
   var emptyHtml = '<div class="empty"><div class="big">No matches</div><div>Try another search or filter.</div></div>';
+  var NOUN={brand:'brands',venue:'venues',event:'events',artist:'artists',services:'services'};
+  if(!ql&&!sub&&!list.length) emptyHtml='<div class="empty"><div class="big">No '+(NOUN[kind]||'profiles')+' yet</div><div>New '+(NOUN[kind]||'profiles')+' show up here as soon as they are published.</div></div>';
+  var qi=document.getElementById('q'); if(qi) qi.placeholder=(kind==='brand'||kind==='venue')?'Search by name or city\u2026':'Search by name, city, or genre\u2026';
+  paintStats();
   var pinned=(kind==='artist'&&!ql&&!sub)?pinnedCard():'';
   /* FIRST PAINT: until every roster fetch has settled, an empty result means "not loaded yet", never "no matches": show skeleton cards (after the pinned card), not a blank grid or the empty message. */
   var loading=!_settled&&!list.length;

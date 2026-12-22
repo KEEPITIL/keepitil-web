@@ -50,6 +50,6 @@ test('account_type wins over entity_category; duplicates already on the Scene ar
   let r = run([{ slug: 'x', display_name: 'X', account_type: 'brand', entity_category: 'venue' }]); assert.equal(r.DATA[0].kinds[0], 'brand');
   r = run([{ slug: 'x', display_name: 'The Room', account_type: 'venue' }], { 'the room': 1 }); assert.equal(r.DATA.length, 0);
 });
-test('a Services/Venue count drives tab visibility: a tab with no entries stays hidden (existing syncTabs rule)', () => {
-  assert.match(JS, /var has=k=>k==='artist'\|\|cnt\(k\)>0;/);
+test('Joe 12-22: Artists/Brands/Venues/Events tabs always show; only Services waits for a listing (syncTabs rule)', () => {
+  assert.match(JS, /var has=k=>k!=='services'\|\|cnt\(k\)>0;/);
 });

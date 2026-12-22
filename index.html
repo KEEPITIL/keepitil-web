@@ -494,6 +494,7 @@
   #evx .evx-daycount{margin-bottom:7px;}
 }
 #evx .evx-empty{padding:26px 6px;color:#8d99a5;font-size:.8rem;letter-spacing:.05em;}
+#evx .evx-showall{margin-left:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:transparent;color:#fff;font:inherit;cursor:pointer}
 /* Founder 2026-08-15: a landscape flyer must fit ENTIRELY inside the card.
    Was object-fit:cover, which centre-crops — on a 9:16 card a wide flyer lost most of its width,
    usually the lineup text. Now `contain` shows the whole image, and .evx-flyer-bg is the same
@@ -1512,7 +1513,7 @@
 
 
   <script src="/assets/js/kil-event-facts.js?v=h681aa9be"></script>
-  <script src="/assets/js/kil-ev-filters.js?v=he2a6b223"></script>
+  <script src="/assets/js/kil-ev-filters.js?v=h963f739b"></script>
 <script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
   <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
   <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
@@ -1951,6 +1952,21 @@ function applyDefaultArea(){
   var picked=''; try{ picked=sessionStorage.getItem('kil_area_pick')||''; }catch(e){}
   if(picked) return;
   var ds=kilDefaultArea(); if(ds) selState=ds;
+}
+/* Joe 12-22: "Discover needs to always show events by default." The month list used to be built from ALL events while the default state/category could match none, leaving a stale month and "No events for this filter." Now the defaults widen (state, then category) until events exist, and the month is the soonest one at or after today that has some. Only runs for the default view; a filter the visitor picks is never overridden. */
+function todayKey(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function settleDefaultView(){
+  var k=KF2(); var r=k&&k.settleDefaults?k.settleDefaults(EVENTS,window.KIL_TODAY||todayKey(),{state:selState||'',cat:activeCat||''}):null;
+  if(r&&r.month){ if(r.state!==(selState||'')){ selCounty={}; selCity={}; } selState=r.state||null; activeCat=r.cat; }
+  MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+  if(r&&r.month&&MONTHS.indexOf(r.month)>=0) activeMonth=r.month; else activeMonth=MONTHS[0]||activeMonth;
+}
+function showAllEvents(){
+  selState=null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue=''; activeCat=''; activeGenre=''; markAreaPicked();
+  var lb=document.getElementById('evx-locdd-lb'); if(lb) lb.textContent=locLabel();
+  MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+  activeMonth=MONTHS[0]||activeMonth;
+  buildMonths(); buildGenres(); buildExtras(); buildMustSee(); buildRecent(); buildDays(); fsRefreshSummary();
 }
 function applyExtraChange(){
   MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
@@ -2475,8 +2491,9 @@ function buildDays(){
     shown.forEach(function(day,i){html+=dayRow(day,mk,i);});
     if(md.length>PAGE){html+='<button class="evx-more" data-m="'+mk+'">'+(exp?'– Show fewer days':'+ Show all '+md.length+' days in '+MONF[(+mk.slice(5,7))-1])+'</button>';}
   });
-  if(!html){html='<div class="evx-empty">'+((activeGenre||activeCat)?'No events for this filter.':'No upcoming events yet.')+'</div>';}
+  if(!html){html='<div class="evx-empty">'+((activeGenre||activeCat||selState||extraCount())?'No events for this filter. <button type="button" class="evx-showall" id="evx-showall">Show all</button>':'No upcoming events yet.')+'</div>';}
   list.innerHTML=html;
+  var _sa=document.getElementById('evx-showall'); if(_sa) _sa.onclick=showAllEvents;
   list.querySelectorAll('.evx-seeall').forEach(function(b){b.onclick=function(){var d=b.getAttribute('data-day');dayExpanded[d]=!dayExpanded[d];buildDays();var el=document.querySelector('#evx-days-list .evx-seeall[data-day="'+d+'"]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});};});
   list.querySelectorAll('.evx-more').forEach(function(b){b.onclick=function(){var mk=b.dataset.m;expanded[mk]=!expanded[mk];buildDays();var mh=document.getElementById('evx-mh-'+mk);if(mh)mh.scrollIntoView({behavior:'smooth',block:'start'});};});
   bindCarousels();setTimeout(markScroll,30);
@@ -2911,8 +2928,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
         EVENTS=db;
         EVENTS.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
         _priceKnown=null; applyDefaultArea();   /* California first (Joe 12-20): the very first paint is already the CA calendar */
-        MONTHS=(function(){var s={};EVENTS.forEach(function(x){if(x.date)s[x.date.slice(0,7)]=1;});return Object.keys(s).sort();})();
-        if(MONTHS.indexOf(activeMonth)<0)activeMonth=MONTHS[0]||activeMonth;
+        settleDefaultView();   /* Joe 12-22: never open on an empty filter (CA + music had none, month stayed MAR) */
         boot2(); evxState('ok');
       }else{
         EVENTS=[]; MONTHS=[];

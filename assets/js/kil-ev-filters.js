@@ -64,5 +64,25 @@
     return has ? st : '';
   }
 
-  return { range: range, inRange: inRange, priceKind: priceKind, priceOk: priceOk, venueOk: venueOk, venues: venues, defaultState: defaultState };
+
+  /* Joe 12-22: Discover must always open on events. Walk the default filters from narrowest to widest until something matches:
+     (state + category) -> (any state + category) -> (any state, any category). Among the matches prefer upcoming ones and start on the
+     first month at or after today's month (else the first month there is). Returns {state, cat, month, widened}; month '' = no events at all. */
+  function settleDefaults(events, today, want) {
+    want = want || {}; var evs = (events || []).filter(function (e) { return e && e.date; });
+    var td = String(today || ''), tm = td.slice(0, 7);
+    var ladder = [[want.state || '', want.cat || ''], ['', want.cat || ''], ['', '']], seen = {};
+    for (var i = 0; i < ladder.length; i++) {
+      var st = ladder[i][0], ct = ladder[i][1], key = st + '|' + ct; if (seen[key]) continue; seen[key] = 1;
+      var m = evs.filter(function (e) { return (!st || String(e.state || '').toUpperCase() === st.toUpperCase()) && (!ct || (e.ecat || 'music') === ct); });
+      if (!m.length) continue;
+      var up = td ? m.filter(function (e) { return e.date >= td; }) : m; if (up.length) m = up;
+      var months = {}; m.forEach(function (e) { months[e.date.slice(0, 7)] = 1; });
+      var ks = Object.keys(months).sort(), pick = ks.filter(function (k) { return !tm || k >= tm; })[0] || ks[0];
+      return { state: st, cat: ct, month: pick, widened: key !== ((want.state || '') + '|' + (want.cat || '')) };
+    }
+    return { state: '', cat: '', month: '', widened: false };
+  }
+
+  return { settleDefaults: settleDefaults, range: range, inRange: inRange, priceKind: priceKind, priceOk: priceOk, venueOk: venueOk, venues: venues, defaultState: defaultState };
 });

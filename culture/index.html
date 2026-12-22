@@ -574,9 +574,23 @@ footer a{color:var(--purple)}
 }
 /* ── CULTURE browse layout (Joe 12-21). Scoped to #culBrowse / #cbPlayer; the old feed is hidden while it is on. ── */
 body.cul-browse .merge,body.cul-browse #culTypeBar,body.cul-browse .cul-vrail{display:none!important}
-body.cul-browse .hero{min-height:0!important;padding-bottom:18px}
+body.cul-browse .hero{display:none!important}
+body.cul-browse .wrap{padding-top:calc(var(--kil-nav-h,66px) + 6px)}
+body.cul-browse .kiln-wrap{display:none!important}   /* the header bell is the one bell on this page */
+/* HEADER (Joe 12-22, YouTube app): row 1 search + one bell, row 2 filter pills; sticks under the nav */
+.cbh{position:sticky;top:var(--kil-nav-h,66px);z-index:30;margin:0 -14px 6px;padding:8px 14px 0;background:linear-gradient(var(--bg,#0a0a0f) 82%,transparent)}
+.cbh-r1{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.cbh-search{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(168,85,247,.35);background:#14101f;color:#a79fc4}
+.cbh-search:focus-within{border-color:#c084fc}
+.cbh-search input{flex:1 1 auto;min-width:0;height:100%;border:0;outline:0;background:transparent;color:#fff;font:500 1rem var(--fb)}
+.cbh-search input::placeholder{color:#a79fc4}
+.cbh-search input::-webkit-search-cancel-button{-webkit-appearance:none}
+.cbh-bell{position:relative;flex:0 0 auto;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(168,85,247,.35);background:#14101f;color:#f1e8ff;cursor:pointer}
+.cbh-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3b6b;color:#fff;font:800 .68rem/18px var(--fb);text-align:center}
+.cbh-badge[hidden]{display:none}
+.cb-nores{margin:30px 0;text-align:center;color:#a79fc4;font:500 .95rem var(--fb)}.cb-nores[hidden]{display:none}
 .cb{max-width:1120px;margin:0 auto;padding:6px 14px 40px;width:100%;background:rgba(10,10,15,.9);border-radius:16px}
-.cb-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:none;position:sticky;top:0;z-index:30;background:linear-gradient(var(--bg,#0a0a0f) 70%,transparent)}
+.cb-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
 .cb-chips::-webkit-scrollbar{display:none}
 .cb-chip{flex:0 0 auto;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(168,85,247,.35);background:#14101f;color:#ede7ff;font:600 .92rem/1 var(--fb);cursor:pointer}
 .cb-chip.on{background:#f4efff;border-color:#f4efff;color:#0a0a0f}
@@ -623,16 +637,62 @@ body.cul-browse .hero{min-height:0!important;padding-bottom:18px}
 @media(prefers-reduced-motion:reduce){.cb-sk{animation:none}}
 .cb-more{margin:18px auto 0;display:block;min-height:44px;padding:0 22px;border-radius:999px;border:1px solid rgba(168,85,247,.5);background:transparent;color:#e7dcff;font:700 .9rem var(--fb);cursor:pointer}
 .cb-more[hidden]{display:none}
-.cb-player{position:fixed;inset:0;z-index:2000;background:rgba(6,4,12,.94);display:flex;align-items:center;justify-content:center;padding:12px}
+.cb-player{position:fixed;inset:0;z-index:2000;background:var(--bg,#0a0a0f);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .cb-player[hidden]{display:none}
-.cb-pin{width:min(960px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px}
-.cb-ptop{display:flex;align-items:center;gap:8px}
+.cb-pin{width:min(960px,100%);margin:0 auto;display:flex;flex-direction:column;gap:0;padding-bottom:40px}
+.cb-ptop{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(10,10,15,.94)}
 .cb-ptitle{flex:1 1 auto;min-width:0;color:#fff;font:700 .95rem/1.2 var(--fb);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cb-pback{flex:0 0 auto;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:0;background:transparent;color:#fff;cursor:pointer}
 .cb-pbtn{flex:0 0 auto;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;border-radius:999px;border:1px solid rgba(192,132,252,.55);background:rgba(168,85,247,.14);color:#f1e8ff;font:700 .82rem var(--fb);text-decoration:none;cursor:pointer}
-.cb-pbody{background:#000;border-radius:12px;overflow:hidden;margin:0 auto}
+.cb-pbody{background:#000;overflow:hidden;margin:0 auto;width:100%}
 .cb-p169{width:100%;aspect-ratio:16/9}
 .cb-p916{height:min(78dvh,760px);aspect-ratio:9/16;max-width:100%}
 .cb-pbody iframe,.cb-pbody video{width:100%;height:100%;border:0;display:block}
+/* watch page below the player: title, source, expandable description, recommended */
+.cb-watch{padding:14px 14px 0}
+.cb-wt{margin:0 0 6px;color:#fff;font:800 1.15rem/1.3 var(--fb)}
+.cb-wm{margin:0 0 12px;color:#a79fc4;font:500 .85rem/1.3 var(--fb)}
+.cb-wd{margin:0 0 18px;padding:12px;border-radius:12px;background:#14101f;border:1px solid rgba(168,85,247,.22)}
+.cb-wdt{margin:0;color:#e7dcff;font:400 .9rem/1.5 var(--fb);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cb-wd.open .cb-wdt{-webkit-line-clamp:unset;display:block}
+.cb-wdb{margin-top:6px;padding:6px 0;min-height:32px;background:none;border:0;color:#c084fc;font:700 .85rem var(--fb);cursor:pointer}
+.cb-wrh{margin:4px 0 12px;color:#fff;font:800 1.05rem var(--fb)}
+.cb-rec{display:grid;grid-template-columns:1fr;gap:16px}
+.cb-rc{display:flex;gap:12px;align-items:flex-start;width:100%;padding:0;background:none;border:0;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.cb-rc .cb-thumb{flex:0 0 168px;aspect-ratio:16/9}
+.cb-rc .cb-tx{flex:1 1 auto}
+.cb-rc .cb-t{margin-top:0;font-size:.92rem;height:auto;-webkit-line-clamp:3}
+@media(min-width:900px){.cb-rec{grid-template-columns:1fr 1fr}}
+/* SHORTS viewer (full-screen, one short per screen, swipe up/down) */
+.cs-view{position:fixed;inset:0;z-index:2100;background:#000;overscroll-behavior:contain}
+.cs-view[hidden]{display:none}
+.cs-rail{position:absolute;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior:contain}
+.cs-rail::-webkit-scrollbar{display:none}
+.cs-slide{position:relative;height:100%;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
+.cs-frame{position:relative;height:100%;aspect-ratio:9/16;max-width:100%;background:#000 center/cover no-repeat}
+.cs-frame iframe,.cs-frame video{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.cs-shield{position:absolute;inset:0;z-index:2;background:transparent;cursor:pointer}
+.cs-cap{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:46px 16px calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;pointer-events:none}
+.cs-cap b{display:block;font:700 1rem/1.3 var(--fb)}.cs-cap span{display:block;margin-top:3px;color:#d8cdf0;font:500 .82rem var(--fb)}
+.cs-top{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;pointer-events:none}
+.cs-top button{pointer-events:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:0;background:rgba(0,0,0,.45);color:#fff;font:700 .85rem var(--fb);padding:0 12px;cursor:pointer}
+.cs-nav{position:absolute;right:12px;top:50%;z-index:5;display:none;flex-direction:column;gap:10px;transform:translateY(-50%)}
+.cs-nav button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:1.1rem;cursor:pointer}
+@media(hover:hover) and (pointer:fine){.cs-nav{display:flex}}
+/* INBOX (bell): full-screen, Notifications | Messages */
+.ci-view{position:fixed;inset:0;z-index:2200;background:var(--bg,#0a0a0f);display:flex;flex-direction:column}
+.ci-view[hidden]{display:none}
+.ci-top{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid rgba(168,85,247,.22)}
+.ci-top h2{margin:0;color:#fff;font:800 1.1rem var(--fb)}
+.ci-back{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer}
+.ci-tabs{display:flex;border-bottom:1px solid rgba(168,85,247,.22)}
+.ci-tab{flex:1 1 0;min-height:46px;background:none;border:0;border-bottom:3px solid transparent;color:#a79fc4;font:700 .95rem var(--fb);cursor:pointer}
+.ci-tab.on{color:#fff;border-bottom-color:#c084fc}
+.ci-body{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:0 0 30px}
+.ci-item{display:block;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.06);color:inherit;text-decoration:none}
+.ci-item.unread{background:rgba(168,85,247,.09)}
+.ci-t{color:#f4f2fb;font:700 .95rem/1.3 var(--fb)}.ci-b{margin-top:3px;color:#b6aed0;font:400 .85rem/1.45 var(--fb)}.ci-ago{margin-top:5px;color:#7d7595;font:500 .72rem var(--fb)}
+.ci-empty{padding:44px 20px;text-align:center;color:#a79fc4;font:500 .95rem/1.5 var(--fb)}.ci-empty a{color:#c084fc;font-weight:700}
 html.cb-lock,html.cb-lock body{overflow:hidden}
 @media(max-width:640px){.cb-grid{grid-template-columns:1fr}}
 </style>  <!-- PWA manifest — STATIC, deliberately (Founder 2026-08-15).
@@ -672,37 +732,50 @@ html.cb-lock,html.cb-lock body{overflow:hidden}
 
 <!-- LANDING PANEL — same structure and position as /connect, /create and /earn
      (Founder 2026-08-24). Purple is Culture's theme colour. -->
-<header class="hero">
-  <div class="hero-head">
-    <h1 aria-hidden="true">CULTURE</h1>
-  </div>
-</header>
-
 <main class="wrap">
   <h1 class="kil-sr-only">CULTURE: stories, media and community</h1>
   <!-- BROWSE LAYOUT (Joe 12-21): Culture = Videos, Shorts, Articles, laid out like FMW Learn. culture-browse.js fills it from the tables Culture already reads.
        Every box below has its final size before any data arrives, so the first paint is the final layout. No CREATE filter. -->
   <section id="culBrowse" class="cb cb-viewall" aria-label="Culture">
-    <div class="cb-chips" role="tablist" aria-label="Culture sections">
-      <button type="button" class="cb-chip on" role="tab" aria-selected="true" data-ch="all">All</button>
-      <button type="button" class="cb-chip" role="tab" aria-selected="false" data-ch="article">Articles</button>
-      <button type="button" class="cb-chip" role="tab" aria-selected="false" data-ch="video">Videos</button>
-      <button type="button" class="cb-chip" role="tab" aria-selected="false" data-ch="short">Shorts</button>
+    <div class="cbh" id="cbHead">
+      <div class="cbh-r1">
+        <form class="cbh-search" id="cbSearchForm" role="search" action="#">
+          <svg class="cbh-mag" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="cbSearch" type="search" placeholder="Search KEEPITIL" aria-label="Search KEEPITIL" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"/>
+        </form>
+        <button type="button" id="cbBell" class="cbh-bell" aria-label="Notifications and messages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span id="cbBellBadge" class="cbh-badge" hidden>0</span></button>
+      </div>
+      <div class="cb-chips" role="tablist" aria-label="Culture sections">
+        <button type="button" class="cb-chip on" role="tab" aria-selected="true" data-ch="all">All</button>
+        <button type="button" class="cb-chip" role="tab" aria-selected="false" data-ch="article">Articles</button>
+        <button type="button" class="cb-chip" role="tab" aria-selected="false" data-ch="short">Shorts</button>
+        <button type="button" class="cb-chip" role="tab" aria-selected="false" data-ch="video">Videos</button>
+      </div>
     </div>
+    <div class="cb-sec" id="cbSecShort"><div class="cb-hd"><h2 class="cb-h">Shorts</h2><button type="button" class="cb-all" data-ch="short">See all</button></div>
+      <div class="cb-row" id="cbShortRow"><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span></div></div>
     <div class="cb-sec" id="cbSecArticle"><div class="cb-hd"><h2 class="cb-h">Articles</h2><button type="button" class="cb-all" data-ch="article">See all</button></div>
       <div class="cb-grid" id="cbArtGrid"><span class="cb-card cb-art cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-body"><span class="cb-t cb-t-art"></span><span class="cb-m"></span></span></span><span class="cb-card cb-art cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-body"><span class="cb-t cb-t-art"></span><span class="cb-m"></span></span></span><span class="cb-card cb-art cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-body"><span class="cb-t cb-t-art"></span><span class="cb-m"></span></span></span><span class="cb-card cb-art cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-body"><span class="cb-t cb-t-art"></span><span class="cb-m"></span></span></span><span class="cb-card cb-art cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-body"><span class="cb-t cb-t-art"></span><span class="cb-m"></span></span></span><span class="cb-card cb-art cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-body"><span class="cb-t cb-t-art"></span><span class="cb-m"></span></span></span></div></div>
     <div class="cb-sec" id="cbSecVideo"><div class="cb-hd"><h2 class="cb-h">Videos</h2><button type="button" class="cb-all" data-ch="video">See all</button></div>
       <div class="cb-grid" id="cbVideoGrid"><span class="cb-card cb-vid cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-info"><span class="cb-av cb-sk"></span><span class="cb-tx"><span class="cb-t"></span><span class="cb-m"></span></span></span></span><span class="cb-card cb-vid cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-info"><span class="cb-av cb-sk"></span><span class="cb-tx"><span class="cb-t"></span><span class="cb-m"></span></span></span></span><span class="cb-card cb-vid cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-info"><span class="cb-av cb-sk"></span><span class="cb-tx"><span class="cb-t"></span><span class="cb-m"></span></span></span></span><span class="cb-card cb-vid cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-info"><span class="cb-av cb-sk"></span><span class="cb-tx"><span class="cb-t"></span><span class="cb-m"></span></span></span></span><span class="cb-card cb-vid cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-info"><span class="cb-av cb-sk"></span><span class="cb-tx"><span class="cb-t"></span><span class="cb-m"></span></span></span></span><span class="cb-card cb-vid cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-info"><span class="cb-av cb-sk"></span><span class="cb-tx"><span class="cb-t"></span><span class="cb-m"></span></span></span></span><span class="cb-card cb-vid cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-info"><span class="cb-av cb-sk"></span><span class="cb-tx"><span class="cb-t"></span><span class="cb-m"></span></span></span></span><span class="cb-card cb-vid cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-info"><span class="cb-av cb-sk"></span><span class="cb-tx"><span class="cb-t"></span><span class="cb-m"></span></span></span></span></div>
       <button type="button" class="cb-more" id="cbMoreVideo" data-more="video" style="visibility:hidden;display:none">Show more videos</button></div>
-    <div class="cb-sec" id="cbSecShort"><div class="cb-hd"><h2 class="cb-h">Shorts</h2><button type="button" class="cb-all" data-ch="short">See all</button></div>
-      <div class="cb-row" id="cbShortRow"><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span><span class="cb-card cb-short cb-skc" aria-hidden="true"><span class="cb-thumb cb-sk"></span><span class="cb-t"></span><span class="cb-m"></span></span></div></div>
+    <p class="cb-nores" id="cbNoRes" hidden>Nothing matches your search.</p>
   </section>
   <div id="cbPlayer" class="cb-player" role="dialog" aria-modal="true" aria-label="Player" hidden>
     <div class="cb-pin">
-      <div class="cb-ptop"><span id="cbPlayerTitle" class="cb-ptitle"></span><button type="button" id="cbMute" class="cb-pbtn" aria-pressed="false">Sound on</button><button type="button" id="cbClose" class="cb-pbtn" aria-label="Close player">Close</button></div>
+      <div class="cb-ptop"><button type="button" id="cbClose" class="cb-pback" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cbPlayerTitle" class="cb-ptitle"></span><button type="button" id="cbMute" class="cb-pbtn" aria-pressed="false">Sound on</button></div>
       <div id="cbPlayerBody" class="cb-pbody cb-p169"></div>
+      <div class="cb-watch" id="cbWatch">
+        <h2 class="cb-wt" id="cbWTitle"></h2>
+        <p class="cb-wm" id="cbWMeta"></p>
+        <div class="cb-wd" id="cbWDescBox" hidden><p class="cb-wdt" id="cbWDesc"></p><button type="button" class="cb-wdb" id="cbWDescBtn" aria-expanded="false">Show more</button></div>
+        <h3 class="cb-wrh" id="cbWRecH" hidden>Up next</h3>
+        <div class="cb-rec" id="cbWRec"></div>
+      </div>
     </div>
   </div>
+  <div id="cbShorts" class="cs-view" role="dialog" aria-modal="true" aria-label="Shorts" hidden></div>
+  <div id="cbInbox" class="ci-view" role="dialog" aria-modal="true" aria-label="Notifications and messages" hidden></div>
   <div class="merge">
   <!-- LEFT: live feed -->
   <section class="feedcol" tabindex="0" aria-label="Culture feed">
@@ -1510,7 +1583,9 @@ html.cb-lock,html.cb-lock body{overflow:hidden}
      return 0 and read as "no content" rather than as a permissions result.
      Failure is silent and the zeros stay: a broken stat must never blank the hero. -->
 <script src="/assets/js/pages/culture-supabase-cfg.js?v=h69c7c591"></script>
-<script src="/assets/js/pages/culture-browse.js?v=h0b355b94"></script>
+<script src="/assets/js/pages/culture-browse.js?v=h9a2b75a2"></script>
+<script src="/assets/js/pages/culture-shorts.js?v=h829ba7f1" defer></script>
+<script src="/assets/js/pages/culture-inbox.js?v=h7952bcdb" defer></script>
 
 <!-- R4.0 — geometry readout, OFF unless ?kildebug=1 (KODE 2026-08-24).
      Added because the Culture framing was twice reasoned about without being able to read

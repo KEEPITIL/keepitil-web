@@ -45,6 +45,17 @@ test('cards: 16:9 video, 9:16 short, article cover; text escaped; date and bylin
   assert.match(a, /cb-art/); assert.match(a, /href="\/article\/artist\/a"/);
   assert.doesNotMatch(B.cardArticle({ title: 'T', url: '/x' }), / · /);
 });
+test('YouTube-mobile cards (Muse 12-22): duration badge, round channel avatar, title + grey meta; no duration or channel = no badge, no initial', () => {
+  assert.equal(B.fmtDur(75), '1:15'); assert.equal(B.fmtDur(3725), '1:02:05'); assert.equal(B.fmtDur(9), '0:09'); assert.equal(B.fmtDur(null), ''); assert.equal(B.fmtDur(0), ''); assert.equal(B.fmtDur('x'), '');
+  assert.equal(B.initial('  the Mix'), 'T'); assert.equal(B.initial(''), ''); assert.equal(B.initial(null), '');
+  const v = B.cardVideo({ id: 'r1', title: 'T', creator_name: 'Dj Kai', duration_seconds: 125, published_at: '2026-12-20T21:00:00Z', embed_url: 'https://www.youtube.com/embed/hsOIJzJWf3w' });
+  assert.match(v, /<span class="cb-dur">2:05<\/span>/); assert.match(v, /class="cb-av"[^>]*>D</); assert.match(v, /Dj Kai · Dec 20, 2026/); assert.match(v, /^<a class="cb-card cb-vid"/);   // the whole card is the link
+  const bare = B.cardVideo({ id: 'r2', title: 'T', embed_url: 'https://www.youtube.com/embed/hsOIJzJWf3w' });
+  assert.doesNotMatch(bare, /cb-dur/); assert.match(bare, /class="cb-av"[^>]*><\/span>/);
+  const s = B.cardVideo({ id: 'r3', title: 'T', duration_seconds: 40, embed_url: 'https://www.youtube.com/embed/hsOIJzJWf3w' }, true);
+  assert.match(s, /cb-short/); assert.match(s, /cb-dur">0:40/); assert.doesNotMatch(s, /cb-av/);
+  assert.deepEqual(B.CHIPS, ['all', 'article', 'video', 'short']);
+});
 test('no customer-facing \"watch on YouTube\" fallback text anywhere in the module or page', () => {
   const src = fs.readFileSync(new URL('./pages/culture-browse.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /can.{0,8}t be played|Open on YouTube|Watch on YouTube/i);
@@ -53,8 +64,11 @@ test('no customer-facing \"watch on YouTube\" fallback text anywhere in the modu
 test('page: Culture = Videos, Shorts, Articles only; no CREATE chip/stat; chips + skeleton + player exist; script loaded', () => {
   assert.doesNotMatch(HTML, /data-tp="create"/);
   assert.doesNotMatch(HTML, /class="stat photos"/);
-  ['article', 'video', 'short'].forEach((k) => assert.match(HTML, new RegExp('class="stat \\w+" [^>]*data-ch="' + k + '"')));
-  assert.deepEqual([...HTML.matchAll(/class="cb-chip[^"]*"[^>]*data-ch="(\w+)"/g)].map((m) => m[1]), ['all', 'video', 'short', 'article']);
+  /* 12-22 (Joe, Muse's YouTube-mobile design): the clickable counters row is gone; chips are the ONLY filter; sections run Articles, Videos, Shorts */
+  assert.doesNotMatch(HTML, /class="stats"|class="stat |id="cbK[AVS]"/);
+  assert.deepEqual([...HTML.matchAll(/class="cb-chip[^"]*"[^>]*data-ch="(\w+)"/g)].map((m) => m[1]), ['all', 'article', 'video', 'short']);
+  assert.deepEqual([...HTML.matchAll(/id="(cbSec(?:Article|Video|Short))"/g)].map((m) => m[1]), ['cbSecArticle', 'cbSecVideo', 'cbSecShort']);
+  assert.doesNotMatch(HTML.slice(HTML.indexOf('class="cb-chips"'), HTML.indexOf('id="cbSecArticle"')), /cb-n/);
   ['cbVideoGrid', 'cbShortRow', 'cbArtGrid', 'cbPlayer', 'cbMute'].forEach((id) => assert.match(HTML, new RegExp('id="' + id + '"')));
   assert.match(HTML, /<script src="\/assets\/js\/pages\/culture-browse\.js\?v=h[0-9a-f]{8}"><\/script>/);
   assert.match(HTML, /\.cb-vid \.cb-thumb,\.cb-sk\.cb-vid\{aspect-ratio:16\/9\}/);
@@ -76,10 +90,10 @@ test('skeleton = final first view: 8 video cards, a Shorts row, 6 article cards,
   for (const id of ['cbVideoGrid', 'cbShortRow', 'cbArtGrid']) { const b = sec(id); assert.match(b, /cb-thumb cb-sk/); assert.match(b, /class="cb-t/); assert.match(b, /class="cb-m"/); }
   assert.match(HTML, /\.cb-t\{[^}]*height:calc\(2\*1\.3\*\.98rem\)/);
   assert.match(HTML, /\.cb-short \.cb-t\{[^}]*height:calc\(3\*1\.3\*\.86rem\)/);
-  assert.match(HTML, /\.cb-t-art\{[^}]*height:calc\(2\*1\.25\*1\.12rem\)/);
+  assert.match(HTML, /\.cb-t-art\{[^}]*height:calc\(2\*1\.25\*1rem\)/);
   assert.match(HTML, /\.cb-m\{[^}]*height:calc\(1\.3\*\.8rem\)/);
-  assert.match(HTML, /\.cb-n\{[^}]*min-width:2\.1em/);
-  assert.match(HTML, /id="cbMoreVideo"[^>]*style="visibility:hidden"/);
+  assert.match(HTML, /\.cb-av\{[^}]*border-radius:50%/); assert.match(HTML, /\.cb-dur\{/);
+  assert.match(HTML, /id="cbMoreVideo"[^>]*style="visibility:hidden;display:none"/);
 });
 test('tap: the oEmbed verdict is awaited BEFORE any iframe is mounted; a bad video is skipped silently and the next one plays', async () => {
   const { JSDOM } = createRequire(import.meta.url)('jsdom');
@@ -98,6 +112,7 @@ test('tap: the oEmbed verdict is awaited BEFORE any iframe is mounted; a bad vid
   await new Promise((r) => setTimeout(r, 1800));   /* the 1.5 s cap on the pre-paint check passes with "a" still unanswered */
   const first = w.document.querySelector('#cbVideoGrid .cb-vid[data-id="aaaaaaaaaaa"]');
   assert.ok(first, 'card a painted while its verdict is pending');
+  assert.equal(w.document.getElementById('cbSecShort').hidden, true, 'an empty section (no shorts) is hidden, never filled'); assert.equal(w.document.getElementById('cbSecArticle').hidden, true); assert.equal(w.document.getElementById('cbSecVideo').hidden, false);
   first.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(mounted.length, 0, 'no iframe while the verdict is pending');

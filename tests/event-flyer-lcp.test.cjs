@@ -36,6 +36,7 @@ test("a link with ?img= preloads that image at high priority; non-http(s) and mi
   assert.equal(runPreload("?e=x&img=" + encodeURIComponent("data:image/png;base64,AAAA")).length, 0);
   assert.equal(runPreload("?e=x").length, 0);
 });
-test("the most common flyer host is preconnected", () => {
-  assert.match(html, /<link rel="preconnect" href="https:\/\/seatgeekimages\.com"\/>/);
+test("seatgeekimages.com is NOT preconnected (2026-12-21 Muse/Joe: SeatGeek events show the plain branded card, no SeatGeek art)", () => {
+  assert.doesNotMatch(html, /seatgeekimages/);
+  assert.match("<link rel=\"preconnect\" href=\"https://seatgeekimages.com\"/>", /rel="preconnect" href="https:\/\/seatgeekimages\.com"/);   // NEGATIVE CONTROL: the old line is what the check looks for
 });

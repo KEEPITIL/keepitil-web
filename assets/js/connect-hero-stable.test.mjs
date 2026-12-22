@@ -23,17 +23,9 @@ test('loading: Artists reads a dash in its final box, empty Brands/Venues stay h
   assert.equal(shown(w, 'cA'), true); assert.ok(/^[–\d]/.test(w.document.getElementById('cA').textContent));
   assert.equal(shown(w, 'cB'), false); assert.equal(shown(w, 'cV'), false);
 });
-test('settled with empty Brands/Venues: they were hidden while loading and stay hidden (nothing appears or disappears); a real count still shows', async () => {
+test('settled with empty Brands/Venues: the hero shows ONE stat (the selected tab\'s), so nothing appears or disappears while loading; a real count still shows', async () => {
   const w = page(); w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve([]), text: () => Promise.resolve('') }); w.eval(JS);
-  const before = ['cB', 'cV'].map((i) => shown(w, i)); await settle(w);
-  assert.deepEqual(before, [false, false]); assert.deepEqual(['cB', 'cV'].map((i) => shown(w, i)), [false, false]);
-  /* a non-empty count is never hidden: the rule only hides n===0 */
-  assert.match(JS, /w\.style\.display=\(n===0&&/);
-});
-test('negative control: with the old rule (empty non-artist stats shown as a dash while loading) Brands/Venues are visible then vanish, which is the shift', async () => {
-  const old = JS.replace("(n===0&&(_settled||p[1]!=='artist'))", '(_settled&&n===0)');
-  assert.notEqual(old, JS, 'the mutation applied');
-  const w = page(); w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve([]), text: () => Promise.resolve('') }); w.eval(old);
-  assert.equal(shown(w, 'cB'), true, 'old rule: visible while loading'); await settle(w);
-  assert.equal(shown(w, 'cB'), false, 'old rule: gone after settle (the shift)');
+  const before = ['cB', 'cV', 'cE'].map((i) => shown(w, i)); await settle(w);
+  assert.deepEqual(before, [false, false, false]); assert.deepEqual(['cB', 'cV', 'cE'].map((i) => shown(w, i)), [false, false, false]); assert.equal(shown(w, 'cA'), true);
+  assert.match(JS, /w\.style\.display=\(p\[1\]===k\)\?'':'none'/);
 });

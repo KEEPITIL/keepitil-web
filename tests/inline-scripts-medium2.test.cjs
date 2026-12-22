@@ -17,7 +17,8 @@ const BLOCKS = [
 // 2026-12-21 (Muse via KODE): first paint shows skeleton cards until the roster fetches settle (skels(), loading flag in render()) plus a 10 s settle fallback; test: assets/js/connect-loading-state.test.mjs. Was 1a3e7407…e5c1.
 // 2026-12-21 (KODE): hero stats layout-stable: an empty Brands/Venues stat is hidden from first paint (no dash that later vanishes); test: assets/js/connect-hero-stable.test.mjs. Was cb4a2028…6a28.
 // 2026-12-21 (KODE): the rpc/list_brands call is gone (function absent on prod, 404 on every load); _pending 5 -> 4; test: assets/js/connect-no-list-brands.test.mjs. Was 578ae498…a29e.
-"hash": "64a51ac661a93f57d1b76202d2ad287ab92d9d77c9503226684baeb8be3910fc"
+// 2026-12-22 (Joe via KODE): four category tabs always show, hero count follows the tab, per-category empty state and search prompt; test: assets/js/connect-categories.test.mjs. Was 64a51ac6…10fc.
+"hash": "55bfc7adeaddb5a3cb860f25be8fb58d199a79002571ecaafa25e42ba46a2da4"
 },
 {
 "page": "earn/index.html",

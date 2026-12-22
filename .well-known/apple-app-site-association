@@ -5,6 +5,10 @@
       {
         "appID": "Q63XK428P5.com.keepitil.thrive",
         "paths": [ "/join/*" ]
+      },
+      {
+        "appID": "Q63XK428P5.com.keepitil.app",
+        "paths": [ "/event/*", "/events/*", "/tickets/*" ]
       }
     ]
   }

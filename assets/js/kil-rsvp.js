@@ -1,0 +1,297 @@
+/* KEEPITIL one-tap RSVP (event page). ONE tap says "I'm going": the confirmation shows at once and nothing else is required. An email (reminder) and an account are optional afterwards.
+   DATA: one row in public.event_registrations per tap (event_slug, event_id, answers {rsvp:true, source:'one_tap', device:<random per-browser id>}; buyer_email and buyer_name stay empty because every
+   column is nullable and the anon INSERT policy already allows it). It never blocks the UI: the confirmation does not wait for the insert, a failed insert is retried once on the next
+   visit, and a device that already tapped sees "going" with no second insert. COUNTING: after the SQL in keepitil.github.io #129, get_event_social ("N going") counts distinct people: an
+   email once, a bare tap once per device, and a tap that later adds an email (same device id) as ONE person. Until #129 is applied the number still counts emails only, so the page
+   also bumps the badge by one locally after your own tap (a server value that arrives later is shown as server + 1 for that tap).
+   "UPCOMING": the button is shown until max(starts_at + 3 h, ends_at), so a multi-day event keeps it.
+   SIGNED IN: when the person has a session the row also carries buyer_email (their confirmed account email) and buyer_name, so the host's attendee list shows who is coming and the member's own
+   data download finds the RSVP (it matches on the confirmed email). Signed out stays a bare tap. A line under the confirmation says the host sees the name and email.
+   EVENT PAGE EXTRAS (KilEventExtras, same file because it is already on every event page): the start time + zone, the RSVP-only ticket card, and the save heart. Hooked from event-page.js by three guarded calls.
+   COPY: every user-facing string is in COPY below so Muse's copy replaces it without touching logic (the strings now in it are Muse's approved copy, 2026-11-25). */
+(function (root) {
+  'use strict';
+  var COPY = {   /* Muse's approved strings (Grok 2026-11-25 5:08); change copy ONLY here */
+    tap: "I'm going",
+    done: "You're in - see you there.",
+    doneSub: '',                      /* no upsell and no extra line under the confirmation */
+    count: function (n) { return n + ' going'; },
+    emailLabel: 'Email me a reminder',
+    emailPlaceholder: 'you@email.com',
+    emailBtn: 'Remind me',
+    emailOk: 'Reminder set.',
+    emailBad: 'Please enter a valid email.',
+    emailFail: "Couldn't save that just now. Try again.",
+    shared: 'The host sees your name and email.',   /* shown under the button when signed in, and kept after the tap. Plain wording on purpose: these are the account's details, never labelled "verified" */
+    save: '',                         /* the account link is OFF: Muse's list has none (set a label here to bring it back) */
+    saveHref: '/join'
+  };
+
+  var KEY = 'kil_rsvp_v1:';
+  var DEVKEY = 'kil_rsvp_device_v1';
+  var memDevice = null;
+
+  function validEmail(s) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s || '').trim()) && String(s).length <= 254; }
+
+  function safeStore(opt) {
+    if (opt) return opt;
+    try { var t = root.localStorage; t.setItem('__kil_t', '1'); t.removeItem('__kil_t'); return t; } catch (e) { return null; }
+  }
+  function read(store, slug) { try { var v = store && store.getItem(KEY + slug); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function write(store, slug, obj) { try { if (store) store.setItem(KEY + slug, JSON.stringify(obj)); } catch (e) { /* private mode: the page still confirms */ } }
+
+  /* A random id kept on the device (never derived from the person): both rows of one person (the tap and the optional email follow-up) carry it, so get_event_social can count that person ONCE. */
+  function deviceId(store) {
+    var id = null;
+    try { id = store && store.getItem(DEVKEY); } catch (e) { id = null; }
+    if (id && /^[a-z0-9-]{8,64}$/.test(id)) return id;
+    if (memDevice && !store) return memDevice;
+    try { id = (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID() : null; } catch (e) { id = null; }
+    if (!id) { id = ''; for (var i = 0; i < 4; i++) id += Math.random().toString(36).slice(2, 10); id = id.slice(0, 32); }
+    try { if (store) store.setItem(DEVKEY, id); } catch (e) { /* private mode: this page view keeps one id in memory */ }
+    memDevice = id;
+    return id;
+  }
+
+  function buildRecord(ev, extra) {
+    var rec = { event_slug: String(ev.slug), answers: Object.assign({ rsvp: true, source: 'one_tap' }, extra && extra.answers || {}) };
+    if (extra && extra.device) rec.answers.device = String(extra.device);
+    if (ev.id) rec.event_id = ev.id;
+    if (extra && extra.email) rec.buyer_email = String(extra.email).trim();
+    if (extra && extra.name) rec.buyer_name = String(extra.name).trim().slice(0, 120);
+    return rec;
+  }
+
+  function isPast(ev, now) {
+    var start = ev && ev.startsAt ? new Date(ev.startsAt).getTime() : NaN;
+    var end = ev && ev.endsAt ? new Date(ev.endsAt).getTime() : NaN;
+    if (isNaN(start) && isNaN(end)) return false;                       /* no usable date: never hide on a guess */
+    var cutoff = Math.max(isNaN(start) ? -Infinity : start + 3 * 60 * 60 * 1000, isNaN(end) ? -Infinity : end);
+    return now.getTime() > cutoff;
+  }
+
+  /* Who is tapping, if anyone is signed in: the account email and a display name (profile metadata, else the part of the email before the @). Resolves null for a visitor, and never rejects. */
+  function identity(sb) {
+    try {
+      if (!sb || !sb.auth || typeof sb.auth.getSession !== 'function') return Promise.resolve(null);
+      return Promise.resolve(sb.auth.getSession()).then(function (r) {
+        var u = r && r.data && r.data.session && r.data.session.user; if (!u || !u.email) return null;
+        var m = u.user_metadata || {}, nm = String(m.full_name || m.name || m.display_name || '').trim() || String(u.email).split('@')[0];
+        return { email: String(u.email), name: nm };
+      }, function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  function send(sb, rec) {
+    try { return Promise.resolve(sb.from('event_registrations').insert(rec)).then(function (r) { return !(r && r.error); }, function () { return false; }); }
+    catch (e) { return Promise.resolve(false); }
+  }
+  /* One hit for the event page, and a conversion after a saved RSVP. No-op unless the client exposes rpc (the tests' fake does not). */
+  function recordTraffic(sb, slug, kind) {
+    try {
+      if (!sb || typeof sb.rpc !== 'function' || !/^[a-z0-9][a-z0-9-]{0,200}$/.test(String(slug || ''))) return;
+      var params = null;
+      try { params = new URLSearchParams((root.location && root.location.search) || ''); } catch (e) { params = null; }
+      var pick = function (k) { return params ? String(params.get(k) || '').replace(/[\u0000-\u001f]/g, '').slice(0, 80) : ''; };
+      var knd = kind || (pick('utm_source') || pick('utm_campaign') || pick('utm_content') ? 'click' : 'view');
+      Promise.resolve(sb.rpc('kil_record_event_hit', {
+        p_slug: String(slug), p_kind: knd, p_utm_source: pick('utm_source'), p_utm_medium: pick('utm_medium'),
+        p_utm_campaign: pick('utm_campaign'), p_utm_content: pick('utm_content')
+      })).catch(function () {});
+    } catch (e) {}
+  }
+
+  function el(doc, tag, cls, text) { var n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  function mount(host, opts) {
+    opts = opts || {};
+    var ev = opts.ev, sb = opts.sb, doc = host && host.ownerDocument;
+    if (!host || !doc || !ev || !ev.slug || !sb) return null;
+    var now = opts.now || new Date();
+    if (isPast(ev, now)) { host.style.display = 'none'; return null; }
+    var copy = Object.assign({}, COPY, opts.copy || {});
+    var going = opts.going || null;                      /* the "N going" badge element, if the page has one */
+    var store = safeStore(opts.store);
+    var saved = read(store, ev.slug);
+    var device = deviceId(store);
+    var who = identity(sb);   /* one session lookup per mount: the note under the button and the row sent on the tap use the same answer */
+    var state = { going: !!(saved && saved.going), sent: !!(saved && saved.sent), email: !!(saved && saved.email), shared: !!(saved && saved.shared) };
+
+    function render() {
+      host.textContent = '';
+      host.style.display = '';
+      if (!state.going) {
+        var b = el(doc, 'button', 'rsvp-tap', copy.tap); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+        if (ev.title) b.setAttribute('aria-label', copy.tap + ' to ' + ev.title);   /* starts with the visible words; names the event now that the button can sit above its title */
+        b.addEventListener('click', tap);
+        host.appendChild(b);
+        /* signed in: say BEFORE the tap that the host will see the name and email (the account's own; the host list never calls them verified: a signed-out visitor can type any address) */
+        if (copy.shared) {
+          var pre = el(doc, 'p', 'rsvp-ok rsvp-pre', ''); host.appendChild(pre);
+          who.then(function (id) { if (id && !state.going) pre.textContent = copy.shared; });
+        }
+        return;
+      }
+      var done = el(doc, 'div', 'rsvp-done'); done.setAttribute('role', 'status');
+      done.appendChild(el(doc, 'strong', '', copy.done)); if (copy.doneSub) done.appendChild(el(doc, 'span', 'rsvp-sub', copy.doneSub));
+      host.appendChild(done);
+      if (state.shared && copy.shared) { host.appendChild(el(doc, 'p', 'rsvp-ok', copy.shared)); }
+      if (state.email) { host.appendChild(el(doc, 'p', 'rsvp-ok', copy.emailOk)); }
+      else {
+        var f = doc.createElement('form'); f.className = 'rsvp-mail'; f.noValidate = true;
+        var lab = el(doc, 'label', '', copy.emailLabel); lab.setAttribute('for', 'rsvp-email');
+        var inp = doc.createElement('input'); inp.type = 'email'; inp.id = 'rsvp-email'; inp.autocomplete = 'email'; inp.placeholder = copy.emailPlaceholder; inp.maxLength = 254;
+        var go = el(doc, 'button', 'rsvp-go', copy.emailBtn); go.type = 'submit';
+        var err = el(doc, 'div', 'rsvp-err'); err.setAttribute('role', 'alert');
+        f.appendChild(lab); f.appendChild(inp); f.appendChild(go); f.appendChild(err);
+        f.addEventListener('submit', function (e) {
+          e.preventDefault(); err.textContent = '';
+          var v = inp.value.trim();
+          if (!validEmail(v)) { err.textContent = copy.emailBad; return; }
+          go.disabled = true;
+          send(sb, buildRecord(ev, { email: v, device: device, answers: { source: 'one_tap_followup' } })).then(function (okk) { if (okk) recordTraffic(sb, ev.slug, 'conversion');
+            if (okk) { state.email = true; write(store, ev.slug, { going: 1, sent: state.sent ? 1 : 0, email: 1 }); render(); }
+            else { go.disabled = false; err.textContent = copy.emailFail; }
+          });
+        });
+        host.appendChild(f);
+      }
+      if (copy.save) { var a = el(doc, 'a', 'rsvp-save', copy.save); a.href = copy.saveHref; host.appendChild(a); }
+    }
+
+    /* the badge: show 'N going' (copy.count) and remember N so the local bump and a late server value agree */
+    function bump() {
+      if (!going) return;
+      var n = parseInt(going.getAttribute('data-n'), 10); if (isNaN(n)) n = 0;
+      going.setAttribute('data-bumped', '1'); going.setAttribute('data-n', String(n + 1));
+      going.textContent = copy.count(n + 1); going.style.display = 'inline-flex';
+    }
+
+    function tap() {
+      if (state.going) return;                         /* idempotent: a second tap never sends a second row */
+      state.going = true; render(); bump();                    /* the confirmation does not wait for the network */
+      write(store, ev.slug, { going: 1, sent: 0, email: 0 });
+      if (typeof opts.track === 'function') { try { opts.track('rsvp_tap', ev.slug); } catch (e) { /* analytics never blocks */ } }
+      sendTap();
+    }
+    function sendTap() {
+      who.then(function (id) {
+        return send(sb, buildRecord(ev, { device: device, email: id && id.email, name: id && id.name })).then(function (okk) { return { ok: okk, id: id }; });
+      }).then(function (o) { if (o.ok) { state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
+    }
+
+    /* PHONES (<= 700 px): the flyer is taller than the first screen, so the button and the badge sit in one row right under the back button, above the flyer and the fixed bottom nav.
+       Wider screens keep them in the info card. Re-placed when the width crosses the breakpoint (rotation). */
+    var mq = root.matchMedia ? root.matchMedia('(max-width: 700px)') : null, anchor = host.nextElementSibling, home = host.parentNode, rowEl = null;
+    function place() {
+      var body = host.closest ? host.closest('.tp-body') || (rowEl && rowEl.nextElementSibling) : null;
+      if (mq && mq.matches) {
+        if (!body || !body.parentNode) return;
+        if (!rowEl) { rowEl = el(doc, 'div', 'rsvp-row'); }
+        if (rowEl.parentNode !== body.parentNode || rowEl.nextElementSibling !== body) body.parentNode.insertBefore(rowEl, body);
+        rowEl.appendChild(host); if (going) rowEl.appendChild(going);
+      } else if (rowEl && rowEl.parentNode) {
+        if (going) home.insertBefore(going, anchor); home.insertBefore(host, anchor);
+        rowEl.parentNode.removeChild(rowEl);
+      }
+    }
+    place();
+    if (mq && mq.addEventListener) mq.addEventListener('change', place);
+
+    render();
+    recordTraffic(sb, ev.slug);
+    if (state.going && !state.sent) { sendTap(); }       /* a tap whose insert failed last time: one quiet retry */
+    return { state: state, tap: tap };
+  }
+
+
+  /* ───────────────────────── EVENT PAGE EXTRAS (hooked from event-page.js) ─────────────────────────
+     Grok's signed-in run (2026-11-28): the page showed only the date; an RSVP-only event still showed "Service fee 5% + $0.50" and a BUY button; there was no way to save an event. */
+  var ZONE_FALLBACK = 'America/Los_Angeles';
+  /* "9:00 PM PST" in the EVENT's zone (never the viewer's). '' when the start has no usable time: midnight sharp in the event's zone means "the date only" (imports carry no time), so no time is claimed. */
+  function timeLabel(iso, tz) {
+    try {
+      var d = new Date(iso); if (!iso || isNaN(d.getTime())) return '';
+      var f = new Intl.DateTimeFormat('en-US', { timeZone: tz || ZONE_FALLBACK, hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short' }).formatToParts(d);
+      var g = function (t) { for (var i = 0; i < f.length; i++) if (f[i].type === t) return f[i].value; return ''; };
+      var h = g('hour'), m = g('minute'), ap = g('dayPeriod'), z = g('timeZoneName');
+      if (/^12$/.test(h) && m === '00' && /^AM$/i.test(ap)) return '';
+      return h + ':' + m + ' ' + ap.toUpperCase() + (z ? ' ' + z : '');
+    } catch (e) { return ''; }
+  }
+  function extrasTime(ev, doc) {
+    doc = doc || root.document; var el = doc && doc.getElementById('ev-date'); if (!el || !ev || !ev.startsAt) return;
+    if (/^https?:\/\/(?:www\.)?seatgeek\.com\/[^?#]*-20\d\d-\d\d-\d\d-3-30-am(?:[\/?#]|$)/i.test(String(ev.sourceUrl || ''))) return;   /* SeatGeek time TBD: date only */
+    var t = timeLabel(ev.startsAt, ev.tz); if (!t) return;
+    var base = String(el.textContent || '').replace(/\s·\s.*$/, ''); if (!base) return;
+    el.textContent = base + ' · ' + t;
+  }
+  /* An event whose tiers are all free is an RSVP, not a sale: no fee, no total, no "Buy". With no registration questions the one-tap "I'm going" button IS the RSVP, so the empty ticket card goes away;
+     with questions the card stays (it is how they are asked) and its button says RSVP. */
+  function extrasTiers(ev, parts) {
+    if (!parts || parts.anyPaid) return 'paid';
+    var sec = parts.sec, foot = parts.foot, buy = parts.buy, doc = (sec && sec.ownerDocument) || root.document;
+    var hasQs = !!(ev && Array.isArray(ev.reg) && ev.reg.length), rsvpOn = !!(doc && doc.querySelector && doc.querySelector('#ev-rsvp .rsvp-tap, #ev-rsvp .rsvp-done'));
+    if (!hasQs && rsvpOn && !(ev && ev.cancelled)) { if (sec) sec.style.display = 'none'; return 'hidden'; }
+    ['tf-sub', 'tf-tax'].forEach(function (id) { var n = doc.getElementById(id); if (n) n.style.display = 'none'; });
+    if (buy) { buy.textContent = 'RSVP'; buy.setAttribute('aria-label', 'RSVP'); }
+    if (foot) foot.setAttribute('data-rsvp-only', '1');
+    return 'rsvp';
+  }
+  /* The save heart. Signed in: saved_events (RLS: your own rows only) so it shows in the member's data and the Saved tab. Signed out: the click goes to sign in and comes straight back. */
+  function extrasHeart(sb, ev, doc) {
+    doc = doc || root.document;
+    if (!sb || !ev || !ev.slug || !doc || doc.getElementById('ev-save')) return null;
+    var anchor = doc.getElementById('ev-going') || doc.getElementById('ev-rsvp'); if (!anchor || !anchor.parentNode) return null;
+    var b = doc.createElement('button'); b.type = 'button'; b.id = 'ev-save'; b.className = 'ev-save';
+    b.style.cssText = 'display:inline-flex;align-items:center;gap:7px;margin:12px 0 0 8px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer';
+    var live = doc.createElement('span'); live.className = 'ev-save-note'; live.setAttribute('role', 'status'); live.style.cssText = 'font-size:.78rem;margin-left:8px;opacity:.85';
+    var saved = false, busy = false, uid = null;
+    function paint() { b.textContent = saved ? '♥ Saved' : '♡ Save'; b.setAttribute('aria-pressed', saved ? 'true' : 'false'); b.setAttribute('aria-label', (saved ? 'Saved: ' : 'Save: ') + (ev.title || 'this event')); b.style.borderColor = saved ? 'var(--green,#22e39b)' : 'rgba(255,255,255,.3)'; b.style.color = saved ? 'var(--green,#22e39b)' : 'inherit'; }
+    paint();
+    anchor.parentNode.insertBefore(b, anchor.nextSibling); b.parentNode.insertBefore(live, b.nextSibling);
+    var table = function () { return sb.from('saved_events'); };
+    try {
+      Promise.resolve(sb.auth.getSession()).then(function (r) {
+        var u = r && r.data && r.data.session && r.data.session.user; if (!u) return; uid = u.id;
+        return Promise.resolve(table().select('event_slug').eq('user_id', uid).eq('event_slug', ev.slug).limit(1)).then(function (q) { if (q && !q.error && q.data && q.data.length) { saved = true; paint(); } });
+      }).catch(function () {});
+    } catch (e) {}
+    b.addEventListener('click', function () {
+      if (busy) return;
+      if (!uid) { var loc = root.location; try { loc.href = '/apply?next=' + encodeURIComponent(loc.pathname + loc.search); } catch (e) {} return; }
+      busy = true; live.textContent = ''; var was = saved; saved = !was; paint();
+      var op = was ? table().delete().eq('user_id', uid).eq('event_slug', ev.slug) : table().insert({ user_id: uid, event_slug: ev.slug, event_title: String(ev.title || '').slice(0, 200) });
+      Promise.resolve(op).then(function (r) { if (r && r.error) throw r.error; live.textContent = saved ? 'Saved to your profile.' : 'Removed from your saved events.'; }).catch(function () { saved = was; paint(); live.textContent = "Couldn't save that just now. Try again."; }).then(function () { busy = false; });
+    });
+    return b;
+  }
+  /* PAID CHECKOUT. create-checkout works out who is buying from the caller's OWN session token. The public (anon) key is not a person: the function answers it with 401 "Create a free KEEPITIL account",
+     which is what every signed-in buyer got while the page sent that key. So the token sent here is always the member's access token, read fresh at the click (supabase-js renews an expired one).
+     No session, or an anonymous one (no email, so the ticket could never be found again under My tickets), means "log in first" and nothing is sent. The page is only ever sent on to Stripe's own
+     https checkout host. Resolves to exactly one of {url} | {needsAccount:true} | {error:'the function's message, or empty'}; it never rejects. */
+  function stripeCheckoutUrl(u) { try { var p = new URL(u); return p.protocol === 'https:' && (p.hostname === 'checkout.stripe.com' || /\.stripe\.com$/.test(p.hostname)); } catch (e) { return false; } }
+  function extrasCheckout(o) {
+    o = o || {};
+    var f = o.fetch || (typeof root.fetch === 'function' ? root.fetch.bind(root) : null);
+    var items = Array.isArray(o.items) ? o.items : [];
+    if (!o.sb || !o.sb.auth || !f || !o.url || !o.key || !items.length) return Promise.resolve({ error: '' });
+    return Promise.resolve().then(function () { return o.sb.auth.getSession(); }).then(function (sr) {
+      var s = sr && sr.data ? sr.data.session : null, tok = s && s.access_token;
+      if (!tok || typeof tok !== 'string' || tok === o.key || (s.user && s.user.is_anonymous)) return { needsAccount: true };
+      return Promise.resolve(f(String(o.url).replace(/\/+$/, '') + '/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: o.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify({ items: items, return_base: 'v31' }) }))
+        .then(function (r) { return Promise.resolve().then(function () { return r.json(); }).then(function (d) { return { status: r.status, d: d }; }, function () { return { status: r.status, d: null }; }); })
+        .then(function (x) {
+          var d = (x.d && typeof x.d === 'object') ? x.d : {};
+          if (typeof d.url === 'string' && stripeCheckoutUrl(d.url)) return { url: d.url };
+          if (x.status === 401 || d.needs_account === true) return { needsAccount: true };
+          if (x.status === 500) return { error: '' };   /* an unexpected server fault's text is not for the buyer (503 'sales are paused' is, and passes through) */
+          return { error: (typeof d.error === 'string') ? d.error.slice(0, 200) : '' };
+        });
+    }).catch(function () { return { error: '' }; });
+  }
+  var extras = { timeLabel: timeLabel, time: extrasTime, tiers: extrasTiers, heart: extrasHeart, checkout: extrasCheckout };
+  root.KilEventExtras = extras;
+
+  var api = { extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, buildRecord: buildRecord, isPast: isPast, mount: mount };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilRsvp = api;
+})(typeof window !== 'undefined' ? window : globalThis);

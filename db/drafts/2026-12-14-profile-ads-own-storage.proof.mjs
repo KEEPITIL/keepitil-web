@@ -1,0 +1,32 @@
+// node db/drafts/2026-12-14-profile-ads-own-storage.proof.mjs  (PGlite; not run by CI). Starts from the REAL applied draft (prime-ads-analytics.sql), then applies this follow-up and its rollback.
+import { PGlite } from '@electric-sql/pglite'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
+const here = path.dirname(fileURLToPath(import.meta.url)); const rd = (f) => fs.readFileSync(path.join(here, f), 'utf8');
+const d = new PGlite(); let n = 0; const ok = (c, m) => { n++; if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
+const err = async (sql) => { try { await d.exec(sql); return null; } catch (e) { return e.message; } };
+await d.exec(`create role anon; create role authenticated; create schema auth;
+grant usage on schema auth, public to anon, authenticated;
+create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+create table public.app_admins(user_id uuid);
+create function public.is_admin() returns boolean language sql stable security definer as $$ select true $$;
+create table public.profile_meta(slug text primary key, status text default 'review');
+create table public.profile_owners(profile_slug text, owner_id uuid);
+insert into public.profile_meta values ('mine','published');`);
+await d.exec(rd('2026-12-14-prime-ads-analytics.sql'));
+const INS = (u) => `insert into public.profile_ads(profile_slug,placement,image_url) values ('mine','${u.p || 'discover'}','${u.url}')`;
+const OURS = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/u1/ads/mine/a.png';
+await d.exec(INS({ url: 'https://other.example.com/a.png', p: 'connect' })); ok(true, 'before: any https host was accepted (the gap Muse found)');
+await d.exec(`delete from public.profile_ads`);
+await d.exec(rd('2026-12-14-profile-ads-own-storage.sql'));
+ok(!(await err(INS({ url: OURS }))), 'our storage URL accepted');
+for (const [m, u] of [['other https host', 'https://other.example.com/a.png'], ['look-alike host', 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co.evil.com/storage/v1/object/public/chat-images/x.png'], ['same host, not storage', 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/rest/v1/profile_meta'], ['another public bucket', 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/other-bucket/a.png'], ['private storage path', 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/sign/ads/a.png'], ['path traversal', 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/../../x.png'], ['http', 'http://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/a.png'], ['javascript', 'javascript:alert(1)'], ['data', 'data:image/png;base64,AAAA']])
+  ok(/check/.test((await err(INS({ url: u, p: 'connect' }))) || ''), 'rejects ' + m);
+ok(/check/.test((await err(`update public.profile_ads set image_url='https://other.example.com/b.png' where placement='discover'`)) || ''), 'an update to another host is rejected too');
+ok(!(await err(`update public.profile_ads set link_url='https://anywhere.example.com/go' where placement='discover'`)), 'link_url (destination) still accepts any https URL');
+ok(/check/.test((await err(`update public.profile_ads set link_url='javascript:1' where placement='discover'`)) || ''), 'link_url still rejects javascript:');
+const cons = (await d.query(`select conname from pg_constraint where conrelid='public.profile_ads'::regclass and contype='c' order by 1`)).rows.map((r) => r.conname);
+ok(cons.includes('profile_ads_image_url_ours') && !cons.includes('profile_ads_image_url_check'), 'old image check replaced, link_url check kept: ' + cons.join(','));
+await d.exec(rd('2026-12-14-profile-ads-own-storage.rollback.sql'));
+await d.exec(`delete from public.profile_ads`);
+ok(!(await err(INS({ url: 'https://other.example.com/a.png', p: 'event' }))), 'rollback: any https host accepted again');
+ok(/check/.test((await err(INS({ url: 'http://x.com/a.png', p: 'city' }))) || ''), 'rollback: http still rejected');
+console.log(n + ' checks');

@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-test('/create loads vs-app.js with the 2026-11-09 cache-bust so browsers fetch the slug-link fix', () => {
-  const s = readFileSync(new URL('../create/index.html', import.meta.url), 'utf8');
-  assert.equal((s.match(/vs-app\.js\?v=20261109a/g) || []).length, 1);
-  assert.ok(!/vs-app\.js\?v=20260912a/.test(s));
+// Joe 12-05 (built 12-12): competitions are retired from the visible site, so /create (the Radio page) and /radio no longer load vs-app.js.
+test('/create and /radio do not load the competitions app', () => {
+  for (const f of ['../create/index.html', '../radio/index.html']) {
+    const s = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.ok(!/<script[^>]*vs-app\.js/.test(s), f + ' loads vs-app.js');
+    assert.ok(!/id="vs-app"/.test(s), f + ' still has #vs-app');
+  }
 });

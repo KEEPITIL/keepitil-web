@@ -46,3 +46,24 @@ assets/js/pages-sql-exclusion.test.mjs
 # stack (#91/#92) adds ones that name supabase/ and scripts/ paths by string, which the closure check
 # would otherwise (correctly) flag, failing the Pages build.
 assets/js/*.test.mjs
+
+# COMING SOON (Joe, 2026-11-11): THIRTEEN, Kingdom Wars, PokaSnap and the KFORM article. Each entry page is now a noindex gate that
+# sends visitors to /games/; the real pages are kept here, undeployed, so each comes back by moving it back and deleting its line.
+games/13/index.play.html
+games/kwars/index.play.html
+games/pokasnap/index.play.html
+games/pokasnap/play/index.play.html
+games/pokasnap/test/index.play.html
+games/kwars/sw.play.js
+games/pokasnap/play/sw.play.js
+article/kform-lead-capture/index.play.html
+games/kwars1/index.play.html
+games/kwars1/manifest.play.webmanifest
+
+# Internal leftovers (2026-11-15): build probe, build stamp, brand-pipeline note. Unreferenced. The probe and the build stamp were
+# removed from the repo; brand/tuitea/README.md is a maintained brand-kit note (updated 2026-11-24), so it STAYS in the repo and is only
+# kept out of the public artifact. These lines keep all three out of the artifact. Exact paths on purpose: a pattern
+# such as **/README.md would also hit app/tuitea/app/assets/assets/audio/README.md, which app/tuitea/sw.js references.
+join/_probe.txt
+games/13/BUILD.txt
+brand/tuitea/README.md

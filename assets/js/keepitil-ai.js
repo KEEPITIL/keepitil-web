@@ -3,8 +3,8 @@
  * Floating chat widget | keepitil.com
  * Self-contained, zero dependencies.
  */
-// Auto-load KEEPITIL Radio Bar on every page
-(function(){if(!window.__kilRadioInit){var s=document.createElement('script');s.src='/assets/js/keepitil-radio.js?v=20261109a';document.head.appendChild(s);}})();
+// Auto-load KEEPITIL Radio Bar on every page that does not already carry its own <script> tag (the tag is deferred, so __kilRadioInit is not set yet when this runs: without the DOM check the radio was fetched twice)
+(function(){if(!window.__kilRadioInit&&!document.querySelector('script[src*="keepitil-radio"]')){var s=document.createElement('script');s.src='/assets/js/keepitil-radio.js?v=20261219a';document.head.appendChild(s);}})();
 // Swap nav logo PNGs to extracted transparent X marks + resize (keepitil-radio.js handles this on load; this is a fallback)
 (function(){
   function swapNavLogos(){
@@ -22,6 +22,8 @@
   else{swapNavLogos();}
 })();
 (function () {
+  var CHAT_HIDDEN = true;   // Joe 12-13 + 12-20: the AI chat stays hidden until he says otherwise. Flip to false to bring it back (code kept).
+
   /* The §C hard-coded bail-out on profile.html is GONE.
      The owner turned chat back on there, and KIL_FLOATING in keepitil-shell.js is now the one
      place that decides which pages get the chat button and the arrow. A return here would have
@@ -75,7 +77,7 @@
       id: 'tickets',
       kw: ['ticket','buy ticket','get ticket','ticket price','how much','purchase','ga','vip','general admission'],
       title: '🎟️ Buying Tickets',
-      text: 'KEEPITIL is a discovery and community platform — we don\'t sell tickets directly. For major festivals, buy tickets at the official event website. For smaller shows and club nights, check the event flyer for the Eventbrite or RA link, or DM the organizer on Instagram.',
+      text: 'Hosts can sell tickets right on their KEEPITIL event page; buyers pay a 5% + $0.50 service fee per order. Other listings link out to the seller. For major festivals, buy tickets at the official event website. For smaller shows and club nights, check the event flyer for the Eventbrite or RA link, or DM the organizer on Instagram.',
       links: [
         { url: 'https://keepitil.com/#events-container', label: 'Browse Events on KEEPITIL' },
         { url: 'https://www.residentadvisor.net', label: 'Resident Advisor (RA)' },
@@ -156,7 +158,7 @@
       title: '🏷️ Brand Partnerships',
       text: 'KEEPITIL connects brands with the community. Whether you\'re a clothing brand, beverage company, gear manufacturer, record label, or lifestyle brand looking to reach event-goers, artists, and organizers — this is your direct lane into the scene.\n\nBrands get profiled alongside the artists and events their audience is already following.',
       links: [
-        { url: 'https://keepitil.com/brand/', label: 'Browse Brand Directory' },
+        { url: 'https://keepitil.com/connect/?kind=brand', label: 'Browse Brand Directory' },
         { url: 'https://keepitil.com/signup', label: 'Get Listed on KEEPITIL' },
       ],
       chips: ['How to partner with organizers', 'Brand visibility tips', 'Get brand profiled', 'How artists promote brands'],
@@ -167,7 +169,7 @@
       title: '📣 Brand Strategy for SoCal Events',
       text: 'Brands that win in the SoCal music scene do it by showing up, not just writing checks:\n\n• Partner with artists who genuinely use or believe in your product\n• Sponsor events that match your brand\'s vibe and audience\n• Show up physically — activations, pop-ups, merch tables, flyers\n• Build relationships with organizers first, before asking for logo placement\n• Let community members create content — authentic beats scripted every time\n• Use KEEPITIL to identify the right artists, organizers, and events to align with\n\nThe music community rewards brands that are real. Avoid: generic decks, paid post packages that feel like ads, and mismatched audiences.',
       links: [
-        { url: 'https://keepitil.com/brand/', label: 'Brand Directory' },
+        { url: 'https://keepitil.com/connect/?kind=brand', label: 'Brand Directory' },
         { url: 'https://keepitil.com/organizer/', label: 'Find Organizers to Partner With' },
       ],
       chips: ['Find organizers', 'Artist partnerships', 'How to promote an event'],
@@ -336,9 +338,8 @@
     return false;
   }
 
-  /* The public create path. NOT /create-event — that is admin-only and bounces everyone
-     else, dropping query params on the way. */
-  var KIL_CREATE_URL = '/submit-event';
+  /* The public create path. Any signed-in account opens /create-event; the page itself asks for a login when there is no session. */
+  var KIL_CREATE_URL = '/create-event';
 
   function welcomeActions(){
     return kilSignedIn()
@@ -632,14 +633,15 @@
       '</div>',
       '<div id="kilo-msgs"></div>',
       '<div id="kilo-input-row">',
-        '<input id="kilo-input" type="text" placeholder="Ask me anything about the scene…" maxlength="300" autocomplete="off"/>',
+        '<input id="kilo-input" type="text" aria-label="Ask KEEPITIL" placeholder="Ask me anything about the scene…" maxlength="300" autocomplete="off"/>',
         '<button id="kilo-send" aria-label="Send">',
           '<svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>',
         '</button>',
       '</div>',
     ].join('');
 
-    document.body.appendChild(btn);
+    /* The floating "Ask KEEPITIL" bubble (#kilo-btn + #kilo-badge) is retired site-wide (owner order
+       2026-12-13). Only the panel is mounted, so Support can still open it through KIL_CHAT_OPEN. */
     document.body.appendChild(panel);
   }
 
@@ -829,11 +831,11 @@
       links:[{label:'Open Earn',url:'/earn/'},{label:'Sign up',url:'/signup'}] },
     { id:'radio', kw:['radio','music player','listen','stream','station','play music','how does radio work'],
       title:'KEEPITIL Radio',
-      text:'KEEPITIL Radio is the player in the bar at the bottom of every page. Use the arrows to change track, click the bar to expand it for the full playlist, and pick a station from the expanded view. It is free and needs no account.',
+      text:'On a computer, KEEPITIL Radio is the player in the bar at the bottom of every page. Use the arrows to change track, click the bar to expand it for the full playlist, and pick a station from the expanded view. Phones do not show the radio bar. It is free and needs no account.',
       links:[{label:'Radio on Earn',url:'/earn/'}] },
     { id:'account', kw:['sign up','signup','create an account','make an account','register','log in','login','sign in','password','my account'],
       title:'Accounts',
-      text:'Create an account to submit work, save things and see your own earnings. Browsing, Culture and Radio need no account at all.',
+      text:'Create an account to submit work, save things and manage your account. Browsing, Culture and Radio need no account at all.',
       links:[{label:'Log in',url:'/apply'},{label:'Create account',url:'/signup'}] },
     { id:'where', kw:['where do i','where can i','how do i find','navigate','find my way','where is','take me to'],
       title:'Finding your way',
@@ -1294,7 +1296,7 @@
         }));
     }
     if (!wantsArticle) {
-      lookups.push(choRest('events?select=slug,title&status=eq.published&title=ilike.*' + enc + '*&limit=1')
+      lookups.push(choRest('events?select=slug,title&status=eq.published&or=(show_on_explore.is.null,show_on_explore.eq.true)&title=ilike.*' + enc + '*&limit=1')   /* an unlisted event is link-only: chat never offers it by name */
         .then(function (r) { return (r && r[0]) ? { kind: 'event', href: '/event?e=' + encodeURIComponent(r[0].slug), label: r[0].title } : null; }));
     }
     lookups.push(choRest('profile_meta?select=slug,display_name&slug=ilike.*' + enc.replace(/%20/g, '-') + '*&limit=1')
@@ -1508,102 +1510,58 @@
           });
       }
 
-      /* ── PERMISSION-AWARE EVENT ROUTING (Founder 2026-08-29) ────────────────────────────
-         An authenticated user who may already publish events uses the AUTHORIZED path; everyone
-         else keeps the community review path. CHO picks the route; it never grants access.
-
-         The authorized route is create_event_with_tiers — the exact RPC /create-event
-         calls. It is SECURITY DEFINER and refuses non-admins itself with errcode 42501
-         ("Only KEEPITIL can create ticketed events"), so even if this client-side check were
-         wrong or bypassed, the database still decides. That is the point: the permission test
-         below chooses which door to knock on and sets the user's expectation, it is NOT the
-         lock.
-
-         DIRECT PUBLISH (approved 2026-08-29): the RPC now honours status='published', but ONLY
-         on an explicit request from a caller that passes is_admin(). Its default is still
-         'review', so every existing caller — including /create-event.html, which sends
-         status:'review' — is unchanged. CHO asks for 'published' on this route and reports the
-         status the RPC actually persisted, never the one it requested. */
-      return rpc('is_admin', {}).then(function (adm) {
-        var canPublishDirect = adm && adm.ok && adm.body === true;
-        if (canPublishDirect) {
-          return rpc('create_event_with_tiers', {
-            ev: {
-              title: d.title, venue: d.venue, city: d.city,
-              starts_at: (function () {
-                try { return new Date(d.local_date + 'T' + (d.local_time || '21:00')).toISOString(); }
-                catch (e) { return null; }
-              })(),
-              cover_url: d.flyer_url || null,
-              description: 'Added via CHO from ' + (d.provider || 'an external link')
-                         + (d.ticket_link ? ('\nTickets: ' + d.ticket_link) : ''),
-              show_lineup: true, show_gallery: true, show_feed: true,
-              /* Explicit publish request (Founder 2026-08-29). The RPC honours this ONLY for a
-                 caller that passes is_admin(); for anyone else it silently falls back to
-                 review. CHO asks — the database decides. */
-              status: 'published'
-            },
-            tiers: []
-          }).then(function (r) {
-            var b = r.body || {};
-            if (!r.ok || b.error) throw new Error(b.error || b.message || 'the event was refused');
-            var slug = b.slug || '';
-            /* The RPC returns what was PERSISTED, not what was asked for. Reporting the
-               persisted value is the point: if the publish request was declined the user must
-               be told the event is in review, not congratulated on a publication that did not
-               happen. */
-            var persisted = b.status || 'review';
-            var wentLive = persisted === 'published';
-            return rpc('cho_log_action', { p_action: 'create_event_authorized', p_object_type: 'event',
-                         p_object_id: String(b.id || ''),
-                         p_payload: { route: 'create_event_with_tiers',
-                                      requested_status: b.requested_status || 'published',
-                                      persisted_status: persisted,
-                                      provider: d.provider,
-                                      source_url: d.ticket_link, title: d.title, venue: d.venue,
-                                      city: d.city, date: d.local_date, time: d.local_time,
-                                      flyer: d.flyer_url },
-                         p_ok: true, p_error: null })
-              .then(function () {
-                choClearFlow();
-                if (slug) setTimeout(function () { location.href = '/event?e=' + encodeURIComponent(slug); }, 1400);
-                return { title: wentLive ? 'Event published ✓' : 'Event created ✓',
-                         text: (wentLive
-                                 ? 'Published through the authorized event path with your permissions — it is live in DISCOVER now.'
-                                 : 'Created through the authorized event path, and it is in REVIEW — the publish request was not granted for this account.')
-                             + ' Your ticket link still points at ' + (d.provider || 'the original site') + '. Opening it…' };
-              });
-          }).catch(function (e) {
-            return { title: 'Could not create the event', text: String(e.message || e) + '\n\nNothing was sent.' };
+      /* Self-serve publish: every signed-in account asks for status published.
+         kil_publish_own_event is owner-scoped and writes published (see the SQL migration).
+         If that RPC is not on the database yet, fall back to create_event_with_tiers.
+         The persisted status is what we report. */
+      var evPayload = {
+        title: d.title, venue: d.venue, city: d.city,
+        starts_at: (function () {
+          try { return new Date(d.local_date + 'T' + (d.local_time || '21:00')).toISOString(); }
+          catch (e) { return null; }
+        })(),
+        cover_url: d.flyer_url || null,
+        description: 'Added via CHO from ' + (d.provider || 'an external link')
+                   + (d.ticket_link ? ('\nTickets: ' + d.ticket_link) : ''),
+        show_lineup: true, show_gallery: true, show_feed: true,
+        status: 'published'
+      };
+      function missingRpc(r) {
+        var b = (r && r.body) || {};
+        return !r.ok && /PGRST202|does not exist|schema cache|42883/i.test(String(b.message || b.error || b.code || ''));
+      }
+      function finishPublish(r) {
+        var b = r.body || {};
+        if (!r.ok || b.error) throw new Error(b.error || b.message || 'the event was refused');
+        var slug = b.slug || '';
+        var persisted = b.status || 'published';
+        var wentLive = persisted === 'published';
+        return rpc('cho_log_action', { p_action: 'create_event_authorized', p_object_type: 'event',
+                     p_object_id: String(b.id || b.event_id || ''),
+                     p_payload: { route: 'kil_publish_own_event',
+                                  requested_status: 'published',
+                                  persisted_status: persisted,
+                                  provider: d.provider,
+                                  source_url: d.ticket_link, title: d.title, venue: d.venue,
+                                  city: d.city, date: d.local_date, time: d.local_time,
+                                  flyer: d.flyer_url },
+                     p_ok: true, p_error: null })
+          .then(function () {
+            choClearFlow();
+            if (slug && wentLive) setTimeout(function () { location.href = '/event?e=' + encodeURIComponent(slug); }, 1400);
+            return { title: wentLive ? 'Event published ✓' : 'Event saved',
+                     text: (wentLive
+                             ? 'It is live now. Your ticket link still points at ' + (d.provider || 'the original site') + '.'
+                             : 'Saved, but the database did not mark it published (' + persisted + ').')
+                         + (slug && wentLive ? ' Opening it…' : '') };
           });
-        }
-        /* Not authorized to publish directly: the normal community review workflow, unchanged. */
-        return rpc('submit_community_event', { p: {
-                   title: d.title, venue: d.venue, city: d.city,
-                   local_date: d.local_date, local_time: d.local_time, days: 1,
-                   headliners: [], ticket_link: d.ticket_link || '',
-                   extra_links: d.flyer_url ? [{ label: 'Flyer', url: d.flyer_url }] : [],
-                   note: 'Submitted via CHO from ' + (d.provider || 'an external link'), genres: [] } })
-        .then(function (r) {
-          var b = r.body || {};
-          if (!r.ok || b.ok === false) throw new Error(b.error || (b.message) || 'the event was refused');
-          return rpc('cho_log_action', { p_action: 'submit_event', p_object_type: 'event',
-                       p_object_id: String(b.id || b.event_id || ''),
-                       p_payload: { provider: d.provider, source_url: d.ticket_link, title: d.title,
-                                    venue: d.venue, city: d.city, date: d.local_date,
-                                    time: d.local_time, flyer: d.flyer_url },
-                       p_ok: true, p_error: null })
-            .then(function () {
-              choClearFlow();
-              return { title: 'Event submitted ✓',
-                       text: 'It is in the review queue and appears on the calendar once approved — '
-                           + 'the same route every submitted event takes. Your ticket link stays pointing at the original site.' };
-            });
-        })
-        .catch(function (e) {
-          return { title: 'Could not submit the event', text: String(e.message || e) + '\n\nNothing was sent.' };
-        });
-      });   /* close is_admin().then */
+      }
+      return rpc('kil_publish_own_event', { ev: evPayload, tiers: [] }).then(function (r) {
+        if (missingRpc(r)) return rpc('create_event_with_tiers', { ev: evPayload, tiers: [] }).then(finishPublish);
+        return finishPublish(r);
+      }).catch(function (e) {
+        return { title: 'Could not create the event', text: String(e.message || e) + '\n\nNothing was sent.' };
+      });
     });
   }
 
@@ -1859,6 +1817,9 @@
   window.__choAct = choAct;
 
   function handleQuery(text) {
+    /* AI CHAT HIDDEN (Founder 2026-12-13, kept hidden 2026-12-20). The look is hidden by CSS, and this is the call: nothing typed or passed in
+       (a chip, the Enter key, KIL_CHAT_OPEN from /support) may reach ask_crew / ask-echo while CHAT_HIDDEN is true. */
+    if (CHAT_HIDDEN) return;
     addMessage('user', text);
     showTyping();
 
@@ -1933,8 +1894,8 @@
     buildWidget();
 
     var panel = document.getElementById('kilo-panel');
-    var btn   = document.getElementById('kilo-btn');
-    var badge = document.getElementById('kilo-badge');
+    var btn   = null;   /* no floating bubble: see buildWidget */
+    var badge = null;
     var close = document.getElementById('kilo-close');
     var input = document.getElementById('kilo-input');
     var send  = document.getElementById('kilo-send');
@@ -1951,7 +1912,7 @@
 
     // Show badge after 4 seconds if not opened
     setTimeout(function() {
-      if (!isOpen) { badge.style.display = 'flex'; }
+      if (!isOpen && badge) { badge.style.display = 'flex'; }
     }, 4000);
 
     /* ── KEYBOARD-AWARE SIZING (§11/§12) ──────────────────────────────────────────────────
@@ -2007,7 +1968,7 @@
       kiloApplyAuthRows();
       panel.classList.add('open');
       document.body.classList.add('kilo-open');
-      badge.style.display = 'none';
+      if (badge) badge.style.display = 'none';
       kiloSyncViewport();
       /* Focus AFTER the panel is laid out, or iOS opens the keyboard against the old
          geometry and the first resize arrives before the panel has a height to shrink. */
@@ -2118,7 +2079,7 @@
        two taps, and the first tap offered a destination that already exists inside CHO as
        ROW 2. The menu is gone. One tap opens the panel; authentication stays where it was,
        on row 2 of the panel itself. */
-    btn.addEventListener('click', function(e) {
+    if (btn) btn.addEventListener('click', function(e) {
       e.stopPropagation();
       if (isOpen) { closePanel(); return; }
       openPanel();
@@ -2145,7 +2106,7 @@
     // closed it again, and Chat appeared not to work at all. Measured: chatOpen=false right
     // after clicking Chat.
     document.addEventListener('click', function(e) {
-      if (isOpen && !panel.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
+      if (isOpen && !panel.contains(e.target) && (!btn || (e.target !== btn && !btn.contains(e.target)))) {
         closePanel();
       }
     });
@@ -2166,7 +2127,8 @@
     /* Lets a page (keepitil.com/support) open this assistant and optionally ask a first
        question on the customer's behalf. */
     if (window.KIL_SUPPORT_MODE) { try { input.placeholder = 'Ask KEEPITIL Support...'; } catch (e) {} }
-    window.KIL_CHAT_OPEN = function (question) {
+    /* Not defined while the chat is hidden, so /support (support-main.js) falls back to its mailto:info@keepitil.com instead of a dead button. */
+    if (!CHAT_HIDDEN) window.KIL_CHAT_OPEN = function (question) {
       if (!isOpen) openPanel();
       if (question) handleQuery(String(question));
     };
@@ -2252,7 +2214,7 @@
   try{
     if(!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.getRegistrations().then(function(rs){
-      rs.forEach(function(r){ try{ r.update(); }catch(e){} });
+      rs.forEach(function(r){ try{ var u=r.update(); if(u&&u.catch) u.catch(function(){}); }catch(e){} });   /* update() REJECTS (InvalidStateError) when the worker is mid-install: try/catch cannot see a rejection (live sweep D17) */
     }).catch(function(){});
   }catch(e){}
 })();

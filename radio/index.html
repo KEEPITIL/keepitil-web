@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="default" data-radio="page">
+<head>
+<link rel="stylesheet" href="/assets/css/tokens.css?v=20260826a"/><meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="description" content="KEEPITIL Radio: press play and listen live, open your chats, and create an event."/>
+<title>Radio, Chats and Create an Event | KEEPITIL</title>
+<link rel="canonical" href="https://keepitil.com/create/"/>
+<link rel="icon" type="image/png" href="/assets/images/logo-purple-nav.png"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--brand:#a855f7;--brand-2:#c084fc;--ink:#f4f2fb;--ink2:#9a94b4;--ink3:#6b6588;--brd:rgba(255,255,255,.12);--fh:'Bebas Neue',sans-serif;--fb:'Inter',sans-serif;--fs:'Fraunces',serif}
+/* ⚠ THE COLOUR LIVES ON <html> ONLY — body MUST stay transparent (Atlas 2026-08-21).
+   This was `html,body{background:#0a0a0f}` and it made the backdrop invisible even though the
+   image loaded and the rule applied. Root stacking context paints: html background → negative
+   z-index children (body::before) → in-flow block backgrounds (body). An opaque body background
+   therefore covers a `z-index:-2` ::before completely. */
+html{background:#0a0a0f}
+/* overflow-x:clip, NOT hidden (Atlas 2026-08-21). `overflow-x:hidden` on body computes
+   overflow-y:auto, which turns BODY into a scroll container. position:sticky then resolves
+   against body instead of the viewport, and because the page actually scrolls on the
+   viewport the bar never sticks — the filter bars were correctly declared sticky and simply
+   could not work. `clip` clips the same overflow WITHOUT creating a scroll container, so
+   sticky resolves against the viewport again. `hidden` is kept first as the fallback for
+   anything that predates `clip`. */
+body{background:transparent;color:var(--ink);font-family:var(--fb);overflow-x:hidden;overflow-x:clip}
+body{padding-top:70px;padding-bottom:calc(96px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+/* THE FOOTER MUST ABSORB THE FREE SPACE, NOT LEAVE IT BEHIND (Founder 2026-08-26: "the bottom
+   page footer is floating and a gap after it").
+   body is a flex column with min-height:100dvh. On a SHORT view — the entry page, an empty
+   state, a "not found" — the content does not fill the viewport, and a flex column collects
+   its free space AFTER the last item. Measured on ?view=entry: footer ended at y=580 with the
+   document 900 tall, so 320px of bare page backdrop rendered below it and the footer appeared
+   to float mid-page. The list view hid this only because it happens to be tall enough.
+   margin-top:auto moves that free space ABOVE the footer, pinning it to the bottom. This is
+   the same rule connect/index.html and earn/index.html already carry — create was the one page
+   with the flex body and without the fix. On a tall page auto resolves to 0 and the footer's
+   own padding supplies the separation, so nothing changes there.
+   ⚠ SPECIFICITY: the shell injects `#v3-footer{...margin-top:56px}` — an ID, (1,0,0) — and it
+   appends its stylesheet at runtime, so it also wins ties on source order. A bare
+   `footer{margin-top:auto}` (0,0,1) is silently overridden; measured on the deployed page,
+   computed margin-top stayed 56px and the 320px gap stayed with it. `body #v3-footer` is
+   (1,0,1) and wins. The bare selector is kept for any page footer that is not the shell's. */
+footer{margin-top:auto}
+body #v3-footer{margin-top:auto}
+/* A flex-column body makes every child a flex item, and a flex item defaults to
+   min-width:auto — it will not shrink below its own max-content width. Measured at
+   375px: .wrap computed to 1120px while body{overflow-x:hidden} clipped the excess,
+   hiding the overflow instead of fixing it. Releasing min-width is what lets the
+   locked-footer flex body and a nowrap rail coexist. */
+body>*{min-width:0}
+
+/* CREATE backdrop (Founder 2026-08-21). Two files, not one: the desktop art is 16:9 and its
+   subject sits centre-left, so on a 9:19.5 phone `cover` crops to a slice of empty floor and the
+   logo is gone. The portrait crop is a separate composition, switched at the shell's 860px
+   breakpoint. Opacity .5 keeps the pink from fighting the pink competition cards. */
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:#0a0a0f url('/assets/images/create-hero.jpg?v=20260821b') center/cover no-repeat;opacity:1}
+@media(max-width:860px){
+  body::before{background-image:url('/assets/images/create-hero-m.jpg?v=20260821b')}
+  /* Founder 2026-08-24: the 70px clears the DESKTOP shell nav, which is display:none below
+     861px. Leaving it makes the landing panel start at y=70 while the canonical height assumes
+     y=0, so the panel overshoots by exactly 70px and the metrics row — the last thing in a
+     bottom-weighted column — falls behind the bottom nav.
+     /connect has no body padding-top; that is the whole reason it was the only correct page.
+     Third instance of one defect: Discovery's 56px, /earn's rad-m inset, now this.
+     padding-bottom is deliberately NOT touched here: the shell already emits
+     `body{padding-bottom:0!important}` inside its own 860px block, so the page's
+     calc(96px + env(safe-area-inset-bottom)) is already dead on mobile and the two are not
+     compounding. Verified in the served shell before changing anything. KODE 2026-08-24. */
+  body{padding-top:0!important}
+}
+html.has-season body::before{display:none!important}/* seasonal image takes over on its dates */
+/* The scrim was .70→.92 black. Stacked on the backdrop that left the art effectively invisible —
+   two separate dimmers on one image. The backdrop is now full opacity and this single scrim does
+   all the darkening, kept just heavy enough at the bottom to hold card text legible. */
+/* Scrim lightened for the 2026-08-21b artwork: these compositions already leave a dark,
+   empty centre for the page content and put the neon out at the edges. The heavier
+   .35->.72 scrim was flattening exactly the parts meant to be seen. */
+body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(10,10,15,.12),rgba(10,10,15,.55))}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px;width:100%}
+/* MOBILE: THE GUTTER MOVES OFF THE PARENT (Founder 2026-09-06).
+   The filter bar has to reach both screen edges, and the only ways to do that from inside a
+   padded parent are a negative margin or a 100vw breakout - both rejected, and the breakout
+   is what caused the double gutter in the first place. So the parent stops carrying the
+   gutter on mobile and each section carries its own (see vs-app.js). main.wrap holds only
+   #vs-app, so nothing else on this page loses its inset. */
+@media(max-width:860px){.wrap{padding-left:0;padding-right:0}}
+.hero{padding:34px 0 18px;text-align:center}
+.hero h1{font-family:var(--fh);font-size:clamp(3rem,11vw,6rem);letter-spacing:.04em;line-height:.9;background:linear-gradient(90deg,var(--brand),var(--brand-2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:#e7e5f2;font-family:var(--fh);letter-spacing:.14em;font-size:1.1rem;margin-top:6px}
+.soon{background:rgba(255,255,255,.035);border:1px solid var(--brd);border-radius:18px;padding:52px 26px;text-align:center;margin:22px 0}
+.soon .i{font-size:3rem}
+.soon h2{font-family:var(--fs);font-weight:600;font-size:1.6rem;color:#fff;margin:12px 0 8px}
+.soon p{color:var(--ink2);max-width:460px;margin:0 auto}
+footer{border-top:1px solid rgba(255,255,255,.06);padding:30px;text-align:center;color:var(--ink3);font-size:.82rem;margin-top:auto}
+footer a{color:var(--brand-2)}
+/* Vertical sidebar (desktop): subpages on top + VS filters below — same pattern as Culture/Radio (Founder 2026-08-04) */
+.cul-vrail{display:none}
+/* §D5 — VS pager slide styling. The pager owns layout; these are the card internals. */
+.vsp-card{width:100%;max-width:520px;text-align:center;color:#fff}
+.vsp-cov{width:100%;aspect-ratio:1/1;border-radius:10px;background:#15131f center/cover no-repeat;margin-bottom:14px}
+.vsp-card h3{font-family:var(--fh,Inter),sans-serif;font-size:1.35rem;line-height:1.15;margin:0 0 6px}
+.vsp-by{color:rgba(255,255,255,.6);font-size:.9rem;margin-bottom:14px}
+.vsp-join{appearance:none;cursor:pointer;border:0;border-radius:999px;padding:13px 22px;min-height:44px;
+  background:var(--brand,#00b4ff);color:#00121c;font:800 .95rem/1 Inter,sans-serif;letter-spacing:.04em;margin-top:10px}
+.vsp-join:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#kilp .kilp-empty .vsp-join{margin-top:14px}
+@media(min-width:861px){
+  .cul-vrail{display:flex;flex-direction:column;gap:9px;position:fixed;right:20px;top:50%;transform:translateY(-50%);z-index:40}
+  .cul-vrail{overflow:visible}
+  .cul-vrail .cvr{display:flex;align-items:center;gap:13px;width:58px;height:58px;padding:0 15px;overflow:hidden;white-space:nowrap;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(20,18,30,.9);backdrop-filter:blur(12px);color:#cfc9e6;cursor:pointer;transition:width .18s ease;box-sizing:border-box}
+  .cul-vrail .cvr .ic{font-size:1.55rem;flex:0 0 auto;line-height:1;width:26px;text-align:center}
+  .cul-vrail .cvr .tx{font-family:var(--fh);font-weight:800;letter-spacing:.08em;font-size:.9rem;opacity:0;transition:opacity .12s}
+  .cul-vrail:hover .cvr{width:180px}
+  .cul-vrail .vr-subdd{position:absolute;right:66px;top:0;display:none;flex-direction:column;gap:2px;background:#15131f;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:7px;min-width:150px;z-index:60;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .cul-vrail .vr-subdd.open{display:flex}
+  .cul-vrail .vr-subdd button{display:flex;align-items:center;gap:11px;background:none;border:0;color:#e6e2f2;font-size:.95rem;font-weight:600;padding:10px 12px;border-radius:8px;cursor:pointer;text-align:left;white-space:nowrap}
+  .cul-vrail .vr-subdd button .ic{font-size:1.2rem}
+  .cul-vrail .vr-subdd button:hover{background:rgba(255,255,255,.09);color:#fff}
+  .cul-vrail:hover .cvr .tx{opacity:1}
+  .cul-vrail .vr-div{width:34px;height:1px;background:rgba(255,255,255,.2);align-self:flex-end;margin:4px 6px 4px 0}
+  .cul-vrail .cvr.sp.on{background:linear-gradient(90deg,#7c3aed,#a855f7);border-color:transparent;color:#fff}
+  .cul-vrail .cvr.sf.on{background:linear-gradient(90deg,#3aa5ff,#5cc8ff);border-color:transparent;color:#04121b}
+}
+/* 7c responsive/a11y (KODE audit 2026-11): the .ce-* controls are rendered by vs-app.js, whose own
+   rules are #vs-app-scoped and injected after this sheet, so the text-size overrides below carry
+   #vs-app + an element selector to out-rank them without touching that shared script. */
+#vs-app span.ce-badge,#vs-app span.ce-fee{font-size:10px}
+#vs-app div.ce-date{font-size:11px}
+@media (pointer:coarse){
+  /* 44px tap targets for the month chips and the Year/Sort selects (were 30px). min-height wins over
+     vs-app.js's fixed height:30px; vertical padding is 0 so the label stays centred. */
+  .ce-row .ce-chip,.ce-row select.ce-chip{min-height:44px;padding-top:0;padding-bottom:0}
+  /* Pinch-zoom is re-enabled (viewport no longer pins maximum-scale), so keep iOS from auto-zooming
+     into the contest form fields on focus. */
+  #vs-app .vs-form input,#vs-app .vs-form textarea,#vs-app .vs-form select{font-size:16px}
+}
+/* /create = three sections: RADIO, CHATS, CREATE AN EVENT (Joe 12-13). Mobile-first: one column, 16px gutters, 16px between sections, 56px tap targets. */
+main#createPage{padding:max(env(safe-area-inset-top,0px),0px) 16px calc(96px + env(safe-area-inset-bottom,0px));max-width:720px;margin:0 auto;width:100%}
+.rp{padding:20px 18px;margin:0 0 16px;border-radius:16px;background:rgba(10,10,15,.72);backdrop-filter:blur(6px);text-align:center}
+main#createPage>.rp:first-child{margin-top:16px}
+.rp h1,.rp h2{font-family:var(--fh);font-size:2rem;line-height:1.15;letter-spacing:.08em;color:#fff;margin:0 0 6px;padding-top:.08em;overflow:visible}
+.rp .rp-lead{color:#e7e5f2;font-size:1rem;line-height:1.45;margin:0 auto 18px;max-width:46ch}
+.rp-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 22px;border-radius:14px;border:0;cursor:pointer;text-decoration:none;
+  font-family:var(--fh);font-size:1.3rem;letter-spacing:.08em;color:#fff;background:linear-gradient(135deg,rgba(124,58,237,.95),rgba(168,85,247,.9))}
+.rp-btn:hover{filter:brightness(1.08)}
+.rp-btn:focus-visible,.rp-play:focus-visible{outline:3px solid var(--brand-2);outline-offset:3px}
+.rp-play{display:flex;align-items:center;justify-content:center;width:112px;height:112px;margin:4px auto 14px;border-radius:50%;border:0;cursor:pointer;color:#fff;
+  background:linear-gradient(135deg,#7c3aed,#a855f7);box-shadow:0 10px 34px rgba(168,85,247,.45)}
+.rp-play .rp-ic{display:block}
+.rp-play .rp-ic-play{margin-left:6px}
+.rp-play .rp-ic-pause{display:none}
+.rp-play[aria-pressed="true"] .rp-ic-play{display:none}
+.rp-play[aria-pressed="true"] .rp-ic-pause{display:block}
+.rp-now{color:#e7e5f2;font-size:.95rem;margin:0;overflow-wrap:anywhere;min-height:1.4em}
+@media(min-width:861px){.rp{padding:28px 32px}.rp-btn{width:auto;min-width:320px;margin:0 auto}.rp h1,.rp h2{font-size:2.4rem}}
+</style>
+  <!-- PWA manifest — STATIC, deliberately (Founder 2026-08-15).
+       keepitil-shell.js has injected this link from JS since forever (see its head-tags block),
+       and the installed PWA still had no start_url: iOS reads the manifest when the user taps
+       Add to Home Screen, and does not reliably pick up a link added by script afterwards. A
+       page can be installed from ANY page, so the link has to be in the served HTML. -->
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="KEEPITIL"/>
+
+<meta property="og:site_name" content="KEEPITIL"/>
+<meta property="og:title" content="CREATE — Events, Competitions and Posts | KEEPITIL"/>
+<meta property="og:description" content="CREATE on KEEPITIL: add your event to the calendar, manage your events, enter competitions and post your work."/>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="https://keepitil.com/create/"/>
+<meta property="og:image" content="https://keepitil.com/keepitil-og.png"/>
+<meta property="og:locale" content="en_US"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="CREATE — Events, Competitions and Posts | KEEPITIL"/>
+<meta name="twitter:description" content="CREATE on KEEPITIL: add your event to the calendar, manage your events, enter competitions and post your work."/>
+<meta name="twitter:image" content="https://keepitil.com/keepitil-og.png"/></head>
+<body>
+<!-- ── STATIC PLATFORM NAV — CRAWLER SOURCE OF TRUTH (KODE 2026-09-08) ──────────
+     This page previously shipped NO crawlable navigation at all: the global nav
+     existed only inside keepitil-shell.js, so a crawler that does not execute JS
+     saw a page with no architecture around it and could not discover the other
+     four platform sections from here. keepitil-shell.js removes #main-nav (see the
+     querySelectorAll('#main-nav, ...').remove() sweep) before it injects the real
+     navigation, so this markup is gone by the time a visitor sees the page - it
+     exists for crawlers and for no-JS readers, and adds no visual duplication.
+     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · PROFILE. -->
+<nav id="main-nav" aria-label="KEEPITIL platform"><div class="nav-inner">
+  <a class="nav-logo" href="/"><span class="nav-brand">KEEPITIL</span></a>
+  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li></ul>
+  </div></nav>
+
+
+<main class="wrap" id="createPage">
+  <!-- /create has exactly three sections, in this order (Joe, Create page brief 12-13): RADIO, CHATS, CREATE AN EVENT. Nothing else lives here.
+       Browsing needs no account. Playing the radio needs none. Opening chats and creating an event need one: signed out, those two buttons go to sign-in
+       and come straight back (radio-page.js upgrades the two links to the real pages once a session exists). No floating AI bubble on this page. -->
+  <section class="rp rp-radio" id="radioListen" aria-labelledby="radioListenTitle">
+    <h1 id="radioListenTitle">KEEPITIL RADIO</h1>
+    <p class="rp-lead">Live music from the KEEPITIL community. Press play.</p>
+    <button type="button" class="rp-play" id="radioPlay" data-kt="radio_play" aria-pressed="false" aria-label="Play KEEPITIL Radio">
+      <svg class="rp-ic rp-ic-play" viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" focusable="false"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.1-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" fill="currentColor"/></svg>
+      <svg class="rp-ic rp-ic-pause" viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" focusable="false"><path d="M7 4h4v16H7zM13 4h4v16h-4z" fill="currentColor"/></svg>
+    </button>
+    <p class="rp-now" id="radioNow" role="status" aria-live="polite">Press play to listen</p>
+  </section>
+  <section class="rp" id="chats" aria-labelledby="chatsTitle">
+    <h2 id="chatsTitle">CHATS</h2>
+    <p class="rp-lead">Scene rooms and the chat for every event you have a ticket to, all in one place.</p>
+    <a class="rp-btn rp-cta" id="chatsOpen" href="/apply?next=%2Fprofile%3Ftab%3Dchat" data-kt="create_chats_open">Open your chats</a>
+  </section>
+  <section class="rp" id="createHub" aria-labelledby="createHubTitle">
+    <h2 id="createHubTitle">CREATE AN EVENT</h2>
+    <p class="rp-lead">Sell tickets or take RSVPs. Set up tiers and promo codes, save a draft, then publish when it is ready.</p>
+    <p class="rp-lead">Creating events is free. Choose RSVP only for a free guest list, or ticketed to sell tickets. See <a href="/pricing/">plans and pricing</a>.</p>
+    <p class="rp-lead"><a href="/organizer-fees">Organizer fees</a></p>
+    <a class="rp-btn rp-cta" id="createEventBtn" href="/apply?next=%2Fcreate-event" data-kt="create_hub_create_event">Create an event</a>
+  </section>
+</main>
+
+<!-- DESKTOP FILTER RAIL REMOVED 2026-08-18 (Founder) — the six-view side rail is gone, matching
+     the same removal on Culture and Radio.
+     ⚠ ONE THING HAD TO SURVIVE IT. vs-app.js's navBar() has been a no-op since 2026-08-05, so
+     this rail was the ONLY navigation on desktop. Deleting it outright would leave a desktop
+     visitor stuck on FEED with no route to Join — and "the entry control was unreachable" is the
+     documented reason this page has 36 published competitions and 0 entries. So the rail goes and
+     a single JOIN button stays: one call to action, not a filter set. Mobile is unaffected — the
+     pager still carries all six views. -->
+<!-- desktop only: on mobile the pager already carries JOIN as its own filter, and two entry
+     buttons on one screen is worse than none — it makes the primary action look uncertain. -->
+<!-- REMOVED 2026-08-21 (Founder). It was hidden on desktop on 2026-08-20 and kept on mobile on
+     the theory that the disabled pager left a phone with no route into a competition. That was
+     wrong: the default view IS the competition grid, and every card links straight in. On a phone
+     the button just sat alone under the last card, below the fold, looking like a stray control.
+     Both breakpoints now reach a competition the same way — by tapping the competition. -->
+
+<!-- universal shell: injects the DISCOVER·CONNECT·CREATE·CULTURE·EARN nav + footer + radio bar (same on every page) -->
+<script src="/keepitil-shell.js?v=20261221b" defer></script>
+<script src="/kil-seasons.js?v=20260910b"></script>
+<script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
+<!-- VS platform (KODE): Supabase client + the app that renders into #vs-app.
+     vs-app.js defines the real window.vsFilter, replacing the placeholder hook. -->
+<script src="/assets/js/pages/radio-page.js?v=ha41ca943"></script>
+</body>
+</html>

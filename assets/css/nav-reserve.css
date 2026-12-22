@@ -1,0 +1,34 @@
+/* FIRST-PAINT NAV RESERVE (live sweep 2026-11-27: /earn/ at 1280px intermittently scored CLS 0.32).
+   23 pages ship a static crawler <nav id="main-nav"> in normal flow (about 140px of unstyled list). keepitil-shell.js is deferred: it removes that nav, mounts the fixed
+   shell nav and, above 860px, sets body padding-top:66px inline. When Chrome painted BEFORE the shell ran, the content sat 140-250px lower and then jumped.
+   With scripting on, collapse the static nav and give the body the padding the shell will give it, so the content is at the same top before and after the shell mounts
+   (tests/nav-first-paint.test.cjs measures both with the shell blocked and mounted). With scripting off (@media (scripting: none)) none of this applies and the static nav
+   stays visible for no-JS readers and crawlers. A page whose shell leaves the static nav in place (signup.html: the shell nav is off there) opts out with <body data-static-nav>. */
+/* FAILSAFE: collapsed, not display:none, so it can come back. If the shell has not removed the static nav 5s after first paint (its script failed, or the connection is
+   very slow), the animation below reveals it, so a visitor is never left without a nav. max-height + visibility animate in every browser (display does not, in older ones). */
+@keyframes kil-nav-failsafe { to { max-height: 800px; visibility: visible; } }
+@media (scripting: enabled) {
+  body:not([data-static-nav]) #main-nav {
+    max-height: 0; overflow: hidden; visibility: hidden; margin: 0; padding: 0; border: 0;
+    animation: kil-nav-failsafe 0.01s linear 5s forwards;
+  }
+}
+@media (scripting: enabled) and (min-width: 861px) {
+  body:not([data-static-nav]) { padding-top: 66px; }   /* = keepitil-shell.js: if(!IS_MOBILE) document.body.style.paddingTop='66px' (IS_MOBILE = max-width:860px) */
+}
+
+/* FIRST-PAINT DESKTOP GRID + LANDING HERO (live re-check 2026-11-27: /earn/ still scored CLS 0.32 on every cold load at 1280 after the nav fix).
+   keepitil-shell.js injects two desktop (>=861px) style blocks when it mounts ('kil-desktop-grid' and 'landing-standard'). Until then the page paints with its OWN
+   .wrap / .hero rules (1120px column, left-aligned title and stats); the shell then widens .wrap to the 1360px grid with 40px gutters and centres the hero, so the whole hero
+   jumps sideways (the 670px-high /earn/ hero is what makes the score 0.3). These are the SAME rules, verbatim, applied from the first paint, so the shell's blocks change nothing.
+   Keep in sync with keepitil-shell.js ('kil-desktop-grid', 'landing-standard'); tests/nav-first-paint.test.cjs compares the two. */
+@media (scripting: enabled) and (min-width: 861px) {
+  :root { --kil-page-max: 1360px; --kil-page-pad: 40px; }
+  .wrap { max-width: var(--kil-page-max) !important; margin-left: auto !important; margin-right: auto !important; padding-left: var(--kil-page-pad) !important; padding-right: var(--kil-page-pad) !important; box-sizing: border-box !important; }
+  .hero-head, .ce-head { margin-left: auto !important; margin-right: auto !important; }
+  .hero h1, .ce-hero h1 { text-align: center !important; }
+  .hero .eyebrow, .ce-hero .eyebrow { text-align: center !important; }
+  .hero > p, .ce-hero > p { margin-left: auto !important; margin-right: auto !important; text-align: center !important; }
+  .hero .stats, .hero .hero-stats, .ce-hero .ce-stats { justify-content: center !important; }
+  .hero, .ce-hero { align-items: center; }
+}

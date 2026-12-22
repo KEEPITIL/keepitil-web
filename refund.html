@@ -1,17 +1,31 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="default">
 <head>
-<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no.0,viewport-fit=cover"/>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
-<meta name="description" content="KEEPITIL Refund Policy — memberships, tickets, challenge entries, and fees."/>
+<meta name="description" content="KEEPITIL Refund Policy — tickets and fees."/>
 <meta name="robots" content="index,follow"/>
 <title>Refund Policy — KEEPITIL</title>
-<link rel="stylesheet" href="/assets/css/tokens.css"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<meta property="og:title" content="Refund Policy — KEEPITIL">
+<meta property="og:description" content="KEEPITIL Refund Policy — tickets and fees.">
+<meta property="og:url" content="https://keepitil.com/refund">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://keepitil.com/keepitil-og.png">
+<meta name="twitter:image" content="https://keepitil.com/keepitil-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg,#0a0a0f);color:var(--text);font-family:var(--font);line-height:1.7;padding-bottom:72px}
 .wrap{max-width:820px;margin:0 auto;padding:var(--sp-5,56px) var(--sp-3,20px)}
+/* CLS (desktop + any JS): the static #main-nav above exists for crawlers and no-JS readers only; keepitil-shell.js removes it and, on desktop, adds body padding-top:66px and its own .wrap box
+   (max-width 1360px, 40px gutters, !important). Until then it rendered as an unstyled list and the page jumped (main 250 -> 66 px, 820 -> 1280 px wide: CLS 0.38 on /privacy at 1280).
+   With scripting on it is not painted (still in the DOM for crawlers; no-JS readers still see it) and the shell's final values are stated up front. */
+@media (scripting:enabled){#main-nav{display:none}}
+@media (min-width:861px){.wrap{max-width:1360px;padding-left:40px;padding-right:40px}}
+@media (min-width:861px) and (scripting:enabled){body{padding-top:66px}}
 h1{font-size:clamp(2rem,5vw,3rem);font-weight:900;margin-bottom:6px}
 .upd{color:var(--muted);font-size:.85rem;margin-bottom:var(--sp-4,32px)}
 h2{font-size:1.25rem;font-weight:800;margin:var(--sp-4,32px) 0 var(--sp-2,12px);color:var(--brand)}
@@ -32,60 +46,57 @@ a{color:var(--brand)}
      querySelectorAll('#main-nav, ...').remove() sweep) before it injects the real
      navigation, so this markup is gone by the time a visitor sees the page - it
      exists for crawlers and for no-JS readers, and adds no visual duplication.
-     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · EARN (+ Login). -->
+     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · PROFILE. -->
 <nav id="main-nav" aria-label="KEEPITIL platform"><div class="nav-inner">
   <a class="nav-logo" href="/"><span class="nav-brand">KEEPITIL</span></a>
-  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/shop/">SHOP</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/earn/">EARN</a></li></ul>
-  <a href="/apply" class="nav-cta">LOGIN</a>
-</div></nav>
+  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li></ul>
+  </div></nav>
 
-<div class="wrap">
+<main class="wrap">
 <h1>Refund Policy</h1>
-<div class="upd">KEEPITIL · Last updated 2026-09-14</div>
-
-<!-- KEEPITIL PRO membership refund section REMOVED 2026-09-14 (KODE).
-     This page still described cancelling a paid membership, annual renewals and a
-     non-refundable paid term. That product does not exist: Terms section 2 states
-     "Accounts are free. There is no paid membership and no subscription", the paid
-     membership was retired by Founder decision on 2026-08-18 (see the comment in
-     terms.html), there is no purchase or upgrade path anywhere in the public artifact,
-     and the memberships table holds zero rows and has never held one.
-
-     This page was simply missed in the 2026-08-18 pass, so removing it applies a
-     decision already made rather than making a new one. The reasoning recorded then
-     applies unchanged: Terms must not describe a product we do not sell, because a
-     stale billing clause is a promise to charge people - and a refund policy for a
-     membership nobody can buy is worse still, since it invites a reader to believe
-     they are being billed. -->
+<div class="upd">KEEPITIL · Last updated November 27, 2026</div>
 
 <h2>Event tickets</h2>
+<h3>What you pay</h3>
+<p><strong>Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable.</strong></p>
+<p>You need a free KEEPITIL account to buy a ticket. You pay the ticket price plus the service fee, by card through Stripe Checkout. The service fee is shown before you pay, as its own line on the event page and in Checkout. The organizer receives the full ticket price you paid, and the organizer's share is not reduced by the service fee.</p>
+<h3>The service fee</h3>
+<p>The service fee is <strong>not refundable</strong>, unless the refund is KEEPITIL's mistake, such as a duplicate charge or an error at checkout. In that case we refund the service fee as well. For any other refund, you get the ticket price back, not the service fee. See <a href="/organizer-fees">Organizer fees &amp; payouts</a> for how the fee is made up.</p>
+
+<h3>How to ask for a refund</h3>
+<p>Send the order details to <a href="/support/">keepitil.com/support</a> (choose Billing) or <a href="mailto:info@keepitil.com">info@keepitil.com</a>: the email on your KEEPITIL account, the event name and the date you bought. There is no refund button in your account. KEEPITIL issues the refund in Stripe. A refund can only go back to the card or payment method you paid with; Stripe cannot send it to a different card or bank account.</p>
 <ul>
 <li>For KEEPITIL-hosted events, tickets are refundable up to <strong>48 hours</strong> before the event start, unless the ticket is marked non-refundable at purchase.</li>
-<li>If KEEPITIL cancels an event, you get a full refund.</li>
 <li>Third-party events follow the organizer's own refund rules.</li>
 </ul>
 
-<h2>Challenge / contest entries</h2>
-<p>Entry fees are refundable before the challenge start; once a challenge has begun, entries are non-refundable except where required by law.</p>
+<h3>When a refund is issued</h3>
+<p>As soon as Stripe records the refund, your ticket is marked refunded on KEEPITIL, it stops being valid, and the seat goes back on sale. Stripe says you will see the refund as a credit about 5 to 10 business days later, depending on your bank.</p>
+<p>A refund can be for the full ticket price or for part of it. A partial refund is made at the organizer's request. Refunds for tickets are paid by the organizer, not by you and not by KEEPITIL, and the service fee is handled as described above.</p>
+
+<h3>If an event is canceled or postponed</h3>
+<ul>
+<li><strong>Canceled:</strong> you are entitled to a full refund of the ticket price. KEEPITIL issues it, and the organizer pays for it. An organizer cannot delete an event that has sold tickets: they refund every ticket first, and only then can the event be hidden.</li>
+<li><strong>Postponed or rescheduled:</strong> your ticket is typically valid for the new date. If you cannot attend the new date, ask for a refund as above, and it follows this policy and the organizer's stated rules.</li>
+</ul>
+<p>If you ask your bank to dispute the charge instead of asking us (a chargeback), the payment is reversed right away and the ticket may be voided (see the <a href="/ticket-terms">Ticket Terms</a>). If a dispute is lost, the disputed amount and Stripe's dispute fees are paid by the organizer. Please contact us first. Free RSVP tickets are never charged, so there is nothing to refund.</p>
 
 <h2>Partner links, rewards &amp; merchandise</h2>
-<p>EARN partner offers, reward programs, and the KEEPITIL apparel store are operated by other
+<p>Partner offers and the KEEPITIL apparel store are operated by other
 companies, and you pay those companies directly &mdash; KEEPITIL does not process those payments
 and cannot refund them. Refunds and cancellations for anything bought there follow that
-retailer's or partner's own policy. Rewards earned through a partner program are issued by that
-partner under its terms, not purchased from KEEPITIL, so there is nothing for KEEPITIL to refund.</p>
+retailer's or partner's own policy.</p>
 
 <h2>Other fees</h2>
 <p>Service or listing fees are generally non-refundable once the service has been provided. If something went wrong on our end, contact support and we'll make it right.</p>
 
-<h2>How refunds work</h2>
-<p>Approved refunds are issued to your original payment method via Stripe and typically post within 5–10 business days. To request a refund, use the contact/support link on keepitil.com with your order details.</p>
+<p>Selling tickets? See <a href="/organizer-fees">Organizer fees &amp; payouts</a> for fees, payouts, and who pays for refunds and disputes.</p>
 
 <p style="margin-top:var(--sp-5,56px)"><a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Policy</a> · <a href="/">Home</a></p>
-<p style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line,rgba(255,255,255,.1));font-size:.82rem;color:var(--muted,#9a94b4);line-height:1.7"><b>KEEPITIL</b><br>9252 Garden Grove Blvd, Ste 19 PMB 1066, Garden Grove, CA 92844<br>Contact: <a href="mailto:info@keepitil.com">info@keepitil.com</a><br>Last updated: September 14, 2026</p>
-</div>
-<script src="/assets/js/keepitil-radio.js?v=20261109a" defer></script>
-<script src="/assets/js/keepitil-ai.js?v=20260905a" defer></script>
-<script src="/keepitil-shell.js?v=20261031a" defer></script>
+<p style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line,rgba(255,255,255,.1));font-size:.82rem;color:var(--muted,#9a94b4);line-height:1.7"><b>KEEPITIL</b><br>9252 Garden Grove Blvd, Ste 19 PMB 1066, Garden Grove, CA 92844<br>Contact: <a href="mailto:info@keepitil.com">info@keepitil.com</a></p>
+</main>
+<script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>
+<script src="/keepitil-shell.js?v=20261221b" defer></script>
 </body>
 </html>

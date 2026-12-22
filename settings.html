@@ -6,16 +6,15 @@
 -->
 <html lang="en" data-theme="dark">
 <head>
-<link rel="stylesheet" href="/assets/css/tokens.css"/>
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>Settings | KEEPITIL</title>
 <link rel="icon" type="image/png" href="/assets/images/logo-green-nav.png"/>
-<script>(function(){try{var t=localStorage.getItem('kil-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="/assets/js/kil-theme-init.js?v=h7c4088ab"></script>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
 <style>
 :root,html[data-theme="dark"]{--bg:#0b0b0b;--surface:#141420;--surface2:#1b1b28;--text:#f0f0f0;--text-soft:rgba(240,240,240,.86);--muted:#8a8a99;--line:rgba(255,255,255,.09);--brand:#00e0a4;--cyan:#22d3ee;}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -37,6 +36,7 @@ h1.pt{font-family:var(--fh);font-size:2.4rem;letter-spacing:.03em;margin-bottom:
 .panel .psub{color:var(--muted);font-size:.9rem;margin-bottom:20px}
 .grp{display:none}.grp.on{display:block}
 .row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid var(--line)}
+.row[hidden]{display:none}   /* .row sets display:flex, which beats the UA [hidden] rule: the email-request row showed next to the Download button while MEMBER_DATA_CONTROLS is on */
 .row:last-child{border-bottom:0}
 .row .lbl{font-weight:600}.row .lbl small{display:block;color:var(--muted);font-weight:400;font-size:.82rem;margin-top:2px}
 .row .val{color:var(--text-soft);font-size:.92rem}
@@ -44,7 +44,7 @@ h1.pt{font-family:var(--fh);font-size:2.4rem;letter-spacing:.03em;margin-bottom:
 .tog{position:relative;width:46px;height:26px;flex:0 0 auto;border-radius:999px;background:var(--surface2);border:1px solid var(--line);cursor:pointer;transition:.2s}
 .tog::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
 .tog.on{background:var(--brand);border-color:var(--brand)}.tog.on::after{left:22px}
-select,input[type=text],input[type=email],input[type=password]{background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:var(--fb);font-size:.9rem;outline:none}
+select,input[type=text],input[type=email],input[type=password]{background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:var(--fb);font-size:1rem;outline:none}
 select:focus,input[type=text]:focus,input[type=email]:focus,input[type=password]:focus{border-color:var(--brand)}
 /* back-to-profile bar */
 .sback{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--text-soft);font-family:var(--fb);font-weight:600;font-size:.92rem;cursor:pointer;padding:6px 0;margin-bottom:6px}
@@ -63,7 +63,7 @@ select:focus,input[type=text]:focus,input[type=email]:focus,input[type=password]
 .gate p{color:var(--muted);margin-bottom:18px}
 .soon{font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);border:1px solid var(--cyan);border-radius:999px;padding:2px 8px;margin-left:8px}
 @media(max-width:760px){
-  .cols{grid-template-columns:1fr;gap:14px}
+  .cols{grid-template-columns:minmax(0,1fr);gap:14px}   /* minmax(0,…): the nowrap tab strip must scroll inside its box, not stretch the column past the screen */
   .snav{position:static;display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:6px}
   .snav::-webkit-scrollbar{display:none}
   .snav button{flex:0 0 auto;white-space:nowrap}
@@ -82,22 +82,21 @@ select:focus,input[type=text]:focus,input[type=email]:focus,input[type=password]
      querySelectorAll('#main-nav, ...').remove() sweep) before it injects the real
      navigation, so this markup is gone by the time a visitor sees the page - it
      exists for crawlers and for no-JS readers, and adds no visual duplication.
-     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · EARN (+ Login). -->
+     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · PROFILE. -->
 <nav id="main-nav" aria-label="KEEPITIL platform"><div class="nav-inner">
   <a class="nav-logo" href="/"><span class="nav-brand">KEEPITIL</span></a>
-  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/shop/">SHOP</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/earn/">EARN</a></li></ul>
-  <a href="/apply" class="nav-cta">LOGIN</a>
-</div></nav>
+  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li></ul>
+  </div></nav>
 
-<div class="wrap">
-  <button class="sback" onclick="goProfile()">‹ Back to profile</button>
+<main class="wrap" id="main">
+  <button class="sback" data-click="goProfile">‹ Back to profile</button>
   <h1 class="pt">Settings</h1>
 
   <div id="gate" class="gate" style="display:none">
     <h2>Log in to manage settings</h2>
     <p>Your preferences, theme, and notifications live in your KEEPITIL account. Theme still works while signed out.</p>
-    <a class="btn primary" href="/apply">Log in / Join</a>
-    <div style="margin-top:18px"><a class="btn" href="#" onclick="showAnyway();return false">Adjust theme only →</a></div>
+    <a class="btn primary" href="/apply?next=%2Fsettings">Log in / Join</a>
+    <div style="margin-top:18px"><button type="button" class="btn" data-click="setShowAnyway" data-a="[&quot;$e&quot;]">Adjust theme only →</button></div>
   </div>
 
   <div id="cols" class="cols" style="display:none">
@@ -117,13 +116,28 @@ select:focus,input[type=text]:focus,input[type=email]:focus,input[type=password]
         <h2>Account</h2><div class="psub">Manage how you sign in.</div>
         <div class="row"><div class="lbl">Handle</div><div class="val" id="acc-handle">—</div></div>
         <div class="row"><div class="lbl">Email<small>Used to sign in and for account notices</small></div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="email" id="acc-email-in" placeholder="you@email.com" style="min-width:180px"><button class="btn primary" onclick="saveEmail()">Update</button></div></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="email" id="acc-email-in" aria-label="Email address" placeholder="you@email.com" style="min-width:180px"><button class="btn primary" data-click="saveEmail">Update</button></div></div>
         <div class="row"><div class="lbl">Change password<small>At least 8 characters</small></div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="password" id="acc-pass" placeholder="New password" style="min-width:150px"><button class="btn" onclick="savePass()">Change</button></div></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="password" id="acc-pass" aria-label="New password" placeholder="New password" style="min-width:150px"><button class="btn" data-click="savePass">Change</button></div></div>
         <div class="row"><div class="lbl">Language</div>
-          <select data-k="language"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option><option value="de">Deutsch</option></select></div>
+          <select data-k="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option><option value="de">Deutsch</option></select></div>
         <div class="row"><div class="lbl">Two-factor authentication<small>Extra security at sign-in</small></div><a class="btn" href="mailto:info@keepitil.com">Set up →</a></div>
-        <div class="row"><div class="lbl">Sign out<small>End your session on this device</small></div><button class="btn danger" onclick="doLogout()">Log out</button></div>
+        <div class="row"><div class="lbl">Sign out<small>End your session on this device</small></div><button class="btn danger" data-click="doLogout">Log out</button></div>
+        <div class="row" id="exp-row"><div class="lbl">Download my data<small>A JSON file with everything tied to your account: account details and settings, your profiles and what you posted, events you submitted or own, saved events, who you follow, ticket orders and registrations, your comments, chat messages, playlists and other activity, billing and payout records, and messages you sent</small></div><button class="btn" id="exp-go" type="button" data-click="exportMyData">Download</button></div>
+        <div class="row" id="exp-mail-row" hidden><div class="lbl">Download my data<small>Email us and we will send you the same copy: account details and settings, your profiles and what you posted, events, saved events, who you follow, ticket orders and registrations, your comments, chat messages, playlists and other activity, billing and payout records, and messages you sent</small></div><a class="btn" href="mailto:info@keepitil.com?subject=My%20data%20request">Email us</a></div>
+        <div class="row" id="del-row"><div class="lbl">Delete account<small>Permanently removes your KEEPITIL account and the things only you own. This cannot be undone.</small></div><button class="btn danger" id="del-open" type="button" data-click="delOpen">Delete account…</button></div>
+        <div id="del-panel" hidden style="border:1px solid #ff6b6b;border-radius:14px;padding:16px;margin:8px 0 4px">
+          <div style="font-weight:800;margin-bottom:6px">Delete your account?</div>
+          <p style="margin:0 0 10px;font-size:.9rem">Your profile, profile page, saved events, follows and settings are deleted. Community posts and replies that other people answered stay, with your name and words removed. Events you submitted are not removed automatically: email info@keepitil.com before you delete your account if you want them taken down. Ticket orders you placed are kept for our records. This cannot be undone.</p>
+          <ul id="del-blockers" style="margin:0 0 10px;padding-left:18px;font-size:.9rem;color:#ff6b6b"></ul>
+          <label for="del-confirm" style="display:block;font-size:.85rem;margin-bottom:6px">Type <b>DELETE</b> to confirm</label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input type="text" id="del-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" style="min-width:160px" data-input="delSync">
+            <button class="btn danger" id="del-go" type="button" data-click="delGo" disabled>Delete my account</button>
+            <button class="btn" type="button" data-click="delClose">Cancel</button>
+          </div>
+          <div class="savez" id="sz-delete" role="status" aria-live="polite"></div>
+        </div>
         <div class="savez" id="sz-account"></div>
       </div>
 
@@ -165,10 +179,10 @@ select:focus,input[type=text]:focus,input[type=email]:focus,input[type=password]
       <div class="grp" data-g="privacy">
         <h2>Privacy</h2><div class="psub">Control who sees you.</div>
         <div class="row"><div class="lbl">Profile visibility</div>
-          <select data-k="privacy_visibility"><option value="public">Public</option><option value="members">Members only</option></select></div>
+          <select data-k="privacy_visibility" aria-label="Profile visibility"><option value="public">Public</option><option value="members">Members only</option></select></div>
         <div class="row"><div class="lbl">Show me in the Scene directory<small>Appear in search &amp; discovery</small></div><div class="tog" data-k="privacy_directory"></div></div>
         <div class="row"><div class="lbl">Allow messages from<small>Who can start a chat with you</small></div>
-          <select data-k="privacy_messages"><option value="everyone">Everyone</option><option value="members">Members</option><option value="none">No one</option></select></div>
+          <select data-k="privacy_messages" aria-label="Allow messages from"><option value="everyone">Everyone</option><option value="members">Members</option><option value="none">No one</option></select></div>
         <div class="savez" id="sz-privacy"></div>
       </div>
 
@@ -176,7 +190,7 @@ select:focus,input[type=text]:focus,input[type=email]:focus,input[type=password]
       <div class="grp" data-g="chat">
         <h2>Chat defaults</h2><div class="psub">Defaults for rooms you create.</div>
         <div class="row"><div class="lbl">Who can post</div>
-          <select data-k="chat_whocanpost"><option value="everyone">Everyone</option><option value="admins">Admins only</option></select></div>
+          <select data-k="chat_whocanpost" aria-label="Who can post"><option value="everyone">Everyone</option><option value="admins">Admins only</option></select></div>
         <div class="row"><div class="lbl">Approve new members<small>Review joins before they can see the room</small></div><div class="tog" data-k="chat_approve"></div></div>
         <div class="row"><div class="lbl">Read receipts<small>Let others see when you've read</small></div><div class="tog" data-k="chat_receipts"></div></div>
         <div class="savez" id="sz-chat"></div>
@@ -201,149 +215,13 @@ select:focus,input[type=text]:focus,input[type=email]:focus,input[type=password]
       </div>
     </section>
   </div>
-</div>
+</main>
 
-<script src="/assets/js/vendor/supabase-js.min.js"></script>
-<script>
-var SUPA_URL='https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
-var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ';
-var SB=null; try{ if(window.supabase) SB=window.supabase.createClient(SUPA_URL,SUPA_KEY); }catch(e){}
-var THEMES=[['dark','Dark','#0b0b0b'],['light','Light','#f4f5fa'],['midnight','Midnight','#070d1c'],['synthwave','Synth','#150018'],['sunset','Sunset','#160d07']];
-var STATE={}, SIGNED=false;
-
-/* ---- tabs ---- */
-document.getElementById('snav').addEventListener('click',function(e){
-  var b=e.target.closest('button'); if(!b) return;
-  var g=b.getAttribute('data-g');
-  [].forEach.call(document.querySelectorAll('.snav button'),function(x){x.classList.toggle('on',x===b);});
-  [].forEach.call(document.querySelectorAll('.grp'),function(x){x.classList.toggle('on',x.getAttribute('data-g')===g);});
-});
-
-/* ---- theme swatches ---- */
-function currentTheme(){try{return localStorage.getItem('kil-theme')||'dark';}catch(e){return 'dark';}}
-function renderThemes(){
-  var host=document.getElementById('themes'); host.innerHTML='';
-  THEMES.forEach(function(t){
-    var d=document.createElement('div'); d.className='sw'+(currentTheme()===t[0]?' on':''); d.style.background=t[2];
-    d.innerHTML='<span>'+t[1]+'</span>';
-    d.onclick=function(){ setTheme(t[0]); };
-    host.appendChild(d);
-  });
-}
-function setTheme(t){
-  document.documentElement.setAttribute('data-theme',t);
-  try{localStorage.setItem('kil-theme',t);}catch(e){}
-  renderThemes();
-  save({theme:t},'sz-appearance');
-}
-
-/* ---- toggles & selects ---- */
-function applyState(){
-  [].forEach.call(document.querySelectorAll('.tog[data-k]'),function(el){
-    var k=el.getAttribute('data-k'); el.classList.toggle('on', !!STATE[k]);
-    el.onclick=function(){ STATE[k]=!STATE[k]; el.classList.toggle('on',STATE[k]); var o={};o[k]=STATE[k]; save(o, szId(el)); };
-  });
-  [].forEach.call(document.querySelectorAll('select[data-k]'),function(el){
-    var k=el.getAttribute('data-k'); if(STATE[k]!=null) el.value=STATE[k];
-    el.onchange=function(){ STATE[k]=el.value; var o={};o[k]=el.value; save(o, szId(el)); };
-  });
-}
-function szId(el){var g=el.closest('.grp'); return g?('sz-'+g.getAttribute('data-g')):null;}
-
-/* ---- persistence ---- */
-function save(patch, szid){
-  for(var k in patch) STATE[k]=patch[k];
-  var sz= szid?document.getElementById(szid):null;
-  if(SIGNED && SB){
-    SB.rpc('save_my_settings',{p_settings:patch}).then(function(r){
-      if(sz){ sz.textContent = r && !r.error ? 'Saved ✓' : 'Saved on this device'; setTimeout(function(){sz.textContent='';},1800); }
-    });
-  } else {
-    try{localStorage.setItem('kil-settings',JSON.stringify(STATE));}catch(e){}
-    if(sz){ sz.textContent='Saved on this device'; setTimeout(function(){sz.textContent='';},1800); }
-  }
-}
-
-/* ---- KEEPITIL App push (VAPID web push; per-category opt-in) ---- */
-function pushSupported(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
-function urlB64ToU8(s){ var pad='='.repeat((4-s.length%4)%4); var b=(s+pad).replace(/-/g,'+').replace(/_/g,'/'); var raw=atob(b); var a=new Uint8Array(raw.length); for(var i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i); return a; }
-function setPushUI(on,msg){ var t=document.getElementById('pushTog'); if(t)t.classList.toggle('on',!!on); var st=document.getElementById('pushStatus'); if(st&&msg)st.textContent=msg; }
-function initPush(){
-  var t=document.getElementById('pushTog'); if(!t) return;
-  if(!pushSupported()){ setPushUI(false,'Not supported in this browser — install the KEEPITIL App from Chrome, or add to Home Screen on iPhone first'); t.style.opacity=.4; return; }
-  if(!SIGNED){ setPushUI(false,'Log in to turn on push'); t.style.opacity=.4; return; }
-  navigator.serviceWorker.ready.then(function(reg){
-    reg.pushManager.getSubscription().then(function(sub){ setPushUI(!!sub, sub?'On — alerts arrive on this device':'Turn on to get alerts even when KEEPITIL is closed'); });
-  });
-  t.onclick=function(){
-    var sz=document.getElementById('sz-push');
-    navigator.serviceWorker.ready.then(function(reg){
-      reg.pushManager.getSubscription().then(function(sub){
-        if(sub){
-          var ep=sub.endpoint;
-          sub.unsubscribe().then(function(){ SB.rpc('remove_push_subscription',{p_endpoint:ep}); setPushUI(false,'Off'); if(sz){sz.textContent='Push turned off';setTimeout(function(){sz.textContent='';},1800);} });
-          return;
-        }
-        Notification.requestPermission().then(function(perm){
-          if(perm!=='granted'){ setPushUI(false,'Blocked — allow notifications for keepitil.com in your browser settings'); return; }
-          SB.rpc('get_vapid_public').then(function(r){
-            var key=r&&r.data; if(!key){ setPushUI(false,'Could not load push key — try again'); return; }
-            reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:urlB64ToU8(key)}).then(function(ns){
-              var j=ns.toJSON();
-              SB.rpc('save_push_subscription',{p_endpoint:ns.endpoint,p_p256dh:(j.keys||{}).p256dh||'',p_auth:(j.keys||{}).auth||'',p_user_agent:navigator.userAgent}).then(function(rr){
-                var ok=rr&&rr.data&&rr.data.ok;
-                if(ok){ setPushUI(true,'On — alerts arrive on this device'); if(sz){sz.textContent='Push is on ✓ Pick your categories below';setTimeout(function(){sz.textContent='';},2600);} }
-                else { ns.unsubscribe(); setPushUI(false,'Could not save — try again'); }
-              });
-            }).catch(function(){ setPushUI(false,'Could not subscribe — try again'); });
-          });
-        });
-      });
-    });
-  };
-}
-
-function goProfile(){ var h=window.__myHandle; if(h){ location.href='/profile?slug='+encodeURIComponent(h); } else if(document.referrer&&/\/v31\//.test(document.referrer)){ history.back(); } else { location.href='/'; } }
-function saveEmail(){ var sz=document.getElementById('sz-account'); var el=document.getElementById('acc-email-in'); var email=(el.value||'').trim();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ if(sz){sz.textContent='Enter a valid email';setTimeout(function(){sz.textContent='';},2200);} return; }
-  if(!SB||!SIGNED){ if(sz)sz.textContent='Log in to change your email'; return; }
-  if(sz)sz.textContent='Updating…';
-  SB.auth.updateUser({email:email}).then(function(r){ if(sz){ sz.textContent=(r&&r.error)?('Could not update: '+r.error.message):'Check your new email to confirm the change ✓'; setTimeout(function(){sz.textContent='';},4000);} }); }
-function savePass(){ var sz=document.getElementById('sz-account'); var el=document.getElementById('acc-pass'); var p=(el.value||'');
-  if(p.length<8){ if(sz){sz.textContent='Password must be at least 8 characters';setTimeout(function(){sz.textContent='';},2200);} return; }
-  if(!SB||!SIGNED){ if(sz)sz.textContent='Log in to change your password'; return; }
-  if(sz)sz.textContent='Updating…';
-  SB.auth.updateUser({password:p}).then(function(r){ el.value=''; if(sz){ sz.textContent=(r&&r.error)?('Could not update: '+r.error.message):'Password changed ✓'; setTimeout(function(){sz.textContent='';},3000);} }); }
-function doLogout(){ if(SB){ SB.auth.signOut().then(function(){ location.href='/'; }); } else { location.href='/'; } }
-function showAnyway(){ document.getElementById('gate').style.display='none'; document.getElementById('cols').style.display='grid'; renderThemes(); }
-
-/* ---- boot ---- */
-(function boot(){
-  renderThemes();
-  if(!SB){ document.getElementById('gate').style.display='block'; return; }
-  SB.auth.getSession().then(function(res){
-    var s=res && res.data && res.data.session;
-    if(!s){ document.getElementById('gate').style.display='block'; return; }
-    SIGNED=true;
-    document.getElementById('cols').style.display='grid';
-    var u=s.user||{};
-    var emIn=document.getElementById('acc-email-in'); if(emIn) emIn.value=u.email||'';
-    var handle=(u.user_metadata&&(u.user_metadata.handle||u.user_metadata.username))||'';
-    document.getElementById('acc-handle').textContent=handle?('@'+handle):'—';
-    window.__myHandle=handle;
-    SB.rpc('get_my_settings').then(function(r){
-      STATE = (r && r.data) ? r.data : {};
-      // sensible defaults
-      ['notif_events','notif_chat','notif_follows','privacy_directory','chat_receipts','radio_autoplay'].forEach(function(k){ if(STATE[k]==null) STATE[k]=true; });
-      if(STATE.theme && STATE.theme!==currentTheme()){ document.documentElement.setAttribute('data-theme',STATE.theme); try{localStorage.setItem('kil-theme',STATE.theme);}catch(e){} renderThemes(); }
-      /* push categories are OPT-IN by design — no defaulting to true */
-      applyState();
-      initPush();
-    });
-  }).catch(function(){ document.getElementById('gate').style.display='block'; });
-})();
-</script>
-<script src="/assets/js/keepitil-ai.js?v=20260905a" defer></script>
-<script src="/keepitil-shell.js?v=20261031a" defer></script>
+<script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
+<script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
+<script src="/assets/js/pages/settings-main.js?v=h793c9c8c"></script>
+<script src="/assets/js/pages/settings-handle.js?v=haf14a278"></script>
+<script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>
+<script src="/keepitil-shell.js?v=20261221b" defer></script>
 </body>
 </html>

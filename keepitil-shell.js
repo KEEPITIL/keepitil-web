@@ -180,12 +180,21 @@
     addEventListener('resize', publishNavHeight, {passive:true});
     [60,400,1500].forEach(function(ms){ setTimeout(publishNavHeight, ms); });
 
+    /* --kil-sbw: the width the vertical scrollbar takes (0 on macOS/iOS/Android, where scrollbars overlay; ~15-17px on Windows/Linux).
+       100vw INCLUDES that gutter, so a 100vw full-bleed bar was wider than the page and the whole site scrolled sideways by the
+       gutter (live QA 2026-11-27: 3px at 1366). Full-bleed rules use calc(100vw - var(--kil-sbw)) instead. */
+    function publishScrollbar(){ var w=Math.max(0, window.innerWidth - document.documentElement.clientWidth); document.documentElement.style.setProperty('--kil-sbw', w+'px'); }
+    window.__kilPublishScrollbar=publishScrollbar;
+    publishScrollbar();
+    addEventListener('resize', publishScrollbar, {passive:true});
+    [60,400,1500].forEach(function(ms){ setTimeout(publishScrollbar, ms); });
+
     var fs=document.createElement('style'); fs.setAttribute('data-kil','filter-shell');
     fs.textContent='@media(min-width:861px){'
       /* flush to the nav, with the 3px overlap that kills the seam */
       + '.kil-filter-shell{position:sticky!important;top:var(--kil-filter-top,64px)!important;z-index:100;}'
       /* full-bleed opaque surface, controls held to a centred column inside it */
-      + '.kil-filter-shell,#vs-app .ce-bar.kil-filter-shell{width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;'
+      + '.kil-filter-shell,#vs-app .ce-bar.kil-filter-shell{width:calc(100vw - var(--kil-sbw,0px))!important;margin-left:calc(50% - 50vw + var(--kil-sbw,0px) / 2)!important;margin-right:calc(50% - 50vw + var(--kil-sbw,0px) / 2)!important;'
       +   'background:#0b0b12!important;max-width:none!important;'
       +   'padding-top:8px!important;padding-bottom:6px!important;'
       +   'padding-left:max(24px,calc(50vw - 680px))!important;padding-right:max(24px,calc(50vw - 680px))!important;}'
@@ -262,7 +271,7 @@
              tag ran the current one. Two different radio bars on one site, and the stale half
              was invisible to a cache bump because the URL never changed. Bump this WITH the
              page tags whenever keepitil-radio.js changes. */
-          var _rs=document.createElement('script'); _rs.defer=true; _rs.src='/assets/js/keepitil-radio.js?v=20261109a'; document.body.appendChild(_rs);
+          var _rs=document.createElement('script'); _rs.defer=true; _rs.src='/assets/js/keepitil-radio.js?v=20261219a'; document.body.appendChild(_rs);
         }
       }catch(e){} });
     }
@@ -295,7 +304,17 @@
     try{ w = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 0; }catch(e){}
     return w >= 861;
   }
+  /* GLOBAL PRIVACY CONTROL + DO NOT TRACK (Grok 2026-11-24; the privacy page promises both). A browser that sends either signal gets NO Google Analytics and NO Microsoft
+     Clarity: neither script is added, so no request is made to Google, Microsoft or Bing. Everyone else is unchanged. culture/index.html carries the same two-line check for
+     the video player (click-to-load); tests/gpc-honoured.test.cjs keeps the two identical. */
+  function __kilOptedOut(){
+    try{ if(navigator.globalPrivacyControl === true) return true; }catch(e){}
+    try{ if(navigator.doNotTrack === '1' || navigator.doNotTrack === 'yes' || window.doNotTrack === '1' || navigator.msDoNotTrack === '1') return true; }catch(e){}
+    return false;
+  }
+  try{ window.KIL_OPTED_OUT = __kilOptedOut(); }catch(e){}
   function __kilMountAnalytics(){
+    if(__kilOptedOut()){ try{ window['ga-disable-G-ZR36NRE4MT'] = true; }catch(e){} return; }
     /* GA4 */
     try{ if(!window.__kilGA4){ window.__kilGA4='G-ZR36NRE4MT';
       var _g=document.createElement('script'); _g.async=true; _g.src='https://www.googletagmanager.com/gtag/js?id=G-ZR36NRE4MT'; document.head.appendChild(_g);
@@ -309,10 +328,82 @@
   /* gtag() must exist BEFORE the tag loads or early calls are lost, so the queue shim is set up
      now and the network request is what gets deferred. */
   try{ window.dataLayer=window.dataLayer||[]; if(!window.gtag){ window.gtag=function(){dataLayer.push(arguments);}; } }catch(e){}
+  /* COOKIE CONSENT (KODE 2026-12-19, #169 redone on this shell). GA4 and Clarity load ONLY after a stored Accept (localStorage kil_cookie_consent = 'accepted').
+     No choice yet -> a banner with equal Accept / No thanks buttons, and nothing loads. 'declined' -> nothing loads and the analytics cookies are removed.
+     A browser that sends Global Privacy Control or Do Not Track never gets a banner and never loads either (the opt-out check above wins over any stored choice).
+     The footer "Cookie settings" link reopens the banner so the choice can be changed. tests/cookie-consent-gate.test.cjs. */
+  var __KIL_CONSENT_KEY = 'kil_cookie_consent';
+  function __kilConsent(){ try{ var v = localStorage.getItem(__KIL_CONSENT_KEY); return (v === 'accepted' || v === 'declined') ? v : ''; }catch(e){ return ''; } }
+  function __kilSetConsent(v){ try{ localStorage.setItem(__KIL_CONSENT_KEY, v); }catch(e){} }
+  function __kilClearAnalyticsCookies(){
+    try{
+      var names = ['_ga','_gid','_gat','_clck','_clsk','CLID','_cltk'];
+      (document.cookie || '').split(';').forEach(function(c){ var n = c.split('=')[0].replace(/^\s+/, ''); if(/^_ga_/.test(n) && names.indexOf(n) < 0) names.push(n); });
+      var host = location.hostname || '', parts = host.split('.'), doms = ['', host];
+      if(parts.length > 2) doms.push('.' + parts.slice(-2).join('.')); else if(parts.length === 2) doms.push('.' + host);
+      names.forEach(function(n){ doms.forEach(function(d){ document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : ''); }); });
+    }catch(e){}
+  }
+  function __kilConsentBanner(){
+    try{
+      if(__kilOptedOut() || document.getElementById('kil-consent')) return;
+      var b = document.createElement('div'); b.id = 'kil-consent'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Cookie choices');
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99985;max-width:560px;margin:0 auto;background:#12121c;color:#eceefb;border:1px solid #2a2a3a;border-radius:14px;padding:14px 16px;font:.85rem/1.45 Inter,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)';
+      var t = document.createElement('p'); t.style.cssText = 'margin:0 0 10px';
+      t.appendChild(document.createTextNode('Can KEEPITIL use Google Analytics and Microsoft Clarity to see how the site is used? Non-essential cookies and tracking wait for your choice. '));
+      var a = document.createElement('a'); a.href = '/privacy'; a.textContent = 'Privacy'; a.style.color = '#5cc8ff'; t.appendChild(a); b.appendChild(t);
+      var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px';
+      function btn(label, v){
+        var x = document.createElement('button'); x.type = 'button'; x.textContent = label; x.setAttribute('data-kil-consent', v);
+        x.style.cssText = 'flex:1;min-height:44px;border-radius:10px;border:1px solid #3a3a52;background:#1b1b2b;color:#eceefb;font:700 .9rem Inter,system-ui,sans-serif;cursor:pointer';
+        x.addEventListener('click', function(){
+          __kilSetConsent(v); if(b.parentNode) b.parentNode.removeChild(b);
+          if(v === 'accepted') __kilMountAnalytics(); else __kilClearAnalyticsCookies();
+        });
+        return x;
+      }
+      row.appendChild(btn('Accept', 'accepted')); row.appendChild(btn('No thanks', 'declined')); b.appendChild(row);
+      (document.body || document.documentElement).appendChild(b);
+    }catch(e){}
+  }
+  function __kilStartAnalytics(){
+    if(__kilOptedOut()){ __kilClearAnalyticsCookies(); return; }
+    var c = __kilConsent();
+    if(c === 'accepted') __kilMountAnalytics();
+    else if(c === 'declined') __kilClearAnalyticsCookies();
+    else __kilConsentBanner();
+  }
   try{
-    if(document.readyState === 'complete'){ setTimeout(__kilMountAnalytics, 0); }
-    else { window.addEventListener('load', function(){ setTimeout(__kilMountAnalytics, 0); }, { once:true }); }
-  }catch(e){ __kilMountAnalytics(); }
+    document.addEventListener('click', function(e){
+      var l = e.target && e.target.closest && e.target.closest('#kil-cookie-settings'); if(!l) return;
+      e.preventDefault(); var old = document.getElementById('kil-consent'); if(old && old.parentNode) old.parentNode.removeChild(old);
+      __kilConsentBanner();
+    });
+  }catch(e){}
+  try{
+    if(document.readyState === 'complete'){ setTimeout(__kilStartAnalytics, 0); }
+    else { window.addEventListener('load', function(){ setTimeout(__kilStartAnalytics, 0); }, { once:true }); }
+  }catch(e){ __kilStartAnalytics(); }
+  /* BROKEN OUTSIDE PICTURES (Grok 2026-11-24). Imported events and profiles hotlink pictures from other sites; images.ra.co now answers 403, so thumbnails showed as
+     broken-image icons (10 on one profile page, 1 on the home page). Any <img> whose address is on ANOTHER host and fails to load is swapped, once, for our own placeholder
+     (assets/images/event-placeholder.svg), every time it fails (including when a page script sets the outside address again). Same-site and data: images are never touched. A capture-phase listener sees every image, including ones added later; a sweep after
+     load catches the ones that failed before this script ran. tests/img-placeholder.test.cjs covers both. */
+  (function(){
+    var PH = '/assets/images/event-placeholder.svg';
+    function outside(src){ try{ var u = new URL(src, location.href); return (u.protocol === 'https:' || u.protocol === 'http:') && u.host !== location.host; }catch(e){ return false; } }
+    function swap(img){
+      try{
+        if(!img || img.tagName !== 'IMG') return;
+        var s = img.currentSrc || img.getAttribute('src') || ''; if(!s || !outside(s)) return;
+        /* No "already swapped" flag on purpose: a page script may put the outside address back (the event page does: _im.src=_u), and that must be swapped AGAIN.
+           It cannot loop: the placeholder is on our own host, so `outside(s)` is false when it is the one failing. */
+        img.removeAttribute('srcset'); img.src = PH; img.classList.add('kil-img-ph');
+      }catch(e){}
+    }
+    try{ document.addEventListener('error', function(ev){ swap(ev && ev.target); }, true); }catch(e){}
+    function sweep(){ try{ [].forEach.call(document.images, function(i){ if(i.complete && i.naturalWidth === 0 && i.getAttribute('src') && !/\.svg(\?|#|$)/i.test(i.getAttribute('src'))) swap(i);   /* an SVG with no intrinsic size also reports 0 */ }); }catch(e){} }
+    try{ if(document.readyState === 'complete') setTimeout(sweep, 0); else window.addEventListener('load', function(){ setTimeout(sweep, 0); }, { once:true }); }catch(e){}
+  })();
   /* Customer feedback widget — V3 only (floating "Feedback" pill -> Supabase feedback table). Added 2026-07-10. */
   try{ if(!window.__kilFeedbackLoad){ window.__kilFeedbackLoad=1;
     var _fb=document.createElement('script'); _fb.defer=true; _fb.src='/assets/js/keepitil-feedback.js?v=20260826a'; document.head.appendChild(_fb);
@@ -378,13 +469,22 @@
          Asking every registration to update forces that one to re-check now rather than on its
          own schedule. */
       navigator.serviceWorker.getRegistrations().then(function(rs){
-        rs.forEach(function(r){ try{ r.update(); }catch(e){} });
+        rs.forEach(function(r){ try{ var u=r.update(); if(u&&u.catch) u.catch(function(){}); }catch(e){} });   /* update() REJECTS (InvalidStateError) when the worker is mid-install: try/catch cannot see a rejection (live sweep D17) */
       }).catch(function(){});
     }
   }catch(e){}
-  /* Install banner: Android/desktop via beforeinstallprompt; iOS gets a one-time Share hint. */
+  /* Install: OPENS ONLY WHEN THE USER ASKS (owner rule 2026-11-20: the KEEPITIL site has no
+     pop-ups that open by themselves). This block used to append a #kil-pwa-banner on its own:
+     from the beforeinstallprompt handler on Android/desktop Chrome, and from a 2.6s timer on
+     iOS. Now nothing is shown on load, on a timer, on scroll or on the browser event.
+     - beforeinstallprompt is still captured: preventDefault (no mini-infobar) and the event is
+       stashed in _dp so a later click can use it.
+     - The footer's "Install app" link (data-kil-install, built in build() below) is the only
+       trigger. It calls the stashed prompt() if there is one, otherwise it shows the existing
+       Add-to-Home steps (iOS Safari always, since iOS never fires the event).
+     - window.KIL.install is published only when install is possible; build() reads it, so the
+       link is absent when the app is already installed (standalone display mode). */
   try{
-    var _IK='kil-pwa-hint-2026';
     /* The capacitor:// arm is why the banner was appearing INSIDE the native app: the WKWebView
        wrapper reports neither display-mode:standalone nor navigator.standalone, so both original
        tests passed and it offered to install an app the user was already standing in. */
@@ -392,36 +492,9 @@
       ||window.navigator.standalone===true
       ||/capacitor|ionic/i.test(location.protocol);
     /* FOUNDER DIRECTIVE 2026-08-07: install UI is ON — ship the free installable PWA now,
-       native Expo app later. (Supersedes the 2026-07-16 "off until App Store launch" hold.)
-       Banner is dismissible and remembers the dismissal via localStorage key _IK. */
+       native Expo app later. (Supersedes the 2026-07-16 "off until App Store launch" hold.) */
     var _INSTALL_UI=true;
-    if(_INSTALL_UI && !_standalone && !localStorage.getItem(_IK)){
-      var _dismiss=function(){ try{localStorage.setItem(_IK,'1');}catch(e){} var b=document.getElementById('kil-pwa-banner'); if(b)b.remove(); };
-      var _show=function(msg,btnLabel,onBtn){
-        if(document.getElementById('kil-pwa-banner'))return;
-        var b=document.createElement('div'); b.id='kil-pwa-banner';
-        /* Bottom-docked, ABOVE the chat button (Founder 2026-08-21 — it was covering the middle
-           of every page on a phone).
-           History: it was bottom:104px/z-index:900 and sat UNDER the chat button, so on 2026-08-15
-           it was centred to escape by geometry. That traded a small overlap for a worse one — a
-           fixed, undismissed banner parked over the centre of the viewport on every page, following
-           the scroll, hiding whatever the visitor came to read.
-           This keeps the geometric fix and drops the collision: the banner is a full-width bar
-           stacked above the chat FAB and the bottom nav, so nothing overlaps at any z-index and
-           the content it interrupts is empty page margin instead of the middle of the feed. */
-        var _lift = 'calc(var(--kil-bnav-h,62px) + var(--kil-mbar-h,0px) + 86px + env(safe-area-inset-bottom,0px))';
-        b.style.cssText='position:fixed;left:12px;right:12px;bottom:'+_lift+';margin:0 auto;'
-          +'max-width:520px;z-index:1150;background:#12121c;border:1px solid #2a2a3a;border-radius:14px;'
-          +'padding:14px;display:flex;align-items:center;gap:10px;box-shadow:0 18px 48px rgba(0,0,0,.6);'
-          +'font-family:Inter,system-ui,sans-serif;font-size:.85rem;color:#f0f0f0';
-        b.innerHTML='<img src="/icon-192.png" alt="" style="width:34px;height:34px;border-radius:8px;flex:0 0 34px">'+
-          '<span style="flex:1;line-height:1.35">'+msg+'</span>'+
-          (btnLabel?'<button id="kil-pwa-go" style="background:linear-gradient(90deg,#00b4ff,#22e39b);color:#04121b;border:0;border-radius:9px;padding:8px 14px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap">'+btnLabel+'</button>':'')+
-          '<button id="kil-pwa-x" aria-label="Dismiss" style="background:none;border:0;color:#9aa0b0;font-size:1.1rem;cursor:pointer;padding:4px">&times;</button>';
-        document.body.appendChild(b);
-        var x=document.getElementById('kil-pwa-x'); if(x)x.addEventListener('click',_dismiss);
-        var g=document.getElementById('kil-pwa-go'); if(g&&onBtn)g.addEventListener('click',onBtn);
-      };
+    if(_INSTALL_UI && !_standalone){
       var _ios=/iphone|ipad|ipod/i.test(navigator.userAgent||'');
       var _dp=null;
       /* Full-screen step-by-step overlay for when no native prompt is available (iOS always; Android if the prompt was consumed). */
@@ -440,16 +513,27 @@
         o.addEventListener('click',function(e){ if(e.target===o||e.target.id==='kil-pwa-instr-x'){ o.remove(); } });
         document.body.appendChild(o);
       };
-      /* The banner button ALWAYS does something: native prompt if we have it, else instructions. */
-      var _onInstall=function(){
-        if(_dp){ try{ _dp.prompt(); _dp.userChoice.then(_dismiss); _dp=null; return; }catch(e){} }
+      /* Called only from the click below. prompt() is single-use, so _dp is cleared first; a
+         second click falls back to the steps. */
+      var _openInstall=function(){
+        if(_dp){ var p=_dp; _dp=null; try{ p.prompt(); return; }catch(e){} }
         _instr();
       };
-      var _showBanner=function(){ _show('Add <b>KEEPITIL</b> to your home screen — events, scene &amp; radio, one tap away.','Install',_onInstall); };
-      window.addEventListener('beforeinstallprompt',function(ev){ ev.preventDefault(); _dp=ev; _showBanner(); });
-      window.addEventListener('appinstalled',_dismiss);
-      /* iOS never fires beforeinstallprompt, so show the banner ourselves; its button opens the instructions. */
-      if(_ios){ setTimeout(_showBanner,2600); }
+      /* Stash only. Showing anything from here is exactly what the owner rule forbids. */
+      window.addEventListener('beforeinstallprompt',function(ev){ ev.preventDefault(); _dp=ev; });
+      window.addEventListener('appinstalled',function(){
+        _dp=null;
+        try{ if(window.KIL) delete window.KIL.install; }catch(e){}
+        document.querySelectorAll('[data-kil-install]').forEach(function(a){ a.remove(); });
+      });
+      document.addEventListener('click',function(e){
+        var a=e.target&&e.target.closest&&e.target.closest('[data-kil-install]');
+        if(!a)return;
+        e.preventDefault();
+        _openInstall();
+      });
+      window.KIL=window.KIL||{};
+      window.KIL.install={open:_openInstall};
     }
   }catch(e){}
   /* ── KIL.eventDate / KIL.localDate — THE sitewide event date formatter. Added 2026-07-16.
@@ -514,8 +598,10 @@ var ICON_GEOMETRY = {
      the rename but they are NOT dead config - each is referenced by a live NAV row below, and
      KIL_ICONS.set(name, geometry) is a public extension point whose documented example is
      set('radio', ...). Renaming the keys would break that contract for zero user-visible gain,
-     so the mapping is documented here instead. The 'profile' and 'settings' glyphs were
-     removed in 2026-09-09 because nothing referenced them. 'shop' is the Shop tab. */
+     so the mapping is documented here instead. The 'settings' glyph was removed in 2026-09-09 because nothing
+     referenced it; 'profile' was removed with it and put back 2026-11-29: the header icon row still asks for it (every page logged
+     "no icon named profile"). tests/shell-icons.test.cjs fails when any icon() call names a glyph that is not defined. 'shop' is the Shop tab. */
+  profile: '<circle cx="12" cy="8.2" r="3.6"/><path d="M4.6 20c.9-4.1 3.9-6.2 7.4-6.2s6.5 2.1 7.4 6.2"/>',   /* the Profile link in the header icon row (id v3s-iconprof) asks for it */
   shop: '<path d="M6.2 8h11.6l-1 12.2H7.2L6.2 8z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/>',
   culture: '<path d="M6.5 4.8h11"/><path d="M4.6 7.6h14.8"/>'
          + '<rect x="3" y="10.4" width="18" height="9.8" rx="2.2"/>'
@@ -602,14 +688,18 @@ var DESTINATIONS=[
    tint:'#22e07a', glow:'rgba(34,224,122,.75)'},
   {href:'/create/',  label:'Create',  pill:'CREATE',   icon:'vs',      match:/(^|\/)(create|vs)(\.html)?\/?$/,
    tint:'#ff5c8a', glow:'rgba(255,92,138,.75)'},
-  /* Shop sits between Create and Culture. Selected state is logo-blue (#5CD6FF label,
-     #1E9BFF glow), the same active treatment the other tabs use for their own tint. */
-  {href:'/shop/',    label:'Shop',    pill:'SHOP',     icon:'shop',    match:/(^|\/)shop(\.html)?(\/|$)/,
-   tint:'#5CD6FF', glow:'rgba(30,155,255,.75)'},
+  /* NO SHOP TAB (Joe 2026-11-20 6:38 PM: "No shop button allowed as the core mobile tabs on the
+     bottom navigations for the Keepitil website or apps."). The nav is EXACTLY five:
+     Discover, Connect, Create, Culture, Earn. /shop/ stays live, reached from the Earn carousel
+     and the footer. Guarded by assets/js/nav-five-tabs.test.mjs. */
   {href:'/culture/', label:'Culture', pill:'CULTURE',  icon:'culture', match:/(^|\/)culture(\.html)?\/?$/,
    tint:'#a06bff', glow:'rgba(160,107,255,.75)'},
-  {href:'/earn/',    label:'Earn',    pill:'EARN',     icon:'radio',   match:/(^|\/)(earn|radio)(\.html)?\/?$/,
-   tint:'#ff9f43', glow:'rgba(255,159,67,.75)'}
+  /* PROFILE IS THE FIFTH BUTTON (Joe 12-11, via KODE; replaces Earn): Discover, Connect, Create, Culture, Profile.
+     Earn and Login are NOT in the top nav any more. /earn/ stays live, reached from the footer; Login is the Profile
+     button itself while signed out (it opens the login door /apply; signed in it opens /profile). `account:true` marks
+     the slot so applyAuthState can retarget it. Guarded by assets/js/nav-five-tabs.test.mjs. */
+  {href:'/apply',    label:'Profile', pill:'PROFILE',  icon:'profile', match:/(^|\/)(profile|apply|settings)(\.html)?\/?$/,
+   tint:'#ff9f43', glow:'rgba(255,159,67,.75)', account:true}
 ];
 /* ── K4: the destination rail, for pages that want to surface the map in their own body ────
    Explore's own content was 93 event links, 1 to Culture, 1 to Scene, and ZERO to Radio or VS.
@@ -654,6 +744,11 @@ window.KIL_NOT_FOUND = function(opts){
 
   /* noindex,follow — the page should drop out of the index while its links stay crawlable, so
      a wrong URL still passes authority to the real destinations below. */
+  /* live walk KIL-W15 (2026-12-07): event.html and profile.html ship a static <meta name="robots" content="index,follow">.
+     Appending a second meta left that one first, so readers that take the first robots tag (and the walk's check) still
+     saw index,follow on a not-found profile or event. Every robots meta the page already has now says noindex,follow too. */
+  var _rb = document.querySelectorAll('meta[name="robots"]:not([data-kil-404])');
+  for(var _ri=0; _ri<_rb.length; _ri++) _rb[_ri].setAttribute('content','noindex,follow');
   if(!document.querySelector('meta[name="robots"][data-kil-404]')){
     var m = document.createElement('meta');
     m.name = 'robots';
@@ -669,7 +764,7 @@ window.KIL_NOT_FOUND = function(opts){
   var host = opts.into && document.querySelector(opts.into);
   if(!host) host = document.querySelector('main') || document.body;
   host.innerHTML =
-    '<div class="kil-404" role="status" style="max-width:560px;margin:12vh auto;padding:0 20px;text-align:center">'
+    '<div class="kil-404" role="status" style="max-width:560px;margin:0 auto;padding:12vh 20px;text-align:center">'
     + '<div style="font-size:2.6rem;margin-bottom:10px" aria-hidden="true">🔍</div>'
     + '<h1 style="font-family:\'Bebas Neue\',Inter,sans-serif;font-size:2rem;letter-spacing:.04em;margin:0 0 10px;color:#fff">'
     + (opts.heading || ('That ' + what + ' isn’t here')) + '</h1>'
@@ -714,6 +809,12 @@ function mountDestinationRails(){
 }
 
 /* Everything except the home slot — what the header and footer list as words. */
+/* Where an account slot points: /profile when a Supabase session is stored on this device, else the login door. applyAuthState corrects it once the session is checked. */
+function acctHref(d){
+  if(!d.account) return d.href;
+  try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(/^sb-.*-auth-token$/.test(k) && localStorage.getItem(k)) return '/profile'; } }catch(e){}
+  return '/apply';
+}
 function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.home; }); }
   var THEMES=[['default','Default','#00b4ff'],['spring','Spring','#22e39b'],['summer','Summer','#ff7a1a'],['fall','Fall','#ff3b4e'],['winter','Winter','#00b4ff'],['halloween','Halloween','#ff7a1a'],['holidays','Holidays','#e63946']];
   function build(){
@@ -731,7 +832,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
          scheme, not one per breakpoint. Home is the wordmark here, so DISCOVER isn't repeated. */
       var links = namedDestinations().map(function(d){
         var on = !!(d.match && d.match.test(location.pathname));
-        return '<a href="'+d.href+'" title="'+d.label+'"'+(on?' class="on" aria-current="page"':'')+'>'+(d.pill||d.label)+'</a>';
+        return '<a href="'+acctHref(d)+'" title="'+d.label+'"'+(d.account?' data-kil-acct="1"':'')+(on?' class="on" aria-current="page"':'')+'>'+(d.pill||d.label)+'</a>';
       }).join('');
       var cur=document.documentElement.getAttribute('data-theme')||'default';
       var swatches = THEMES.map(function(t){return '<button class="v3t-sw'+(t[0]===cur?' on':'')+'" data-t="'+t[0]+'" title="'+t[1]+'" style="background:'+t[2]+'"></button>';}).join('');
@@ -744,12 +845,12 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
         }).join('')
         +'<a href="/apply" id="v3s-iconprof" class="v3s-contextual" aria-label="Profile">'+icon('profile')+'</a>'
         +'</div>';
-      var hdr = document.createElement('nav'); hdr.id='v3shell-nav';
+      var hdr = document.createElement('nav'); hdr.id='v3shell-nav'; hdr.setAttribute('aria-label','Main');
       if(RULES.gear==='hamburger') hdr.classList.add('on-profile');
       hdr.innerHTML =
         '<div class="v3s-inner">'
         +'<div class="v3s-brand">'
-          +'<button class="v3s-logobtn" id="v3s-logobtn" title="Change style" aria-label="Home / change site style"><img class="v3s-logo" src="/keepitil-x-blue.png" alt="KEEPITIL"></button>'
+          +'<button class="v3s-logobtn" id="v3s-logobtn" title="Change style" aria-label="Home / change site style"><img class="v3s-logo" src="/keepitil-x-blue.png" alt="KEEPITIL" width="66" height="44"></button>'
           /* Founder 2026-08-19: the wordmark IS the home slot (see the note above — Discovery is
              deliberately not repeated in the links row), so renaming the destination means
              renaming this text. It read KEEPITIL, which is why the footer said Discovery and the
@@ -760,10 +861,10 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
         +'<div class="v3s-links">'+links+'</div>'
         +iconRow
         /* P0c (Founder 2026-07-16): NO settings gear in the shell nav — Settings is reachable ONLY via the profile-page hamburger. */
-        +'<a href="/apply" class="v3s-cta">LOGIN</a>'
+        +'<a href="/apply" class="v3s-cta" style="display:none" aria-hidden="true" tabindex="-1">LOGIN</a>'   /* no Login in the top nav (Joe 12-11): the Profile button is the login door; this node only becomes the profile-page hamburger */
         +'<button class="v3s-burger" aria-label="menu"><span></span><span></span><span></span></button>'
         +'</div>'
-        +'<div class="v3s-menu">'+links+'<a href="/apply" id="v3s-mlogin">Login</a></div>';
+        +'<div class="v3s-menu">'+links+'</div>';
       /* checkout/system pages are chromeless (page_standards.loads_shell_nav=false): no top nav.
          Mobile: the top bar is REMOVED entirely (bottom-nav only) — desktop keeps it as-is. */
       if(RULES.nav!==false){
@@ -780,9 +881,13 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           +'<span class="fa-pmb"> PMB 1066,</span> '
           +'<span class="fa-l2">Garden Grove, CA 92844</span>'
           +'<span class="fa-mail"> · <a href="mailto:info@keepitil.com">info@keepitil.com</a></span></p></div>'
-        +'<nav class="v3-foot-links">'
-        +DESTINATIONS.map(function(d){ return '<a href="'+d.href+'">'+d.label+'</a>'; }).join('')
-        +'<a href="/apply">Login</a></nav>'
+        +'<nav class="v3-foot-links" aria-label="Footer">'
+        +DESTINATIONS.filter(function(d){ return !d.account; }).map(function(d){ return '<a href="'+d.href+'">'+d.label+'</a>'; }).join('')
+        /* Earn left the top nav (Joe 12-11); it is reachable from here. */
+        +'<a href="/earn/">Earn</a>'
+        /* Shop is a footer link, never a nav tab (Joe 2026-11-20). */
+        +'<a href="/shop/">Shop</a>'
+        +'<a href="/apply" id="v3-foot-login">Login</a></nav>'
         +'<div class="v3-foot-social">'
           +'<a href="https://instagram.com/keepitil" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2.2c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.06.41 2.23.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.23-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41-.56-.22-.96-.48-1.38-.9-.42-.42-.68-.82-.9-1.38-.16-.42-.36-1.06-.41-2.23C2.21 15.58 2.2 15.2 2.2 12s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.21 8.8 2.2 12 2.2zm0 3.2A6.6 6.6 0 1012 18.6 6.6 6.6 0 0012 5.4zm0 10.9a4.3 4.3 0 110-8.6 4.3 4.3 0 010 8.6zm6.85-11.2a1.54 1.54 0 11-3.08 0 1.54 1.54 0 013.08 0z"/></svg></a>'
           +'<a href="https://tiktok.com/@keepitil" target="_blank" rel="noopener noreferrer" aria-label="TikTok"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16.6 5.82a4.28 4.28 0 01-1.06-2.82h-3.11v12.34a2.34 2.34 0 01-2.34 2.28 2.34 2.34 0 01-2.34-2.34 2.34 2.34 0 013.02-2.24V9.87a5.44 5.44 0 00-.68-.04A5.45 5.45 0 003.6 15.28a5.45 5.45 0 0010.9 0V8.9a7.35 7.35 0 004.3 1.38V7.16a4.28 4.28 0 01-2.2-1.34z"/></svg></a>'
@@ -791,10 +896,15 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           +'<a href="https://facebook.com/keepitil" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M22 12a10 10 0 10-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0022 12z"/></svg></a>'
           +'<a href="mailto:info@keepitil.com" aria-label="Email KEEPITIL"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V6a2 2 0 00-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg></a>'
         +'</div></div>'
-        +'<div class="v3-foot-legal" style="max-width:var(--maxw,1400px);margin:14px auto 0;font-size:.78rem;opacity:.7;display:flex;gap:14px;flex-wrap:wrap;align-items:center">'
+        +'<div class="v3-foot-legal" style="max-width:var(--maxw,1400px);margin:14px auto 0;font-size:.78rem;display:flex;gap:14px;flex-wrap:wrap;align-items:center">'
         +'<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refunds</a>'
         +'<a href="/ticket-terms"><span class="lg-f">Ticket Terms</span><span class="lg-s">Tickets</span></a>'
         +'<a href="/community-guidelines"><span class="lg-f">Community Guidelines</span><span class="lg-s">Rules</span></a>'
+        +'<a href="/support/">Support</a>'
+        +'<a href="/privacy#your-choices" id="kil-cookie-settings"><span class="lg-f">Cookie settings</span><span class="lg-s">Cookies</span></a>'
+        /* The ONLY way the install prompt/steps open (see the Install block above). Absent when
+           the app is already installed, because window.KIL.install is only set when it is not. */
+        +(window.KIL&&window.KIL.install?'<button type="button" class="kil-install-link" data-kil-install><span class="lg-f">Install app</span><span class="lg-s">Install</span></button>':'')
         +'<span style="margin-left:auto">© '+(new Date().getFullYear())+' KEEPITIL</span></div>'
         +'<p class="v3-foot-entity">KEEPITIL LLC · Garden Grove, CA</p>';
       if(RULES.nav!==false) document.body.appendChild(f);
@@ -850,10 +960,8 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
         ov.innerHTML='<div style="background:#15151f;border-radius:18px 18px 0 0;width:100%;max-width:520px;padding:14px 18px 26px">'
           +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="color:#fff;font-size:1.08rem">Create</b><button id="kilCX" style="background:none;border:0;color:#888;font-size:1.6rem;line-height:1;cursor:pointer">&times;</button></div>'
           +item('Feed post','/profile?create=feed')
-          /* /create-event is admin-only — it runs rpc('is_admin') and bounces everyone
-             else to submit-event, dropping query params. The public create path is
-             submit-event. §C's chat surface must use this same destination. */
-          +item('Event','/submit-event')
+          /* Signed-in accounts create their own event at /create-event. Calendar listings of a show you found stay on /submit-event. */
+          +item('Event','/create-event')
           +item('Collection','/profile?tab=saved&create=collection')
           +'<a href="/profile?tab=chat&create=chat" style="display:block;color:#e8e8f0;padding:15px 8px;text-decoration:none;font-weight:700;font-size:1.02rem">Chat</a>'
           +'</div>';
@@ -883,8 +991,19 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           b.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); });
           document.body.appendChild(b);
           /* Passive listener — this fires on every scroll frame and must never block it. */
-          var tick=function(){ b.classList.toggle('on', (window.scrollY||document.documentElement.scrollTop||0) > 400); };
+          /* live walk KIL-W21 (2026-12-07): scrolled to the bottom at 1280, the square sat on the last footer line and hid
+             "KEEPITIL LLC ..." (and the address on /privacy). Its size and spot stay as tuned on 2026-08-22; it now steps
+             out of view while it overlaps the page's last <footer>, and comes back as soon as you scroll up off it. */
+          var overFoot=function(){
+            var fs=document.getElementsByTagName('footer'); if(!fs.length) return false;
+            /* offsetTop/Left of a fixed element are viewport coordinates WITHOUT its transform: the hidden state slides 16px,
+               and measuring that would flip the answer at the edge (flicker). */
+            var fr=fs[fs.length-1].getBoundingClientRect(), t=b.offsetTop, l=b.offsetLeft, h=b.offsetHeight, w=b.offsetWidth;
+            return h>0 && fr.height>0 && fr.top<t+h && fr.bottom>t && fr.left<l+w && fr.right>l;
+          };
+          var tick=function(){ b.classList.toggle('on', (window.scrollY||document.documentElement.scrollTop||0) > 400 && !overFoot()); };
           window.addEventListener('scroll',tick,{passive:true});
+          window.addEventListener('resize',tick,{passive:true});
           tick();
         }catch(e){}
       };
@@ -917,8 +1036,8 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           }
 
           if(document.getElementById('kil-bnav')) return;
-          var bn=document.createElement('nav'); bn.id='kil-bnav';
-          /* One slot per destination in DESTINATIONS, including Shop. Create WAS the centre slot — it is an action,
+          var bn=document.createElement('nav'); bn.id='kil-bnav'; bn.setAttribute('aria-label','Tabs');
+          /* One slot per destination in DESTINATIONS (five; no Shop). Create WAS the centre slot — it is an action,
              not a place, and mixing it in is what left no room for Radio and VS. It moves to
              a floating button above the bar, calling the same __kilCreateMenu as before.
              Profile leaves the bar for the contextual slot: it is account state, not a
@@ -964,7 +1083,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
             var an=(d.pill&&d.pill!==d.label)?(d.pill+' — '+d.label):d.label;
             if(d.home) return '<a href="'+d.href+'" id="kb-home" aria-label="'+an+'"'+mark+'>'
               +destinationIcon(d)+pill+'</a>';
-            return '<a href="'+d.href+'" aria-label="'+an+'"'+mark+' style="color:'+d.tint
+            return '<a href="'+acctHref(d)+'"'+(d.account?' data-kil-acct="1"':'')+' aria-label="'+an+'"'+mark+' style="color:'+d.tint
               +';filter:drop-shadow(0 0 5px '+d.glow+')">'+destinationIcon(d)+pill+'</a>';
           }).join('');
           document.body.appendChild(bn);
@@ -993,7 +1112,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
              the chat button, which §C keeps. */
           /* kil-radio: on a phone the compact bar now docks on the nav (Founder 2026-09-24), so a
              page with no footer has to clear it too. */
-          var PINNED_IDS=['kil-bnav','kilo-btn','kil-radio'];
+          var PINNED_IDS=['kil-bnav','kil-radio'];  /* kilo-btn (AI chat) removed 2026-12-13 */
           var publishBarHeight=function(){
             var h=Math.round(bn.getBoundingClientRect().height);
             if(h>0 && h<=BNAV_MAX_H) document.documentElement.style.setProperty('--kil-bnav-h', h+'px');
@@ -1025,6 +1144,35 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
                leaves exactly the band the active page owns. */
             var usable=Math.round(window.innerHeight - safeTop - bnavH);
             if(usable>120) de.style.setProperty('--kil-vh', usable+'px');
+
+            /* ── FIT FULL-SCREEN HEROES TO WHAT IS ACTUALLY ON SCREEN (Founder 2026-12-13) ──────
+               "all other page metrics are cut off and not fully visible" (iOS app, Connect/Culture/
+               Discover). The heroes are sized `--kil-vh + --kil-safe-top`, which is only right when
+               the hero starts at y=0. The native app's kil-native.js gives body
+               padding-top:env(safe-area-inset-top), so there the hero starts one status bar lower and
+               its metric labels land behind the bottom nav by exactly that much.
+               Instead of guessing which context we are in, measure: the hero's real top in the
+               document, and the real top of the bottom nav (or the compact radio bar docked on it).
+               A hero that follows the shell contract (its min-height equals vh + safe-top) is resized
+               so its bottom meets that edge. Phones only; anything else is left alone. */
+            try{
+              var heroes=document.querySelectorAll('.hero');
+              var mob=window.matchMedia('(max-width:860px)').matches;
+              var edge=bn.getBoundingClientRect().top;
+              var rb=document.getElementById('kil-radio');
+              if(rb){ var rcs=getComputedStyle(rb), rr=rb.getBoundingClientRect();
+                if(rcs.display!=='none' && rcs.visibility!=='hidden' && rr.height>0 && rr.bottom>edge-4 && rr.top<edge) edge=rr.top; }
+              for(var hi=0;hi<heroes.length;hi++){
+                var hero=heroes[hi];
+                hero.style.removeProperty('min-height');
+                if(!mob || !hero.offsetParent || !(edge>200)) continue;
+                var mh=parseFloat(getComputedStyle(hero).minHeight);
+                if(!(Math.abs(mh-(usable+safeTop))<=2)) continue;
+                var docTop=hero.getBoundingClientRect().top+(window.scrollY||0);
+                var fit=Math.round(edge-docTop);
+                if(fit>200 && Math.abs(fit-mh)>1) hero.style.setProperty('min-height', fit+'px', 'important');
+              }
+            }catch(_e){}
 
             /* Distance from the bottom of the viewport to the highest pinned control. */
             var vh=window.innerHeight, top=vh;
@@ -1089,7 +1237,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           /* Re-measure once styles have actually landed, and keep the same late cadence the
              Create button uses for its own after-the-fact positioning. */
           if(window.requestAnimationFrame) requestAnimationFrame(publishBarHeight);
-          [0,200,800,2000].forEach(function(ms){ setTimeout(publishBarHeight, ms); });
+          [0,200,800,2000,4000,7000].forEach(function(ms){ setTimeout(publishBarHeight, ms); });
           window.addEventListener('resize', publishBarHeight);
           window.addEventListener('orientationchange', publishBarHeight);
           window.addEventListener('load', publishBarHeight);
@@ -1146,6 +1294,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     m.style.cssText='position:absolute;z-index:10050;min-width:190px;background:#12121c;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,.55)';
     m.innerHTML='<button data-a="edit" style="display:block;width:100%;text-align:left;background:none;border:0;color:#eceefb;font:600 .9rem Inter,sans-serif;padding:11px 13px;border-radius:8px;cursor:pointer">Edit profile</button>'
       +'<button data-a="settings" style="display:block;width:100%;text-align:left;background:none;border:0;color:#eceefb;font:600 .9rem Inter,sans-serif;padding:11px 13px;border-radius:8px;cursor:pointer">Settings</button>'
+      +'<button data-a="support" style="display:block;width:100%;text-align:left;background:none;border:0;color:#eceefb;font:600 .9rem Inter,sans-serif;padding:11px 13px;border-radius:8px;cursor:pointer">Support</button>'
       +'<button data-a="signout" style="display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(255,255,255,.09);margin-top:4px;color:#ff6b6b;font:700 .9rem Inter,sans-serif;padding:11px 13px;border-radius:8px;cursor:pointer">Sign out</button>';
     document.body.appendChild(m);
     var btn=(ev&&(ev.currentTarget||ev.target.closest&&ev.target.closest('a,button')))||null;
@@ -1153,6 +1302,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     m.querySelectorAll('button').forEach(function(b){ b.onmouseover=function(){b.style.background='rgba(255,255,255,.07)';}; b.onmouseout=function(){b.style.background='none';}; });
     m.querySelector('[data-a=edit]').onclick=function(){ m.remove(); if(typeof window.openEditProfile==='function'){ window.openEditProfile(); } else { location.href='/profile?edit=1'; } };
     m.querySelector('[data-a=settings]').onclick=function(){ m.remove(); location.href='/settings'; };
+    m.querySelector('[data-a=support]').onclick=function(){ m.remove(); location.href='/support/'; };
     m.querySelector('[data-a=signout]').onclick=function(){ m.remove(); try{ if(window.supabase&&window.supabase.createClient){ window.supabase.createClient('https://ovmqtzjfpzrbzrlkxwgw.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ').auth.signOut(); } }catch(e){} try{ Object.keys(localStorage).forEach(function(k){ if(/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); }); }catch(e){} location.href='/'; };
     setTimeout(function(){ document.addEventListener('click',function h(e){ var mm=document.getElementById('kil-profmenu'); if(mm&&!mm.contains(e.target)){ mm.remove(); } document.removeEventListener('click',h); }); },0);
   }
@@ -1163,6 +1313,10 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     /* The bottom bar no longer carries Profile (K1), so the mobile account control is the
        thing that has to track auth state. Runs whether or not the header exists. */
     /* The floating account control is gone (§B); chat carries the profile route now. */
+    /* The footer account link tracks sign-in like the mobile menu does (G13): Login -> Profile. */
+    try{ var flog=document.getElementById('v3-foot-login'); if(flog){ flog.textContent=s?'Profile':'Login'; flog.setAttribute('href', s?'/profile':'/apply'); } }catch(e){}
+    /* the Profile button (5th nav slot): /profile when signed in, the login door otherwise */
+    try{ document.querySelectorAll('[data-kil-acct]').forEach(function(a){ a.setAttribute('href', s?'/profile':'/apply'); }); }catch(e){}
     if(!hdr) return;
     /* On the profile page (and only there), the top-right control becomes a hamburger -> Settings.
        Applies to BOTH desktop (.v3s-cta) and mobile (top icon row). Founder directive 2026-07-16. */
@@ -1170,7 +1324,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     var HAMB='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     var cta=hdr.querySelector('.v3s-cta'), mlog=hdr.querySelector('#v3s-mlogin');
     if(cta){
-      if(s && onProfile){ cta.innerHTML=HAMB; cta.setAttribute('href','#'); cta.setAttribute('title','Menu'); cta.setAttribute('aria-label','Profile menu'); cta.classList.add('v3s-hamb'); cta.style.cssText='color:var(--text,#fff);display:inline-flex;align-items:center;justify-content:center;padding:8px 12px';
+      if(s && onProfile){ cta.removeAttribute('aria-hidden'); cta.removeAttribute('tabindex'); cta.innerHTML=HAMB; cta.setAttribute('href','#'); cta.setAttribute('title','Menu'); cta.setAttribute('aria-label','Profile menu'); cta.classList.add('v3s-hamb'); cta.style.cssText='color:var(--text,#fff);display:inline-flex;align-items:center;justify-content:center;padding:8px 12px';
         var _sv=cta.querySelector('svg'); if(_sv){ _sv.style.width='22px'; _sv.style.height='22px'; }
         try{ cta.onclick=kilProfMenu; }catch(e){} }
   /* LOGIN destinations are the branded extensionless /apply (KODE 2026-09-09). The
@@ -1178,7 +1332,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
      location, which can legitimately be either form. Only the navigation TARGET moved.
      /profile stays: its branded form /profile/<slug> resolves through the 404 JS
      router and returns HTTP 404, so switching to it would break a working page. */
-      else { cta.textContent = s?'PROFILE':'LOGIN'; cta.setAttribute('href', s?'/profile':'/apply'); cta.classList.remove('v3s-hamb'); }
+      else { cta.textContent = s?'PROFILE':'LOGIN'; cta.setAttribute('href', s?'/profile':'/apply'); cta.classList.remove('v3s-hamb'); cta.style.display='none'; cta.setAttribute('aria-hidden','true'); cta.setAttribute('tabindex','-1'); }   /* never shown: the Profile nav button replaces it */
     }
     if(mlog){ mlog.textContent = s?'Profile':'Login'; mlog.setAttribute('href', s?'/profile':'/apply'); }
     var iprof=document.getElementById('v3s-iconprof');
@@ -1233,6 +1387,11 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
           window.__kilProfileChecked=0; kilEnforceProfile(c, session);
         }, function(){ return kilEndSession(c); });
       }
+      /* Find My Weed accounts share this Supabase project but are NOT KEEPITIL members (owner ruling
+         2026-11-22, option A: FMW sign-ups are tagged user_metadata.app = 'findmyweed', and the
+         database gives them no app_users row). Never claim a KEEPITIL profile for one: end the
+         KEEPITIL-side session on this device instead (local only; the FMW app keeps its own). */
+      if(user.user_metadata&&user.user_metadata.app==='findmyweed') return kilEndSession(c);
       return c.rpc('my_profile_slug').then(function(rr){
         if(rr&&!rr.error&&rr.data){ window.KIL_SLUG=rr.data; return; }
         /* profile_owners is world-readable, so this is a second path, not a retry. */
@@ -1290,7 +1449,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'#v3shell-nav .v3s-logobtn:hover{filter:drop-shadow(0 0 8px var(--brand,#00b4ff))}'
     +'#v3shell-nav .v3s-brandtext{font-family:"Bebas Neue",sans-serif;font-weight:400;letter-spacing:.13em;font-size:1.5rem;text-decoration:none;color:#fff}'
     +'#v3shell-nav .v3s-brandtext.on{color:var(--brand-2,#5cc8ff)}'
-    +'#v3shell-nav .v3s-logo{height:44px;width:auto;mix-blend-mode:screen}'
+    +'#v3shell-nav .v3s-logo{height:44px;width:auto;aspect-ratio:3/2;mix-blend-mode:screen}'   /* box reserved before the PNG (150x100) loads: a late logo used to push DISCOVER 66px right */
     +'#v3shell-nav .v3t-pop{display:none;position:absolute;top:52px;left:0;flex-direction:row;gap:9px;background:#15151f;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.5);z-index:1001}'
     +'#v3shell-nav .v3t-pop.open{display:flex}'
     +'#v3shell-nav .v3t-sw{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.22);cursor:pointer;padding:0;transition:transform .15s}'
@@ -1351,7 +1510,11 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        against a 375 viewport. 8px puts the whole badge on screen with room to spare.
        ⚠ overflow MUST be visible. It was hidden, which clipped the badge against the button's
        own border-radius, and that is the clipping the badge fix is about. */
-    +'#kilo-btn{right:8px!important;left:auto!important;top:auto!important;bottom:calc(var(--kil-bnav-h,56px) + var(--kil-mbar-h,0px) + 5px)!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:linear-gradient(135deg,#00b4ff,#22e39b)!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}'
+    +'#kilo-btn{right:8px!important;left:auto!important;top:auto!important;bottom:calc(var(--kil-bnav-h,56px) + var(--kil-mbar-h,0px) + 5px)!important;width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:#00b4ff!important;box-shadow:none!important;animation:none!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}'
+    /* W10 flat brand (done checklist item 10, 2026-12-05): no gradient, shadow or pulse on the chat
+       controls. keepitil-ai.js paints a gradient send button and a pulsing box-shadow; the shell owns
+       the look, so it is flattened here and ai.js (own manual stamp) stays untouched. */
+    +'#kilo-send{background:#00b4ff!important;box-shadow:none!important}'
 /* Founder-tuned 2026-08-22 in the floating-button editor: 40px button, 20px glyph. */
     /* .kilo-mark added 2026-08-31: the glyph is the KEEPITIL mark now, painted through a
        CSS mask on a span rather than an <svg>. It belongs in the same rule so the shell
@@ -1377,6 +1540,11 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        The class is applied to <html> at mount. NOTE: the owner turned chat ON for profile
        (reversing §C) and OFF for Culture and VS on 2026-08-15. */
     +'html.kil-nochat #kilo-btn,html.kil-nochat #kilo-panel{display:none!important}'
+    /* AI CHAT REMOVED EVERYWHERE (Founder 2026-12-13). keepitil-ai.js no longer creates #kilo-btn or its
+       panel; this also hides the radio bar's chat control and the drawer's "KEEPITIL AI" column, and
+       collapses the column's width, so no route into the assistant is left on any page or breakpoint. */
+    +'#kilo-btn,#kilo-panel,#kr-chat,#kr-chatcol{display:none!important}'
+    +'#kr-drawer{--kr-chatw:0px!important}'
     /* Scroll-to-top. Founder-tuned 2026-08-22 in the floating-button editor: 35px SQUARE
        (border-radius 0 — deliberate, it is no longer a disc), 25px glyph, left, 5px from the
        edge, 5px above the nav. The glyph now fits inside the box, so overflow:visible is no
@@ -1421,14 +1589,14 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'#v3shell-nav .v3s-cta.v3s-hamb{display:inline-flex;align-items:center;padding:7px 12px}'
     +'#v3shell-nav .v3s-cta.v3s-hamb svg{width:22px;height:22px;display:block}'
     /* mobile bottom nav (Instagram model) — replaces the radio bar UI on ≤860px; radio audio keeps playing off-screen */
-    +'#kil-bnav{display:none;position:fixed;top:auto!important;height:auto!important;min-height:0!important;max-height:96px;left:0;right:0;bottom:0;z-index:980;background:rgba(10,10,16,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.08);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));align-items:center;justify-content:space-around}'
+    +'#kil-bnav{display:none;position:fixed;top:auto!important;height:auto!important;min-height:0!important;max-height:96px;left:0;right:0;bottom:0;z-index:980;background:rgba(10,10,16,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.08);padding:6px 4px max(calc(env(safe-area-inset-bottom,0px) - 18px),6px);align-items:center;justify-content:space-around}'
     /* Equal spacing (Founder 2026-08-15): flex:1 1 0 gives every slot an identical share of the
        bar, so the five icon+label columns are evenly distributed regardless of how long the
        words are. justify-content alone could not do this — space-around distributes the LEFTOVER
        space around items of differing intrinsic width, so "DISCOVER" and "EARN" pushed their
        neighbours off-centre. min-width:0 stops a long word from widening its own slot. */
     +'#kil-bnav a{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;color:rgba(255,255,255,.72);text-decoration:none;transition:color .15s,transform .1s}'
-    +'#kil-bnav a svg{width:23px;height:23px;display:block}'
+    +'#kil-bnav a svg{width:29px;height:29px;display:block}'
     /* INVARIANT (Founder 2026-09-05): nothing from a page may render over the bottom nav.
        Page-level sticky chrome kept raising its own z-index until it outranked the nav -
        DISCOVER's filter reached 960 and its dropdown 970 against a nav at 950 - and each
@@ -1440,9 +1608,10 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +  '#evx .evx-nav{z-index:940!important}'
     +  '#evx .evx-catdd-menu{z-index:945!important}'
     +'}'
-    +'#kil-bnav .kb-l{font-size:10px;line-height:1;letter-spacing:.04em;font-weight:700;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-    +'#kil-bnav a img{height:23px;width:auto;mix-blend-mode:screen;display:block}'
-    +'#kil-bnav a#kb-home img.kb-logo{display:block;height:23px!important;width:auto!important;max-width:none!important;mix-blend-mode:screen}'
+    +'#kil-bnav .kb-l{font-size:12px;line-height:1;letter-spacing:.04em;font-weight:700;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    +'@media(max-width:350px){#kil-bnav .kb-l{font-size:10px}}'  /* 320px phones: 12px would ellipsize DISCOVER/CONNECT/CULTURE */
+    +'#kil-bnav a img{height:29px;width:auto;mix-blend-mode:screen;display:block}'
+    +'#kil-bnav a#kb-home img.kb-logo{display:block;height:29px!important;width:auto!important;max-width:none!important;mix-blend-mode:screen}'
     /* No visible scrollbars on any horizontal rail (Founder 2026-08-15). */
     +'.kil-drail,.evx-nav-row,#evx .evx-row,.rad-scroll,.cul-scroll,.sc-scroll,#kil-bnav{scrollbar-width:none;-ms-overflow-style:none}'
     +'.kil-drail::-webkit-scrollbar,.evx-nav-row::-webkit-scrollbar,#evx .evx-row::-webkit-scrollbar,.rad-scroll::-webkit-scrollbar,.cul-scroll::-webkit-scrollbar,.sc-scroll::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}'
@@ -1507,7 +1676,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        z-index 940: BELOW the bottom nav (950), because the Founder's rule is that the nav is
        an app-shell layer that page content passes behind, never in front of. */
     +  '.kil-deck{position:sticky;top:var(--kil-safe-top,0px);z-index:940;'
-    +    'background:#0b0b12;width:100vw;margin-left:calc(50% - 50vw);'
+    +    'background:#0b0b12;width:calc(100vw - var(--kil-sbw,0px));margin-left:calc(50% - 50vw + var(--kil-sbw,0px) / 2);'
     +    'padding:8px 14px;display:flex;flex-direction:column;gap:8px}'
     /* Full-bleed opaque, so no backdrop shows above it or down either side as the page scrolls
        underneath (Founder 2026-08-21). The ::before closes the sub-pixel seam that opens
@@ -1550,6 +1719,8 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     /* The phone bar used to be pushed off-screen here (translateY(220%)). Superseded 2026-09-24:
        the compact bar docks on the bottom nav — see keepitil-radio.js, MOBILE: THE COMPACT BAR. */
     +'@media(max-width:860px){#kil-bnav{display:flex}}'
+    /* The footer is built at DOMContentLoaded. On a short page it would land INSIDE the viewport and shift; keeping <main> at least a screen tall puts it below the fold, where it cannot count (CLS). Desktop: the page already clears the 66px fixed nav with body padding. */
+    +'main{min-height:calc(100vh - 66px)}@media(max-width:860px){main{min-height:100vh}}'
     +'#v3-footer{border-top:1px solid var(--line,rgba(255,255,255,.08));background:var(--bg,#0a0a0f);color:var(--muted,#888);padding:40px 20px;margin-top:56px;font-family:var(--font,Inter,sans-serif);font-size:.85rem;text-align:left}'
     /* FOOTER GAP — Founder 2026-08-19: "there is a gap after the footer section" on Connect and
        Create. Cause: each page reserves room for the fixed bottom nav with its own
@@ -1574,12 +1745,12 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +'}'
     +'#v3-footer .v3-foot-inner{max-width:var(--maxw,1400px);margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}'
     +'#v3-footer .v3-foot-brand{font-weight:900;letter-spacing:.14em;font-size:1.05rem;background:linear-gradient(90deg,var(--brand,#00b4ff),var(--brand-2,#5cc8ff));-webkit-background-clip:text;background-clip:text;color:transparent;text-decoration:none}'
-    +'#v3-footer .v3-foot-links{display:flex;gap:16px;font-weight:600;flex-wrap:wrap}#v3-footer a{color:inherit;text-decoration:none}#v3-footer .v3-foot-links a:hover{color:var(--brand,#00b4ff)}'
+    +'#v3-footer .v3-foot-links{display:flex;gap:16px;font-weight:600;flex-wrap:wrap}#v3-footer a{color:inherit;text-decoration:none}#v3-footer .v3-foot-links a:hover{color:var(--brand,#00b4ff)}#v3-footer button.kil-install-link{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:inherit;color:inherit;text-decoration:none;cursor:pointer}#v3-footer .v3-foot-links button.kil-install-link:hover{color:var(--brand,#00b4ff)}'
     +'#v3-footer .v3-foot-social{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#v3-footer .v3-foot-social a{color:var(--muted,#888);display:inline-flex;transition:color .2s,transform .2s}#v3-footer .v3-foot-social a:hover{color:var(--brand,#00b4ff);transform:translateY(-2px)}'
     +'#v3-footer .v3-foot-inner{align-items:flex-start}#v3-footer .v3-foot-about{max-width:420px;flex:1 1 300px;text-align:left}#v3-footer .v3-foot-brand,#v3-footer .v3-foot-addr{text-align:left;display:block}'
     +'#v3-footer .v3-foot-desc{margin:10px 0 0;font-size:.82rem;line-height:1.55;color:var(--muted,#9a94b4);opacity:.9}'
-    +'#v3-footer .v3-foot-addr{margin:8px 0 0;font-size:.74rem;line-height:1.5;color:var(--muted,#888);opacity:.7}#v3-footer .v3-foot-addr a{color:var(--brand-2,#5cc8ff)}'
-    +'#v3-footer .v3-foot-entity{max-width:var(--maxw,1400px);margin:12px auto 0;font-size:.78rem;line-height:1.5;opacity:.75}'
+    +'#v3-footer .v3-foot-addr{margin:8px 0 0;font-size:.74rem;line-height:1.5;color:var(--muted,#888)}#v3-footer .v3-foot-addr a{color:var(--brand-2,#5cc8ff);text-decoration:underline}'
+    +'#v3-footer .v3-foot-entity{max-width:var(--maxw,1400px);margin:12px auto 0;font-size:.78rem;line-height:1.5}'
     /* ── MOBILE FOOTER, SIX ROWS (Founder 2026-08-26) ────────────────────────────────────
        1 KEEPITIL · 2 street · 3 city · 4 social, full width · 5 legal, full width · 6 space.
        Desktop is untouched — every rule below is inside the ≤860px block.
@@ -1598,7 +1769,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     /* rows 2 and 3: two clean address lines. PMB and the email address are for the desktop
        one-liner; on a phone they push the street onto three ragged lines. */
     +  '#v3-footer .v3-foot-addr{text-align:center;text-transform:uppercase;letter-spacing:.06em;'
-    +    'font-size:.7rem;line-height:1.7;opacity:.75}'
+    +    'font-size:.7rem;line-height:1.7}'
     +  '#v3-footer .fa-l1,#v3-footer .fa-l2{display:block}'
     +  '#v3-footer .fa-pmb,#v3-footer .fa-mail{display:none}'
     /* the destination links are the bottom nav on a phone — repeating them here is furniture */
@@ -1619,7 +1790,7 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     +  '#v3-footer .lg-f{display:none}#v3-footer .lg-s{display:inline}'
     /* the copyright drops to its own centred line rather than fighting for width in row 5 */
     +  '#v3-footer .v3-foot-legal>span{flex:1 0 100%;margin-left:0!important;text-align:center;'
-    +    'opacity:.6;padding-top:6px}'
+    +    'padding-top:6px}'
     +  '#v3-footer .v3-foot-entity{text-align:center;width:100%}'
     /* row 6: deliberate empty space so the floating up-arrow (left) and chat (right) buttons
        have somewhere to sit that is not on top of a link. */
@@ -1630,8 +1801,20 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
        Placed AFTER the footer rules above on purpose: the ≤860px legal rule sets min-height:34px
        at the same specificity, and the later rule wins. The brand link keeps its look; the extra
        hit area comes from padding with an equal negative margin so the footer does not grow. */
+    +'#v3-footer .v3-foot-links a{display:inline-flex;align-items:center;min-height:24px}'
+    +'#v3-footer .v3-foot-social a{min-width:24px;min-height:24px;align-items:center;justify-content:center}'
+    +'#v3-footer .v3-foot-about a.v3-foot-brand{min-height:24px;box-sizing:border-box;padding-top:2px;padding-bottom:2px}'
+    +'#v3shell-nav .v3s-links a{display:inline-flex;align-items:center;min-height:24px}'
+    /* W12 (done checklist item 12, 2026-12-05): desktop legal links measured 15-20px tall at 1366.
+       Desktop-only on purpose: the <=860px legal rule (34px, display:flex) and the coarse-pointer
+       44px rule must keep winning on phones. */
+    +'@media(min-width:861px){#v3-footer .v3-foot-legal a,#v3-footer .v3-foot-legal button.kil-install-link{display:inline-flex;align-items:center;min-height:24px}}'
+    /* W12b (same item, 2026-12-05): the footer Install control is a <button>, so none of the legal-link
+       rules reached it; it measured 15-21px at 1366 AND 390. Phones get the 34px the legal links have. */
+    +'@media(max-width:860px){#v3-footer .v3-foot-legal button.kil-install-link{min-height:34px;display:inline-flex;align-items:center;justify-content:center}}'
     +'@media(pointer:coarse){'
     +  '#v3-footer .v3-foot-legal a{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
+    +  '#v3-footer .v3-foot-legal button.kil-install-link{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
     +  '#v3-footer .v3-foot-about a.v3-foot-brand{min-height:44px;box-sizing:border-box;padding:10px 0;margin:-5px 0}'
     +  '#kil-top{width:44px;height:44px}'
     +'}'
@@ -1662,57 +1845,6 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     };
     window.addEventListener('popstate', function(){ setTimeout(_heal, 60); });
     setInterval(_heal, 2500);
-  }catch(e){}
-})();
-
-/* ══ CULTURE → COMMUNITY (Founder 2026-08-31) ═══════════════════════════════════════════════
-   A "DISCUSS IN COMMUNITY" call to action at the foot of an article, and ONLY where an explicit
-   mapping exists in community_culture_links.
-
-   Deliberately not on every Culture item: a CTA that appears everywhere stops meaning anything,
-   and Culture is an editorial feed rather than a discussion feed. No mapping, no CTA — the
-   lookup returns nothing and this adds no markup at all.
-
-   Lives in the shell because every article page already loads it; the alternative was pasting a
-   script tag into thirteen pages and then into every future one. */
-(function(){
-  try{
-    var m = location.pathname.match(/^\/article\/(?:artist\/)?([a-z0-9-]+)\/?$/i);
-    if(!m) return;
-    var slug = m[1];
-    var U='https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
-    var K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ';
-    fetch(U+'/rest/v1/community_culture_links?select=community_slug,communities(name,description,member_count)'
-          +'&article_slug=eq.'+encodeURIComponent(slug)+'&limit=1',
-          {headers:{apikey:K,Authorization:'Bearer '+K}})
-      .then(function(r){ return r.ok ? r.json() : []; })
-      .then(function(rows){
-        if(!rows || !rows.length) return;                 /* no mapping -> nothing rendered */
-        var c = rows[0].communities || {};
-        if(!c.name) return;                               /* archived or missing -> nothing */
-        var host = document.querySelector('article') || document.querySelector('main') || document.body;
-        if(!host) return;
-        var box = document.createElement('aside');
-        box.className = 'kil-culture-comm';
-        box.setAttribute('style',
-          'display:flex;align-items:center;gap:13px;flex-wrap:wrap;margin:26px auto 8px;max-width:760px;'
-        + 'padding:15px 17px;border-radius:14px;border:1px solid rgba(0,224,164,.35);'
-        + 'background:rgba(0,224,164,.08)');
-        box.innerHTML =
-            '<div style="flex:1;min-width:180px">'
-          +   '<div style="font:800 .62rem/1 Inter,system-ui,sans-serif;letter-spacing:.14em;'
-          +     'text-transform:uppercase;color:#7ff5d0;margin-bottom:5px">Keep the conversation going</div>'
-          +   '<div style="font:800 1rem/1.25 Inter,system-ui,sans-serif;color:#eafff7">'
-          +     String(c.name).replace(/[&<>"]/g,'') + '</div>'
-          + '</div>'
-          + '<a href="/connect/?c=' + encodeURIComponent(rows[0].community_slug) + '" '
-          +   'style="flex:0 0 auto;display:inline-flex;align-items:center;height:38px;padding:0 16px;'
-          +   'border-radius:10px;text-decoration:none;background:linear-gradient(90deg,#0f6e56,#00e0a4);'
-          +   'color:#04120a;font:800 .68rem/1 Inter,system-ui,sans-serif;letter-spacing:.1em;'
-          +   'text-transform:uppercase">Discuss in Community</a>';
-        host.appendChild(box);
-      })
-      .catch(function(){});   /* a missing CTA must never break an article */
   }catch(e){}
 })();
 

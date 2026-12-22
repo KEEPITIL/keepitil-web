@@ -8,3 +8,10 @@
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy: frame-ancestors 'self'
   X-Frame-Options: SAMEORIGIN
+
+# The iOS app (capacitor://localhost) frames this one page to play Culture videos inline. The live headers come from the Cloudflare Transform Rule: it must send
+# for /yt-embed.html ONLY:  Content-Security-Policy: frame-ancestors 'self' capacitor://localhost   and NO X-Frame-Options.
+/yt-embed.html
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors 'self' capacitor://localhost

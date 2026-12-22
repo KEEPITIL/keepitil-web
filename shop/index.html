@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>Shop | KEEPITIL</title>
-<meta name="description" content="Shop KEEPITIL merch and For Artists. Tees, sweaters, totes, wall art, mugs, services, and downloads. Secure Shopify checkout."/>
+<meta name="description" content="Shop KEEPITIL merch and For Artists. Tees, sweaters, totes, wall art, mugs, and artist services. Secure Shopify checkout."/>
 <meta name="robots" content="index,follow"/>
 <link rel="canonical" href="https://keepitil.com/shop/"/>
 <meta property="og:title" content="Shop | KEEPITIL"/>
@@ -13,10 +13,11 @@
 <meta property="og:type" content="website"/>
 <meta property="og:image" content="https://keepitil.com/assets/sponsors/affiliate-keepitil-store-2x3-600.webp"/>
 <link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
-<link rel="stylesheet" href="/assets/css/tokens.css"/>
-<link rel="stylesheet" href="/assets/css/shop-hub.css"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="preload" as="image" fetchpriority="high" href="/assets/sponsors/affiliate-keepitil-store-2x3-600.webp"/>   <!-- the hero (LCP) image: found at parse time instead of after the CSS; live throttled 390: LCP 2.0s -> 1.6s -->
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
+<link rel="stylesheet" href="/assets/css/shop-hub.css?v=h4102d4e4"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -28,14 +29,6 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "After you check out, we email you within 24 hours to schedule the 45-minute 1:1 remote video call. You can reschedule free with 24 hours' notice."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "When do I get my download?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "The Release Rollout Kit download link is in your order email, right after checkout."
       }
     },
     {
@@ -89,13 +82,13 @@
   ]
 }
 </script>
+<meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
 <nav id="main-nav" aria-label="KEEPITIL platform"><div class="nav-inner">
   <a class="nav-logo" href="/"><span class="nav-brand">KEEPITIL</span></a>
-  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/shop/">SHOP</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/earn/">EARN</a></li></ul>
-  <a href="/apply" class="nav-cta">LOGIN</a>
-</div></nav>
+  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li></ul>
+  </div></nav>
 
 <main class="hub">
   <p class="kicker">KEEPITIL</p>
@@ -120,10 +113,9 @@
     <section class="card" aria-labelledby="digital-title">
       <img class="mark" src="/assets/images/logo-blue-nav.png" width="72" height="72" alt="">
       <h2 id="digital-title">For Artists</h2>
-      <p>Services and downloads for your release.</p>
+      <p>Services for your release.</p>
       <div class="actions">
         <a class="btn" data-collection="services" href="https://www.illestratedlifestyle.com/collections/services?utm_source=keepitil&amp;utm_medium=site&amp;utm_campaign=shop&amp;utm_content=services" rel="noopener">Services</a>
-        <a class="btn" data-collection="downloads" href="https://www.illestratedlifestyle.com/collections/downloads?utm_source=keepitil&amp;utm_medium=site&amp;utm_campaign=shop&amp;utm_content=downloads" rel="noopener">Downloads</a>
       </div>
       <a class="textlink" href="/services/">See what’s included</a>
     </section>
@@ -139,10 +131,6 @@
     <details>
       <summary>How do I book my session?</summary>
       <p>After you check out, we email you within 24 hours to schedule the 45-minute 1:1 remote video call. You can reschedule free with 24 hours' notice.</p>
-    </details>
-    <details>
-      <summary>When do I get my download?</summary>
-      <p>The Release Rollout Kit download link is in your order email, right after checkout.</p>
     </details>
     <details>
       <summary>What do you need for graphics?</summary>
@@ -177,9 +165,8 @@
   <p>KEEPITIL LLC · Garden Grove, CA</p>
 </footer>
 
-<script src="/assets/js/shop-hub.js" defer></script>
-<script src="/assets/js/keepitil-ai.js?v=20260930s" defer></script>
-<script src="/keepitil-shell.js?v=20261101a" defer></script>
-<script src="/assets/js/kil-bf-popup.js?v=20261109a" defer></script>
+<script src="/assets/js/shop-hub.js?v=h1815fdb4" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>
+<script src="/keepitil-shell.js?v=20261221b" defer></script>
 </body>
 </html>

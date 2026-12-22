@@ -2,12 +2,12 @@
 <html lang="en" data-theme="default">
 <head>
 <link rel="stylesheet" href="/assets/css/tokens.css?v=20260826a"/>    <meta charset="UTF-8"/>
-  <!-- Password-recovery guard: forward Supabase recovery tokens to the reset page; forward expired/invalid links to the portal's "get a fresh link" screen instead of dead-ending here -->
+
   <script>(function(){try{var h=location.hash||'';
     if(h.indexOf('type=recovery')>-1||(h.indexOf('access_token=')>-1&&h.indexOf('recovery')>-1)){location.replace('/reset-password'+h);}
     else if(h.indexOf('otp_expired')>-1||h.indexOf('error_code=access_denied')>-1||(h.indexOf('error')>-1&&h.indexOf('expired')>-1)){location.replace('/apply'+h);}
   }catch(e){}})();</script>
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no.0,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
   <title>KEEPITIL — Create Loud. Live Louder.</title>
 <link rel="preconnect" href="https://ovmqtzjfpzrbzrlkxwgw.supabase.co"/>
 <link rel="preconnect" href="https://cdn.jsdelivr.net"/>
@@ -33,16 +33,11 @@
   <meta name="twitter:title" content="KEEPITIL — Create Loud. Live Louder."/>
   <meta name="twitter:description" content="KEEPITIL is a culture platform built to discover, connect, create, share and earn through people, events, media and community."/>
   <meta name="twitter:image" content="https://keepitil.com/keepitil-og.png"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link rel="preconnect" href="https://images.ra.co"/>
-  <link rel="dns-prefetch" href="https://images.ra.co"/>
   <link rel="preconnect" href="https://images.posh.vip"/>
   <link rel="dns-prefetch" href="https://images.posh.vip"/>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap" rel="stylesheet"/>
-  <!-- PWA manifest (Founder 2026-08-15). It existed at /manifest.webmanifest but NO page linked it,
-       so "Add to Home Screen" had no start_url to obey and iOS baked whatever URL happened to be open.
-       That is why the installed icon launches onto the 404 router page. -->
+  <link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+  <link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
+
   <link rel="manifest" href="/manifest.webmanifest"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
@@ -301,7 +296,7 @@
     .subscribe h2{font-family:var(--font-head);font-size:clamp(40px,6vw,70px);letter-spacing:.04em;color:var(--white);margin-bottom:16px;}
     .subscribe p{font-size:16px;color:var(--grey);margin-bottom:40px;}
     .subscribe-form{display:flex;flex-direction:column;gap:10px;max-width:480px;margin:0 auto;}
-    .subscribe-form input{padding:14px 20px;background:var(--dark3);border:1px solid rgba(0,180,255,.2);color:var(--white);font-family:var(--font-body);font-size:14px;outline:none;transition:border-color .2s;border-radius:4px;width:100%;}
+    .subscribe-form input{padding:14px 20px;background:var(--dark3);border:1px solid rgba(0,180,255,.2);color:var(--white);font-family:var(--font-body);font-size:16px;outline:none;transition:border-color .2s;border-radius:4px;width:100%;}
     .subscribe-form input:focus{border-color:rgba(0,180,255,.6);}
     .subscribe-form input::placeholder{color:#555;}
     .subscribe-form button{padding:14px 28px;background:var(--blue);color:#fff;border:none;font-family:var(--font-body);font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border-radius:4px;transition:all .2s;width:100%;}
@@ -434,9 +429,14 @@
 #evx .evx-mo:hover{border-color:rgba(0,255,136,.4);color:#fff;}
 #evx .evx-mo.active{background:var(--green);border-color:var(--green);color:#06120a;}
 #evx .evx-mo .c{opacity:.55;font-size:.6rem;margin-left:5px;}
-#evx .evx-gn{flex-shrink:0;padding:6px 14px;border-radius:20px;background:transparent;border:1px solid rgba(255,255,255,.12);color:#66727e;font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;white-space:nowrap;}
+#evx .evx-gn{flex-shrink:0;padding:6px 14px;border-radius:20px;background:transparent;border:1px solid rgba(255,255,255,.12);color:#909ca8;font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;white-space:nowrap;}
 #evx .evx-gn:hover{border-color:var(--green);color:#fff;}
 #evx .evx-gn.active{background:var(--green);border-color:var(--green);color:#06120a;}
+#evx .evx-xrow{align-items:center;gap:8px;flex-wrap:wrap;}
+#evx .evx-xl{flex:0 0 auto;font-size:.72rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#7d8794;margin-left:6px;}
+#evx .evx-xsel{flex:0 1 340px;min-width:0;max-width:min(100%,380px);padding:6px 10px;border-radius:20px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#c8d0d8;font:inherit;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;}
+#evx .evx-xrow .evx-gn{font-size:.72rem;}
+#evx .evx-xsel:focus{outline:none;border-color:var(--green);}
 #evx .evx-dtab{flex-shrink:0;padding:9px 14px;background:transparent;border:none;border-bottom:2px solid transparent;color:#5a6570;font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:color .2s;}
 #evx .evx-dtab:hover{color:#fff;}
 #evx .evx-dtab.active{color:var(--green);border-bottom-color:var(--green);}
@@ -455,7 +455,7 @@
   #evx .evx-datecol{display:flex;align-items:baseline;gap:8px;flex-wrap:nowrap;overflow:hidden;}
   #evx .evx-daynum{font-size:2rem;}
   #evx .evx-daydow,#evx .evx-daymo{font-size:.95rem;margin-top:0;}
-  #evx .evx-daycount-inline{margin-left:auto;margin-bottom:0;white-space:nowrap;color:#5a6570;}
+  #evx .evx-daycount-inline{margin-left:auto;margin-bottom:0;white-space:nowrap;color:#8d99a5;}
   #evx .evx-daycol > .evx-daycount{display:none;}
 }
 /* Desktop keeps the count under the date column, so the inline copy is the one hidden. */
@@ -469,9 +469,9 @@
 @media(max-width:860px){#evx .evx-nav{top:var(--kil-safe-top,0px);z-index:120;padding-top:9px}}
 #evx .evx-daycol{border-left:1px solid rgba(0,255,136,.12);padding-left:22px;min-width:0;}
 @media(max-width:680px){#evx .evx-daycol{border-left:none;padding-left:0;border-top:1px solid rgba(0,255,136,.12);padding-top:14px;}}
-#evx .evx-daycount{font-size:.6rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#3a4550;margin-bottom:12px;}
+#evx .evx-daycount{font-size:.6rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8d99a5;margin-bottom:12px;}
 #evx .evx-carousel{position:relative;}
-#evx .evx-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:34px;height:34px;border-radius:50%;background:rgba(12,12,22,.94);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:1.35rem;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;transition:all .2s;box-shadow:0 3px 14px rgba(0,0,0,.5);}
+#evx .evx-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:34px;height:34px;border-radius:50%;background:rgba(12,12,22,.94);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:1.35rem;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;transition:all .2s;}
 #evx .evx-arrow:hover{border-color:var(--green);color:var(--green);}
 #evx .evx-arrow:disabled{opacity:.2;pointer-events:none;}
 #evx .evx-arrow.prev{left:-6px;}
@@ -493,7 +493,7 @@
   #evx .evx-daycol{padding-top:9px;}
   #evx .evx-daycount{margin-bottom:7px;}
 }
-#evx .evx-empty{padding:26px 6px;color:#44505a;font-size:.8rem;letter-spacing:.05em;}
+#evx .evx-empty{padding:26px 6px;color:#8d99a5;font-size:.8rem;letter-spacing:.05em;}
 /* Founder 2026-08-15: a landscape flyer must fit ENTIRELY inside the card.
    Was object-fit:cover, which centre-crops — on a 9:16 card a wide flyer lost most of its width,
    usually the lineup text. Now `contain` shows the whole image, and .evx-flyer-bg is the same
@@ -507,7 +507,12 @@
 #evx .evx-save img{width:46px;height:31px;object-fit:contain;pointer-events:none;display:block;opacity:.92;filter:drop-shadow(0 1px 3px rgba(0,0,0,.85));transition:transform .2s,filter .2s,opacity .2s;}
 #evx .evx-save:hover img{transform:scale(1.08);opacity:1;}
 #evx .evx-save.on img{opacity:1;filter:brightness(1.2) drop-shadow(0 0 9px rgba(0,255,136,.95));}
-#evx .evx-actions{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;gap:6px;padding:12px;background:linear-gradient(0deg,rgba(0,0,0,.95),rgba(0,0,0,.78) 72%,transparent);transform:translateY(101%);transition:transform .25s ease,opacity .2s;opacity:0;}
+/* Desktop hover overlay (Muse 2026-12-14): it used to cover the whole lower card, title included. Now it is one compact row of buttons on the foot line only (beside the save heart),
+   so the date, title and venue stay readable; the foot row (price + Details) hides while the buttons show. */
+#evx .evx-actions{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:row;gap:6px;padding:0 13px 12px 62px;background:none;transform:translateY(101%);transition:transform .25s ease,opacity .2s;opacity:0;}
+#evx .evx-flyer:hover .evx-foot,#evx .evx-flyer.open .evx-foot{visibility:hidden;}
+#evx .evx-actions .evx-act{flex:1 1 0;min-width:0;padding:7px 4px;font-size:.56rem;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#evx .evx-actions .evx-act-vip{display:none;}
 #evx .evx-flyer:hover .evx-actions,#evx .evx-flyer.open .evx-actions{transform:translateY(0);opacity:1;}
 #evx .evx-act{display:block;text-align:center;font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;padding:9px;border-radius:7px;transition:filter .2s;}
 #evx .evx-act-tix{background:var(--green);color:#06120a;}
@@ -522,7 +527,7 @@
 .kil-modal-logo{font-family:var(--font-head);letter-spacing:.18em;color:var(--green);font-size:1.1rem;margin-bottom:14px;}
 .kil-modal-card h3{font-family:var(--font-head);font-size:1.5rem;letter-spacing:.03em;color:#fff;margin:0 0 8px;}
 .kil-modal-card p{color:#9aa7b4;font-size:.85rem;line-height:1.6;margin:0 0 18px;}
-.kil-modal-card input{width:100%;padding:12px 14px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);color:#fff;font-size:.9rem;margin-bottom:10px;}
+.kil-modal-card input{width:100%;padding:12px 14px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);color:#fff;font-size:1rem;margin-bottom:10px;}
 .kil-modal-btn{width:100%;padding:12px;border-radius:9px;background:var(--green);color:#06120a;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.8rem;border:none;cursor:pointer;transition:filter .2s;}
 .kil-modal-btn:hover{filter:brightness(1.1);}
 .kil-modal-msg{min-height:18px;font-size:.75rem;color:var(--green);margin-top:10px;}
@@ -619,7 +624,11 @@
   #evx .evx-catdd{position:relative;}
   #evx .evx-catdd-menu{z-index:970;min-width:160px;}
   /* rows below: horizontal only — no vertical drift, no page pan */
-  #evx .evx-row{touch-action:pan-x;overflow-y:hidden;overscroll-behavior-x:contain;}
+  /* pan-x pan-y, NOT pan-x (Founder 2026-12-13: "have to touch off event cards to continue scrolling
+     down"). pan-x alone told the browser a finger that lands on a card may only scroll sideways, so a
+     vertical swipe that started on a card moved nothing. Both axes are allowed; the browser locks to
+     whichever direction the swipe actually goes. */
+  #evx .evx-row{touch-action:pan-x pan-y;overflow-y:hidden;overscroll-behavior-x:contain;}
 }
 /* ── ROW 1: location dropdown + months, one row (Founder 2026-08-18) ───────────────────────
    #evx-months moved INSIDE #evx-locrow, so it is no longer the row itself — it is the scroller
@@ -649,6 +658,63 @@
 #evx .evx-locopt.sub{padding-left:22px;}          /* children sit under their state */
 #evx .evx-locgrp.sub{padding-left:22px;position:static;}
 #evx .evx-locnone{padding:10px;color:#6b7480;font-size:.68rem;}
+/* ── AREA FILTER = FULL-SCREEN SHEET ON PHONES (Joe 12-13, TestFlight 1.0 (3): "a ~640px floating panel that cuts off rows and overlaps the cards") ──
+   <=768px (web and app): the open menu covers the whole viewport ABOVE the bottom tab bar, over the month chips, with a Done button at the top,
+   the page behind it locked, and the list scrolling inside. Same rows, search box, counts and green checked state as the desktop dropdown.
+   JS moves the menu to the end of #evx while it is open (the nav bar it normally sits in is sticky and can clip a fixed child; #evx keeps the menu's styles) and back when it closes. */
+/* ── FILTER = FULL-SCREEN SHEET ON PHONES (Joe 12-13, TestFlight 1.0 (4)) ── same format as the area sheet: opens over the page above the tab bar, Clear + Apply, page behind locked */
+#evx .evx-fbar{display:none}
+#evx .evx-fsheet{display:none}
+@media(max-width:768px){
+  #evx .evx-fbar{display:block;padding:6px 10px}
+  #evx .evx-fbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#e8edf2;cursor:pointer;font:inherit;text-align:left}
+  #evx .evx-fbtn-t{font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+  #evx .evx-fbtn-s{flex:1 1 auto;min-width:0;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green,#00ff88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #evx #evx-locrow,#evx #evx-genres,#evx #evx-subgenres,#evx #evx-xrow{display:none!important}
+  #evx .evx-fsheet.on{display:flex;flex-direction:column;position:fixed;top:0;left:0;right:0;bottom:var(--kil-bnav-h,64px);box-sizing:border-box;z-index:984;background:#0d0d16;
+    padding:0 14px;padding-top:env(safe-area-inset-top,0px);overflow:hidden}
+  #evx .evx-fsheet-h{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;padding:12px 0 10px;border-bottom:1px solid rgba(255,255,255,.1)}
+  #evx .evx-fsheet .evx-locdone{min-width:72px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(0,255,136,.5);background:rgba(0,255,136,.14);color:var(--green,#00ff88);font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  #evx .evx-fsheet-h span{font-size:.8rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#c8d0d8}
+  #evx .evx-fsheet-body{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 0 18px}
+  #evx .evx-fsec{padding:14px 0 4px}
+  #evx .evx-fsec-t{font-size:.62rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#7d8794;margin:0 0 8px}
+  #evx .evx-fchips{display:flex;flex-wrap:wrap;gap:8px}
+  #evx .evx-fchip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#dbe2e8;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+  #evx .evx-fchip.active{border-color:rgba(0,255,136,.6);background:rgba(0,255,136,.14);color:var(--green,#00ff88)}
+  #evx .evx-farea{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#e8edf2;font:inherit;font-size:.9rem;cursor:pointer}
+  #evx .evx-fsel{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#dbe2e8;font:inherit;font-size:16px;font-weight:700}
+  #evx .evx-farea b{color:var(--green,#00ff88);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
+  #evx .evx-fsheet-f{display:flex;gap:10px;flex:0 0 auto;padding:10px 0 12px;border-top:1px solid rgba(255,255,255,.1)}
+  #evx .evx-fsheet-f button{flex:1 1 0;min-height:48px;border-radius:999px;font:inherit;font-size:.82rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  #evx .evx-fclear{border:1px solid rgba(255,255,255,.22);background:transparent;color:#dbe2e8}
+  #evx .evx-fapply{border:1px solid rgba(0,255,136,.5);background:rgba(0,255,136,.14);color:var(--green,#00ff88)}
+  html.evx-fslock,html.evx-fslock body{overflow:hidden!important;overscroll-behavior:none}
+  html.evx-fslock #kilo-btn,html.evx-fslock #kil-top{display:none!important}
+}
+#evx .evx-locsheet-h{display:none}
+#evx .evx-title a.evx-link{color:inherit;text-decoration:none;display:block}
+#evx a.evx-cta{text-decoration:none;display:inline-flex;align-items:center;min-height:30px}
+#evx .evx-title a.evx-link:focus-visible,#evx a.evx-cta:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:768px){
+  #evx .evx-locsheet.on{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:var(--kil-bnav-h,64px)!important;width:auto!important;max-width:none!important;min-width:0!important;
+    height:auto!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box;
+    background:#0d0d16;z-index:985!important;display:flex!important;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    padding:0 14px 16px!important;padding-top:env(safe-area-inset-top,0px)!important}
+  #evx .evx-locsheet .evx-locsheet-h{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;background:#0d0d16;padding:12px 0 10px;
+    border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:10px}
+  #evx .evx-locsheet .evx-locsheet-h span{font-size:.8rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#c8d0d8}
+  #evx .evx-locsheet .evx-locdone{min-width:72px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(0,255,136,.5);background:rgba(0,255,136,.14);color:var(--green,#00ff88);
+    font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  #evx .evx-locsheet .evx-locsearch{font-size:16px;padding:12px 14px;flex:0 0 auto}   /* 16px: iOS does not zoom the page on focus */
+  #evx .evx-locsheet .evx-locopt{min-height:48px;font-size:.9rem;padding:10px 12px}
+  #evx .evx-locsheet .evx-locopt .n{font-size:.78rem}
+  #evx .evx-locsheet .evx-locopt .bx{width:20px;height:20px;font-size:.8rem}
+  #evx .evx-locsheet .evx-locopt.sub{padding-left:26px}
+  #evx .evx-locsheet .evx-locgrp{font-size:.62rem;top:58px;z-index:1}
+  html.evx-loclock,html.evx-loclock body{overflow:hidden!important;overscroll-behavior:none}
+  html.evx-loclock #kilo-btn,html.evx-loclock #kil-top{display:none!important}   /* the chat button and back-to-top would float over the list */
+}
 #evx #evx-months{gap:8px;}
 #evx #evx-months .evx-mo{flex:1 1 0;min-width:54px;padding:8px 4px;text-align:center;font-size:.66rem;letter-spacing:.06em;}
 /* ── THE MONTH IS THE GROUP HEADING (Founder 2026-09-05) ──────────────────────────────
@@ -685,10 +751,13 @@
 #evx .evx-mhead:first-of-type{margin-top:14px;}
 #evx .evx-mhead-t{font-family:var(--font-head);font-size:clamp(2.6rem,5vw,3.8rem);line-height:.95;
   letter-spacing:.06em;color:var(--green);text-transform:uppercase;}
-#evx .evx-mhead-c{font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#4a5560;}
+#evx .evx-mhead-c{font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8d99a5;}
 #evx .evx-mhead-div{flex:1;height:1px;background:linear-gradient(90deg,rgba(0,255,136,.28),transparent);}
 #evx .evx-day{margin-top:34px;}
 #evx .evx-more{display:block;max-width:1180px;width:calc(100% - 48px);margin:26px auto 0;padding:13px 24px;background:rgba(0,255,136,.06);border:1px solid rgba(0,255,136,.28);border-radius:10px;color:var(--green);font-family:var(--font-body);font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s;text-align:center;}
+#evx .evx-seeall{flex:0 0 auto;width:240px;aspect-ratio:2/3;border-radius:14px;border:1px solid rgba(0,255,136,.35);background:rgba(0,255,136,.06);color:var(--green,#0f8);font-weight:700;font-size:15px;line-height:1.3;font-family:inherit;cursor:pointer;}
+@media(max-width:520px){#evx .evx-seeall{width:200px;}}
+#evx .evx-seeall:hover{background:rgba(0,255,136,.14);}
 #evx .evx-more:hover{background:rgba(0,255,136,.14);border-color:var(--green);}
 /* ── MOBILE FILTER BAR: LOCK AT TOP ON SCROLL-UP ONLY (Founder 2026-09-22) ─────────────────
    Two separate problems, and the first one hid the second.
@@ -723,17 +792,21 @@
       and nothing below it reflows. -110% rather than -100% so the 1px border and the
       backdrop-blur edge clear the top of the screen too.
       Mobile only: the class is applied by kil-fbar.js, which no-ops above 860px. */
+/* SUPERSEDED 2026-12-13 (Founder: "filter bar jumps placement instead of a smooth scroll in place" and
+   "does not lock at top of screen when scrolling up"). The hide-on-scroll-down transform slid the bar
+   away and back, which read as a jump, and on iOS momentum scrolling the reveal often missed. The bar is
+   now simply pinned by sticky in both directions: it never moves once it reaches the top. */
 @media (max-width: 860px) {
-  #evx .evx-nav { transition: transform .22s ease; }
-  body.kil-fbar-hidden #evx .evx-nav { transform: translateY(-110%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  #evx .evx-nav { transition: none; }
+  #evx .evx-nav { transform: none !important; }
+  /* Belt and braces for iOS WebKit: <html> keeps overflow-x:clip (the viewport still clips sideways
+     overflow), and <body> carries no overflow at all, so no ancestor of the bar can become the box
+     sticky resolves against. */
+  html body { overflow: visible !important; }
 }
 </style>
 
     <script src="/assets/js/keepitil-events-store.js?v=20260718" defer></script>
-  <!-- hardening: removed duplicate canonical/robots/OG/Twitter tags (primary set is in the head above; conflicting logo-bg.jpg og:image dropped in favor of keepitil-og.png) -->
+
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -777,507 +850,7 @@
     ]
   }
   </script>
-  <!-- Static July event schema was retired on 2026-09-02. Current event schema is emitted on each event page. -->
-  <script type="application/json" id="retired-home-event-schema">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://keepitil.com/#organization",
-      "name": "KEEPITIL",
-      "alternateName": "Keep It IL",
-      "url": "https://keepitil.com/",
-      "logo": {
-        "@type": "ImageObject",
-        "url": "https://keepitil.com/logo-neon-nav.png"
-      },
-      "description": "KEEPITIL is a culture platform built to discover, connect, create, share and earn through people, events, media and community.",
-      "slogan": "CREATE LOUD. LIVE LOUDER.",
-      "sameAs": [
-        "https://www.instagram.com/keepitil",
-        "https://x.com/keepitil",
-        "https://www.facebook.com/keepitil",
-        "https://www.tiktok.com/@keepitil",
-        "https://www.youtube.com/@keepitil"
-      ]
-    },
-    {
-      "@type": "WebSite",
-      "@id": "https://keepitil.com/#website",
-      "url": "https://keepitil.com/",
-      "name": "KEEPITIL",
-      "description": "KEEPITIL is a culture platform built to discover, connect, create, share and earn through people, events, media and community.",
-      "publisher": {
-        "@id": "https://keepitil.com/#organization"
-      },
-      "inLanguage": "en-US",
-      "potentialAction": {
-        "@type": "SearchAction",
-        "target": {
-          "@type": "EntryPoint",
-          "urlTemplate": "https://keepitil.com/?q={search_term_string}"
-        },
-        "query-input": "required name=search_term_string"
-      }
-    },
-    {
-      "@type": "WebPage",
-      "@id": "https://keepitil.com/#webpage",
-      "url": "https://keepitil.com/",
-      "name": "KEEPITIL — Create Loud. Live Louder.",
-      "isPartOf": {
-        "@id": "https://keepitil.com/#website"
-      },
-      "about": {
-        "@id": "https://keepitil.com/#organization"
-      },
-      "description": "KEEPITIL is a culture platform built to discover, connect, create, share and earn through people, events, media and community.",
-      "inLanguage": "en-US"
-    },
-    {
-      "@type": "BreadcrumbList",
-      "@id": "https://keepitil.com/#breadcrumb",
-      "itemListElement": [
-        {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://keepitil.com/"
-        }
-      ]
-    },
-    {
-      "@type": "ItemList",
-      "name": "Upcoming events on KEEPITIL",
-      "description": "Upcoming events curated on KEEPITIL.",
-      "numberOfItems": 12,
-      "itemListElement": [
-        {
-          "@type": "ListItem",
-          "position": 1,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "WORK Q3 2026 SEASON PASS",
-            "startDate": "2026-07-01T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/bb8139ca47ade9b8c7fc5fa7912151bc238b6dc8.png",
-            "url": "https://ra.co/events/2440750",
-            "location": {
-              "@type": "Place",
-              "name": "TBA",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2440750",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 2,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "REUNITE x UTOPIA present: LOCAL FREQUENCIES",
-            "startDate": "2026-07-01T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/46a7cfbd029376484d09efd1dbab330775a0dbdf.jpg",
-            "url": "https://ra.co/events/2467555",
-            "location": {
-              "@type": "Place",
-              "name": "Jungle Hollywood",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2467555",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "The Blue Ribbon Boys",
-            "startDate": "2026-07-01T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/ff4e42bb62737d968b966855022b862cf3222865.jpg",
-            "url": "https://ra.co/events/2468060",
-            "location": {
-              "@type": "Place",
-              "name": "The Redwood Bar And Grill",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2468060",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 4,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "Dance Klassique fr Chillpill",
-            "startDate": "2026-07-01T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/62d2e57f028af0d46d703ef303b5a3298963bc2b.jpg",
-            "url": "https://ra.co/events/2477607",
-            "location": {
-              "@type": "Place",
-              "name": "Office Bar",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2477607",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 5,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "Certified Groovers: Collin Reeve x MXM [all night]",
-            "startDate": "2026-07-02T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/3675dbf6d599baeb36e05e35d1c84ab2c10ace7f.jpg",
-            "url": "https://ra.co/events/2472934",
-            "location": {
-              "@type": "Place",
-              "name": "TBA",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Downtown Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2472934",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 6,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "Whirlpool // Linda Lo, DJ Noir, Liv B2B Soba, Avi Loud",
-            "startDate": "2026-07-02T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/2c2d88660d652f135f06de3887251e7f8565203a.jpg",
-            "url": "https://ra.co/events/2474976",
-            "location": {
-              "@type": "Place",
-              "name": "The Airliner",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2474976",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 7,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "RECOLLECT UNDERGROUND: SPECIAL GUEST ARISA",
-            "startDate": "2026-07-02T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/61eeac8149ee3c946cc2c1efc5190aaa50710d43.jpg",
-            "url": "https://ra.co/events/2475745",
-            "location": {
-              "@type": "Place",
-              "name": "TBA",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Location Link in Bio on Instagram @recollectunderground",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2475745",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 8,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "The Techno Jungle",
-            "startDate": "2026-07-02T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/fbc343b516bb3562dd6b37c286dbedf1a8aae4d2.jpg",
-            "url": "https://ra.co/events/2467452",
-            "location": {
-              "@type": "Place",
-              "name": "EQ San Diego",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2467452",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 9,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "BAILE WORLD ft Zack Fox, Parris Goebel, Bianca Oblivion",
-            "startDate": "2026-07-03T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/4432bfc21084aa0940087196e0196c7df7515fe2.jpg",
-            "url": "https://ra.co/events/2443096",
-            "location": {
-              "@type": "Place",
-              "name": "Don Quixote",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2443096",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 10,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "WORK presents: Pan-Pot [4 Hour Set], DOOSTAH, & Kitty Logic",
-            "startDate": "2026-07-03T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/e78b19a9e0dc88104fc17f6c4f79c056df77be57.png",
-            "url": "https://ra.co/events/2414397",
-            "location": {
-              "@type": "Place",
-              "name": "TBA",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2414397",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 11,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "INFIERNO: 4TH OF JULY with Robertitx + Pondi Map",
-            "startDate": "2026-07-03T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/4b12ee0e859f025ea8dd635cc19884cee8fa8690.jpg",
-            "url": "https://ra.co/events/2464765",
-            "location": {
-              "@type": "Place",
-              "name": "Que Sera",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2464765",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 12,
-          "item": {
-            "@type": "MusicEvent",
-            "name": "FLOAT: Road to Campout feat. Sacha Robotti & Ardalan",
-            "startDate": "2026-07-03T20:00:00-07:00",
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "image": "https://images.ra.co/31aec95bcbf55542f894814840395cc2a32fbb2d.jpg",
-            "url": "https://ra.co/events/2449768",
-            "location": {
-              "@type": "Place",
-              "name": "Level 8 DTLA",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Los Angeles",
-                "addressRegion": "CA",
-                "addressCountry": "US"
-              }
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": "https://ra.co/events/2449768",
-              "availability": "https://schema.org/InStock",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "organizer": {
-              "@type": "Organization",
-              "name": "KEEPITIL",
-              "url": "https://keepitil.com/"
-            }
-          }
-        }
-      ]
-    }
-  ]
-}
-</script>
+
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -1804,88 +1377,64 @@
 <body>
 
 
-    <!-- Nav -->
+
   <nav id="main-nav">
   <div class="nav-inner">
     <a class="nav-logo" href="/">
       <img loading="lazy" decoding="async" src="/assets/images/logo-blue-nav.png" alt="KEEPITIL" style="height:44px;width:auto;filter:drop-shadow(0 0 6px var(--brand));mix-blend-mode:screen;"><span class="nav-brand">KEEPITIL</span>
     </a>
     <ul class="nav-links">
-      <!-- ── STATIC PLATFORM NAV — CRAWLER SOURCE OF TRUTH (KODE 2026-09-08) ──────
-     keepitil-shell.js removes #main-nav and .mobile-menu at runtime and injects the
-     real navigation, so a visitor never reads this markup. A crawler that does not
-     execute JS reads ONLY this. It previously carried retired generations
-     (CULTURE/SCENE/LOGIN, CULTURE/CONNECT/LOGIN), which let search engines infer a
-     KEEPITIL architecture that no longer exists. There is exactly one current
-     architecture: DISCOVER · CONNECT · CREATE · CULTURE · EARN (+ Login).
-     If the platform sections change, change them HERE as well as in the shell. -->
-      <li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/shop/">SHOP</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/earn/">EARN</a></li>
+
+      <li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li>
     </ul>
-    <a href="/apply" class="nav-cta">LOGIN</a>
-    <button class="nav-hamburger" onclick="toggleMenu()" aria-label="Open menu"><span></span><span></span><span></span></button>
+    <button class="nav-hamburger" data-click="toggleMenu" aria-label="Open menu"><span></span><span></span><span></span></button>
   </div>
   </nav>
 
-  <!-- Mobile Menu -->
-  <div class="mobile-menu" id="mobile-menu"><a href="/">DISCOVER</a><a href="/connect/">CONNECT</a><a href="/create/">CREATE</a><a href="/shop/">SHOP</a><a href="/culture/">CULTURE</a><a href="/earn/">EARN</a><a href="/apply" class="nav-cta">LOGIN</a></div>
 
-<!-- Hero -->
+  <div class="mobile-menu" id="mobile-menu"><a href="/">DISCOVER</a><a href="/connect/">CONNECT</a><a href="/create/">CREATE</a><a href="/culture/">CULTURE</a><a href="/profile">PROFILE</a></div>
+
+
+<main id="main-content">
   <section class="hero" id="home">
     <canvas id="hero-canvas"></canvas>
     <div class="hero-overlay"></div>
 <div class="container">
       <div class="hero-content">
         <h1>
-          <!-- SEO/a11y 2026-08-17: the only <h1> on the homepage was the rotating typewriter word,
-               so crawlers saw a one-word heading that changed on every render ("GROW", "CREATE"…)
-               and screen readers announced a heading that never settles. The animation is kept as
-               decoration (aria-hidden) and a stable heading now carries the actual meaning. -->
+
           <span class="kil-sr-only">KEEPITIL — discover events, connect with creators, and share culture</span>
           <span class="accent" aria-hidden="true"><span class="typewriter" id="typewriter">DISCOVER</span></span>
         </h1>
-        <p class="hero-sub-static" style="font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:.18em;color:var(--white);margin-bottom:28px;opacity:.5;">CREATE LOUD. LIVE LOUDER. KEEPITIL.</p>
+
+        <p class="hero-sub-static" style="font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:.18em;color:var(--white);margin-bottom:28px;opacity:1;display:inline-block;background:rgba(10,10,15,.8);padding:4px 14px;border-radius:10px;">CREATE LOUD. LIVE LOUDER. KEEPITIL.</p>
         <div class="hero-anim" id="hero-anim" aria-hidden="true"></div>
-        <!-- §D1: the mid-page Culture · Radio · Scene · VS rail is REMOVED. I added it in K4
-             because Explore's own body reached neither Radio nor VS; the bottom nav carries
-             all five now, so the rail was a second path to the same places. The shell's
-             renderer stays available for any page that opts in with data-kil-destinations. -->
-        <!-- hero actions removed per Founder -->
-        <!-- Landing metrics (Founder 2026-08-24): event/location numbers, mobile only.
-             This replaces a note that said "hardcoded real numbers — do not pull from Supabase".
-             That note predates the SECURITY DEFINER pattern: anon cannot count() tables RLS will
-             not let it read, so the client-side count it was warning about really did return 0.
-             discovery_page_stats() counts server-side and is the same shape as the working
-             create_page_stats() and culture_page_stats(). Leaving the old note in place would
-             have told the next person the opposite of what the code now does.
-             VENUES is distinct venue NAMES on upcoming published events (56), not public.venues,
-             which holds exactly one row — "1 VENUE" would read as broken. -->
+
+
+
         <div class="hero-stats" aria-label="KEEPITIL at a glance">
-          <div class="stat"><b id="dEV">—</b><span>Events</span></div>
-          <div class="stat"><b id="dVE">—</b><span>Venues</span></div>
-          <div class="stat"><b id="dCI">—</b><span>Cities</span></div>
+          <div class="stat"><b id="dEV">1.8K</b><span>Events</span></div>
+          <div class="stat"><b id="dVE">579</b><span>Venues</span></div>
+          <div class="stat"><b id="dCI">42</b><span>Cities</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SPOTLIGHT section removed 2026-07-01 per Founder directive (before go-live) -->
 
-  <!-- EVENTS (from events.html) -->
+
+
   <div class="events-hub">
-<!-- EVENTS -->
+
 <div id="evx">
-  <!-- FOR YOU section REMOVED 2026-08-18 (Founder). It was personalization gated on onboarding
-       signals, and with 49 users / 1 follow there is not enough signal for it to say anything a
-       visitor could not get from the calendar. The builder (buildForYou) is kept but is now a
-       no-op guarded on the missing container, so no code needs deleting to bring it back —
-       restore this markup and it works again. -->
-  <!-- MUST-SEE removed (Founder 2026-09-05). buildMustSee() already no-ops when its container
-       is absent, so nothing needed deleting in JS and the section leaves no gap behind it. -->
-  <!-- "Recently Added" section removed per Founder 2026-07-12 -->
+
+
+
 
   <div class="evx-nav kil-filter-shell">
-    <!-- ROW 1 (Founder 2026-08-18): location dropdown FIRST, months on the SAME row to its right.
-         Mirrors row 2 exactly — dropdown on the left, its values to the right. -->
+
+    <div class="evx-fbar" id="evx-fbar"><button type="button" class="evx-fbtn" id="evx-fbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="evx-fsheet"><span class="evx-fbtn-t">&#9776; Filter</span><span class="evx-fbtn-s" id="evx-fsum"></span><span class="evx-catdd-ic" aria-hidden="true">&#9662;</span></button></div>
+
     <div class="evx-nav-row evx-locrow" id="evx-locrow">
       <div class="evx-catdd" id="evx-locdd">
         <button type="button" class="evx-catdd-btn" id="evx-locdd-btn" aria-haspopup="true" aria-expanded="false">
@@ -1897,19 +1446,20 @@
     </div>
     <div class="evx-nav-row" id="evx-genres"></div>
     <div class="evx-nav-row evx-subrow" id="evx-subgenres"></div>
+    <div class="evx-nav-row evx-xrow" id="evx-xrow"></div>
   </div>
-  <!-- Events load state. Three outcomes must look different (2026-08-15): a real empty
-       calendar, a failed load, and a successful one. Before this, a dead network rendered
-       byte-for-byte identically to "no events" — a blank page with nothing to act on. -->
+
   <div class="evx-state" id="evx-state" role="status" aria-live="polite" hidden></div>
   <div class="evx-days" id="evx-days-list"></div>
 </div>
 </div>
+<div data-kil-ad="discover"></div>
+</main>
 
-<!-- CLASSIC flyers section removed 2026-07-01 per Founder directive (homepage v2: only Events + Classic change; Classic removed) -->
 
-  </div><!-- /.events-hub -->
-<!-- Footer -->
+
+  </div>
+
   <footer>
     <div class="container">
       <div class="footer-grid">
@@ -1937,15 +1487,7 @@
         <div class="footer-col">
           <h5>Connect</h5>
           <ul>
-            <!-- ── EACH CTA GOES WHERE IT SAYS (KODE 2026-09-08) ─────────────────────
-                 The shell replaces this footer at runtime, so only crawlers and no-JS
-                 visitors read it - and it pointed three different intents at /apply.html,
-                 which is literally titled "Log In". "Apply to Join" now reaches account
-                 creation rather than a sign-in form, and the two directory links use the
-                 new ?kind= deep links instead of dropping everyone on the default view.
-                 "Subscribe" is REMOVED rather than repointed: the subscribe section it once
-                 referred to is no longer in the page, and inventing a destination for it
-                 would be worse than not offering it. -->
+
             <li><a href="/connect/?kind=community">Organizers</a></li>
             <li><a href="/connect/?kind=brand">Brands</a></li>
             <li><a href="/signup">Apply to Join</a></li>
@@ -1954,7 +1496,7 @@
         <div class="footer-col">
           <h5>Company</h5>
           <ul>
-            <!-- two empty <li></li> removed: placeholder rows with no content or link -->
+
             <li><a href="/">keepitil.com</a></li>
             <li><a href="/privacy">Privacy Policy</a></li>
           </ul>
@@ -1967,10 +1509,15 @@
     </div>
   </footer>
 
-  <!-- Scroll-to-top moved into keepitil-shell.js (#kil-top) on 2026-08-15 so it can appear on
-       every page from one config instead of being copied per page. Do not re-add it here. -->
 
-  <script src="/assets/js/vendor/supabase-js.min.js"></script>
+
+  <script src="/assets/js/kil-event-facts.js?v=h681aa9be"></script>
+  <script src="/assets/js/kil-ev-filters.js?v=he2a6b223"></script>
+<script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
+  <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
+  <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
+  <script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
+<script src="/assets/js/kil-sb-single.js?v=hd6a78782"></script>
 <script>
   /* ── SUPABASE ── */
   var SUPA_URL = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
@@ -2116,22 +1663,25 @@
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
     return (parts[0]||'?').slice(0,2).toUpperCase();
   }
+  /* Spotlight rows come from profile_meta (display_name / tagline / bio / avatar_url are owner-editable): escape every field, allow only http(s) or site-relative image URLs. */
+  function spEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function spImg(u) { u = String(u == null ? '' : u).trim(); return /^(https?:\/\/|\/(?!\/))/i.test(u) ? u : ''; }
   function buildWidget(el, items, color) {
     if (!el) return;
     const dotsEl = el.querySelector('.spot-widget-dots');
     const trackEl = el.querySelector('.spot-widget-track');
-    if (!items.length) { trackEl.innerHTML = '<div class="spot-slide active"><div class="spot-slide-name" style="color:'+color+'">Coming Soon</div></div>'; return; }
+    if (!items.length) { el.hidden = true; return; }   // no items: nothing is shown (never a placeholder slide)
     items.forEach((item, i) => {
       const slide = document.createElement('div');
       slide.className = 'spot-slide' + (i===0?' active':'');
-      const imgSrc = item.img ? `<img loading="lazy" decoding="async" src="${item.img}" alt="${item.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="spot-slide-img-fb" style="display:none;color:${color}">${initials(item.name)}</span>` : `<span class="spot-slide-img-fb" style="color:${color}">${initials(item.name)}</span>`;
+      const imgSrc = spImg(item.img) ? `<img loading="lazy" decoding="async" src="${spEsc(spImg(item.img))}" alt="${spEsc(item.name)}" data-fb="swap-next"><span class="spot-slide-img-fb" style="display:none;color:${color}">${spEsc(initials(item.name))}</span>` : `<span class="spot-slide-img-fb" style="color:${color}">${spEsc(initials(item.name))}</span>`;
       slide.innerHTML = `
         <div class="spot-slide-img" style="background:${color}18">${imgSrc}</div>
         <div class="spot-slide-body">
-          <div class="spot-slide-name" style="color:${color}">${item.name}</div>
-          <div class="spot-slide-tag">${item.tag}</div>
-          <div class="spot-slide-bio">${item.bio}</div>
-          <a class="spot-slide-link" style="color:${color};border-color:${color}44" href="${item.link}">View ${item.type||'Page'} →</a>
+          <div class="spot-slide-name" style="color:${color}">${spEsc(item.name)}</div>
+          <div class="spot-slide-tag">${spEsc(item.tag)}</div>
+          <div class="spot-slide-bio">${spEsc(item.bio)}</div>
+          <a class="spot-slide-link" style="color:${color};border-color:${color}44" href="${spEsc(item.link)}">View ${spEsc(item.type||'Page')} →</a>
         </div>`;
       trackEl.appendChild(slide);
       const dot = document.createElement('span');
@@ -2259,6 +1809,8 @@
     if (scrollBtn) scrollBtn.classList.toggle('visible', window.scrollY > 400);
   });
 
+  /* Delegated actions (assets/js/kil-actions.js): only the names listed here can run from data-click. */
+  if (window.KilActions) KilActions.allow(['toggleMenu']);
   function toggleMenu() {
     const h = document.getElementById('hamburger');
     const m = document.getElementById('mobile-menu');
@@ -2268,7 +1820,7 @@
 
   /* ── TYPEWRITER (self-scoped so nothing on the page can freeze it) ── */
   (function(){
-    var twWords = ['DISCOVER','CONNECT','CREATE','CULTURE','EARN'];
+    var twWords = ['DISCOVER','CONNECT','CREATE','CULTURE'];
     var twI = 0, twC = 0, twDel = false;
     function twTick(){
       var el = document.getElementById('typewriter');
@@ -2377,6 +1929,54 @@ function mFull(mk){return MONF[(+mk.slice(5,7))-1]+' '+mk.slice(0,4);}
    two things visibly means. An intersection would return zero (no event is in both) and look
    broken. With nothing sub-selected, the whole state passes. */
 var selState=null, selCounty={}, selCity={};
+/* Joe 12-20/21: more filters (date range, price, venue) and a default area. Pure rules live in assets/js/kil-ev-filters.js (unit tested); the cards only carry what the row says. */
+var selWhen='', selPrice='', selVenue='', _areaDone=false;
+var WHEN_OPTS=[['','Any date'],['today','Today'],['weekend','This weekend'],['week','Next 7 days'],['month','This month']];
+var PRICE_OPTS=[['','Any price'],['free','Free'],['paid','Paid']];
+function KF2(){ return window.KilEvFilters||null; }
+function inExtra(e){
+  var k=KF2(); if(!k) return true;
+  return k.inRange(e.date,selWhen) && k.priceOk(e.price,selPrice) && k.venueOk(e.venue,selVenue);
+}
+/* Free/Paid is offered only when some event actually carries a price. Prod events have no price columns until db/drafts/2026-12-14-event-facts.sql is applied, and a filter that always empties would be worse than none. */
+var _priceKnown=null;
+function priceKnown(){ if(_priceKnown===null){ var k=KF2(); _priceKnown=!!(k&&EVENTS.some(function(e){ return k.priceKind(e.price); })); } return _priceKnown; }
+function extraCount(){ return (selWhen?1:0)+(selPrice?1:0)+(selVenue?1:0); }
+function optLabel(list,v){ for(var i=0;i<list.length;i++){ if(list[i][0]===v) return list[i][1]; } return ''; }
+/* The area a visitor lands on: California for now. A later step sets window.KIL_REGION={state:'NY'} (the visitor's state or country) before the page loads. Not re-applied once the visitor picks an area themselves (sessionStorage). */
+function kilDefaultArea(){ var k=KF2(); return k? k.defaultState(EVENTS,window.KIL_REGION) : ''; }
+function markAreaPicked(){ try{ sessionStorage.setItem('kil_area_pick','1'); }catch(e){} }
+function applyDefaultArea(){
+  if(_areaDone) return; _areaDone=true;
+  var picked=''; try{ picked=sessionStorage.getItem('kil_area_pick')||''; }catch(e){}
+  if(picked) return;
+  var ds=kilDefaultArea(); if(ds) selState=ds;
+}
+function applyExtraChange(){
+  MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+  if(MONTHS.indexOf(activeMonth)<0) activeMonth=MONTHS[0]||activeMonth;
+  buildMonths(); buildMustSee(); buildRecent(); buildDays(); buildExtras(); fsRefreshSummary();
+}
+function setWhen(k){ selWhen=k; applyExtraChange(); }
+function setPrice(k){ selPrice=k; applyExtraChange(); }
+function setVenue(v){ selVenue=v; applyExtraChange(); }
+/* Venues offered = venues that still have events under every OTHER active filter (area, category, date, price), so picking one never lands on an empty list. */
+function venueScope(){ var k=KF2(); return EVENTS.filter(function(e){ return inLoc(e) && (!activeCat || (e.ecat||'music')===activeCat) && (!k || (k.inRange(e.date,selWhen) && k.priceOk(e.price,selPrice))); }); }
+/* Desktop: one more row under the genre chips (phones use the Filter sheet, see fsBuild). */
+function buildExtras(){
+  var el=document.getElementById('evx-xrow'); if(!el) return;
+  var k=KF2(); if(!k){ el.innerHTML=''; return; }
+  var vs=k.venues(venueScope(),80);
+  if(selVenue && !vs.some(function(x){return x.v===selVenue;})) selVenue='';
+  function chips(list,cur,attr){ return list.map(function(o){ return '<button type="button" class="evx-gn'+(o[0]===cur?' active':'')+'" '+attr+'="'+o[0]+'">'+h(o[1])+'</button>'; }).join(''); }
+  el.innerHTML='<span class="evx-xl">When</span>'+chips(WHEN_OPTS,selWhen,'data-xw')
+    +(priceKnown()?'<span class="evx-xl">Price</span>'+chips(PRICE_OPTS,selPrice,'data-xp'):'')
+    +'<span class="evx-xl">Venue</span><select class="evx-xsel" id="evx-xvenue" aria-label="Venue"><option value="">All venues</option>'
+    +vs.map(function(x){ return '<option value="'+h(x.v)+'"'+(x.v===selVenue?' selected':'')+'>'+h(x.v)+' ('+x.n+')</option>'; }).join('')+'</select>';
+  el.querySelectorAll('[data-xw]').forEach(function(b){ b.onclick=function(){ setWhen(b.dataset.xw); }; });
+  el.querySelectorAll('[data-xp]').forEach(function(b){ b.onclick=function(){ setPrice(b.dataset.xp); }; });
+  var sel=document.getElementById('evx-xvenue'); if(sel) sel.onchange=function(){ setVenue(sel.value); };
+}
 function locOf(e,kind){ return (kind==='state'?e.state:kind==='county'?e.county:e.city)||''; }
 function anySel(o){ for(var k in o){ if(o[k]) return true; } return false; }
 function inLoc(e){
@@ -2401,6 +2001,7 @@ function locLabel(){
 
 function inGenre(e){
   if(!inLoc(e)) return false;
+  if(!inExtra(e)) return false;
   if(activeCat && (e.ecat||'music')!==activeCat) return false;
   if(activeGenre){
     var g=String(e.gcat||'').toLowerCase();
@@ -2422,8 +2023,9 @@ function flyer(e,showPick){
      The backdrop is decorative — aria-hidden and empty alt, so a screen reader announces the
      flyer once, not twice. */
   var im=e.img?('<img class="evx-flyer-bg" src="'+h(e.img)+'" alt="" aria-hidden="true" loading="lazy" decoding="async"/>'
-               +'<img class="evx-flyer-img" src="'+h(e.img)+'" alt="'+alt+'" loading="lazy" decoding="async"/>'):'';
-  var fb=e.img?'':' style="background:linear-gradient(155deg,#12121c,#241033,#0c0c14)"';
+               +'<img class="evx-flyer-img" src="'+h(e.img)+'" alt="'+alt+'" loading="lazy" decoding="async"/>')
+           :'<img class="evx-flyer-img evx-flyer-ph" src="/assets/images/event-placeholder.svg" alt="'+alt+'" loading="lazy" decoding="async"/>';
+  if(e.img && window.KilEventFacts && window.KilEventFacts.isPlaceholderImg(e.img)) im='<img class="evx-flyer-img evx-flyer-ph" src="/assets/images/event-placeholder.svg" alt="'+alt+'" loading="lazy" decoding="async"/>';   /* the generic art every artwork-less import carries is not a flyer: shown once, as the branded fallback, never blurred into a backdrop */   /* no cover (cover_url null): our own placeholder, not a gradient */
   var ribbon=pk?'<div class="evx-ribbon"><span class="kp">⚡ KEEPITIL PICK</span></div>':'';
   var pr=(e.price&&e.price!=='Tickets')?h(e.price):'';
   var slug=e.slug||slugify(e);
@@ -2435,23 +2037,25 @@ function flyer(e,showPick){
     +'<span class="evx-genre">'+h(e.genre)+'</span>'
     +'<button class="evx-save'+saved+'" data-kt="save_event" data-event-slug="'+slug+'" data-slug="'+slug+'" data-title="'+h(e.title)+'" data-ev="'+h(JSON.stringify({title:e.title,date:e.date,venue:e.venue,city:e.city,genre:e.genre,img:e.img,ticket:e.ticket,price:e.price}))+'" aria-label="Save event"><img loading="lazy" decoding="async" src="https://keepitil.com/keepitil-x-green.png" alt=""/></button>'
     +'<div class="evx-body"><div class="evx-date">'+h(fmtLong(e.date))+'</div>'
-    +'<div class="evx-title">'+h(e.title)+'</div>'
+    +'<div class="evx-title"><a class="evx-link" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">'+h(e.title)+'</a></div>'
     +'<div class="evx-venue">📍 '+h(e.venue)+(e.city?' · '+h(e.city):'')+'</div>'
-    +'<div class="evx-foot"><span class="evx-price">'+pr+'</span><span class="evx-cta">Details</span></div></div>'
+    +'<div class="evx-foot"><span class="evx-price">'+pr+'</span><a class="evx-cta evx-link" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'" aria-label="Details: '+h(e.title)+'">Details</a></div></div>'
     +'<div class="evx-actions">'
-      +((e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🎟 Buy Tickets</a>':'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+epage+'">🎟 Buy Tickets</a>')
+      +((e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🎟 '+h(e.ctaShort||'Tickets')+'</a>':'<a class="evx-act evx-act-tix" data-kt="ticket_click" data-event-slug="'+slug+'" href="'+epage+'">🎟 '+h(e.ctaShort||'Tickets')+'</a>')
       +((vip&&e.ticket&&e.ticket!=='#')?'<a class="evx-act evx-act-vip" data-kt="vip_click" data-event-slug="'+slug+'" href="'+h(e.ticket)+'" target="_blank" rel="noopener noreferrer">🍾 Book VIP Table</a>':'')
       /* JOIN EVENT CHAT REMOVED 2026-08-31 (route cleanup). It linked to event-chat.html,
          a page that has never existed in this repo — the same dead route that was taken out
          of tickets.html on 2026-08-28. Every KEEPITIL event card on the homepage carried it,
          so this was a visible button that could only ever produce a 404. */
       /* internal Event Details/Chat only for KEEPITIL events; 3rd-party events go straight to the external ticket link above */
-      +(e.keepitil?('<a class="evx-act evx-act-page" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">ℹ️ Event Details</a>'):'')
+      +('<a class="evx-act evx-act-page" data-kt="event_view" data-event-slug="'+slug+'" href="'+epage+'">ℹ️ Details</a>')   /* every card, 3rd-party too (Muse stress test 12-13: Details opened nothing) */
     +'</div></div>';
 }
 function buildMonths(){
   var el=document.getElementById('evx-months');
-  el.innerHTML=MONTHS.map(function(mk){return '<button class="evx-mo'+(mk===activeMonth?' active':'')+'" data-m="'+mk+'">'+mLabel(mk)+'</button>';}).join('');
+  var shown=MONTHS.filter(function(mk){return daysOf(mk).length>0;});
+  if(shown.length&&shown.indexOf(activeMonth)<0) activeMonth=shown[0]; /* the selected month was filtered out: fall to the first one left */
+  el.innerHTML=shown.map(function(mk){return '<button class="evx-mo'+(mk===activeMonth?' active':'')+'" data-m="'+mk+'">'+mLabel(mk)+'</button>';}).join('');
   el.querySelectorAll('.evx-mo').forEach(function(b){b.onclick=function(){gotoMonth(b.dataset.m);};});
 }
 /* Founder 2026-08-17: the dropdown + inline-subfilter layout is now the filter at EVERY width.
@@ -2543,7 +2147,8 @@ function locRow(kind,val,n,on,depth){
 function buildLocMenu(q){
   var menu=document.getElementById('evx-locdd-menu'); if(!menu) return;
   q=(q||'').trim().toLowerCase();
-  var html='<input class="evx-locsearch" id="evx-locq" type="search" placeholder="Search state, county or city" value="'+h(q)+'" autocomplete="off">';
+  var html='<div class="evx-locsheet-h"><span>Choose area</span><button type="button" class="evx-locdone" id="evx-locdone">Done</button></div>'
+    +'<input class="evx-locsearch" id="evx-locq" type="search" placeholder="Search state, county or city" value="'+h(q)+'" autocomplete="off">';
 
   if(q){
     /* While searching, hierarchy is unhelpful — you typed a name, you want to see it wherever it
@@ -2579,6 +2184,8 @@ function buildLocMenu(q){
   }
   menu.innerHTML=html;
 
+  var dn=document.getElementById('evx-locdone');
+  if(dn) dn.onclick=function(ev){ ev.stopPropagation(); locMenuClose(); };
   var qi=document.getElementById('evx-locq');
   if(qi){
     qi.oninput=function(){ buildLocMenu(qi.value); };
@@ -2589,6 +2196,7 @@ function buildLocMenu(q){
     b.onclick=function(ev){
       ev.stopPropagation();
       var k=b.dataset.k, v=b.dataset.v;
+      markAreaPicked(); selVenue='';   /* the visitor chose an area: keep it, and a venue from the old area no longer applies */
       if(k==='all'){ selState=null; selCounty={}; selCity={}; }
       else if(k==='state'){
         if(selState===v){ selState=null; }         /* click the open state again to back out */
@@ -2603,8 +2211,7 @@ function buildLocMenu(q){
       document.getElementById('evx-locdd-lb').textContent=locLabel();
       /* Multi-select must NOT close on each pick — you are usually choosing several. Only the
          All-areas reset closes, because that selection is complete by definition. */
-      if(k==='all'){ menu.classList.remove('on');
-                     document.getElementById('evx-locdd-btn').setAttribute('aria-expanded','false'); }
+      if(k==='all'){ locMenuClose(); }
       else buildLocMenu('');
 
       /* Rebuild months too: narrowing to San Diego can empty a month that only had LA events, and
@@ -2615,18 +2222,119 @@ function buildLocMenu(q){
     };
   });
 }
+/* Phone sheet: the open menu lives at the end of #evx (see the CSS above) and the page behind it is locked. Desktop (>768px) keeps the dropdown exactly as it was. */
+var _locHome=null;
+function locIsSheet(){ try{ return window.matchMedia('(max-width:768px)').matches; }catch(e){ return false; } }
+function locMenuOpen(){
+  var btn=document.getElementById('evx-locdd-btn'), menu=document.getElementById('evx-locdd-menu'); if(!btn||!menu) return;
+  menu.classList.add('on'); btn.setAttribute('aria-expanded','true');
+  if(locIsSheet()){
+    if(!_locHome){ _locHome={parent:menu.parentNode,next:menu.nextSibling}; }
+    (document.getElementById('evx')||document.body).appendChild(menu); menu.classList.add('evx-locsheet');
+    document.documentElement.classList.add('evx-loclock');
+  }
+  buildLocMenu('');
+  var qi=document.getElementById('evx-locq'); if(qi && !locIsSheet()) qi.focus();   /* on a phone the keyboard would cover the list: the visitor taps the box */
+}
+function locMenuClose(){
+  var btn=document.getElementById('evx-locdd-btn'), menu=document.getElementById('evx-locdd-menu'); if(!btn||!menu) return;
+  menu.classList.remove('on'); btn.setAttribute('aria-expanded','false');
+  document.documentElement.classList.remove('evx-loclock');
+  if(_locHome){ _locHome.parent.insertBefore(menu,_locHome.next&&_locHome.next.parentNode===_locHome.parent?_locHome.next:null); _locHome=null; }
+  menu.classList.remove('evx-locsheet');
+}
 function initLocDD(){
   var btn=document.getElementById('evx-locdd-btn'), menu=document.getElementById('evx-locdd-menu');
   if(!btn||!menu||btn._wired) return; btn._wired=true;
   btn.onclick=function(ev){
     ev.stopPropagation();
-    var open=menu.classList.toggle('on');
-    btn.setAttribute('aria-expanded',open?'true':'false');
-    if(open){ buildLocMenu(''); var qi=document.getElementById('evx-locq'); if(qi) qi.focus(); }
+    if(menu.classList.contains('on')) locMenuClose(); else locMenuOpen();
   };
   document.addEventListener('click',function(e){
-    if(!menu.contains(e.target)&&e.target!==btn){ menu.classList.remove('on'); btn.setAttribute('aria-expanded','false'); }
+    var m=document.getElementById('evx-locdd-menu'); if(!m||!m.classList.contains('on')) return;
+    if(!m.contains(e.target)&&e.target!==btn&&!btn.contains(e.target)) locMenuClose();
   });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') locMenuClose(); });
+  window.addEventListener('resize',function(){ var m=document.getElementById('evx-locdd-menu'); if(m&&m.classList.contains('on')&&m.classList.contains('evx-locsheet')!==locIsSheet()){ locMenuClose(); } });
+}
+/* ── Phone Filter sheet (Joe 12-13): ONE button -> full-screen sheet. Every change goes through the SAME setters the chip rows use (gotoMonth / setCat / setGenre / the area sheet),
+   so the cards, counts and the desktop rows can never disagree. Clear resets to the page default (first month, MUSIC, all genres, all areas); Apply closes. */
+function fsIsPhone(){ return locIsSheet(); }
+function fsSummary(){
+  var cur=null; for(var i=0;i<CATS.length;i++){ if(CATS[i][0]===activeCat) cur=CATS[i]; }
+  var bits=[]; if(activeMonth) bits.push(mLabel(activeMonth)); if(cur) bits.push(cur[1]);
+  if(activeGenre){ var g=null; if(cur) cur[2].forEach(function(x){ if(x[0]===activeGenre) g=x; }); if(g) bits.push(g[1]); }
+  var L=locLabel(); if(L && L!=='ALL') bits.push(L);
+  if(selWhen) bits.push(optLabel(WHEN_OPTS,selWhen)); if(selPrice) bits.push(optLabel(PRICE_OPTS,selPrice)); if(selVenue) bits.push(selVenue);
+  return bits.join(' · ');
+}
+function fsRefreshSummary(){ var el=document.getElementById('evx-fsum'); if(el) el.textContent=fsSummary(); }
+function fsBuild(){
+  var sh=document.getElementById('evx-fsheet'); if(!sh) return;
+  var present={}; EVENTS.forEach(function(e){ present[e.ecat||'music']=1; });
+  var cats=CATS.filter(function(c){ return c[0]==='' || present[c[0]]; });
+  var cur=null; for(var i=0;i<CATS.length;i++){ if(CATS[i][0]===activeCat) cur=CATS[i]; }
+  var _sp={}; EVENTS.forEach(function(e){ if((e.ecat||'music')===activeCat && e.gcat) _sp[e.gcat]=(_sp[e.gcat]||0)+1; });
+  var subs=(cur&&cur[2]||[]).filter(function(x){ return _sp[x[0]]>0; });
+  var body='<div class="evx-fsec"><div class="evx-fsec-t">Month</div><div class="evx-fchips">'
+    +MONTHS.map(function(mk){ return '<button type="button" class="evx-fchip'+(mk===activeMonth?' active':'')+'" data-fm="'+mk+'">'+mFull(mk)+'</button>'; }).join('')+'</div></div>'
+    +'<div class="evx-fsec"><div class="evx-fsec-t">Category</div><div class="evx-fchips">'
+    +cats.map(function(c){ return '<button type="button" class="evx-fchip'+(c[0]===activeCat?' active':'')+'" data-fc="'+c[0]+'">'+c[1]+'</button>'; }).join('')+'</div></div>'
+    +(subs.length?'<div class="evx-fsec"><div class="evx-fsec-t">Genre</div><div class="evx-fchips"><button type="button" class="evx-fchip'+(activeGenre===''?' active':'')+'" data-fg="">ALL</button>'
+      +subs.map(function(x){ return '<button type="button" class="evx-fchip'+(x[0]===activeGenre?' active':'')+'" data-fg="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div></div>':'')
+    +'<div class="evx-fsec"><div class="evx-fsec-t">When</div><div class="evx-fchips">'
+      +WHEN_OPTS.map(function(o){ return '<button type="button" class="evx-fchip'+(o[0]===selWhen?' active':'')+'" data-fw="'+o[0]+'">'+h(o[1])+'</button>'; }).join('')+'</div></div>'
+    +(priceKnown()?'<div class="evx-fsec"><div class="evx-fsec-t">Price</div><div class="evx-fchips">'
+      +PRICE_OPTS.map(function(o){ return '<button type="button" class="evx-fchip'+(o[0]===selPrice?' active':'')+'" data-fp="'+o[0]+'">'+h(o[1])+'</button>'; }).join('')+'</div></div>':'')
+    +'<div class="evx-fsec"><div class="evx-fsec-t">Venue</div><select class="evx-fsel" id="evx-fvenue" aria-label="Venue"><option value="">All venues</option>'
+      +(KF2()?KF2().venues(venueScope(),80):[]).map(function(x){ return '<option value="'+h(x.v)+'"'+(x.v===selVenue?' selected':'')+'>'+h(x.v)+' ('+x.n+')</option>'; }).join('')+'</select></div>'
+    +'<div class="evx-fsec"><div class="evx-fsec-t">Area</div><button type="button" class="evx-farea" id="evx-farea"><span>Choose area</span><b>'+h(locLabel())+' &#9656;</b></button></div>';
+  sh.innerHTML='<div class="evx-fsheet-h"><span>Filter</span><button type="button" class="evx-locdone" id="evx-fdone">Done</button></div>'
+    +'<div class="evx-fsheet-body">'+body+'</div>'
+    +'<div class="evx-fsheet-f"><button type="button" class="evx-fclear" id="evx-fclear">Clear</button><button type="button" class="evx-fapply" id="evx-fapply">Apply</button></div>';
+  sh.querySelectorAll('[data-fm]').forEach(function(b){ b.onclick=function(){ gotoMonth(b.dataset.fm); fsBuild(); fsRefreshSummary(); }; });
+  sh.querySelectorAll('[data-fc]').forEach(function(b){ b.onclick=function(){ setCat(b.dataset.fc); fsBuild(); fsRefreshSummary(); }; });
+  sh.querySelectorAll('[data-fg]').forEach(function(b){ b.onclick=function(){ setGenre(b.dataset.fg); fsBuild(); fsRefreshSummary(); }; });
+  sh.querySelectorAll('[data-fw]').forEach(function(b){ b.onclick=function(){ setWhen(b.dataset.fw); fsBuild(); }; });
+  sh.querySelectorAll('[data-fp]').forEach(function(b){ b.onclick=function(){ setPrice(b.dataset.fp); fsBuild(); }; });
+  var fv=document.getElementById('evx-fvenue'); if(fv) fv.onchange=function(){ setVenue(fv.value); fsBuild(); };
+  document.getElementById('evx-farea').onclick=function(ev){ ev.stopPropagation(); locMenuOpen(); };
+  document.getElementById('evx-fdone').onclick=fsClose;
+  document.getElementById('evx-fapply').onclick=fsClose;
+  document.getElementById('evx-fclear').onclick=function(){
+    selState=kilDefaultArea()||null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue='';
+    var lb=document.getElementById('evx-locdd-lb'); if(lb) lb.textContent=locLabel();
+    activeCat='music'; activeGenre='';
+    MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+    activeMonth=MONTHS[0]||activeMonth;
+    buildMonths(); buildGenres(); buildExtras(); buildMustSee(); buildRecent(); buildDays();
+    fsBuild(); fsRefreshSummary();
+  };
+}
+function fsOpen(){
+  if(!fsIsPhone()) return;
+  var sh=document.getElementById('evx-fsheet');
+  if(!sh){ sh=document.createElement('div'); sh.id='evx-fsheet'; sh.className='evx-fsheet'; sh.setAttribute('role','dialog'); sh.setAttribute('aria-modal','true'); sh.setAttribute('aria-label','Filter events');
+    (document.getElementById('evx')||document.body).appendChild(sh); }
+  fsBuild(); sh.classList.add('on');
+  document.documentElement.classList.add('evx-fslock');
+  var b=document.getElementById('evx-fbtn'); if(b) b.setAttribute('aria-expanded','true');
+}
+function fsClose(){
+  var sh=document.getElementById('evx-fsheet'); if(sh) sh.classList.remove('on');
+  document.documentElement.classList.remove('evx-fslock');
+  var b=document.getElementById('evx-fbtn'); if(b) b.setAttribute('aria-expanded','false');
+  fsRefreshSummary();
+}
+function initFilterSheet(){
+  var b=document.getElementById('evx-fbtn'); if(!b||b._wired) return; b._wired=true;
+  b.onclick=function(ev){ ev.stopPropagation(); fsOpen(); };
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var m=document.getElementById('evx-locdd-menu'); if(!(m&&m.classList.contains('on'))) fsClose(); } });
+  window.addEventListener('resize',function(){ if(!fsIsPhone()) fsClose(); });
+  /* the area sheet changes the label; keep the filter sheet and the button summary in step */
+  var lb=document.getElementById('evx-locdd-lb');
+  if(lb && window.MutationObserver){ new MutationObserver(function(){ fsRefreshSummary(); var sh=document.getElementById('evx-fsheet'); if(sh&&sh.classList.contains('on')) fsBuild(); }).observe(lb,{childList:true,characterData:true,subtree:true}); }
+  fsRefreshSummary();
 }
 function daysOf(mk){
   var map={};
@@ -2680,12 +2388,32 @@ function buildRecent(){
   if(!evs.length)evs=EVENTS.filter(function(e){return e.date.slice(0,7)===activeMonth&&inGenre(e);});
   var _recentEl=document.getElementById('evx-recent'); if(_recentEl){_recentEl.innerHTML=evs.length?evs.slice(0,14).map(function(e){return flyer(e);}).join(''):'<div class="evx-empty">Nothing new.</div>';}
 }
+/* lead = KEEPITIL events (on-site page), then other non-API listings; filler = API events. Stable: start-time order is kept inside each group. */
+function railOrder(events){
+  var own=[], other=[], filler=[];
+  (events||[]).forEach(function(ev){ (ev&&ev.api ? filler : (ev&&ev.keepitil ? own : other)).push(ev); });
+  return { lead: own.concat(other), filler: filler };
+}
 function dayRow(day,mk,i){
   var p=parts(day.date);var dt=new Date(Date.UTC(p.y,p.m-1,p.day));var used=false;
-  var cards=day.events.map(function(ev){var sp=ev.pick&&!used;if(sp)used=true;return flyer(ev,sp);}).join('');
-  /* ── ONE SPONSORED CARD, AFTER THE LAST REAL EVENT (Founder 2026-09-06) ─────────────
-     Appended, never inserted: the event cards keep their order and their count, and the
-     sponsor is always last in the rail. It asks the shell for markup and passes it the
+  var ro=railOrder(day.events);
+  var draw=function(list){return list.map(function(ev){var sp=ev.pick&&!used;if(sp)used=true;return flyer(ev,sp);}).join('');};
+  /* DAY RAIL CAP (defect fix 2026-12-19, Duet audit): home drew 1,291 .evx-flyer cards (1,213 of them placeholder images) because every event of a day was rendered.
+     Each rail now draws at most RAIL_CAP cards (KEEPITIL / organizer / listed events first, then the API filler only to fill what is left) plus a "See all N" card that
+     opens that ONE day in place. Nothing is removed from the data: the day count and the expanded rail still hold every event. */
+  var capped=!dayExpanded[day.date] && day.events.length>RAIL_CAP;
+  var room=capped?RAIL_CAP:Infinity;
+  var leadList=ro.lead.slice(0,room), fillList=ro.filler.slice(0,Math.max(0,room-leadList.length));
+  var cards=draw(leadList), filler=draw(fillList);
+  var seeAll=(day.events.length>RAIL_CAP)
+    ? '<button type="button" class="evx-seeall" data-day="'+h(day.date)+'" aria-expanded="'+(capped?'false':'true')+'">'+(capped?'See all '+day.events.length:'Show fewer')+'</button>'
+    : '';
+  /* FEED ORDER (Joe's KEEPITIL Website Finish Plan, 2026-12-05): in each day rail, KEEPITIL and organizer events first, then
+     other listed events (community, RA), then the ONE sponsor card, then the API filler (SeatGeek). Before this the sponsor sat after
+     the last card, so on a 342-event day it was card 343, and organizer events were mixed into the filler by start time.
+     The sponsor rules below are unchanged: one per day with events, never the same brand on adjacent rows. */
+  /* ── ONE SPONSORED CARD PER DAY (Founder 2026-09-06; its place moved by the finish plan above) ──
+     The event cards keep their count. It asks the shell for markup and passes it the
      .evx-flyer class, so it inherits this rail's width, 2:3 ratio, gap and scrolling
      rather than declaring its own and drifting from the event cards later.
      SAFEGUARD: a day with no events gets no card - a rail holding only an advert is not a
@@ -2704,6 +2432,8 @@ function dayRow(day,mk,i){
       SPON_N++;
     }catch(e){}
   }
+  cards += filler;                              /* API filler after the sponsor (Joe's finish plan 2026-12-05) */
+  cards += seeAll;
   return '<section class="evx-day" id="evx-day-'+mk+'-'+i+'">'
     /* The count moved OUT of .evx-daycol and into .evx-datecol (Founder 2026-08-19):
          ROW 1 = date · day · month · number of events        ROW 2 = the cards
@@ -2731,18 +2461,23 @@ function dayRow(day,mk,i){
    the same sponsor in the same row - a deterministic layout is one whose regressions are
    reproducible. It advances across months, so consecutive day rows never repeat. */
 var SPON_N=0, SPON_LAST='';
+var RAIL_CAP=24, dayExpanded={};
 function buildDays(){
   var list=document.getElementById('evx-days-list');var html='';
   SPON_N=0; SPON_LAST='';
   MONTHS.forEach(function(mk){
     var md=daysOf(mk);
+    /* A month with no days under the active genre/category is not drawn: a filter that matches little left a column of empty "0 DAYS" headings (desktop walk 12-20). */
+    if(!md.length){return;}
     html+='<div class="evx-mhead" id="evx-mh-'+mk+'"><span class="evx-mhead-t">'+mFull(mk)+'</span><span class="evx-mhead-c">'+md.length+' day'+(md.length!==1?'s':'')+'</span><span class="evx-mhead-div"></span></div>';
-    if(!md.length){html+='<div class="evx-empty">More events coming soon.</div>';return;}
+    if(!md.length){return;}
     var exp=!!expanded[mk];var shown=exp?md:md.slice(0,PAGE);
     shown.forEach(function(day,i){html+=dayRow(day,mk,i);});
     if(md.length>PAGE){html+='<button class="evx-more" data-m="'+mk+'">'+(exp?'– Show fewer days':'+ Show all '+md.length+' days in '+MONF[(+mk.slice(5,7))-1])+'</button>';}
   });
+  if(!html){html='<div class="evx-empty">'+((activeGenre||activeCat)?'No events for this filter.':'No upcoming events yet.')+'</div>';}
   list.innerHTML=html;
+  list.querySelectorAll('.evx-seeall').forEach(function(b){b.onclick=function(){var d=b.getAttribute('data-day');dayExpanded[d]=!dayExpanded[d];buildDays();var el=document.querySelector('#evx-days-list .evx-seeall[data-day="'+d+'"]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});};});
   list.querySelectorAll('.evx-more').forEach(function(b){b.onclick=function(){var mk=b.dataset.m;expanded[mk]=!expanded[mk];buildDays();var mh=document.getElementById('evx-mh-'+mk);if(mh)mh.scrollIntoView({behavior:'smooth',block:'start'});};});
   bindCarousels();setTimeout(markScroll,30);
 }
@@ -2761,12 +2496,12 @@ function setCat(c){
   activeCat=c; activeGenre=''; /* switching industry resets the sub-filter */
   if(isDeskFilters()){ buildGenres(); } /* re-render dropdown label + inline subfilters */
   else { document.querySelectorAll('#evx-genres .evx-gn').forEach(function(b){b.classList.toggle('active',b.dataset.c===c);}); buildSubGenres(); }
-  buildMustSee(); buildRecent(); buildDays();
+  buildMonths(); buildMustSee(); buildRecent(); buildDays();
 }
 function setGenre(g){
   activeGenre=g;
   document.querySelectorAll('#evx-subgenres .evx-gn,#evx-subinline .evx-gn').forEach(function(b){b.classList.toggle('active',b.dataset.g===g);});
-  buildMustSee(); buildRecent(); buildDays();
+  buildMonths(); buildMustSee(); buildRecent(); buildDays();
 }
 /* close the desktop category dropdown on any outside click (attached once) */
 document.addEventListener('click',function(e){ var dd=document.getElementById('evx-catdd'); if(dd&&!dd.contains(e.target)){ var m=document.getElementById('evx-catdd-menu'); if(m)m.classList.remove('on'); var b=document.getElementById('evx-catdd-btn'); if(b)b.setAttribute('aria-expanded','false'); } });
@@ -2893,7 +2628,7 @@ function fyEnrich(sb){
     }).catch(function(){});
   }).catch(function(){});
 }
-function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();buildMustSee();buildRecent();buildDays();}
+function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres();buildExtras();{var _lb=document.getElementById('evx-locdd-lb'); if(_lb) _lb.textContent=locLabel();} fsRefreshSummary();buildForYou();buildMustSee();buildRecent();buildDays();}
 /* Calendar = external/Posh music events (baked EVENTS above) + KEEPITIL member-created events layered on top additively. Only Founder-approved (status='published') KEEPITIL events surface. */
 (function(){
   function boot2(){try{boot();}catch(e){}}
@@ -3122,9 +2857,11 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
       var internal=!e.source_url||!/^https?:\/\//i.test(e.source_url);
       return {title:e.title,date:_kld(e.starts_at,e.tz),venue:e.venue||'',city:e.city||'',
         state:e.state||'',county:e.county||'',   /* 2026-08-18: drives the location filter */
-        genre:g||'KEEPITIL',gcat:_cl.gcat,ecat:_cl.ecat,img:e.cover_url||e.img||'',
+        genre:g||'KEEPITIL',gcat:_cl.gcat,ecat:_cl.ecat,img:(window.KilImgHost?window.KilImgHost.clean(e.cover_url||e.img||''):(e.cover_url||e.img||'')),
         ticket:(e.source_url&&!internal)?e.source_url:('/event?e='+encodeURIComponent(e.slug||'')),
-        price:'Tickets',pick:!!e.featured,keepitil:internal,slug:e.slug,owner:e.owner_handle||''};
+        price:(window.KilEventFacts?window.KilEventFacts.priceLabel(e):'')||'Tickets',ctaShort:window.KilEventFacts?window.KilEventFacts.ctaShort(e):'Tickets',ctaLong:window.KilEventFacts?window.KilEventFacts.ctaLabel(e):'Buy tickets',pick:!!e.featured,keepitil:internal,slug:e.slug,owner:e.owner_handle||'',
+        sg:/^seatgeek$/i.test(String(e.source||''))||/^https?:\/\/([a-z0-9-]+\.)*seatgeek\.com(\/|$)/i.test(String(e.source_url||'')),
+        api:/^seatgeek$/i.test(String(e.source||''))};   /* API filler: drawn after the sponsor card in each day rail (railOrder) */
     });
   }
 
@@ -3149,7 +2886,21 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
     try{ if(!_sb) _sb=window.supabase.createClient('https://ovmqtzjfpzrbzrlkxwgw.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ'); }
     catch(e){ evxFail('The events client could not start.'); return; }
     var q;
-    try{ q=_sb.from('events').select('slug,title,starts_at,tz,venue,city,state,county,genres,cover_url,source_url,featured,owner_handle').eq('status','published').order('starts_at',{ascending:true}); }
+    /* Live sweep D4 (2026-12-03): the query had no lower bound, so it returned the OLDEST published rows and stopped at PostgREST's
+       1,000-row cap: 5 days deep, starting with events that had already happened. Now: from 2 h ago (an event that just started still
+       shows), ordered by start, read in pages of 1,000 (up to EVX_MAX_PAGES) so later months are not cut off. tests/home-events-query.test.cjs */
+    var EVX_PAGE=1000, EVX_MAX_PAGES=6;
+    function evxPage(from){ return _sb.from('events').select('slug,title,starts_at,tz,venue,city,state,county,genres,cover_url,source_url,featured,owner_handle,source').eq('status','published').or('show_on_explore.is.null,show_on_explore.eq.true').gte('starts_at',new Date(Date.now()-2*3600*1000).toISOString()).order('starts_at',{ascending:true}).order('id',{ascending:true}).range(from,from+EVX_PAGE-1); }
+    function evxAll(){
+      var rows=[];
+      function next(i){ return Promise.resolve(evxPage(i*EVX_PAGE)).then(function(r){
+        if(r&&r.error) return r;
+        var d=(r&&r.data)||[]; rows=rows.concat(d);
+        return (d.length===EVX_PAGE && i+1<EVX_MAX_PAGES) ? next(i+1) : { data: rows, error: null };
+      }); }
+      return next(0);
+    }
+    try{ q=evxAll(); }
     catch(e){ evxFail('The events query could not be built.'); return; }
     Promise.resolve(q).then(function(r){
       /* postgrest-js resolves (it does not reject) on an API error — an unchecked r.error is
@@ -3159,6 +2910,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
       if(db.length){
         EVENTS=db;
         EVENTS.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
+        _priceKnown=null; applyDefaultArea();   /* California first (Joe 12-20): the very first paint is already the CA calendar */
         MONTHS=(function(){var s={};EVENTS.forEach(function(x){if(x.date)s[x.date.slice(0,7)]=1;});return Object.keys(s).sort();})();
         if(MONTHS.indexOf(activeMonth)<0)activeMonth=MONTHS[0]||activeMonth;
         boot2(); evxState('ok');
@@ -3176,7 +2928,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
 </script>
 
 <script src="/kil-seasons.js?v=20260910b"></script>
-<script src="/assets/js/keepitil-radio.js?v=20261109a" defer></script>
+<script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
 <script>
 /* Inline KEEPITIL-X save icon (staging preview self-contained; /keepitil-save.js not yet deployed) */
 (function(){
@@ -3209,7 +2961,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
   if(document.readyState!=='loading')run(); document.addEventListener('DOMContentLoaded',run); setTimeout(run,1200);
 })();
 </script>
-<script src="/assets/js/keepitil-ai.js?v=20260905a" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>
 
 <style>
 .kil-tabs{display:flex;gap:6px;margin:6px 0 14px;}
@@ -3285,6 +3037,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
     var chatA=ev.target.closest('.evx-act-chat');
     if(chatA){ try{ var cf=chatA.closest('.evx-flyer'); var cs=cf&&cf.querySelector('.evx-save'); if(cs&&window.KILEvents){ var craw=cs.getAttribute('data-ev'); if(craw) KILEvents.join(JSON.parse(craw)); } }catch(e){} /* allow navigation to event chat */ }
     if(ev.target.closest('.evx-act')){ ev.stopPropagation(); return; }
+    if(ev.target.closest('#evx .evx-link')){ return; }   /* the title and DETAILS are real links to the event page: let the browser follow them */
     var fly=ev.target.closest('#evx .evx-flyer');
     if(fly){ document.querySelectorAll('#evx .evx-flyer.open').forEach(function(f){ if(f!==fly) f.classList.remove('open'); }); fly.classList.toggle('open'); return; }
     document.querySelectorAll('#evx .evx-flyer.open').forEach(function(f){ f.classList.remove('open'); });
@@ -3377,7 +3130,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
   if(magic) magic.onclick=function(){
     var email=($('kil-li-email')||{}).value||'';
     if(!email){ setMsg('Enter your email above first.'); return; }
-    if(!sb){ setMsg('Coming soon.'); return; }
+    if(!sb){ setMsg('Email sign-in is not available right now. Use your password instead.'); return; }
     setMsg('Sending…');
     captureLead(email,null,'magic_link');
     sb.auth.signInWithOtp({email:email,options:{emailRedirectTo:location.href}}).then(function(r){
@@ -3435,10 +3188,9 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
   else setTimeout(run,500);
 })();
 </script>
-<script src="/keepitil-shell.js?v=20261031a" defer></script>
-  <!-- Create FAB removed (Founder 2026-07-17): linked to a retired v3 create page (wrong page). Same fix as V3 home. -->
-  <!-- Founder fixes 2026-07-12: (the old "force chat FAB above the Create FAB" rule is REMOVED — the Create FAB
-       no longer exists, and its bottom:132px was overriding the chat-FAB placement below) + bulletproof hero typewriter -->
+<script src="/keepitil-shell.js?v=20261221b" defer></script>
+
+
   <style>
   /* Chat FAB sits just above whichever bottom bar is showing (Founder 2026-07-18):
      desktop = radio bar (56px) · mobile = the 4-icon bnav (~54px + safe area). */
@@ -3452,7 +3204,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
   <script>
   (function(){
     function boot(){ if(window.__twBoot) return; window.__twBoot=1; window.__twStarted=1;
-      var W=['DISCOVER','CONNECT','CREATE','CULTURE','EARN'], i=0, c=0, del=false;
+      var W=['DISCOVER','CONNECT','CREATE','CULTURE'], i=0, c=0, del=false;
       function t(){ var el=document.getElementById('typewriter'); if(!el){ return setTimeout(t,300); }
         var w=W[i];
         if(!del){ c++; el.textContent=w.slice(0,c); if(c>=w.length){ del=true; return setTimeout(t,1500);} setTimeout(t,110); }
@@ -3463,8 +3215,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
     setTimeout(boot, 1800);
   })();
   </script>
-  <!-- HOME BACKGROUND PICKER (Founder 2026-08-05): click the KEEPITIL logo on the home page to
-       filter the background image live. Reads window.kilSeason from kil-seasons.js; shell untouched. -->
+
   <style>
   /* hero words recolor to match the active background — readability + palette match (Founder 2026-08-05) */
   html.has-season .hero h1 .accent{color:var(--kil-season-tint,#00b4ff)!important;text-shadow:0 0 22px var(--kil-season-tint,#00b4ff),0 2px 20px rgba(0,0,0,.72)!important}
@@ -3571,7 +3322,7 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
       ['August',['summer-finale']],
       ['September',['labor-day','patriot-day','oktoberfest']],
       ['October',['halloween','down-syndrome-awareness','cancer-awareness']],
-      ['November',['veterans-day','thanksgiving','black-friday']],
+      ['November',['veterans-day','thanksgiving']],
       ['December',['christmas','new-years-eve']],
       ['KEEPITIL',['default']]
     ];
@@ -3616,20 +3367,14 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
   })();
   </script>
 
-<!-- LANDING METRICS — Discovery (Founder 2026-08-24, KODE) ────────────────────────────────
-     A plain fetch against the RPC rather than supabase-js: this page creates its client further
-     down and the numbers sit in the first thing a visitor sees, so this paints as soon as the
-     network answers regardless of SDK load order. Same shape as the working call in
-     culture/index.html.
-     Failure is silent and the em-dashes stay. A broken stat must never blank the hero, and a
-     zero would read as "no events" — a different and much worse claim than "unknown". -->
+
 <script>
 (function(){
   var U='https://ovmqtzjfpzrbzrlkxwgw.supabase.co', K='';
   try{ var m=document.documentElement.innerHTML.match(/eyJ[A-Za-z0-9._-]{60,}/); K=m?m[0]:''; }catch(e){}
   if(!K) return;
   function fmtN(n){ n=Number(n)||0; return n>=1000 ? (n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,'')+'K' : String(n); }
-  function set(id,v){ var e=document.getElementById(id); if(e && v!=null) e.textContent=fmtN(v); }
+  function set(id,v){ var e=document.getElementById(id); if(!e) return; var box=e.parentNode; if(!(Number(v)>0)){ if(box) box.style.display='none'; return; } e.textContent=fmtN(v); if(box) box.style.display=''; }
   fetch(U+'/rest/v1/rpc/discovery_page_stats',{method:'POST',
     headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:'{}'})
     .then(function(r){ return r.ok?r.json():null; })
@@ -3638,87 +3383,8 @@ function boot(){fyLoad();initLocDD();buildMonths();buildGenres();buildForYou();b
     .catch(function(){});
 })();
 </script>
-<script>
-/* ── MOBILE FILTER BAR DIRECTION WATCHER (Founder 2026-09-22: "lock at the top of the screen
-   when scrolling up only") ──────────────────────────────────────────────────────────────────
-   Scrolling UP  -> bar is pinned at the top (its CSS sticky does the pinning).
-   Scrolling DOWN-> bar is translated out of view, giving the screen back to the listings.
-   The CSS half of this, and why sticky was inert on mobile at all, is documented in the
-   stylesheet above next to the overflow-x:clip rule.
 
-   DELIBERATE CHOICES:
-   - A THRESHOLD, not every scroll event. iOS reports sub-pixel jitter and rubber-band
-     bounces as direction changes; without a threshold the bar flickers on a slow drag.
-   - NEVER HIDDEN NEAR THE TOP of the page. Above the bar's own resting offset there is
-     nothing to reveal, and hiding there makes the first flick look like a glitch.
-   - NEVER HIDDEN WHILE A DROPDOWN IS OPEN. #evx-locdd-menu / #evx-catdd-menu hang below the
-     bar; sliding the bar away with a menu open would take the menu with it mid-interaction.
-     Tested by visibility rather than a class name, because the menus are toggled by display
-     and there is no open-state class to rely on.
-   - rAF-COALESCED and passive: one class write per frame at most, and the listener never
-     blocks scrolling.
-   - NO-OP ABOVE 860px. Desktop sticky already works and the Founder asked for mobile only;
-     the media query is re-read on resize so rotating a phone does the right thing. */
-(function () {
-  var bar = document.querySelector('#evx .evx-nav');
-  if (!bar) return;
-
-  var mq = window.matchMedia('(max-width: 860px)');
-  var THRESHOLD = 6;      // px of travel before a direction is believed
-  var lastY = window.scrollY || 0;
-  var hidden = false;
-  var queued = false;
-
-  function menuOpen() {
-    var menus = bar.querySelectorAll('.evx-catdd-menu');
-    for (var i = 0; i < menus.length; i++) {
-      // offsetParent is null for display:none; a visible menu has layout.
-      if (menus[i].offsetParent !== null && menus[i].getBoundingClientRect().height > 0) return true;
-    }
-    return false;
-  }
-
-  function setHidden(next) {
-    if (next === hidden) return;
-    hidden = next;
-    document.body.classList.toggle('kil-fbar-hidden', hidden);
-  }
-
-  function evaluate() {
-    queued = false;
-    var y = window.scrollY || 0;
-
-    if (!mq.matches) { setHidden(false); lastY = y; return; }
-
-    // Where the bar sits when nothing is pinned. Above this there is nothing to reveal.
-    var revealFloor = bar.offsetTop || 0;
-    if (y <= revealFloor + 8) { setHidden(false); lastY = y; return; }
-
-    var dy = y - lastY;
-    if (Math.abs(dy) < THRESHOLD) return;   // keep lastY: let small moves accumulate
-    lastY = y;
-
-    if (dy > 0) {                            // scrolling down
-      if (!menuOpen()) setHidden(true);
-    } else {                                 // scrolling up -> lock at top
-      setHidden(false);
-    }
-  }
-
-  function onScroll() {
-    if (queued) return;
-    queued = true;
-    window.requestAnimationFrame(evaluate);
-  }
-
-  window.addEventListener('scroll', onScroll, { passive: true });
-  // Rotating or resizing past the breakpoint must not leave the bar stuck off-screen.
-  (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(function () {
-    setHidden(false); lastY = window.scrollY || 0;
-  });
-  window.addEventListener('orientationchange', function () { setHidden(false); });
-})();
-</script>
-<script src="/assets/js/kil-bf-popup.js?v=20261109a" defer></script>
+<script src="/assets/js/prime-flags.js?v=hab8f68e4"></script>
+<script src="/assets/js/prime-display.js?v=h6b4c834e"></script>
 </body>
 </html>

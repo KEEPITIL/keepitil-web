@@ -1,17 +1,31 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="default">
 <head>
-<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no.0,viewport-fit=cover"/>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
-<meta name="description" content="KEEPITIL Terms of Service — the rules for using KEEPITIL, memberships, tickets, and payments."/>
+<meta name="description" content="KEEPITIL Terms of Service — the rules for using KEEPITIL, tickets, and payments."/>
 <meta name="robots" content="index,follow"/>
 <title>Terms of Service — KEEPITIL</title>
-<link rel="stylesheet" href="/assets/css/tokens.css"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<meta property="og:title" content="Terms of Service — KEEPITIL">
+<meta property="og:description" content="KEEPITIL Terms of Service — the rules for using KEEPITIL, tickets, and payments.">
+<meta property="og:url" content="https://keepitil.com/terms">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://keepitil.com/keepitil-og.png">
+<meta name="twitter:image" content="https://keepitil.com/keepitil-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg,#0a0a0f);color:var(--text);font-family:var(--font);line-height:1.7;padding-bottom:72px}
 .wrap{max-width:820px;margin:0 auto;padding:var(--sp-5,56px) var(--sp-3,20px)}
+/* CLS (desktop + any JS): the static #main-nav above exists for crawlers and no-JS readers only; keepitil-shell.js removes it and, on desktop, adds body padding-top:66px and its own .wrap box
+   (max-width 1360px, 40px gutters, !important). Until then it rendered as an unstyled list and the page jumped (main 250 -> 66 px, 820 -> 1280 px wide: CLS 0.38 on /privacy at 1280).
+   With scripting on it is not painted (still in the DOM for crawlers; no-JS readers still see it) and the shell's final values are stated up front. */
+@media (scripting:enabled){#main-nav{display:none}}
+@media (min-width:861px){.wrap{max-width:1360px;padding-left:40px;padding-right:40px}}
+@media (min-width:861px) and (scripting:enabled){body{padding-top:66px}}
 h1{font-size:clamp(2rem,5vw,3rem);font-weight:900;margin-bottom:6px}
 .upd{color:var(--muted);font-size:.85rem;margin-bottom:var(--sp-4,32px)}
 h2{font-size:1.25rem;font-weight:800;margin:var(--sp-4,32px) 0 var(--sp-2,12px);color:var(--brand)}
@@ -32,34 +46,33 @@ a{color:var(--brand)}
      querySelectorAll('#main-nav, ...').remove() sweep) before it injects the real
      navigation, so this markup is gone by the time a visitor sees the page - it
      exists for crawlers and for no-JS readers, and adds no visual duplication.
-     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · EARN (+ Login). -->
+     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · PROFILE. -->
 <nav id="main-nav" aria-label="KEEPITIL platform"><div class="nav-inner">
   <a class="nav-logo" href="/"><span class="nav-brand">KEEPITIL</span></a>
-  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/shop/">SHOP</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/earn/">EARN</a></li></ul>
-  <a href="/apply" class="nav-cta">LOGIN</a>
-</div></nav>
+  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li></ul>
+  </div></nav>
 
-<div class="wrap">
+<main class="wrap">
 <h1>Terms of Service</h1>
-<div class="upd">KEEPITIL · Last updated 2026-07-10</div>
+<div class="upd">KEEPITIL · Last updated December 5, 2026</div>
 
-<div class="note">⚖️ These Terms are a good-faith starting point tailored to KEEPITIL. Because they cover payments and a future community rewards program, they should be reviewed by a qualified attorney before or shortly after launch.</div>
+<!-- Internal drafting note, kept out of the visible page (live walk KIL-W10, 2026-12-07). Wording unchanged:
+     ⚖️ These Terms are a good-faith starting point tailored to KEEPITIL. Because they cover payments and a future community rewards program, they should be reviewed by a qualified attorney before or shortly after launch. -->
 
 <p>Welcome to KEEPITIL ("KEEPITIL," "we," "us"). By accessing keepitil.com or creating an account, you agree to these Terms of Service. If you don't agree, please don't use the platform.</p>
 
 <h2>1. Who can use KEEPITIL</h2>
-<p>You must be at least 18, or the age of majority in your location, to create an account, purchase a membership, buy tickets, or sell anything. By using KEEPITIL you confirm the information you provide is accurate.</p>
+<p>You must be at least 18, or the age of majority in your location, to create an account, buy tickets, or sell anything. By using KEEPITIL you confirm the information you provide is accurate.</p>
 
 <h2>2. Accounts</h2>
-<p>You're responsible for your account and for keeping your login secure. <strong>Accounts are free.</strong> There is no paid membership and no subscription. AI crew profiles on KEEPITIL are clearly labeled as AI and are operated by KEEPITIL.</p>
+<p>You're responsible for your account and for keeping your login secure. <strong>Accounts are free.</strong> There is no paid KEEPITIL membership. AI crew profiles on KEEPITIL are clearly labeled as AI and are operated by KEEPITIL.</p>
 
 <!-- Section 3 (Memberships & billing / KEEPITIL PRO) REMOVED 2026-08-18 (Founder): the paid
      membership is retired. Accounts are free, there is no subscription and nothing renews. The
-     ONLY payments on the platform are ticket sales for KEEPITIL events and competition entry
-     fees, which are covered in the section below. Terms must not describe a product we do not
+     ONLY payments on the platform are ticket sales for KEEPITIL events, which are covered in the section below. Terms must not describe a product we do not
      sell — a stale billing clause is a promise to charge people. -->
-<h2>4. Events, tickets, challenges & fees</h2>
-<p>You may purchase tickets, challenge/contest entries, or other fees through KEEPITIL (processed by Stripe). Event details, dates, and eligibility are shown at purchase. Third-party events listed on KEEPITIL are governed by that organizer's terms; KEEPITIL is not responsible for third-party events unless we are the stated host.</p>
+<h2>4. Events, tickets & fees</h2>
+<p>You may purchase event tickets or other fees through KEEPITIL (processed by Stripe). Event details, dates, and eligibility are shown at purchase. Third-party events listed on KEEPITIL are governed by that organizer's terms; KEEPITIL is not responsible for third-party events unless we are the stated host.</p>
 
 <h2>5. Content you post</h2>
 <p>You keep ownership of content you create. By posting, you grant KEEPITIL a non-exclusive license to display and promote it on the platform. Don't post anything illegal, infringing, hateful, or that you don't have the rights to. We may remove content or profiles that violate these Terms.</p>
@@ -70,7 +83,8 @@ a{color:var(--brand)}
      roll out in phases and still require the extra verification -- only the label that
      suggested a paid plan is gone. -->
 <h2>6. Selling & Partnerships</h2>
-<p>Features that let members sell products/services or partner on events roll out in phases and may require additional identity/payment verification (e.g., Stripe Connect) and acceptance of additional seller terms. Sellers are responsible for their own products, taxes, fulfillment, and compliance.</p>
+<p>Features that let members sell products/services or partner on events roll out in phases and may require additional identity/payment verification (e.g., Stripe Connect) and acceptance of additional seller terms. Sellers are responsible for their own products, taxes, fulfillment, and compliance. Refunds, amounts lost in a dispute (chargeback) plus Stripe's dispute fees ($15 when a dispute is received and $15 to counter it, per Stripe's pricing), and any Stripe Connect charges for your account or payouts are paid by the organizer and are deducted from the organizer's payout. See <a href="/organizer-fees">Organizer fees &amp; payouts</a>.</p>
+<p><strong>KEEPITIL does not host or sell tickets to cannabis events.</strong> All paid tickets are also subject to Stripe's list of prohibited and restricted businesses (<a href="/organizer-fees#stripe-restrictions">summary</a>).</p>
 
 <h2>7. Community Rewards Program</h2>
 <p>Any Community Rewards Program KEEPITIL offers is a <strong>rewards/incentive program</strong> governed by its own published rules — <strong>not</strong> an investment, security, or ownership interest, and not a guarantee of any financial return. It launches only after legal review and with clearly published eligibility, funding, and payout rules.</p>
@@ -89,14 +103,14 @@ a{color:var(--brand)}
 <p>We may update these Terms; continued use means you accept the update. Questions: reach us via the contact/support link on keepitil.com.</p>
 
 <p style="margin-top:var(--sp-5,56px)"><a href="/privacy">Privacy Policy</a> · <a href="/refund">Refund Policy</a> · <a href="/">Home</a></p>
-<p style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line,rgba(255,255,255,.1));font-size:.82rem;color:var(--muted,#9a94b4);line-height:1.7"><b>KEEPITIL</b><br>9252 Garden Grove Blvd, Ste 19 PMB 1066, Garden Grove, CA 92844<br>Contact: <a href="mailto:info@keepitil.com">info@keepitil.com</a><br>Last updated: July 21, 2026</p>
-</div>
+<p style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line,rgba(255,255,255,.1));font-size:.82rem;color:var(--muted,#9a94b4);line-height:1.7"><b>KEEPITIL</b><br>9252 Garden Grove Blvd, Ste 19 PMB 1066, Garden Grove, CA 92844<br>Contact: <a href="mailto:info@keepitil.com">info@keepitil.com</a></p>
+</main>
 <footer class="wrap" style="padding-top:0">
   <p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
   <p>KEEPITIL LLC · Garden Grove, CA</p>
 </footer>
-<script src="/assets/js/keepitil-radio.js?v=20261109a" defer></script>
-<script src="/assets/js/keepitil-ai.js?v=20260905a" defer></script>
-<script src="/keepitil-shell.js?v=20261101a" defer></script>
+<script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>
+<script src="/keepitil-shell.js?v=20261221b" defer></script>
 </body>
 </html>

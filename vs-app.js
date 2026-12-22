@@ -66,17 +66,6 @@
    + '#vs-app .vs-card h3{font-size:1rem;font-weight:600;color:#fff;margin:0 0 3px;line-height:1.25}'
    + '#vs-app .vs-card .by{color:#9aa0b0;font-size:.78rem}'
    + '#vs-app .vs-card .vt{margin-top:8px;font:800 .74rem Inter,sans-serif;letter-spacing:.08em;color:var(--vsb)}'
-   /* COMMUNITIES FOR THIS CREATE — a compact strip on the competition detail. Suggestion
-      only: it opens the community, it never joins and it never posts the entry anywhere. */
-   + '#vs-app .cd-comm{display:flex;gap:9px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0 6px}'
-   + '#vs-app .cd-comm::-webkit-scrollbar{display:none}'
-   + '#vs-app .cd-comm a{flex:0 0 auto;min-width:0;max-width:230px;display:flex;align-items:center;gap:9px;'
-   +   'padding:9px 12px;border-radius:11px;text-decoration:none;border:1px solid rgba(0,224,164,.35);'
-   +   'background:rgba(0,224,164,.09);color:#eafff7}'
-   + '#vs-app .cd-comm .ic{flex:0 0 28px;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;'
-   +   'justify-content:center;background:linear-gradient(135deg,#0f6e56,#00e0a4);color:#04120a;font:900 .8rem Inter,sans-serif}'
-   + '#vs-app .cd-comm b{display:block;font:800 .78rem/1.2 Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-   + '#vs-app .cd-comm span.mc{display:block;font:700 .58rem/1 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7ff5d0;margin-top:2px}'
    + '#vs-app .vs-detail{max-width:760px;margin:0 auto}'
    + '#vs-app .vs-detail .big{width:100%;border-radius:16px;background:#0a0a0f center/cover no-repeat;aspect-ratio:16/10;margin-bottom:14px}'
    + '#vs-app .vs-detail .big.nomedia{aspect-ratio:auto;height:74px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--vsl);color:#66727e;font:700 .75rem Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase}'
@@ -398,7 +387,7 @@
    + '#vs-app .ce-chip.ce-year{font-weight:700;letter-spacing:.1em;color:#c8d0da;'
    +   'border-color:rgba(255,255,255,.26)}'
    /* A month with nothing open still holds its place in the rolling window, just quieter. */
-   + '#vs-app .ce-chip.ce-empty{opacity:.42}'
+   + '#vs-app .ce-chip.ce-empty{opacity:.88;border-style:dashed}'
    /* The two dropdown-style controls. A real <select> so the options are native and
       accessible; styled to sit in the chip rail rather than look like a form field. */
    + '#vs-app .ce-dd{flex:0 0 auto;display:inline-flex}'
@@ -1286,13 +1275,13 @@
                  : ceMonthLabel(mk)+' '+mk.slice(0,4);
         return '<div class="ce-mgroup">'
              +   '<h2 class="ce-mhead">'+h(head)+'</h2>'
-             +   '<div class="ce-grid">'+bucket[mk].map(ceCard).join('')+'</div>'
+             +   '<div class="ce-grid" tabindex="0" role="group" aria-label="Events, scroll sideways">'+bucket[mk].map(ceCard).join('')+'</div>'
              + '</div>';
       }).join('');
     }
     html += shown.length
       ? ((CE_SORT==='az'||CE_SORT==='za')
-          ? '<div class="ce-grid">'+shown.map(ceCard).join('')+'</div>'
+          ? '<div class="ce-grid" tabindex="0" role="group" aria-label="Events, scroll sideways">'+shown.map(ceCard).join('')+'</div>'
           : ceGrouped(shown))
       : '<div class="soon"><div class="i">🔎</div><h2>Nothing matches those filters</h2>'
         + '<p>Try a different month or type — there are '+rows.length+' competitions open.</p></div>';
@@ -1303,35 +1292,11 @@
        so this view is the top of the document outline. */
     APP.innerHTML = navBar('enter')
       + '<header class="ce-hero"><h1>CREATE</h1>'
-      /* Founder 2026-08-25 §2: no VS, no Artists. The labels name the CREATE ecosystem and
-         are pluralised from the live count, so "1 Entry" never reads as "1 Entries". */
-      /* Order and labels per Founder 2026-08-26: creator, entry, event.
-         Was competitions / entries / creators. "Competitions" is now EVENT — the figure counts
-         rows in `events`, so the old label named the programme rather than the thing counted. */
-      + '<div class="ce-stats">'
-      +   '<div class="ce-stat a"><b id="ceA">—</b><span id="ceAL">Creators</span></div>'
-      +   '<div class="ce-stat e"><b id="ceE">—</b><span id="ceEL">Entries</span></div>'
-      +   '<div class="ce-stat v"><b id="ceV">—</b><span id="ceVL">Events</span></div>'
-      + '</div></header>'
+      /* The Creators · Entries · Events counter row under CREATE is REMOVED (Joe 2026-12-05:
+         "on keepitil remove creater rewards and creator events"). Copy and layout only; the
+         create_page_stats rpc and the competitions in the DB are untouched. */
+      + '</header>'
       + html;
-
-    /* Counts are fetched, never derived from what is on screen — a filtered grid would otherwise
-       silently report a smaller platform than the one that exists. */
-    SB.rpc('create_page_stats').then(function(sr){
-      var s = (sr && sr.data && (Array.isArray(sr.data) ? sr.data[0] : sr.data)) || null;
-      if(!s) return;
-      var set = function(id,n){ var el=document.getElementById(id); if(el) el.textContent = fmtN(n); };
-      /* Pluralise off the RAW count, never off fmtN's output — fmtN returns "1.2K" for 1200,
-         and Number("1.2K") is NaN, which would silently pick the singular for every large
-         number. */
-      var label = function(id,n,one,many){
-        var el=document.getElementById(id); if(el) el.textContent = (Number(n)===1) ? one : many;
-      };
-      set('ceV', s.competitions); set('ceE', s.entries); set('ceA', s.creators);
-      label('ceVL', s.competitions, 'Event',      'Events');       /* Founder 2026-08-26: was Competition/Competitions */
-      label('ceEL', s.entries,      'Entry',       'Entries');
-      label('ceAL', s.creators,     'Creator',     'Creators');
-    }).catch(function(){});
 
     APP.querySelectorAll('[data-m]').forEach(function(b){
       b.onclick=function(){ CE_MONTH=b.dataset.m; ceRender(); };
@@ -1559,37 +1524,6 @@
       right += '</div>';
 
       APP.innerHTML = '<div class="cd2">'+left+right+'</div>';
-
-      /* COMMUNITIES FOR THIS CREATE.
-         The mapping lives in community_create_links and is read through
-         community_for_competition(); there is deliberately no copy of it in this file, because
-         a mapping duplicated in two places drifts the first time one of them is edited.
-         Rendered only when the server returns something, so a competition with no mapping shows
-         nothing rather than an empty heading. */
-      Promise.resolve(SB.rpc('community_for_competition',{p_competition_slug:c.slug}))
-        .catch(function(){ return {data:[]}; })
-        .then(function(cr){
-          var rows=(cr&&cr.data)||[];
-          if(!rows.length) return;
-          var host=document.querySelector('#vs-app .cd-right');
-          if(!host) return;
-          var box=document.createElement('div');
-          box.className='cd-sec';
-          box.innerHTML='<h3>Communities for this CREATE</h3><div class="cd-comm">'
-            + rows.map(function(x){
-                return '<a href="/connect/?c='+encodeURIComponent(x.slug)+'">'
-                  +'<span class="ic">'+h(String(x.name||'?').trim().charAt(0).toUpperCase())+'</span>'
-                  +'<span style="min-width:0"><b>'+h(x.name)+'</b>'
-                  +'<span class="mc">'+(x.member_count||0)+' member'+((x.member_count===1)?'':'s')+'</span></span></a>';
-              }).join('')
-            + '</div>';
-          /* Placed before "Submitted work" when that section exists, so the suggestion sits with
-             the reading material rather than after the entry list. */
-          var subs=[].slice.call(host.querySelectorAll('.cd-sec')).filter(function(el){
-            var hh=el.querySelector('h3'); return hh && /Submitted work/i.test(hh.textContent);
-          })[0];
-          if(subs) host.insertBefore(box, subs); else host.appendChild(box);
-        });
 
       /* voters row: profile images of people who have voted in this competition */
       SB.rpc('vs_competition_voters',{p_comp:compId}).then(function(vr){

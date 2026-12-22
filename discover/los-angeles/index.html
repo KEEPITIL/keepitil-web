@@ -14,10 +14,9 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <link rel="icon" type="image/png" href="/assets/images/logo-purple-nav.png"/>
 <link rel="preconnect" href="https://ovmqtzjfpzrbzrlkxwgw.supabase.co"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
 <link rel="stylesheet" href="/assets/css/tokens.css?v=20260826a"/>
-<link rel="stylesheet" href="/assets/css/discover.css"/>
+<link rel="stylesheet" href="/assets/css/discover.css?v=hd211db35"/>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
   {"@type":"ListItem","position":1,"name":"Home","item":"https://keepitil.com/"},
@@ -42,9 +41,9 @@
   <p class="disc-eyebrow">Discover</p>
   <h1>EDM events in Los Angeles</h1>
   <p class="disc-lede">Los Angeles nights run from downtown rooms like City Market to the electronic bills that pass through on the way down the coast. This list is published upcoming events from KEEPITIL Discover — the same rows as the homepage — with times on the Los Angeles clock. A night that has already started drops off the next time you open the page. Nothing here is filled in to make the calendar look busy.</p>
-  <p class="disc-count" id="disc-count">Loading published events…</p>
-  <div id="disc-lists" aria-live="polite">
-    <p class="disc-loading">Loading published events…</p>
+  <p class="disc-count" id="disc-count">Upcoming Los Angeles events from KEEPITIL Discover.</p>
+  <div id="disc-lists" class="disc-reserve" aria-live="polite">
+    <p class="disc-loading">The full list opens on <a href="/">KEEPITIL Discover</a>. Start with <a href="/discover/los-angeles/this-weekend/">this weekend in Los Angeles</a> or <a href="/discover/los-angeles/techno/">techno nights</a>.</p>
   </div>
   <noscript><p class="disc-note">Event listings load from KEEPITIL Discover and need JavaScript. You can still <a href="/submit-event">submit an event</a>.</p></noscript>
   <p class="disc-submit disc-note"><a href="/submit-event">Submit an event</a> if a published night is missing.</p>
@@ -83,22 +82,11 @@
     </ul>
   </section>
 </main>
-<script>
-window.KIL_DISCOVER = {
-  kind: 'events',
-  city: 'los-angeles',
-  cityName: 'Los Angeles',
-  state: 'CA',
-  view: 'hub',
-  genre: '',
-  genreLabel: '',
-  cityHref: '/discover/los-angeles/',
-  fallbackTz: 'America/Los_Angeles'
-};
-</script>
-<script src="/assets/js/vendor/supabase-js.min.js" defer></script>
-<script src="/assets/js/kil-discover.js" defer></script>
+<script type="application/json" id="kil-discover-config">{"kind":"events","city":"los-angeles","cityExact":["Los Angeles","LA"],"cityName":"Los Angeles","state":"CA","view":"hub","genre":"","genreLabel":"","cityHref":"/discover/los-angeles/","fallbackTz":"America/Los_Angeles"}</script>
+<script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab" defer></script>
+<script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
+<script src="/assets/js/kil-discover.js?v=h845d5e86" defer></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
-<script src="/keepitil-shell.js?v=20261031a" defer></script>
+<script src="/keepitil-shell.js?v=20261221b" defer></script>
 </body>
 </html>

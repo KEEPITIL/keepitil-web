@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-template="artist-article">
+<head>
+<!-- ══ ARTIST ARTICLE TEMPLATE ══════════════════════════════════════════════════════
+     KEEPITIL runs TWO article templates (Founder 2026-08-26):
+       1. /article/<title>          — editorial / history pieces. Closes with Sources.
+       2. /article/artist/<name>    — THIS ONE. Artist features. Closes with TAP IN (four
+                                      icons on one row) then SUPPORT KEEPITIL last.
+     Everything else is shared: landing panel, sticky composer bar, reading panel, backdrop
+     set per article on <body> via --artbg / --artbg-m.
+     ══════════════════════════════════════════════════════════════════════════════════ -->
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
+<meta name="robots" content="index,follow"/>
+<title>Nick Doe — From Midnight Parties in My Garage — KEEPITIL</title>
+<meta name="description" content="Nick Doe is an Inland Empire house DJ, producer, promoter and writer — resident for Divergent Collective and BassLink, founder of AYOKO, and the featured set on Divergent Radio’s first episode."/>
+<meta property="og:title" content="Nick Doe — From Midnight Parties in My Garage"/>
+<meta property="og:description" content="Nick Doe is an Inland Empire house DJ, producer, promoter and writer — resident for Divergent Collective and BassLink, founder of AYOKO, and the featured set on Divergent Radio’s first episode."/>
+<meta property="og:image" content="https://keepitil.com/assets/images/artbg-nickdoe.jpg"/>
+<meta property="og:type" content="article"/>
+<meta property="article:published_time" content="2026-12-20"/>
+<meta property="article:author" content="KEEPITIL"/>
+<meta property="og:url" content="https://keepitil.com/article/artist/nickdoe/"/>
+<meta property="og:site_name" content="KEEPITIL"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Nick Doe — From Midnight Parties in My Garage"/>
+<meta name="twitter:description" content="Nick Doe is an Inland Empire house DJ, producer, promoter and writer — resident for Divergent Collective and BassLink, founder of AYOKO, and the featured set on Divergent Radio’s first episode."/>
+<meta name="twitter:image" content="https://keepitil.com/assets/images/artbg-nickdoe.jpg"/>
+<link rel="canonical" href="https://keepitil.com/article/artist/nickdoe/"/>
+<link rel="stylesheet" href="/assets/css/tokens.css"/>
+<link href="/assets/css/fonts.css" rel="stylesheet"/>
+<style>
+:root{--measure:764px;--page:#f6f4fb;--card:#ffffff;--card2:#f2eefb;--ink:#191426;--ink2:#544c6b;--ink3:#8b839e;--line:rgba(30,15,60,.12);--blue:#5b21b6;--blue2:#7c3aed;--accent:#0071e3;--good:#0a8f5b;--fh:'Bebas Neue',sans-serif;--fs:'Fraunces',Georgia,serif;--fb:'Inter',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+/* ⚠ COLOUR ON <html>, BODY TRANSPARENT. An opaque body background paints OVER a negative
+   z-index ::before — the same trap that hid the backdrops on /create and /earn. */
+html{background:#0a0a0f}
+body{background:transparent;color:var(--ink);font-family:var(--fb);line-height:1.75;padding-bottom:40px}
+/* THE COVER IS FIXED FOR THE WHOLE ARTICLE (Founder 2026-08-23: "does not stay locked like the
+   homepage, through out the entire article"). It used to live inside .artlead, so it scrolled
+   away with the landing panel. position:fixed on body::before makes the article scroll OVER a
+   stationary image, exactly like the homepage. --artbg is set on <body style="--artbg:url('/assets/images/artbg-nickdoe.jpg');--artbg-m:url('/assets/images/artbg-nickdoe-m.jpg')"> per article. */
+/* DEFAULT BACKDROP = THE HOMEPAGE IMAGE (Founder 2026-08-23: "use the current background image
+   from the homepage as the default image always"). Articles used to point --artbg at a generated
+   pollinations.ai URL — a third-party image service that, when it fails to answer, leaves the
+   page with no backdrop at all. That is why it was missing. /assets/images/logo-bg.jpg is the same file the
+   homepage uses and it is served from our own origin, so it cannot disappear. An article may
+   still override --artbg with its own art; the default is now a real image, not nothing. */
+body::before{content:"";display:block!important;position:fixed;inset:0;z-index:-2;background:var(--bg,#0a0a0f) var(--artbg,url('/assets/images/logo-bg.jpg')) center/cover no-repeat;opacity:1}
+@media(max-width:860px){body::before{background-image:var(--artbg-m,var(--artbg,url('/assets/images/logo-bg.jpg')))}}
+/* ⚠ THE BACKDROP IS NEVER DARKENED (Founder 2026-08-23). No scrim, no filter, no opacity
+   change — the line above is the homepage's, verbatim. Two scrims were stacking here to roughly
+   84% black at the foot of the first screen. Text legibility is handled by text-shadow on the
+   type and by the reading panel's own background, NOT by dimming the artwork. Do not add an
+   overlay to this page. */
+/* NO page scrim — the image is never darkened. */
+.kil-social-bar{display:none!important}
+.hero{max-width:900px;margin:0 auto;padding:96px 22px 8px;text-align:center}
+.kick{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--blue2);background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 16px;margin-bottom:18px}
+.hero h1{font-family:var(--fs);font-weight:900;font-size:clamp(2rem,5vw,3.2rem);line-height:1.07;letter-spacing:-.01em;color:#120e1f}
+.hero .deck{color:var(--ink2);font-size:1.16rem;line-height:1.55;margin:18px auto 0;max-width:620px}
+.meta{max-width:720px;margin:22px auto 0;padding:0 22px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;justify-content:center;color:var(--ink3);font-size:.82rem;font-weight:600}
+.meta .av{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--blue2));display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:.78rem}
+.meta .who{color:var(--ink);font-weight:700}.meta .dot{color:var(--line)}
+.meta .share{display:inline-flex;gap:6px;margin-left:auto}
+.meta .share button{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer;font-size:.9rem;display:inline-flex;align-items:center;justify-content:center}
+.meta .share button:hover{border-color:var(--blue2);color:var(--blue2)}
+@media(max-width:560px){.meta .share{margin-left:0;width:100%;justify-content:center}}
+.cover{max-width:900px;margin:24px auto 0;padding:0 22px}
+.cover .band{position:relative;overflow:hidden;height:300px;border-radius:20px;background:linear-gradient(130deg,#f0a72022,#7c3aed22);border:1px solid var(--line)}
+.cover .band img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+@media(max-width:560px){.cover .band{height:220px}}
+.art{margin:0 auto}
+.art p{font-size:1.13rem;color:#2b2540;margin:22px 0;line-height:1.78}
+.art .lead{font-family:var(--fs);font-size:1.34rem;line-height:1.5;color:#170f26;font-weight:500}
+.art h2{font-family:var(--fs);font-weight:900;font-size:1.62rem;line-height:1.2;letter-spacing:-.01em;margin:48px 0 4px;color:#160f24}
+.art strong{color:#160f24;font-weight:700}
+.art a.inline{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(0,113,227,.35)}
+hr{border:0;border-top:1px solid var(--line);margin:42px 0}
+.pull{font-family:var(--fs);font-weight:600;font-size:1.5rem;line-height:1.35;color:var(--blue);border-left:4px solid var(--blue2);padding:6px 0 6px 20px;margin:34px 0}
+/* listen box */
+.listen{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0}
+.listen a{font-weight:800;font-size:.9rem;text-decoration:none;padding:12px 20px;border-radius:999px}
+.l-sc{background:none;border:2px solid #ff7700;color:#ff5500}
+.l-lyr{background:linear-gradient(90deg,var(--blue2),var(--accent));color:#fff}
+.support{max-width:760px;margin:44px auto 0;padding:0 22px}
+.support .box{border:1px solid var(--line);background:linear-gradient(180deg,#ffffff,#f4effc);border-radius:16px;padding:22px 24px}
+.support .hd{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.02rem;color:#160f24}.support .hd .dot{color:var(--good);font-size:.7rem}
+.support .lede{color:var(--ink2);font-size:.9rem;line-height:1.5;margin-top:8px}
+#tpl-support{display:flex;gap:12px;margin-top:16px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+#tpl-support::-webkit-scrollbar{display:none}#tpl-support>a{flex:0 0 176px;scroll-snap-align:start;position:relative;display:block;aspect-ratio:2/3;border-radius:12px;overflow:hidden;border:1px solid rgba(30,15,60,.12);text-decoration:none;background:#0b0b12}
+#tpl-support img{width:100%;height:100%;object-fit:cover;display:block}
+#tpl-support .tag{position:absolute;top:8px;left:8px;background:rgba(10,8,20,.78);color:#fff;font-size:.56rem;font-weight:800;letter-spacing:.07em;padding:2px 6px;border-radius:5px;z-index:2}
+#tpl-support .lbl{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(10,8,20,0),rgba(10,8,20,.88) 40%);color:#fff;padding:20px 10px 9px;z-index:2}
+#tpl-support .lbl .n{display:block;font-size:.8rem;font-weight:700;line-height:1.25}
+#tpl-support .lbl .p{display:block;font-size:.78rem;font-weight:800;color:#8be9c1;margin-top:2px}
+@media(max-width:560px){#tpl-support>a{flex:0 0 150px}}
+.related{max-width:760px;margin:46px auto 0;padding:0 22px}
+.related h3{font-family:var(--fh);font-size:1.5rem;letter-spacing:.03em;color:#160f24;margin-bottom:14px}
+.rel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.rel-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;transition:transform .18s,border-color .18s;box-shadow:0 4px 16px rgba(30,15,60,.04)}
+.rel-card:hover{transform:translateY(-3px);border-color:var(--blue2)}
+.rel-card .rc-cov{aspect-ratio:16/9;background:#eee7fb center/cover}
+.rel-card .rc-bd{padding:13px 15px 16px}.rel-card .rc-k{font-size:.62rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--blue2)}
+.rel-card h4{font-family:var(--fs);font-weight:600;font-size:1.02rem;line-height:1.2;color:#160f24;margin-top:6px}
+.foot-note{max-width:720px;margin:42px auto 0;padding:16px 22px 0;color:var(--ink3);font-size:.86rem;border-top:1px solid var(--line);text-align:center}
+.src-wrap{margin:0 auto}
+.src-wrap h2{font-family:var(--fs);font-weight:900;font-size:1.4rem;margin:40px 0 6px;color:#160f24}
+.src-list{padding:0 0 0 20px;color:var(--ink2);font-size:.9rem}.src-list li{margin:8px 0}.src-list a{color:var(--accent)}
+
+/* ═══ ARTICLE TEMPLATE v2 (Founder 2026-08-23) ═══════════════════════════════════════════
+   Opens like the homepage: the cover art fills the first screen and the title sits at the foot
+   of it. Scroll, and the title collapses into a sticky bar with the byline + socials. Then the
+   body, then SUPPORT KEEPITIL, then Sources. */
+.artlead{position:relative;min-height:calc(100svh - 70px);min-height:calc(100dvh - 70px);
+  display:flex;flex-direction:column;justify-content:flex-end;
+  padding:40px 22px 46px;margin:0;isolation:isolate}
+/* The panel is transparent — the art is the FIXED body backdrop now. This gradient only
+   deepens the foot of the first screen so the title reads against whatever is behind it. */
+/* NO landing scrim. Title legibility comes from text-shadow on the type only. */
+/* ONE MEASURE (Founder 2026-08-23: "the sides are different for the title, the filter and the
+   body ... needs to be uniformed"). Landing 900, bar 900, body 720 — three different left edges
+   down the page. All three now share --measure with the same 22px gutter, so the title, the
+   locked bar and the paragraphs start and end on exactly the same x. */
+.artlead .inner{max-width:var(--measure,764px);margin:0 auto;width:100%;padding:0 22px}
+.artlead .kick{display:inline-block;font-size:.68rem;font-weight:800;letter-spacing:.16em;
+  text-transform:uppercase;color:#c9b8ff;margin-bottom:12px}
+.artlead h1{font-family:var(--fs);font-weight:900;color:#fff;line-height:1.03;letter-spacing:-.01em;
+  font-size:clamp(2.1rem,6.2vw,4rem);text-shadow:0 2px 8px rgba(0,0,0,.85),0 6px 34px rgba(0,0,0,.7)}
+.artlead .deck{color:#e4dff2;font-size:1.06rem;line-height:1.55;margin-top:14px;max-width:640px;
+  text-shadow:0 2px 6px rgba(0,0,0,.9),0 4px 18px rgba(0,0,0,.6)}
+/* 16:9 on desktop, 9:16 on mobile — the same two-crop rule the section pages use. */
+@media(max-width:860px){
+  .artlead{min-height:calc(100svh - env(safe-area-inset-top,0px));
+    min-height:calc(100dvh - env(safe-area-inset-top,0px))}
+}
+/* Sticky bar: title + byline + socials. Under 950 so it passes BEHIND the bottom nav. */
+/* Sticks UNDER the shell's fixed 70px top nav — top:0 parked it behind that nav, which reads as
+   "not locking" because you never see it (Founder 2026-08-23). z-index 940 keeps it below the
+   bottom nav (950) and the radio bar (9998), so it passes BEHIND both, which is what the rest of
+   the site does. Mobile has no fixed top bar, so there it grows into the status-bar band. */
+/* top:62px — the shell nav is 66px tall. The bar tucks 4px UNDER it so there is no seam,
+   and the nav is on a higher layer so the overlap is never visible.
+   ⚠ The old fix was a ::before painting 18px of bar colour ABOVE the bar. That worked while
+   the bar was stuck (the strip hid behind the nav) but the bar starts life IN FLOW under the
+   hero, where nothing covered it — so the strip rendered as a band of dead space above the
+   row. Founder 2026-08-26: "extra space at the top of the filter bar ... needs to be the
+   same space above and below evenly." Overlap closes the seam without painting anything. */
+.artbar{position:sticky;top:62px;z-index:940;background:#0b0b12;color:#fff;
+  border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 10px 24px rgba(0,0,0,.45)}
+
+.artbar .row{max-width:var(--measure,764px);margin:0 auto;padding:10px 22px;display:flex;align-items:center;gap:12px}
+.artbar .soc{margin-left:auto}
+.artbar .t{font-family:var(--fs);font-weight:900;font-size:.98rem;line-height:1.15;color:#fff;
+  flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artbar .who{font:800 .78rem Inter,sans-serif;letter-spacing:.02em;color:#fff}
+.artbar .soc{display:inline-flex;gap:4px;flex:0 0 auto}
+.artbar .soc a,.artbar .soc button{width:32px;height:32px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#cfd3df;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;font-size:.82rem;text-decoration:none}
+.artbar .soc a:hover,.artbar .soc button:hover{border-color:#00e0a4;color:#00e0a4}
+.artbar .soc svg{width:16px;height:16px;display:block}
+@media(max-width:520px){.artbar .soc a,.artbar .soc button{width:28px;height:28px}.artbar .soc svg{width:14px;height:14px}}
+/* Founder 2026-08-26: offset BELOW the black status layer, no padding. The old rule was
+   grow-and-pad (top:0 + padding-top:inset) — that padding is bar-coloured, so on a notched
+   phone it rendered as empty chrome above the row and the bar looked top-heavy. Same fix
+   already applied to every other sticky deck on the site. */
+@media(max-width:860px){.artbar{top:var(--kil-safe-top,0px)}}
+@media(max-width:700px){.artbar .who{font-size:.72rem}}
+
+/* READING PANEL (Founder 2026-08-23: "some transparency behind the articles text to make the
+   font color easier to read"). The article is dark type on a light theme, so the panel is light
+   and translucent — dark-on-photo would be unreadable. Opaque enough to hold body copy, sheer
+   enough that the artwork still shows through. */
+.artpanel{max-width:var(--measure,764px);margin:0 auto;background:rgba(252,250,255,.86);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.55);border-radius:20px;
+  box-shadow:0 20px 60px rgba(0,0,0,.45);padding:30px 0 34px;margin-top:26px}
+.artpanel .art,.artpanel .src-wrap,.artpanel .support .box{max-width:none;padding-left:22px;padding-right:22px}
+.artpanel .foot-note{border-top-color:rgba(30,15,60,.14)}
+/* a11y contrast (axe, 2026-11-24): grey and blue text on the light panel was 2.5-3.3:1; sources/footnote that sit outside the panel are light on the dark page */
+.fig figcaption{color:#5a5372}
+.art a.inline{color:#004fa3;border-bottom-color:rgba(0,79,163,.45)}
+.l-sc{color:#a63b00;border-color:#a63b00}
+.listen>a,.listen a{color:#a63b00}
+.foot-note{color:#c9c3d9}
+.artpanel .foot-note{color:#5a5372}
+.src-wrap h2{color:#fff}
+.src-wrap .src-list li{color:#c9c3d9}
+.src-wrap a.inline{color:#6aa9ff;border-bottom-color:rgba(106,169,255,.45)}
+.artpanel .src-wrap h2{color:#160f24}
+.artpanel .src-wrap .src-list li{color:#544c6b}
+.artpanel .src-wrap a.inline{color:#004fa3;border-bottom-color:rgba(0,79,163,.45)}
+/* live walk KIL-W20 (2026-12-07): the artist pages never got the 2026-11-24 block above (the scan only read top-level article folders), so the
+   "Quotes are ..." footnote stayed #8b839e on the panel (2.55:1); and the kicker pill is light (#f2eefb) but its text was lilac #c9b8ff (1.56:1).
+   The kicker goes back to the brand purple the base .kick rule already uses (~5.0:1 on the pill). */
+.artlead .kick{color:var(--blue2)}
+/* The panel already provides the space above the first line via its own padding. Without this
+   the lead paragraph adds its 22px `.art p` top margin on top of that — 52px of dead space
+   above the opening sentence, and visibly more than the gap under the last one.
+   Founder 2026-08-26: "extra spacing above the text ... shorten it". */
+.artpanel .art>*:first-child{margin-top:0}
+@media(max-width:700px){.artpanel{border-radius:14px;padding:22px 0 26px;margin-top:16px}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* TAP IN — four marks on one row (Founder 2026-08-26), directly above SUPPORT KEEPITIL, which
+   is now always the closing block of an article unless there are Sources. */
+.tapin .with{font-weight:600;opacity:.62}
+.tap-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.tap-row a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  padding:16px 6px;border-radius:14px;text-decoration:none;color:#160f24;
+  border:1px solid rgba(30,15,60,.14);background:rgba(255,255,255,.62);
+  transition:border-color .18s,transform .18s,background .18s}
+.tap-row a:hover{border-color:#7c3aed;color:#7c3aed;transform:translateY(-2px);background:#fff}
+.tap-row svg{width:24px;height:24px;display:block}
+.tap-row span{font:800 .68rem Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-align:center}
+@media(max-width:520px){.tap-row{gap:7px}.tap-row a{padding:13px 4px}
+  .tap-row svg{width:21px;height:21px}.tap-row span{font-size:.58rem;letter-spacing:.03em}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Nick Doe — From Midnight Parties in My Garage", "description": "Nick Doe is an Inland Empire house DJ, producer, promoter and writer — resident for Divergent Collective and BassLink, founder of AYOKO, and the featured set on Divergent Radio’s first episode.", "image": ["https://keepitil.com/assets/images/artbg-nickdoe.jpg"], "mainEntityOfPage": {"@type": "WebPage", "@id": "https://keepitil.com/article/artist/nickdoe"}, "about": {"@type": "Person", "name": "Nick Doe", "alternateName": "Nick Doe", "jobTitle": "DJ", "sameAs": ["https://www.instagram.com/itssnickdoe/", "https://soundcloud.com/nickdoewitdafunk"]}, "author": {"@type": "Organization", "name": "KEEPITIL", "url": "https://keepitil.com"}, "publisher": {"@type": "Organization", "name": "KEEPITIL", "logo": {"@type": "ImageObject", "url": "https://keepitil.com/icon-512.png"}}, "inLanguage": "en-US"}</script>
+</head>
+<body style="--artbg:url('/assets/images/artbg-nickdoe.jpg');--artbg-m:url('/assets/images/artbg-nickdoe-m.jpg')">
+<main id="content">
+<!-- LANDING: cover art fills the screen, title at the foot of it. The image is set as a CSS
+     variable so this template works for any article by swapping one value. -->
+<header class="artlead">
+  <div class="inner">
+    <span class="kick">KEEPITIL PRESENTS</span>
+    <h1>Nick Doe — From Midnight Parties in My Garage</h1>
+    <p class="deck">Nick Doe is an Inland Empire house DJ, producer, promoter and writer — resident for Divergent Collective and BassLink, founder of AYOKO, and the featured set on Divergent Radio’s first episode.</p>
+  </div>
+</header>
+
+<!-- Locked bar: composer + KEEPITIL socials + share. No title — the headline belongs to the
+     landing panel and is not repeated here (Founder 2026-08-23). -->
+<!-- Locked bar: composer + real KEEPITIL social marks + share. No "K" badge — that letter was
+     never the brand (Founder 2026-08-23). Same measure as the title and the body copy. -->
+<div class="artbar">
+  <div class="row">
+    <span class="who">KEEPITIL</span>
+    <span class="soc">
+      <a href="https://www.instagram.com/keepitil/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.5" y="2.5" width="19" height="19" rx="5.4"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.4" r="1.15" fill="currentColor" stroke="none"/></svg></a>
+      <a href="https://www.facebook.com/keepitil" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06C2 17.08 5.66 21.25 10.44 22v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.77-3.91 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.78-1.63 1.57v1.89h2.78l-.44 2.91h-2.34V22C18.34 21.25 22 17.08 22 12.06z"/></svg></a>
+      <a href="https://www.tiktok.com/@keepitil" target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82A4.96 4.96 0 0 1 15.4 2.5h-3.23v13.02a2.61 2.61 0 1 1-1.86-2.5V9.72a5.83 5.83 0 1 0 5.09 5.79V9.3a8.2 8.2 0 0 0 4.6 1.42V7.5a4.96 4.96 0 0 1-3.4-1.68z"/></svg></a>
+      <a href="https://youtube.com/@keepitil" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12s0-3.9-.5-5.79a3 3 0 0 0-2.11-2.11C18.5 3.6 12 3.6 12 3.6s-6.5 0-8.39.5A3 3 0 0 0 1.5 6.21C1 8.1 1 12 1 12s0 3.9.5 5.79a3 3 0 0 0 2.11 2.11c1.89.5 8.39.5 8.39.5s6.5 0 8.39-.5a3 3 0 0 0 2.11-2.11C23 15.9 23 12 23 12zM9.8 15.6V8.4l6.2 3.6-6.2 3.6z"/></svg></a>
+      <a href="https://x.com/keepitil" target="_blank" rel="noopener noreferrer" aria-label="X" title="X"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.65l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.82l4.71 6.23 5.46-6.23zm-1.16 17.52h1.83L7.01 4.13H5.05l12.03 15.64z"/></svg></a>
+      <a href="mailto:info@keepitil.com" aria-label="Email" title="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.5" y="4.5" width="19" height="15" rx="2.6"/><path d="M3 6.5l9 6.2 9-6.2"/></svg></a>
+      <button aria-label="Share" title="Share" data-click="kilShare" data-a="[&quot;native&quot;,&quot;$el&quot;]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
+    </span>
+  </div>
+</div>
+
+<div class="artpanel">
+<article class="art">
+
+  <p class="lead">Most DJ bios are a paragraph of adjectives. Nick Doe's is a job board. The whole thing reads: "24 | IE — Producer/DJ/Promoter/Writer — Resident @divergent.collective @basslinkk — Founder @thisisayoko." Four trades, two residencies, one founded project, and a region — the IE, the Inland Empire — doing the work of a hometown. Then you scroll the feed underneath it, and the bio stops looking like ambition and starts looking like a schedule: 223 posts deep, club debuts stacked on club debuts, a numbered mix series that ran to ninety-six installments, and — because the "Writer" in the bio is not decoration — a short film he wrote and directed.</p>
+  <p>He said it himself, closing out 2025: "2025 was big for me, I went from midnight parties in my garage to playing at clubs I used to party at." That is the whole arc in one sentence, in his own words. Nick Doe — Nicholas Andres, of the Inland Empire — started DJing in July 2024 (his two-year anniversary post, July 10, 2026: "didn't realize it but this last monday was my 2 year anniversary for DJing, so I decided to celebrate and drop a track"). Two years later he holds residencies with two IE collectives, has opened a Hollywood main room for Sacha Robotti, made his Insomniac Events debut at Avalon, opened a KEEPITIL night in Orange County, and played a festival stage in Riverside. The garage is still in the story. It's just the "before" picture now.</p>
+  <h2>The sound</h2>
+  <p>His KEEPITIL application left the genre field blank, so this section is built the honest way — from what he actually plays, in his own words and in the words of the rooms that book him. The umbrella is house. Under it, he moves. KEEPITIL's own billing for his Orange County debut filed him under Tech House, and an artist spotlight by Common Love described the sound as "high-energy tech house, blending punchy basslines, infectious grooves, and late-night vibes." For a DTLA date at Pattern Bar in May 2026, B2B with Kimi Bex, he announced he was "digging into my deep house/disco bag." His BassLink residency sits in the minimal end of the pool — BassLink bills itself "MNML | DEEP | HOUSE," and its residents' takeover at PROJEKT Redlands was sold as "MNML Heat." In March 2026 he "decided to switch it up and drop a hard groove set" — the mix lives on his SoundCloud under the name HARD GROOVERS — and in the fall of 2025 he was advertising "a latin tech/house set at the basement." Groove is the constant; the subgenre is whatever the room needs.</p>
+  <p>The practice log is public, too. His "midnight funk" reel series starts in December 2024 — part one on December 23, part two the same night — and keeps counting: part 28 by March 2025, part 43 by May, part 96 by January 30, 2026. Ninety-six numbered installments in thirteen months is not a content strategy so much as a habit, and it explains the rest of the feed: this is a DJ who treats the decks like an instrument you practice daily, in public.</p>
+  <p>And he produces. He teased a new single the night of October 3, 2025 ("dropping my new single tonight"), marked his two-year DJ anniversary by dropping a track, and in February 2026 posted a batch of works-in-progress: "recently got back into producing again, lmk which IDs I should keep." The records arrive the way the sets do — steadily, and announced on his own feed first.</p>
+  <h2>The rooms</h2>
+  <p>Start at home, because he does. PROJEKT Redlands is his most recurring room: closing sets for Sinergy's Sunday Reset ("had a lot of fun closing out tn @sinergy_ent, me and @gingerbeerdman brought the funk"), a B2B with Lil Matthew on Loko Bird Thursdays (July 30, 2026, 10:30–11:30 p.m. on the outside stage), a Cupid's Casa date B2B Gingerbeerd, and the BassLink residents' takeover in September 2026. The Darkroom is the other home base — he calls it exactly that. Playing the Darkroom two-year anniversary at Cosmo Restobar in March 2026 (Stage 2: The Pulse, B2B with DJ Clare at 7:30), his caption read: "live in the mix at the darkroom 2 year, felt great being back on home turf." He had made his afters debut with the Darkroom and Recollect Afters crews the previous August.</p>
+  <p>The IE map fills in around those two anchors: BassLink's own nights at Uptown Downtown in Rialto — including the collective's one-year anniversary in August 2026 and the October 2026 BassLink x Friendly party where the crew celebrated "BassLink's very own NICK DOE'S BIRTHDAY" — the Funday House Sessions circuit at The W at Worthington's in Riverside, a Space Taco Tuesdays debut at The Basement in October 2025 (and a return on the Spoon Fed EP release bill a year later), a Sol Life House toy-drive set at Escape Brewery in Redlands (December 7, 2025, donations to Redlands Family Service), and Palm Radio's House Run at Omo Mercado in Upland (October 13, 2026). Then there is the room nobody expects on an IE résumé: Dave &amp; Buster's, Ontario. He played the very first Rave N Busters there in November 2025 — "3 stages of house and techno" inside an arcade, per his own post — came back to a packed floor ("we had the dance floor packed all night"), and returned again for Bass Invaders in early 2026.</p>
+  <p>The road out of the IE is where the résumé turns. In October 2025 he made his Avalon Hollywood debut for Insomniac Events, B2B with I. See. Iggz under the Mi Gente Academy banner: "had so much fun last night making my debut @avalonhollywood for @insomniacevents with my brotha @i.see.iggz." A month later he was at Jungle Hollywood opening the main room for Sacha Robotti at Techno Night Market — announced November 9, 2025 ("gonna be opening up the main room for @sacharobotti this wednesday"), recapped November 14: "had the honor to open up for @sacharobotti and it was so much fun." In between and around those: the unofficial Martin Garrix pre-party with Quantum Groove LA at Los Angeles State Historic Park (June 2025), a Pattern Bar night in DTLA, a BassLink takeover closing set at Somewhere Special LA (B2B Lil Matthew, 11 p.m., November 2026), and — most recently — the Outrage EDM stage at the Always On Deck Festival in Riverside on November 22, 2026, where he promised "some proper house grooves" and delivered them on a festival bill.</p>
+  <p>And then there is the night that connects him to this page. On Friday, May 8, 2026, Nick Doe opened KEEPITIL's Extendo Night at Bleu Nightclub in Westminster — Orange County — taking the 9–10 p.m. opening slot ahead of RAVE GOD and headliner 951 Chico, on a tech house bill hosted by Casual Hippies. His own announcement, tagged at Bleu, called it "another debut": "In the beautiful OC, catch me, @951_chico &amp; @imravegod bringing the heat... gonna be setting the vibe off right at 9pm." His recap, three weeks later, is the review: "played at one of the sickest venues ever thanks to @951_chico &amp; @keepitil! loved bringing the groove and building the foundation for the night, it practically felt like a mini festival in a club." He had applied to KEEPITIL a month before that night. The application became a booking; the booking became this article.</p>
+  <h2>The other Nick Doe: writer, filmmaker, promoter</h2>
+  <p>The strangest line in his bio is the one most DJs wouldn't think to include: "Writer." It is literal. AYOKO — the project he founded, @thisisayoko — is a serialized writing project ("let the timelines emerge — home of the first/third person apocalypse"), posting chapters since 2024, including the closing chapter of a sequence called "Youthful Innocence." In December 2025 the writing jumped mediums: "so honored to have written and directed my very first short film 'Alone In A City Of Millions' based off my Soul Searching Series." The film follows Andre, "looking for an escape after coming back from Ayoko. The city he once knew felt deserted. Leading him to a downwards spiral of self destruction." It premiered December 27, 2025 — with, of course, a party after: "food, drinks, n some solid grooves" — and went live on YouTube on January 1, 2026. A first music video of his survives from 2019, five years before the DJing started; the writing and the music were always there. The decks arrived in 2024 and gave them a stage.</p>
+  <p>"Promoter" is literal, too. He threw his own release party in 2025 ("I love creating my own events, I might have to do it again this summer"), put his own name on a festival — AYOKO NICK DOE FEST, July 24, 2026, on his own upcoming-shows list — and premiered his film with a self-built night around it. Even the car gets a credit line: his second account, @gr86.doe, is devoted to his GR86 ("appreciation post for my old 86"). Producer, DJ, promoter, writer — the bio is not a pitch. It's a table of contents.</p>
+  <h2>Divergent Radio, episode one</h2>
+  <p>Both of his residencies deserve their own line, because one of them starts with him. He is a resident of Divergent Collective and of BassLink. When Divergent launched its radio show, the first voice on it was his: Divergent Radio Episode 1 is a Nick Doe set — "Nick Doe | House Music DJ Set | Divergent Radio Ep 1" on YouTube, billed as a "Groovy House Music DJ Set." The collective's own retrospective reel says it plainly: "Where it all began. A quick glimpse into Episode 001 with Nick Doe. The first transmission of a movement built on underground sounds and forward-thinking artists." Episode one is a small credit with a long shadow: every show after it is measured against the first transmission, and the first transmission is Nick Doe.</p>
+  <h2>Why book Nick Doe</h2>
+  <ul>
+    <li>Two residencies, held simultaneously: resident DJ for Divergent Collective and for BassLink, two of the Inland Empire's working house collectives — and the featured set on Divergent Radio's Episode 1</li>
+    <li>Rooms already proven beyond his home turf: Avalon Hollywood (Insomniac Events debut, October 2025), main-room opener for Sacha Robotti at Jungle Hollywood, KEEPITIL's Extendo Night at Bleu Nightclub in Westminster, and the Outrage EDM stage at Always On Deck Festival (Riverside, November 22, 2026)</li>
+    <li>A documented work rate: a 96-installment public mix series (midnight funk, December 2024–January 2026), 223 posts of receipts, and a two-year run from garage parties to club bills</li>
+    <li>Range across the house map: tech house, deep house, minimal, hard groove, disco and Latin tech/house — picked per room, in his own words, from his "deep house/disco bag" to a "hard groove set"</li>
+    <li>A promoter's instinct: he builds his own nights (his 2025 release party, AYOKO NICK DOE FEST, his film premiere) — book him and you get an artist who promotes the date like it's his</li>
+    <li>A story the crowd can follow: the DJ who also wrote and directed a short film ("Alone In A City Of Millions," premiered December 27, 2025) — the feature writes itself</li>
+  </ul>
+  <h2>Additional Details</h2>
+  <ul>
+    <li><strong>Name:</strong> Nick Doe (Nicholas Andres)</li>
+    <li><strong>Description:</strong> Inland Empire house DJ, producer, promoter and writer. Resident for Divergent Collective and BassLink; founder of the AYOKO writing project; writer/director of the short film "Alone In A City Of Millions" (2025). Feed documents a 96-part "midnight funk" mix series and bills from Avalon Hollywood and Jungle Hollywood to PROJEKT Redlands, Bleu Nightclub (Westminster) and Dave &amp; Buster's Ontario.</li>
+    <li><strong>Genres:</strong> House — tech house, deep house, minimal, hard groove, disco, Latin tech/house (per his own posts and the collectives that bill him; his KEEPITIL application left the genre field blank)</li>
+    <li><strong>Location:</strong> Inland Empire, California (per his bio; rooms across Redlands, Riverside, Rialto, Ontario and Upland, with Los Angeles, Hollywood and Orange County dates)</li>
+    <li><strong>Bookings:</strong> Instagram @itssnickdoe (no booking email or phone number in the application packet on file)</li>
+    <li><strong>Listen:</strong> SoundCloud — soundcloud.com/nickdoewitdafunk ("HARD GROOVERS" mix, the link in his Instagram bio); YouTube — "Nick Doe | House Music DJ Set | Divergent Radio Ep 1" and "Alone In The City of Millions" (both linked from his bio)</li>
+  </ul>
+
+</article>
+
+<!-- ORDER (Founder 2026-08-26): body -> TAP IN -> SUPPORT KEEPITIL -> Sources.
+     Support is the closing block of an article unless the article carries Sources, which take
+     the last slot instead. This article is research-based, so Sources close it. -->
+<div class="src-wrap tapin">
+  <h2>Tap in <span class="with">with Nick Doe</span></h2>
+  <div class="tap-row">
+<a href="https://www.instagram.com/itssnickdoe/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.5" y="2.5" width="19" height="19" rx="5.4"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.4" r="1.15" fill="currentColor" stroke="none"/></svg></a>
+<a href="https://soundcloud.com/nickdoewitdafunk" target="_blank" rel="noopener noreferrer" aria-label="SoundCloud" title="SoundCloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>SoundCloud</span></a>
+
+  </div>
+</div>
+
+<div class="foot-note">Quotes are Nick Doe&rsquo;s own, from the Instagram posts in Sources.</div>
+
+<section class="support">
+  <div class="box">
+    <div class="hd"><span class="dot">●</span> SUPPORT KEEPITIL</div>
+    <div class="lede">Partner referrals &amp; affiliate links — every link supports the scene. <em>(Amazon links are affiliate; KEEPITIL earns from qualifying purchases.)</em></div>
+    <div id="tpl-support"></div>
+  </div>
+</section>
+
+<div class="src-wrap">
+  <h2>Sources</h2>
+  <ul class="src-list">
+    <li>His KEEPITIL DJ application record (Connect queue, "Needs Info" group) — artist name Nick Doe, legal name Nicholas Andres, Instagram @itssnickdoe, applied 4/7/2026; the queue flags GENRES as the missing field</li>
+    <li>Instagram profile @itssnickdoe (via connector, 2026-12-02) — bio ("24 | IE / Producer/DJ/Promoter/Writer / Resident @divergent.collective @basslinkk / Founder @thisisayoko / @gr86.doe"), creator account, 1,277 followers, 1,139 following, 223 posts, public; bio links: "ALONE IN A CITY OF MILLIONS" (YouTube), "HARD GROOVERS" (SoundCloud), "DIVERGENT RADIO EPISODE 1" (YouTube), "ALWAYS ON DECK FESTIVAL" (Eventbrite via tinyurl)</li>
+    <li>SoundCloud short link from his bio (resolved 2026-12-02) — <a class="inline" href="https://on.soundcloud.com/VHHemYeSsWkgRtQNL8" target="_blank" rel="noopener noreferrer">on.soundcloud.com/VHHemYeSsWkgRtQNL8</a> redirects to soundcloud.com/nickdoewitdafunk/hard-groovers-mix, identifying his SoundCloud profile as nickdoewitdafunk and the linked mix as "Hard Groovers"</li>
+    <li>YouTube, "Alone In The City of Millions" (the film link in his bio; fetched 2026-12-02) — title and description ("Andre is looking for an escape after coming back from Ayoko. The city he once knew felt deserted. Leading him to a downwards spiral of self destruction. To be continued.")</li>
+    <li>YouTube, "Nick Doe | House Music DJ Set | Divergent Radio Ep 1" (the Divergent Radio link in his bio; fetched 2026-12-02) — description: "Groovy House Music DJ Set by Nick Doe, live on Divergent Radio Episode 1"</li>
+    <li>Eventbrite, "Always On Deck: EDM &amp; Hip-Hop Music Festival" (the festival link in his bio; fetched 2026-12-02) — Sunday, November 22, 2026, 2 PM–10 PM, Riverside, CA (OnDeckEnt)</li>
+    <li>@itssnickdoe post, 2026-11-16 — <a class="inline" href="https://www.instagram.com/p/Df0Kpkik2PD/" target="_blank" rel="noopener noreferrer">instagram.com/p/Df0Kpkik2PD/</a> ("playing on the Outrage EDM stage at the Always On Deck Festival this sunday... some proper house grooves")</li>
+    <li>@itssnickdoe post, 2026-11-02 — <a class="inline" href="https://www.instagram.com/p/DfRSv9FG13J/" target="_blank" rel="noopener noreferrer">instagram.com/p/DfRSv9FG13J/</a> (BassLink takeover at @somewherespecial.la, closing B2B with @lilmatthew.dlr at 11pm)</li>
+    <li>@itssnickdoe post, 2026-07-18 — <a class="inline" href="https://www.instagram.com/p/Da7PNziFGMK/" target="_blank" rel="noopener noreferrer">instagram.com/p/Da7PNziFGMK/</a> (upcoming shows list incl. "JULY 24TH: AYOKO NICK DOE FEST")</li>
+    <li>@itssnickdoe post, 2026-07-10 — <a class="inline" href="https://www.instagram.com/p/Daoay2ZmV4W/" target="_blank" rel="noopener noreferrer">instagram.com/p/Daoay2ZmV4W/</a> ("my 2 year anniversary for DJing... drop a track")</li>
+    <li>@itssnickdoe post, 2026-06-24 — <a class="inline" href="https://www.instagram.com/p/DZ_BV2CAWPn/" target="_blank" rel="noopener noreferrer">instagram.com/p/DZ_BV2CAWPn/</a> (Divergent Collective radio event recap; show live on YouTube)</li>
+    <li>@itssnickdoe post, 2026-05-27 — <a class="inline" href="https://www.instagram.com/p/DY3ymlqlfaW/" target="_blank" rel="noopener noreferrer">instagram.com/p/DY3ymlqlfaW/</a> ("played at one of the sickest venues ever thanks to @951_chico &amp; @keepitil... mini festival in a club")</li>
+    <li>@itssnickdoe post, 2026-05-25 — <a class="inline" href="https://www.instagram.com/p/DYyq70BlPX8/" target="_blank" rel="noopener noreferrer">instagram.com/p/DYyq70BlPX8/</a> (B2B @kimibex, DTLA, "deep house/disco bag," tagged Pattern Bar - Downtown LA)</li>
+    <li>@itssnickdoe post, 2026-04-26 — <a class="inline" href="https://www.instagram.com/p/DXlhcO2Fa22/" target="_blank" rel="noopener noreferrer">instagram.com/p/DXlhcO2Fa22/</a> ("another debut next friday... In the beautiful OC... at 9pm," tagged Bleu Night Club Westminster)</li>
+    <li>@itssnickdoe post, 2026-04-15 — <a class="inline" href="https://www.instagram.com/p/DXKnVXVEm-b/" target="_blank" rel="noopener noreferrer">instagram.com/p/DXKnVXVEm-b/</a> (debut @breach__fridays, "groovy house")</li>
+    <li>@itssnickdoe post, 2026-03-30 — <a class="inline" href="https://www.instagram.com/p/DWhTirvASGR/" target="_blank" rel="noopener noreferrer">instagram.com/p/DWhTirvASGR/</a> ("drop a hard groove set... follow my new soundcloud cuz I ran out of uploads on my other one")</li>
+    <li>@itssnickdoe post, 2026-02-22 — <a class="inline" href="https://www.instagram.com/p/DVDhakalHPg/" target="_blank" rel="noopener noreferrer">instagram.com/p/DVDhakalHPg/</a> ("recently got back into producing again, lmk which IDs I should keep")</li>
+    <li>@itssnickdoe post, 2026-02-11 — <a class="inline" href="https://www.instagram.com/p/DUoiYYykilz/" target="_blank" rel="noopener noreferrer">instagram.com/p/DUoiYYykilz/</a> (recap of "my release party last year... I love creating my own events") and <a class="inline" href="https://www.instagram.com/p/DUnOH8klM-C/" target="_blank" rel="noopener noreferrer">instagram.com/p/DUnOH8klM-C/</a> (closing @sinergy_ent at PROJEKT Redlands, B2B @gingerbeerdman)</li>
+    <li>@itssnickdoe posts, Dec 2025 (film) — <a class="inline" href="https://www.instagram.com/p/DSit258EpRh/" target="_blank" rel="noopener noreferrer">instagram.com/p/DSit258EpRh/</a> (2025-12-21, "written and directed my very first short film... based off my Soul Searching Series"), <a class="inline" href="https://www.instagram.com/p/DRshI4gElyj/" target="_blank" rel="noopener noreferrer">instagram.com/p/DRshI4gElyj/</a> (2025-11-30, premiere date Dec 27 + plot), <a class="inline" href="https://www.instagram.com/p/DS_Ds6wEsyo/" target="_blank" rel="noopener noreferrer">instagram.com/p/DS_Ds6wEsyo/</a> (2026-01-01, "my first short film is officially live on youtube")</li>
+    <li>@itssnickdoe post, 2025-12-31 — <a class="inline" href="https://www.instagram.com/p/DS8sy5nAcum/" target="_blank" rel="noopener noreferrer">instagram.com/p/DS8sy5nAcum/</a> ("I went from midnight parties in my garage to playing at clubs I used to party at")</li>
+    <li>@itssnickdoe posts, Dave &amp; Buster's Ontario — <a class="inline" href="https://www.instagram.com/p/DQVp6LSjd6P/" target="_blank" rel="noopener noreferrer">instagram.com/p/DQVp6LSjd6P/</a> (2025-10-27, "THE VERY FIRST RAVE N BUSTERS IN ONTARIO"), <a class="inline" href="https://www.instagram.com/p/DRQQ4QqEuRQ/" target="_blank" rel="noopener noreferrer">instagram.com/p/DRQQ4QqEuRQ/</a> (2025-11-19, "3 stages of house and techno"), <a class="inline" href="https://www.instagram.com/p/DRqALfDAUud/" target="_blank" rel="noopener noreferrer">instagram.com/p/DRqALfDAUud/</a> (2025-11-29, recap), <a class="inline" href="https://www.instagram.com/p/DTqOSbaFOR6/" target="_blank" rel="noopener noreferrer">instagram.com/p/DTqOSbaFOR6/</a> (2026-01-18, "Bass Invaders at Dave n Busters Ontario")</li>
+    <li>@itssnickdoe posts, Sacha Robotti / Jungle Hollywood — <a class="inline" href="https://www.instagram.com/p/DQ2jvLjjcce/" target="_blank" rel="noopener noreferrer">instagram.com/p/DQ2jvLjjcce/</a> (2025-11-09, "opening up the main room for @sacharobotti... @technonightmarket," tagged Jungle Hollywood), <a class="inline" href="https://www.instagram.com/p/DRB-Dv8FM8h/" target="_blank" rel="noopener noreferrer">instagram.com/p/DRB-Dv8FM8h/</a> (2025-11-14, "had the honor to open up for @sacharobotti")</li>
+    <li>@itssnickdoe posts, Avalon Hollywood — <a class="inline" href="https://www.instagram.com/p/DPXP0qGgboZ/" target="_blank" rel="noopener noreferrer">instagram.com/p/DPXP0qGgboZ/</a> (2025-10-03, new single + "@insomniacevents debut later this month"), <a class="inline" href="https://www.instagram.com/p/DPuWJkpEpCw/" target="_blank" rel="noopener noreferrer">instagram.com/p/DPuWJkpEpCw/</a> (2025-10-12, Avalon takeover with @migenteacademy), <a class="inline" href="https://www.instagram.com/p/DQAqSPMgUOq/" target="_blank" rel="noopener noreferrer">instagram.com/p/DQAqSPMgUOq/</a> (2025-10-19, "making my debut @avalonhollywood for @insomniacevents with my brotha @i.see.iggz"); corroborated by @i.see.iggz, 2025-10-20 — <a class="inline" href="https://www.instagram.com/p/DQDVqdWj7tN/" target="_blank" rel="noopener noreferrer">instagram.com/p/DQDVqdWj7tN/</a> ("My first-ever DJ set for @insomniacevents at Club Avalon... my B2B partner @itssnickdoe")</li>
+    <li>@itssnickdoe reels, midnight funk series — <a class="inline" href="https://www.instagram.com/reel/DD8VD30PorH/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DD8VD30PorH/</a> (2024-12-23, pt 1) through <a class="inline" href="https://www.instagram.com/reel/DUIMAKAkRo_/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DUIMAKAkRo_/</a> (2026-01-30, pt 96); pts 2, 3, 8, 10, 12, 14, 22, 23, 28, 43 documented in between</li>
+    <li>@itssnickdoe reels, Darkroom — <a class="inline" href="https://www.instagram.com/reel/DWN5c24Ea_9/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DWN5c24Ea_9/</a> and <a class="inline" href="https://www.instagram.com/reel/DWN4bVMkW41/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DWN4bVMkW41/</a> (2026-03-22, "darkroom 2 year... back on home turf"); afters debut <a class="inline" href="https://www.instagram.com/p/DN9DWsSkoQR/" target="_blank" rel="noopener noreferrer">instagram.com/p/DN9DWsSkoQR/</a> (2025-08-29)</li>
+    <li>@itssnickdoe posts, Funday / Space Taco / birthdays — <a class="inline" href="https://www.instagram.com/p/DOEY7hkAR9s/" target="_blank" rel="noopener noreferrer">instagram.com/p/DOEY7hkAR9s/</a> (2025-09-01, Rooftop Shore GTL stage, "I manifested this for so long"), <a class="inline" href="https://www.instagram.com/p/DQBmjFSDfDM/" target="_blank" rel="noopener noreferrer">instagram.com/p/DQBmjFSDfDM/</a> (2025-10-20, Space Taco debut), <a class="inline" href="https://www.instagram.com/p/DPE-6e6Eo78/" target="_blank" rel="noopener noreferrer">instagram.com/p/DPE-6e6Eo78/</a> (2025-09-26, Cosmo + "latin tech/house set at the basement"), <a class="inline" href="https://www.instagram.com/p/DPYPmreAIUb/" target="_blank" rel="noopener noreferrer">instagram.com/p/DPYPmreAIUb/</a> (2025-10-04, "23 🎉"), <a class="inline" href="https://www.instagram.com/p/DeFBY9aGvoL/" target="_blank" rel="noopener noreferrer">instagram.com/p/DeFBY9aGvoL/</a> (2026-10-04, "24 years of peace, love, and prosperity")</li>
+    <li>@itssnickdoe reel, 2024-08-01 — <a class="inline" href="https://www.instagram.com/reel/C-JRFo-yYps/" target="_blank" rel="noopener noreferrer">instagram.com/reel/C-JRFo-yYps/</a> ("Found my 1st music video from 2019")</li>
+    <li>@keepitil post, 2026-04-30 — <a class="inline" href="https://www.instagram.com/reel/DXxw6SkpXju/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DXxw6SkpXju/</a> (Extendo Night, Bleu, Fri 5/8, "GENRE: Tech House," lineup @itssnickdoe / @imravegod / @951_chico); @951_chico set times, 2026-05-06 — <a class="inline" href="https://www.instagram.com/reel/DYBMSaUp-Ym/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DYBMSaUp-Ym/</a> (@itssnickdoe 9pm–10pm OPENING, Bleu Nightclub, Westminster); @keepitil set-times post, 2026-05-08 — media id 17948813895155090</li>
+    <li>@divergent.collective reel, 2026-10-28 — <a class="inline" href="https://www.instagram.com/reel/DfDdjLjgr1G/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DfDdjLjgr1G/</a> ("Episode 001 with Nick Doe. The first transmission..."); @blckspin reels, 2026-05-23/24 — <a class="inline" href="https://www.instagram.com/reel/DYsOYRlS7Sp/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DYsOYRlS7Sp/</a>, <a class="inline" href="https://www.instagram.com/reel/DYuvqTYSNl4/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DYuvqTYSNl4/</a> (Divergent Radio Episode 1)</li>
+    <li>@basslinkk posts — <a class="inline" href="https://www.instagram.com/p/DeN1Zp5tgKW/" target="_blank" rel="noopener noreferrer">instagram.com/p/DeN1Zp5tgKW/</a> (2026-10-07, "BassLink's very own NICK DOE'S BIRTHDAY," Uptown Downtown Rialto); BassLink profile bio ("House Music Events. MNML | DEEP | HOUSE... @uptowndowntownrialto"); @lilmatthew.dlr post, 2026-09-22 — <a class="inline" href="https://www.instagram.com/p/DdnLSkrhE8L/" target="_blank" rel="noopener noreferrer">instagram.com/p/DdnLSkrhE8L/</a> (BassLink residents takeover @projektredlands, "MNML Heat"); @lokobirdcollective post, 2026-07-23 — <a class="inline" href="https://www.instagram.com/p/DbJmOi9SRn0/" target="_blank" rel="noopener noreferrer">instagram.com/p/DbJmOi9SRn0/</a> (Loko Bird Thursdays, PROJEKT Redlands, @lilmatthew.dlr x @itssnickdoe 10:30–11:30pm)</li>
+    <li>@_darkroom_movement post, 2026-03-21 — <a class="inline" href="https://www.instagram.com/p/DWJGkIdD-Vo/" target="_blank" rel="noopener noreferrer">instagram.com/p/DWJGkIdD-Vo/</a> (Darkroom 2 Year, Cosmo Restobar, Stage 2 The Pulse: @itssnickdoe b2b @djclare23, 7:30)</li>
+    <li>@thisiscommonlove post, 2026-10-04 — <a class="inline" href="https://www.instagram.com/p/DeGQjFmRJSt/" target="_blank" rel="noopener noreferrer">instagram.com/p/DeGQjFmRJSt/</a> (artist spotlight: "high-energy tech house, blending punchy basslines, infectious grooves, and late-night vibes," V Lounge)</li>
+    <li>@palm.radio.ie posts, Oct 2026 — <a class="inline" href="https://www.instagram.com/p/DeaS3xJAR4S/" target="_blank" rel="noopener noreferrer">instagram.com/p/DeaS3xJAR4S/</a>, <a class="inline" href="https://www.instagram.com/p/DeLAnfVq2ie/" target="_blank" rel="noopener noreferrer">instagram.com/p/DeLAnfVq2ie/</a> (House Run, Omo Mercado, Upland, Oct 13)</li>
+    <li>@sol_life_house posts, Dec 2025 — <a class="inline" href="https://www.instagram.com/reel/DR3JXiUAXvu/" target="_blank" rel="noopener noreferrer">instagram.com/reel/DR3JXiUAXvu/</a>, <a class="inline" href="https://www.instagram.com/p/DR-HqJMD4Bm/" target="_blank" rel="noopener noreferrer">instagram.com/p/DR-HqJMD4Bm/</a> (Toy Drive, Escape Brewery Redlands, Dec 7, 2025)</li>
+    <li>@spacetaco.tuesdays post, 2026-10-14 — <a class="inline" href="https://www.instagram.com/p/Deezv5TG_Jq/" target="_blank" rel="noopener noreferrer">instagram.com/p/Deezv5TG_Jq/</a> (Spoon Fed EP release party bill incl. @itssnickdoe, The Basement, Oct 20)</li>
+    <li>@thisisayoko profile + posts (via connector) — bio ("[a•yo•ko•na] / let the timelines emerge / home of the first/third person apocalypse / and the adrenaline junkies of the Mid 90's / @itssnickdoe"); chapter post, 2024-03-17 — <a class="inline" href="https://www.instagram.com/p/C4oQmI7PHFX/" target="_blank" rel="noopener noreferrer">instagram.com/p/C4oQmI7PHFX/</a> ("XII. ADOLESCENT ADDICTION... final chapter of 'Youthful Innocence'")</li>
+  </ul>
+</div>
+</div>
+</main>
+<!-- "Keep reading" removed 2026-08-23 (Founder). -->
+
+<script src="/assets/js/kil-actions.js"></script>
+<script src="/assets/js/pages/article-share-43b4acfc.js"></script>
+<script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>
+<script src="/keepitil-shell.js?v=20261221b" defer></script>
+</body>
+</html>

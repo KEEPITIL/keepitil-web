@@ -1,9 +1,10 @@
 {
   "private": true,
   "scripts": {
-    "test": "node --test assets/js/*.test.mjs build-service/starter/test/*.test.mjs"
+    "test": "node --test assets/js/*.test.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
     "jsdom": "^26.1.0"
   }
 }

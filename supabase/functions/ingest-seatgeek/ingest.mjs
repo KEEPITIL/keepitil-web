@@ -16,14 +16,11 @@ export function wouldIngest(e) {
   return n.includes('concert');
 }
 
-/* flyer -> performer -> venue. null when nothing real exists (v20 skipped the event; now it is written without a cover unless require_image is on). */
+/* 2026-12-21 (Muse's decision, handed down by Joe): SeatGeek events on KEEPITIL show the PLAIN BRANDED CARD with no image: no SeatGeek event or performer
+   art, no venue art. pickImage therefore always returns null, so buildRow gives every event the branded placeholder cover (cover_source 'placeholder').
+   Was: performer huge/large/banner/image, then venue.image_url. NOTE: with this rule ?require_image=1 / SEATGEEK_REQUIRE_IMAGE=true would skip EVERY event; leave it off. */
 export function pickImage(e) {
-  for (const p of e?.performers ?? []) {
-    const u = p?.images?.huge || p?.images?.large || p?.images?.banner || p?.image;
-    if (u && typeof u === 'string' && u.startsWith('http')) return { url: u, source: 'performer' };
-  }
-  const v = e?.venue?.image_url;
-  if (v && typeof v === 'string' && v.startsWith('http')) return { url: v, source: 'venue' };
+  void e;
   return null;
 }
 

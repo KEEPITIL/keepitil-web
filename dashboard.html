@@ -278,6 +278,16 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
       <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 12px">Edit, re-categorise, hide or show any Connect profile or venue page. Nothing is deleted; every change is logged. Team only.</div>
       <div id="connectAdminBox"></div>
     </div>
+    <div class="panel" id="tab-events">
+      <div class="head2">Events</div>
+      <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 12px">Edit, cancel or reopen any event. Nothing is deleted and nobody is refunded automatically; every change is logged. Team accounts only.</div>
+      <div id="eventsAdminBox"></div>
+    </div>
+    <div class="panel" id="tab-articles">
+      <div class="head2">Articles</div>
+      <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 12px">Edit, publish, unpublish or archive any Culture article. Nothing is deleted; every change is logged. Team accounts only.</div>
+      <div id="articlesAdminBox"></div>
+    </div>
     <div class="panel" id="tab-signups">
       <div class="head2">Signups <span class="ct" id="suCt"></span><button class="btn" style="margin-left:auto;font-size:.78rem;padding:8px 14px" data-click="signupsRefresh">Refresh</button></div>
       <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 12px">Every KEEPITIL account and its listing, newest first. Team only. Plan reads from the saved plan and its paid-until date, never from a checkout click.</div>
@@ -314,6 +324,7 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
 <script src="/assets/js/kil-sales.js?v=h750d2fa7"></script>
 <script src="/assets/js/kil-creator.js?v=hda2db27b"></script>
 <script src="/assets/js/kil-admin-culture.js?v=h9be9b050"></script>
+<script src="/assets/js/kil-admin-content.js?v=h912c6e69"></script>
 <script src="/assets/js/kil-admin-connect.js?v=h3126448c"></script>
 <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
@@ -428,9 +439,9 @@ async function load(){
 /* ===== Admin console: sub-nav tabs ===== */
 var ZAP_HOOK='', IS_ADMIN=false, TAB_LOADED={};
 var AGENTS=[['cho','CHO'],['atlas','ATLAS'],['fable','FABLE'],['pulse','PULSE'],['xus','XUS'],['sentinel','SENTINEL'],['oracle','ORACLE'],['nova','NOVA'],['luna','LUNA'],['lyric','LYRIC'],['vibe','VIBE'],['scout','SCOUT'],['merch','MERCH'],['beacon','BEACON']];
-var ADMIN_TABS=[['posts','FEED'],['social','Social Command'],['campaigns','Campaigns'],['analytics','Analytics'],['agents','Crew & Brain'],['venues','Venue Bookings'],['chat','Chat'],['access','Access'],['signups','Signups'],['culture','Culture'],['connect','Connect']];
+var ADMIN_TABS=[['posts','FEED'],['social','Social Command'],['campaigns','Campaigns'],['analytics','Analytics'],['agents','Crew & Brain'],['venues','Venue Bookings'],['chat','Chat'],['access','Access'],['signups','Signups'],['culture','Culture'],['connect','Connect'],['events','Events'],['articles','Articles']];
 /* Internal tools stay admin-only: staging, nightly heal (QA), knowledge bank, and the rest of the crew console. */
-var ADMIN_PANELS={posts:1,social:1,campaigns:1,analytics:1,agents:1,venues:1,chat:1,access:1,signups:1,culture:1,connect:1,knowledge:1,learning:1,staging:1,qa:1,recommendations:1};
+var ADMIN_PANELS={posts:1,social:1,campaigns:1,analytics:1,agents:1,venues:1,chat:1,access:1,signups:1,culture:1,connect:1,events:1,articles:1,knowledge:1,learning:1,staging:1,qa:1,recommendations:1};
 async function buildAdminTabs(){
   try{ var a=await supa.rpc('is_admin'); IS_ADMIN=!!(a&&a.data); }catch(e){}
   /* The dashboard is where profile management lives now (Founder 2026-08-26). DASH used to
@@ -637,6 +648,8 @@ function showTab(name){
     else if(g==='signups') loadSignups();
     else if(g==='culture') loadCultureAdmin();
     else if(g==='connect') loadConnectAdmin();
+    else if(g==='events') loadContentAdmin('eventsAdminBox','events');
+    else if(g==='articles') loadContentAdmin('articlesAdminBox','articles');
     else if(g==='insights') loadInsights();
   });
 }
@@ -1283,6 +1296,7 @@ async function loadSignups(){
   }catch(e){ if(box) box.innerHTML='<div class="rv-empty">Could not load signups.</div>'; }
 }
 function loadCultureAdmin(){ var b=$('cultureAdminBox'); if(b&&window.KilAdminCulture) window.KilAdminCulture.mount(b,supa,document,{}); }
+function loadContentAdmin(id,kind){ var b=$(id); if(b&&window.KilAdminContent) window.KilAdminContent.mount(b,supa,document,{kind:kind}); }
 function loadConnectAdmin(){ var b=$('connectAdminBox'); if(b&&window.KilAdminConnect) window.KilAdminConnect.mount(b,supa,document,{}); }
 function signupsRefresh(){ TAB_LOADED.signups=false; loadSignups(); }
 function signupsFilter(f){ SU_FILTER=f; suRender(); }

@@ -110,10 +110,10 @@ test('article rows: Publish / Unpublish / Archive by state; tags edit sends an a
   [doc, el] = mk();
   const sb2 = fake(Object.assign({ admin_list_articles: AL([AR]), admin_get_article: full({ slug: 'live-story', title: 'Live Story', excerpt: 'Real excerpt', tags: ['a', 'b'], category: 'Music', featured: true, url: 'https://example.com/x' }), admin_edit_article: ok }, ADMIN));
   await C.mount(el, sb2, doc, { kind: 'articles' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
-  const vals = [...el.querySelectorAll('.ac-edit .ac-in')].map((i) => i.type === 'checkbox' ? i.checked : i.value); assert.ok(vals.includes('Real excerpt') && vals.includes('a, b'), String(vals));
+  const vals = [...el.querySelectorAll('.ac-edit .ac-in')].map((i) => i.type === 'checkbox' ? i.checked : i.value); assert.ok(vals.includes('Real excerpt') && vals.includes('a\nb'), String(vals));
   const f = el.querySelector('.ac-edit'); submit(f); await tick(); assert.equal(sb2.calls.filter((c) => c[0] === 'admin_edit_article').length, 0);
   el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick(); const f2 = el.querySelector('.ac-edit');
-  [...f2.querySelectorAll('.ac-in')].find((i) => i.value === 'a, b').value = 'a, b, c'; submit(f2); await tick(); await tick();
+  [...f2.querySelectorAll('.ac-in')].find((i) => i.value === 'a\nb').value = 'a\nb\nc'; submit(f2); await tick(); await tick();
   assert.deepEqual(sb2.calls.find((c) => c[0] === 'admin_edit_article')[1].p_fields, { tags: ['a', 'b', 'c'] });
   [doc, el] = mk();
   const sb3 = fake(Object.assign({ admin_list_articles: AL([draft]), admin_set_article_status: ok }, ADMIN));
@@ -156,4 +156,52 @@ test('dashboard wires both admin tabs for admins only', () => {
   assert.match(DASH, /id="tab-events"/); assert.match(DASH, /id="tab-articles"/); assert.match(DASH, /id="eventsAdminBox"/); assert.match(DASH, /id="articlesAdminBox"/);
   assert.match(DASH, /<script src="\/assets\/js\/kil-admin-content\.js\?v=h[0-9a-f]{8}"><\/script>/);
   assert.match(DASH, /g==='events'\) loadContentAdmin\('eventsAdminBox','events'\)/); assert.match(DASH, /g==='articles'\) loadContentAdmin\('articlesAdminBox','articles'\)/);
+});
+
+test('TAGS: an untouched tags box never re-sends (a tag with a comma survives an unrelated edit); a changed box sends one tag per line; negative control: the old comma split would have split it', async () => {
+  const [doc, el] = mk();
+  const row = { slug: 'live-story', title: 'Live Story', tags: ['rock, roll', 'a'], category: 'Music', featured: false };
+  const sb = fake(Object.assign({ admin_list_articles: AL([AR]), admin_get_article: full(row), admin_edit_article: ok }, ADMIN));
+  await C.mount(el, sb, doc, { kind: 'articles' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  let f = el.querySelector('.ac-edit'); const inputs = () => [...f.querySelectorAll('.ac-in')];
+  assert.ok(inputs().some((i) => i.value === 'rock, roll\na'), 'rendered one per line, comma intact');
+  inputs()[0].value = 'Live Story 2'; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_article')[1].p_fields, { title: 'Live Story 2' }, 'tags NOT sent');
+  assert.equal(['rock, roll', 'a'].join(', ').split(',').map((t) => t.trim()).length, 3, 'control: the old comma parse turns 2 tags into 3');
+  el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick(); f = el.querySelector('.ac-edit');
+  inputs().find((i) => i.value === 'rock, roll\na').value = 'rock, roll\na\n  new  \n'; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.filter((c) => c[0] === 'admin_edit_article')[1][1].p_fields, { tags: ['rock, roll', 'a', 'new'] });
+});
+
+test('OFF-LIST SELECT: a stored value that is not on the list stays selected and is not sent; picking (none) is an explicit clear; picking a listed value changes it', async () => {
+  const [doc, el] = mk();
+  const row = { slug: 'pub-night', title: 'Pub Night', age_policy: '16_plus', show_on_explore: true, featured: false };
+  const sb = fake(Object.assign({ admin_list_events: EL([E]), admin_get_event: full(row), admin_edit_event: { data: { ok: true, status: 'published' }, error: null } }, ADMIN));
+  await C.mount(el, sb, doc, { kind: 'events' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  let f = el.querySelector('.ac-edit'); const sel = () => f.querySelector('select');
+  assert.equal(sel().value, '16_plus'); assert.ok([...sel().options].some((o) => o.value === '16_plus' && /not on the list/.test(o.textContent)));
+  [...f.querySelectorAll('.ac-in')][0].value = 'Pub Night 2'; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_event')[1].p_fields, { title: 'Pub Night 2' }, 'age policy untouched (control: it used to be sent as null)');
+  el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick(); f = el.querySelector('.ac-edit'); sel().value = ''; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.filter((c) => c[0] === 'admin_edit_event')[1][1].p_fields, { age_policy: null }, 'explicit (none) clears');
+  el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick(); f = el.querySelector('.ac-edit'); sel().value = '21_plus'; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.filter((c) => c[0] === 'admin_edit_event')[2][1].p_fields, { age_policy: '21_plus' });
+  const [d2, e2] = mk();   // an on-list value shows no extra option
+  const sb2 = fake(Object.assign({ admin_list_events: EL([E]), admin_get_event: full(Object.assign({}, row, { age_policy: '21_plus' })) }, ADMIN));
+  await C.mount(e2, sb2, d2, { kind: 'events' }); e2.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  assert.ok(![...e2.querySelector('select').options].some((o) => /not on the list/.test(o.textContent)));
+});
+
+test('SAVE IN FLIGHT: while a save is pending the form buttons are disabled and a second submit is ignored (events, articles); they come back after a refusal', async () => {
+  for (const kind of ['events', 'articles']) {
+    const [doc, el] = mk(); let n = 0, rel; const slow = new Promise((r) => { rel = r; });
+    const name = kind === 'events' ? 'admin_edit_event' : 'admin_edit_article';
+    const sb = fake(Object.assign(kind === 'events' ? { admin_list_events: EL([E]), admin_get_event: full({ slug: 'pub-night', title: 'T', show_on_explore: true, featured: false }) }
+      : { admin_list_articles: AL([AR]), admin_get_article: full({ slug: 'live-story', title: 'T', tags: [], featured: false }) }, { [name]: () => { n++; return slow; } }, ADMIN));
+    await C.mount(el, sb, doc, { kind }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+    const f = el.querySelector('.ac-edit'); [...f.querySelectorAll('.ac-in')][0].value = 'T2';
+    submit(f); await tick(); assert.ok([...f.querySelectorAll('button')].every((b) => b.disabled), kind + ' buttons disabled'); submit(f); await tick(); assert.equal(n, 1, kind + ' one save only');
+    rel({ data: { ok: false, error: 'refused' }, error: null }); await tick(); await tick(); await tick();
+    assert.ok([...f.querySelectorAll('button')].every((b) => !b.disabled), kind + ' re-enabled after the refusal'); assert.match(el.querySelector('.ac-msg').textContent, /refused/);
+  }
 });

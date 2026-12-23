@@ -90,6 +90,7 @@ test('Show runs the publish gate: its refusal text is shown as text in the panel
 });
 
 const full = (o) => ({ data: { ok: true, row: o }, error: null });
+const submit = (f) => f.dispatchEvent(new f.ownerDocument.defaultView.Event('submit', { cancelable: true }));
 test('DATA LOSS FIX: the edit form loads the FULL row (existing bio/about/booking note show), and saving one field never sends the others', async () => {
   const [doc, el] = mk();
   const row = Object.assign({}, P, { tagline: 'A very long tagline that the list only previews', bio: 'Real bio text', about: 'Real about text' });
@@ -153,4 +154,24 @@ test('a row\'s buttons are disabled while its action is pending; a second click 
   const row = el.querySelector('.ac-row'); const b = () => [...row.querySelectorAll('.ac-acts .ac-btn')];
   b()[1].click(); await tick(); assert.ok(b().every((x) => x.disabled)); b()[0].click(); b()[1].click(); await tick(); assert.equal(n, 1);
   release(ok); await tick(); await tick(); await tick(); assert.ok([...el.querySelectorAll('.ac-row .ac-btn')].every((x) => !x.disabled));
+});
+
+test('OFF-LIST CATEGORY stays unless changed on purpose; and SAVE IN FLIGHT disables the form buttons, ignores a second submit, re-enables after a refusal', async () => {
+  let [doc, el] = mk();
+  const row = Object.assign({}, P, { entity_category: 'podcast', bio: 'Real bio', about: 'Real about' });
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_get_profile: full(row), admin_edit_profile: ok });
+  await C.mount(el, sb, doc, {}); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  let f = el.querySelector('.ac-edit'); const sel = f.querySelector('select');
+  assert.equal(sel.value, 'podcast'); assert.ok([...sel.options].some((o) => o.value === 'podcast' && /not on the list/.test(o.textContent)));
+  [...f.querySelectorAll('.ac-in')][0].value = 'Nick R.'; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_profile')[1].p_fields, { display_name: 'Nick R.' }, 'category untouched (control: it used to be sent as null)');
+  el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick(); f = el.querySelector('.ac-edit'); f.querySelector('select').value = ''; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.filter((c) => c[0] === 'admin_edit_profile')[1][1].p_fields, { entity_category: null }, 'explicit (none) clears');
+  [doc, el] = mk(); let n = 0, rel; const slow = new Promise((r) => { rel = r; });
+  const sb2 = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_get_profile: full(row), admin_edit_profile: () => { n++; return slow; } });
+  await C.mount(el, sb2, doc, {}); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  f = el.querySelector('.ac-edit'); [...f.querySelectorAll('.ac-in')][0].value = 'X'; submit(f); await tick();
+  assert.ok([...f.querySelectorAll('button')].every((b) => b.disabled)); submit(f); await tick(); assert.equal(n, 1);
+  rel({ data: { ok: false, error: 'refused' }, error: null }); await tick(); await tick(); await tick();
+  assert.ok([...f.querySelectorAll('button')].every((b) => !b.disabled));
 });

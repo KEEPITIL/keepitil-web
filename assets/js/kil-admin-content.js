@@ -16,7 +16,7 @@
       label: 'Articles', list: 'admin_list_articles', get: 'admin_get_article', edit: 'admin_edit_article', set: 'admin_set_article_status', cursorArgs: ['p_before_at', 'p_before_id'], search: 'Search title, artist or slug',
       tabs: [['all', 'All'], ['published', 'Published'], ['draft', 'Drafts'], ['archived', 'Archived'], ['featured', 'Featured']],
       fields: [['title', 'Title'], ['artist_name', 'Artist'], ['category', 'Category', 'select', CATS], ['excerpt', 'Excerpt', 'area'], ['meta_desc', 'Short description'], ['image_url', 'Image link'], ['url', 'Link'],
-        ['author', 'Author'], ['tags', 'Tags (comma separated)', 'tags'], ['seo_title', 'SEO title'], ['seo_description', 'SEO description'], ['featured', 'Featured', 'check']]
+        ['author', 'Author'], ['tags', 'Tags (one per line)', 'tags'], ['seo_title', 'SEO title'], ['seo_description', 'SEO description'], ['featured', 'Featured', 'check']]
     }
   };
   function call(sb, name, args) {
@@ -39,14 +39,20 @@
     }
     return a;
   }
-  function cur(v) { return v == null ? '' : (Array.isArray(v) ? v.join(', ') : String(v)); }
+  function cur(v) { return v == null ? '' : (Array.isArray(v) ? v.join('\n') : String(v)); }
   function editForm(doc, kind, r, save, cancel) {
     var f = el(doc, 'form', 'ac-edit'), fields = KINDS[kind].fields, inputs = {};
     fields.forEach(function (x) {
       var l = el(doc, 'label', 'ac-fl', x[1] + ' '), i;
-      if (x[2] === 'select') { i = el(doc, 'select', 'ac-in'); x[3].forEach(function (c) { var o = el(doc, 'option', '', c || '(none)'); o.value = c; i.appendChild(o); }); i.value = x[3].indexOf(r[x[0]] || '') >= 0 ? (r[x[0]] || '') : ''; }
+      if (x[2] === 'select') {
+        i = el(doc, 'select', 'ac-in'); var have = r[x[0]] == null ? '' : String(r[x[0]]);
+        x[3].forEach(function (c) { var o = el(doc, 'option', '', c || '(none)'); o.value = c; i.appendChild(o); });
+        /* a stored value that is not on the list stays selected (and is kept) unless the admin picks something else: blank is only a clear when chosen */
+        if (x[3].indexOf(have) < 0) { var odd = el(doc, 'option', '', have + ' (not on the list)'); odd.value = have; i.appendChild(odd); }
+        i.value = have;
+      }
       else if (x[2] === 'check') { i = el(doc, 'input', 'ac-in'); i.type = 'checkbox'; i.checked = r[x[0]] === true; }
-      else { i = el(doc, x[2] === 'area' ? 'textarea' : 'input', 'ac-in'); i.value = cur(r[x[0]]); }
+      else { i = el(doc, x[2] === 'area' || x[2] === 'tags' ? 'textarea' : 'input', 'ac-in'); i.value = cur(r[x[0]]); }
       inputs[x[0]] = i; l.appendChild(i); f.appendChild(l);
     });
     var s = el(doc, 'button', 'ac-btn', 'Save'); s.type = 'submit'; var c = el(doc, 'button', 'ac-btn', 'Cancel'); c.type = 'button';
@@ -57,8 +63,8 @@
         var i = inputs[x[0]];
         if (x[2] === 'check') { if (i.checked !== (r[x[0]] === true)) changed[x[0]] = i.checked; }
         else if (x[2] === 'tags') {
-          var now = i.value.split(',').map(function (t) { return t.trim(); }).filter(Boolean);
-          if (now.join('\u0001') !== (Array.isArray(r.tags) ? r.tags : []).join('\u0001')) changed.tags = now;
+          /* compare the RAW text to what was rendered BEFORE parsing: an untouched box never re-sends (so a tag holding a comma or odd spacing is not rewritten) */
+          if (i.value !== cur(r.tags)) changed.tags = i.value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean);
         } else if (i.value !== cur(r[x[0]])) changed[x[0]] = x[2] === 'select' || /(_url|^url|starts_at|ends_at|online_url)$/.test(x[0]) ? (i.value === '' ? null : i.value) : i.value;
       });
       if (!Object.keys(changed).length) { cancel(); return; }

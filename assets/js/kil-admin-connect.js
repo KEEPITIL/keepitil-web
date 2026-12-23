@@ -36,7 +36,9 @@
     if (kind === 'profiles') {
       var l = el(doc, 'label', 'ac-fl', 'Category '); cat = el(doc, 'select', 'ac-in');
       CATS.forEach(function (c) { var o = el(doc, 'option', '', c || '(none)'); o.value = c; cat.appendChild(o); });
-      cat.value = CATS.indexOf(r.entity_category || '') >= 0 ? (r.entity_category || '') : ''; l.appendChild(cat); f.appendChild(l);
+      var have = r.entity_category == null ? '' : String(r.entity_category);
+      if (CATS.indexOf(have) < 0) { var odd = el(doc, 'option', '', have + ' (not on the list)'); odd.value = have; cat.appendChild(odd); }   /* an off-list stored value is kept unless changed on purpose */
+      cat.value = have; l.appendChild(cat); f.appendChild(l);
     }
     var s = el(doc, 'button', 'ac-btn', 'Save'); s.type = 'submit'; var c = el(doc, 'button', 'ac-btn', 'Cancel'); c.type = 'button';
     c.addEventListener('click', cancel); f.appendChild(s); f.appendChild(c);

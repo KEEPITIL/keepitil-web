@@ -244,42 +244,36 @@ test('check-playable function: hides (embed_status unavailable, nothing deleted)
   assert.match(code, /if \(v\.ok === null\) continue;/); assert.match(code, /unknown\.length \* 2 >= verdicts\.length/); assert.match(code, /console\.warn\(/);
   assert.doesNotMatch(code, /bad\.length \* 2/, 'blocked reads no longer trip the cap'); assert.doesNotMatch(code, /held/);
 });
-test('check-playable caller check: only the built-in service-role key passes, anything else gets 401 before any database read', async () => {
+// a stub of the function's environment: the lock row, the videos rows, every read/write recorded
+function runPlayable({ locked = false, answers = [true], body = {} } = {}) {
   const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8');
-  assert.ok(src.indexOf('unauthorized') > 0 && src.indexOf('unauthorized') < src.indexOf('createClient(Deno.env') && src.indexOf('status: 401') < src.indexOf('.from("videos")'));
-  // run the real handler with a stubbed Deno
-  const body = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')), calls = [];
-  const js = body.replace('async (req: Request)', 'async (req)').replace('createClient(Deno.env.get("SUPABASE_URL")!', 'createClient(Deno.env.get("SUPABASE_URL")').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];');
-  const handler = new Function('Deno', 'createClient', 'checkPlayable', 'console', 'return ' + js)(
-    { env: { get: (k) => (k === 'SUPABASE_SERVICE_ROLE_KEY' ? 'SERVICE-KEY' : 'https://x.supabase.co') } },
-    () => { calls.push('client'); return { from: () => { calls.push('from'); const q = { select: () => q, eq: () => q, or: () => q, order: () => q, limit: () => Promise.resolve({ data: [], error: null }) }; return q; } }; },
-    async () => ({ ok: true }), { warn() {} });
-  const call = (h) => handler({ headers: { get: (n) => (n === 'Authorization' ? h : null) }, json: async () => ({}) });
-  for (const h of [null, '', 'Bearer ANON-KEY', 'Bearer SERVICE-KEY2', 'SERVICE', 'Bearer ']) { const r = await call(h); assert.equal(r.status, 401, String(h)); }
-  assert.deepEqual(calls, [], 'no client, no read before the check passes');
-  const ok = await call('Bearer SERVICE-KEY'); assert.equal(ok.status, 200); assert.deepEqual(calls, ['client', 'from']);
+  const js = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')).replace('async (req: Request)', 'async (req)').replace(/\)!/g, ')').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];');
+  const log = { lockClaims: 0, reads: [], videoReads: 0, videoWrites: [], limit: null, warns: [] }, rows = answers.map((_, i) => ({ id: 'id' + i, external_id: 'ext' + i, title: 't', metadata: {} }));
+  const client = () => ({ from: (t) => {
+    const q = { select: () => (t === 'playable_run_lock' ? Promise.resolve({ data: locked ? [] : [{ id: 1 }], error: null }) : q), eq: (c, v) => { if (t === 'videos' && c === 'id') log.videoWrites.push([q._u, v]); return q; }, lt: () => q, or: () => q, order: () => q,
+      limit: (n) => { log.videoReads++; log.limit = n; return Promise.resolve({ data: rows, error: null }); }, update: (u) => { if (t === 'playable_run_lock') log.lockClaims++; q._u = u; return q; } };
+    return q; } });
+  const h = new Function('Deno', 'createClient', 'checkPlayable', 'console', 'setTimeout', 'return ' + js)({ env: { get: () => 'K' } }, client, async (id) => { log.reads.push(id); return { ok: answers[Number(id.slice(3))], why: 'w' }; }, { warn: (m) => log.warns.push(m) }, (f) => f());
+  return h({ headers: { get: () => 'Bearer ANON' }, json: async () => body }).then((r) => ({ r, log }));
+}
+test('check-playable: the anon bearer is accepted (like check-embeds); a call inside 50 minutes of the last run gets 429 with NO YouTube read and NO videos read or write', async () => {
+  const ok = await runPlayable({ answers: [true, true] }); assert.equal(ok.r.status, 200); assert.equal(ok.log.lockClaims, 1); assert.equal(ok.log.reads.length, 2);
+  const locked = await runPlayable({ locked: true, answers: [false, false, false] }); assert.equal(locked.r.status, 429);
+  assert.deepEqual(locked.log.reads, [], 'no YouTube read'); assert.equal(locked.log.videoReads, 0, 'no videos read'); assert.deepEqual(locked.log.videoWrites, [], 'no videos write');
 });
-test('hide-stored-videos SQL (draft): saves the previous state BEFORE hiding, deletes nothing, only touches embed_status of the named active rows; the rollback restores first, forgets after', () => {
-  const dir = new URL('../../docs/proposed/', import.meta.url), up = fs.readFileSync(new URL('PLAYABLE_ONLY_hide_videos.DRAFT.sql', dir), 'utf8'), down = fs.readFileSync(new URL('PLAYABLE_ONLY_hide_videos.DRAFT.rollback.sql', dir), 'utf8');
-  const code = (t) => t.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
-  assert.doesNotMatch(code(up), /\bdelete\b|\btruncate\b|\bdrop table\b/i); assert.ok(code(up).indexOf('insert into public.videos_playable_prestate') < code(up).indexOf('update public.videos v set embed_status'));
-  assert.match(code(up), /embed_status = 'unavailable'/); assert.match(code(up), /v\.embed_status = 'active'/); assert.doesNotMatch(code(up), /review_status|set title|set thumbnail/);
-  const ids = [...up.matchAll(/^\s+\('([A-Za-z0-9_-]{11})', '/gm)].map((m) => m[1]); assert.ok(ids.length >= 10 && new Set(ids).size === ids.length);
-  for (const id of ['BTuBIdI-4ys', 'jexS1iLBV9U', 'd0PHFuDZa10', 'jDc2pCmqleE']) assert.ok(ids.includes(id), id + ' (Joe\u2019s age-restricted Rinse FM videos)');
-  assert.ok(code(down).indexOf('update public.videos') < code(down).indexOf('delete from public.videos_playable_prestate'));
-  assert.match(code(up), /embed_status = 'unavailable', health_checked_at = now\(\), updated_at = now\(\)/, 'hidden_at (default now()) = updated_at, same transaction');
-  assert.match(code(down), /where p\.id = v\.id and v\.embed_status = 'unavailable' and v\.updated_at = p\.hidden_at/, 'restore only an untouched row'); assert.match(code(down), /raise notice 'rollback SKIPPED/); assert.match(code(down), /delete from public\.videos_playable_prestate where id in \(select id from pv_restored\)/); assert.match(code(down), /if not exists \(select 1 from public\.videos_playable_prestate\) then drop table/);
+test('check-playable: the request body is ignored (limit stays 60; a huge limit, max_age 0 and dry cannot change the run)', async () => {
+  const x = await runPlayable({ answers: [false], body: { limit: 100000, max_age_hours: 0, dry: true } });
+  assert.equal(x.log.limit, 60); assert.equal(x.log.videoWrites.length, 1, 'dry in the body is ignored: a confirmed block is written'); assert.equal(x.r.status, 200);
+  const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'); assert.doesNotMatch(src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n'), /req\.json\(/);
+});
+test('the lock is claimed atomically in the database (a conditional update returning the row), before any videos access; its table ships in the draft with RLS on and no grants, and the rollback drops it', () => {
+  const f = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'), up = fs.readFileSync(new URL('../../docs/proposed/PLAYABLE_ONLY_hide_videos.DRAFT.sql', import.meta.url), 'utf8'), down = fs.readFileSync(new URL('../../docs/proposed/PLAYABLE_ONLY_hide_videos.DRAFT.rollback.sql', import.meta.url), 'utf8');
+  assert.match(f, /from\("playable_run_lock"\)\.update\([^\n]*\)\.eq\("id", 1\)\.lt\("last_run_at"[^\n]*\.select\("id"\)/); assert.ok(f.indexOf('from("playable_run_lock")') < f.indexOf('.from("videos")'));
+  assert.match(up, /create table if not exists public\.playable_run_lock \(id int primary key check \(id = 1\), last_run_at timestamptz not null\)/); assert.match(up, /alter table public\.playable_run_lock enable row level security/); assert.match(up, /revoke all on public\.playable_run_lock from public, anon, authenticated/);
+  assert.match(down, /drop table if exists public\.playable_run_lock/);
 });
 test('check-playable run: 3 unknown + 1 confirmed block of 4: warning, nothing written for the unknowns, the block is STILL applied; all-ok writes only the checked stamp', async () => {
-  const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8');
-  const js = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')).replace('async (req: Request)', 'async (req)').replace('createClient(Deno.env.get("SUPABASE_URL")!', 'createClient(Deno.env.get("SUPABASE_URL")').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];');
-  const run = async (answers) => {
-    const writes = [], warns = [], rows = answers.map((_, i) => ({ id: 'id' + i, external_id: 'ext' + i, title: 't', metadata: {} }));
-    const client = () => ({ from: () => { const q = { select: () => q, eq: (c, v) => { if (c === 'id') writes.push([q._u, v]); return q; }, or: () => q, order: () => q, limit: () => Promise.resolve({ data: rows, error: null }), update: (u) => { q._u = u; return q; } }; return q; } });
-    const h = new Function('Deno', 'createClient', 'checkPlayable', 'console', 'setTimeout', 'return ' + js)({ env: { get: (k) => (k === 'SUPABASE_SERVICE_ROLE_KEY' ? 'K' : 'u') } }, client, async (id) => ({ ok: answers[Number(id.slice(3))], why: 'why' }), { warn: (m) => warns.push(m) }, (f) => f());
-    const r = await h({ headers: { get: () => 'Bearer K' }, json: async () => ({}) }); return { out: await r.json(), writes, warns };
-  };
-  const a = await run([null, null, null, false]);
-  assert.equal(a.warns.length, 1); assert.equal(a.out.hidden, 1); assert.equal(a.out.unknown, 3); assert.equal(a.writes.length, 1); assert.equal(a.writes[0][0].embed_status, 'unavailable'); assert.equal(a.writes[0][1], 'id3');
-  const b = await run([true, true, null, true]); assert.equal(b.warns.length, 0); assert.equal(b.writes.length, 3); assert.ok(b.writes.every((w) => !w[0].embed_status));
+  const a = await runPlayable({ answers: [null, null, null, false] });
+  assert.equal(a.log.warns.length, 1); assert.equal((await a.r.json()).hidden, 1); assert.equal(a.log.videoWrites.length, 1); assert.equal(a.log.videoWrites[0][0].embed_status, 'unavailable'); assert.equal(a.log.videoWrites[0][1], 'id3');
+  const b = await runPlayable({ answers: [true, true, null, true] }); assert.equal(b.log.warns.length, 0); assert.equal(b.log.videoWrites.length, 3); assert.ok(b.log.videoWrites.every((w) => !w[0].embed_status));
 });

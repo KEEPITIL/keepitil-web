@@ -13,6 +13,12 @@ create table if not exists public.videos_playable_prestate (
 alter table public.videos_playable_prestate enable row level security; alter table public.videos_playable_prestate force row level security;
 revoke all on public.videos_playable_prestate from public, anon, authenticated;
 
+-- the run lock check-playable uses (one row, RLS on, no grants; the function reaches it with the service client). Seeded far in the past so the first run goes.
+create table if not exists public.playable_run_lock (id int primary key check (id = 1), last_run_at timestamptz not null);
+alter table public.playable_run_lock enable row level security; alter table public.playable_run_lock force row level security;
+revoke all on public.playable_run_lock from public, anon, authenticated;
+insert into public.playable_run_lock values (1, 'epoch') on conflict (id) do nothing;
+
 create temp table pv_bad (external_id text primary key, reason text) on commit drop;
 insert into pv_bad values
   ('nXTdp7VLPLA', 'playability UNPLAYABLE (Video unavailable)'),

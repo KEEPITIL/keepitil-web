@@ -10,17 +10,17 @@ import { checkPlayable } from "../_shared/yt-playability.mjs";
  *  - HIDE, never delete: only embed_status changes. The row's whole previous state is kept in metadata.playable_prestate, so a restore is one update.
  *  - A video is only retired on a DEFINITE answer. A bot check, sign-in wall, timeout or 5xx decides nothing ({ok:null}); the row is retried next run.
  *  - Three outcomes: ok / blocked (confirmed) / unknown. The cap counts only UNKNOWN reads (warning, nothing written for them); a confirmed block is always applied.
- *  - Caller: service-role key only (401 otherwise).
+ *  - Any caller (anon key from cron): body ignored, limit 60 / 72 h fixed, one run per 50 min via public.playable_run_lock (429 otherwise, no reads, no writes).
  *  - Cursor: metadata.playable_checked_at (this function only). New rows have none, so they are checked first, ie. on the next run after ingest-youtube adds them.
- *  - Also run it on the new row right after ingest: call with { "limit": 60, "max_age_hours": 0 } hourly (same cron cadence as check-embeds).
+ *  - Schedule hourly like check-embeds (body is ignored).
  */
 Deno.serve(async (req: Request) => {
-  /* CALLER CHECK: only the project's own service-role key (the function's built-in SUPABASE_SERVICE_ROLE_KEY env; no new secret) may run this. Anyone else: 401. */
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!serviceKey || bearer !== serviceKey) return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
-  let limit = 60, maxAgeHours = 72, dry = false;
-  try { const b = await req.json(); if (b && Number.isFinite(b.limit)) limit = Math.min(200, Math.max(1, b.limit)); if (b && Number.isFinite(b.max_age_hours)) maxAgeHours = Math.min(720, Math.max(0, b.max_age_hours)); dry = !!(b && b.dry); } catch { /* no body */ }
+  /* ANY CALLER MAY TRIGGER IT (the cron sends the anon key, like check-embeds), so the function is safe by construction: the server fixes limit and max age and IGNORES the request body,
+     and a one-row run lock (public.playable_run_lock) allows at most one run per 50 minutes. A locked call returns 429 BEFORE any YouTube read or videos write. */
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const limit = 60, maxAgeHours = 72, dry = false;
+  const claim = await sb.from("playable_run_lock").update({ last_run_at: new Date().toISOString() }).eq("id", 1).lt("last_run_at", new Date(Date.now() - 50 * 60 * 1000).toISOString()).select("id");   // atomic: only one caller wins
+  if (claim.error || !claim.data || !claim.data.length) return new Response(JSON.stringify({ ok: false, error: claim.error ? "lock unavailable" : "ran less than 50 minutes ago" }), { status: claim.error ? 503 : 429, headers: { "Content-Type": "application/json" } });
   const cutoff = new Date(Date.now() - maxAgeHours * 3600 * 1000).toISOString();
   const { data: rows, error } = await sb.from("videos").select("id, external_id, title, metadata")
     .eq("provider", "youtube").eq("embed_status", "active")

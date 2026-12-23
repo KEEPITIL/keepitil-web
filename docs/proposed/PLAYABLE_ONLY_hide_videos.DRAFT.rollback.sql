@@ -18,4 +18,5 @@ delete from public.videos_playable_prestate where id in (select id from pv_resto
 do $pvd$ begin
   if not exists (select 1 from public.videos_playable_prestate) then drop table public.videos_playable_prestate; end if;
 end $pvd$;
+drop table if exists public.playable_run_lock;   -- the run lock (check-playable stops running 429/503 once it is gone: take the function off its schedule first)
 commit;

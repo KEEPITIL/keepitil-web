@@ -5,9 +5,9 @@
 //   { ok: null,  why }        cannot tell (unreadable page, bot check / plain sign-in wall): NEVER a drop on its own, so a bot check cannot wipe the list
 const AGE_WORDS = /\bage\b|age-restricted|inappropriate|\b18\+?\b/i, BOT_WORDS = /not a bot|sign in|log ?in|verify|unusual/i;
 // TEMPORARY / service wording: a passing outage or player error says nothing about THIS video, so it is unknown even when the word "unavailable" is in it ("Service temporarily unavailable. Please try again later.").
-const TEMPORARY = /temporar|service|network|connection|server|try again|try later|please retry|player error|an error occurred|something went wrong|loading/i;
+const TEMPORARY = /temporar|try again|later|service|network|connection|server|something went wrong|player error|error occurred|unexpected|retry|reload|refresh/i;   // same regex as find-my-weed tools/learn-videos.js @870c66c4
 // CLEAR VIDEO wording for a non-OK status: the video itself is gone, private, removed, blocked by country, or not embeddable. Nothing else is a confirmed block.
-const SPECIFIC = /video unavailable|this video is unavailable|this video is (?:no longer available|private|not available)|removed|private video|terminated|copyright|not available in your country|in your country|embedd|deleted by|has been deleted/i;
+const SPECIFIC = /video unavailable|this video is unavailable|removed|no longer available|private|terminated|copyright|violat|not available in your country|in your country|deleted|members?-only|embedd/i;   // same regex as find-my-weed tools/learn-videos.js @870c66c4
 // the actual ytInitialPlayerResponse object, cut out with a string-aware brace match and JSON.parse'd. null when absent or not valid JSON.
 export function playerResponseOf(html) {
   const t = String(html == null ? '' : html), m = /ytInitialPlayerResponse\s*=\s*\{/.exec(t); if (!m) return null;

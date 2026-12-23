@@ -138,7 +138,7 @@
     var d = ev.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
     if (d && d.event === 'onError') {
       var code = d.info != null && typeof d.info === 'object' ? d.info.errorCode : d.info;
-      if (H.isBlockedCode(code)) removeSlide(active, H.ytId(rows[active]));
+      if (H.isBlockedCode(code)) { var bid = H.ytId(rows[active]); if (H.report) H.report(bid, code); removeSlide(active, bid); }
     }
   });
 

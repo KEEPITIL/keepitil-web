@@ -187,6 +187,17 @@
   function dropDom(id) {
     [].forEach.call(doc.querySelectorAll('.cb-card[data-id="' + id + '"]'), function (c) { if (c.parentNode) c.parentNode.removeChild(c); });
   }
+  /* FLAG FOR REVIEW (never a hide): the edge function cannot read YouTube from Supabase's IPs (bot wall), so the player is the sensor. When YouTube refuses a video in OUR player
+     (100/101/150/152/5) we tell the server once per video per session; public.flag_video_unplayable only records a flag (rate limited, anon, no videos write) and an admin or the hourly SQL decides. Fire and forget. */
+  var reported = {};
+  function report(id, code) {
+    if (!id || reported[id] || !/^[A-Za-z0-9_-]{11}$/.test(id) || !isBlockedCode(code) || !root.fetch) return;
+    reported[id] = 1;
+    try {
+      root.fetch(SB.U + '/rest/v1/rpc/flag_video_unplayable', { method: 'POST', headers: { apikey: SB.K, Authorization: 'Bearer ' + SB.K, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_external_id: id, p_code: Number(code) }) })
+        .then(function () {}, function () {});
+    } catch (e) {}
+  }
   function drop(id, ttl) { bad[id] = Date.now() + (ttl || TTL_PLAYER); save(); dropDom(id); }
   var queue = [], running = 0, io = null;
   function pump() {
@@ -303,7 +314,7 @@
       var code = d.info != null && typeof d.info === 'object' ? d.info.errorCode : d.info;
       if (isBlockedCode(code)) {
         /* Customers never see a fallback message: drop the card silently and play the next one in the same row. */
-        var id = ytId(cur), row = cur, short = curShort; if (id) drop(id, TTL_PLAYER);
+        var id = ytId(cur), row = cur, short = curShort; if (id) { drop(id, TTL_PLAYER); report(id, code); }
         var next = nextPlayable(short ? state.short : state.video, row, bad);
         if (next) openPlayer(next, short); else ovClose('watch');
       }
@@ -318,7 +329,7 @@
     try { root.scrollTo(0, 0); } catch (e) {}
   }
   /* what the Shorts viewer and the inbox need from this module */
-  api.host = { sb: SB, ytId: ytId, isNative: isNative, thumb: thumb, esc: esc, metaLine: metaLine, applyMute: applyMute, A: A, cachedOk: cachedOk, verdictCapped: verdictCapped, drop: drop, isBlockedCode: isBlockedCode,
+  api.host = { sb: SB, ytId: ytId, isNative: isNative, thumb: thumb, esc: esc, metaLine: metaLine, applyMute: applyMute, A: A, cachedOk: cachedOk, verdictCapped: verdictCapped, drop: drop, report: report, isBlockedCode: isBlockedCode,
     ovOpen: ovOpen, ovClose: ovClose, paintMute: paintMute, closeAllOverlays: closeAllOverlays, resetHome: resetHome, state: function () { return state; } };
 
   function init() {

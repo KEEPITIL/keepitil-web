@@ -237,13 +237,13 @@ renderSubs();render();
   window.__kilConnectRetry=function(){ Object.keys(LOADERS).forEach(function(n){ if(SRC[n]==='failed') LOADERS[n](); }); _refresh(); };
   // claimed artist/brand/organizer profiles from profile_meta
   /* Instant-publish listings (Joseph 2026-12-14): a business that publishes its own profile shows here. Brand/organizer by account type as before; VENUE and SERVICES by account type OR the entity_category the Edit Profile form now saves. Published only. */
-  LOADERS.profile=function(){ load('profile',U+'/rest/v1/profile_meta?select=slug,display_name,account_type,entity_category,location,cover_url,avatar_url&or=(account_type.in.(brand,organizer,venue,services),entity_category.in.(venue,services))&status=eq.published',function(rows){
+  LOADERS.profile=function(){ load('profile',U+'/rest/v1/profile_meta?select=slug,display_name,account_type,entity_category,location,cover_url,avatar_url&or=(account_type.in.(brand,organizer,venue,services,editorial_brand,editorial_organizer,editorial_venue),entity_category.in.(brand,organizer,venue,services))&status=eq.published',function(rows){
       if(!rows.length) return;
       var have=_dedupe();
       rows.forEach(function(p){
         var blog='/profile?slug='+p.slug;
         if(have[blog.toLowerCase()]||have[String(p.display_name||'').toLowerCase()]) return;
-        var kind=['brand','organizer','venue'].indexOf(p.account_type)>-1?p.account_type:(p.entity_category==='venue'?'venue':'');   /* Services listings are not a Connect category */
+        var at=String(p.account_type||'').replace(/^editorial_/,''); var kind=['brand','organizer','venue'].indexOf(at)>-1?at:(['brand','organizer','venue'].indexOf(p.entity_category)>-1?p.entity_category:'');   /* Services listings are not a Connect category */
         if(!kind) return;
         DATA.push({name:p.display_name||p.slug, city:p.location||'', county:'', genre:'', ig:'', img:p.cover_url||p.avatar_url||'', blog:blog, type:(p.account_type==='artist'?'DJ':''), kinds:[kind], keepitil:true});
       });

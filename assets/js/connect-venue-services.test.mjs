@@ -18,8 +18,8 @@ test('the read is profile_meta, published only, venue/services by account_type o
   const m = JS.match(/load\('profile',U\+'(\/rest\/v1\/profile_meta\?[^']+)'/);
   assert.ok(m); const q = m[1];
   assert.match(q, /status=eq\.published/);
-  assert.ok(q.includes('account_type.in.(brand,organizer,venue,services)'));
-  assert.ok(q.includes('entity_category.in.(venue,services)'));
+  assert.ok(q.includes('account_type.in.(brand,organizer,venue,services,editorial_brand,editorial_organizer,editorial_venue)'));
+  assert.ok(q.includes('entity_category.in.(brand,organizer,venue,services)'));
   assert.ok(!/rpc\//.test(q) && !/book_email/.test(q));
   for (const c of q.match(/select=([^&]+)/)[1].split(',')) assert.ok(['slug', 'display_name', 'account_type', 'entity_category', 'location', 'cover_url', 'avatar_url'].includes(c), c);
 });
@@ -49,4 +49,12 @@ test('account_type wins over entity_category; duplicates already on the Scene ar
 });
 test('Joe 12-22 17:40: every Connect tab always shows (syncTabs has no hide rule)', () => {
   assert.match(JS, /var has=k=>true;/);
+});
+test('12-22: the real prod account_type values (editorial_brand/organizer/venue) and entity_category brand/organizer reach their Connect tab; editorial_artist and subscriber_profile do not', () => {
+  const { DATA } = run([
+    { slug: 'b1', display_name: 'B1', account_type: 'editorial_brand' }, { slug: 'o1', display_name: 'O1', account_type: 'editorial_organizer' }, { slug: 'v1', display_name: 'V1', account_type: 'editorial_venue' },
+    { slug: 'b2', display_name: 'B2', account_type: 'subscriber_profile', entity_category: 'brand' }, { slug: 'o2', display_name: 'O2', account_type: null, entity_category: 'organizer' },
+    { slug: 'a1', display_name: 'A1', account_type: 'editorial_artist', entity_category: 'artist' }, { slug: 's1', display_name: 'S1', account_type: 'subscriber_profile' },
+  ]);
+  assert.deepEqual(Object.fromEntries(DATA.map((d) => [d.blog, d.kinds[0]])), { '/profile?slug=b1': 'brand', '/profile?slug=o1': 'organizer', '/profile?slug=v1': 'venue', '/profile?slug=b2': 'brand', '/profile?slug=o2': 'organizer' });
 });

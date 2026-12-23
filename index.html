@@ -2642,7 +2642,7 @@ function fyEnrich(sb){
 function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres();buildExtras();{var _lb=document.getElementById('evx-locdd-lb'); if(_lb) _lb.textContent=locLabel();} fsRefreshSummary();buildForYou();buildMustSee();buildRecent();buildDays();}
 /* Calendar = external/Posh music events (baked EVENTS above) + KEEPITIL member-created events layered on top additively. Only Founder-approved (status='published') KEEPITIL events surface. */
 (function(){
-  function boot2(){try{boot();}catch(e){ try{ if(window.console) console.error('Discover render failed',e); evxState('failed','Tap Try again to reload the calendar.'); }catch(_){} }}
+  function boot2(){try{boot(); return true;}catch(e){ try{ if(window.console) console.error('Discover render failed',e); evxState('failed','Tap Try again to reload the calendar.'); }catch(_){} return false; }}
   /* Multi-industry classifier (PRIORITY 3). Reads the event's genre/category text and
      returns {ecat: industry, gcat: sub-genre}. Non-music industries are checked FIRST so a
      "comedy night" or "art market" never gets swallowed by a music keyword. Unknown → music
@@ -2923,10 +2923,10 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
         EVENTS.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
         _priceKnown=null; applyDefaultArea();   /* California first (Joe 12-20): the very first paint is already the CA calendar */
         settleDefaultView();   /* Joe 12-22: never open on an empty filter (CA + music had none, month stayed MAR) */
-        boot2(); evxState('ok');
+        if(boot2()) evxState('ok');   /* a render throw leaves the 'failed' state boot2 set */
       }else{
         EVENTS=[]; MONTHS=[];
-        boot2(); evxState('empty');
+        if(boot2()) evxState('empty');
       }
       try{ fyEnrich(_sb); }catch(e){}
     }).catch(function(err){ evxFail((err&&err.message)||''); });

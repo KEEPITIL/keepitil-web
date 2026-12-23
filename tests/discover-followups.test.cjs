@@ -44,6 +44,19 @@ test('Clear = showAllEvents: area, category, genre and extras reset and events e
   assert.match(HTML, /evx-fclear'\)\.onclick=function\(\)\{ showAllEvents\(\); fsBuild\(\);/);
 });
 test('boot2 no longer swallows: a render exception shows the failed state with Try again', () => {
-  assert.match(HTML, /function boot2\(\)\{try\{boot\(\);\}catch\(e\)\{ try\{ if\(window\.console\) console\.error\('Discover render failed',e\); evxState\('failed'/);
+  assert.match(HTML, /function boot2\(\)\{try\{boot\(\); return true;\}catch\(e\)\{ try\{ if\(window\.console\) console\.error\('Discover render failed',e\); evxState\('failed'/);
   assert.match(HTML, /class="evx-state-retry" id="evx-state-retry">Try again/);
+});
+
+test('a throwing boot leaves the failed state (Events couldn\'t load / Try again) on screen: ok/empty are not painted over it', () => {
+  const src = HTML.slice(HTML.indexOf('function boot2()'), HTML.indexOf('\n', HTML.indexOf('function boot2()')));
+  const run = (throws) => {
+    const calls = []; const ctx = { boot: () => { if (throws) throw new Error('x'); }, evxState: (s) => calls.push(s), window: { console: { error() {} } } };
+    vm.createContext(ctx); vm.runInContext(src + '\nvar r=boot2();', ctx); return { r: ctx.r, calls };
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(run(true))), { r: false, calls: ['failed'] });
+  assert.deepEqual(JSON.parse(JSON.stringify(run(false))), { r: true, calls: [] });
+  assert.match(HTML, /if\(boot2\(\)\) evxState\('ok'\);/); assert.match(HTML, /if\(boot2\(\)\) evxState\('empty'\);/);
+  assert.match(HTML, /<span class="evx-state-t">Events couldn’t load\.<\/span>/);
+  assert.match(HTML, /id="evx-state-retry">Try again/);
 });

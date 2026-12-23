@@ -16,7 +16,7 @@ revoke all on public.video_playable_flags from public, anon, authenticated;
 
 create or replace function public.flag_video_unplayable(p_external_id text, p_code int)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
-declare existing public.video_playable_flags%rowtype; recent int;
+declare existing public.video_playable_flags%rowtype; recent int; n int;
 begin
   if p_external_id is null or p_external_id !~ '^[A-Za-z0-9_-]{11}$' or p_code is null or p_code not in (5, 100, 101, 150, 152) then
     return jsonb_build_object('ok', false, 'error', 'bad input');
@@ -25,6 +25,9 @@ begin
   if not exists (select 1 from public.videos v where v.provider = 'youtube' and v.external_id = p_external_id) then
     return jsonb_build_object('ok', false, 'error', 'unknown video');
   end if;
+  -- ATOMIC: one transaction-scoped lock serialises every call (the work below is a few indexed reads, so this costs nothing). Without it the 200/hour cap is a count followed by an
+  -- insert and concurrent first reports overshoot it, and two first reports of one video race on the insert. Everything after this line sees the other callers' committed rows.
+  perform pg_advisory_xact_lock(hashtext('flag_video_unplayable'));
   select * into existing from public.video_playable_flags where external_id = p_external_id for update;
   if found then
     -- per video: at most one count a minute (a loop or a hammering client cannot inflate it)
@@ -36,7 +39,8 @@ begin
   select count(*) into recent from public.video_playable_flags where first_flagged_at > now() - interval '1 hour';
   if recent >= 200 then return jsonb_build_object('ok', false, 'error', 'rate limited'); end if;
   insert into public.video_playable_flags (external_id, code) values (p_external_id, p_code) on conflict (external_id) do nothing;
-  return jsonb_build_object('ok', true, 'counted', true);
+  get diagnostics n = row_count;   -- counted is what the insert really did (0 rows = it lost a race, which the lock above rules out; reported honestly anyway)
+  return jsonb_build_object('ok', true, 'counted', n = 1);
 end $$;
 revoke all on function public.flag_video_unplayable(text, int) from public;
 grant execute on function public.flag_video_unplayable(text, int) to anon, authenticated;

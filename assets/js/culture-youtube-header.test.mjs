@@ -367,7 +367,9 @@ test('flag RPC draft: records a flag only (never touches videos), validates inpu
   const code = up.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
   assert.doesNotMatch(code, /update\s+public\.videos|delete\s+from\s+public\.videos|insert\s+into\s+public\.videos/i);
   assert.match(code, /p_code not in \(5, 100, 101, 150, 152\)/); assert.match(code, /\^\[A-Za-z0-9_-\]\{11\}\$/); assert.match(code, /from public\.videos v where v\.provider = 'youtube' and v\.external_id = p_external_id/);
-  assert.match(code, /interval '1 minute'/); assert.match(code, /recent >= 200/); assert.match(code, /security definer set search_path = public, pg_temp/);
+  assert.match(code, /interval '1 minute'/);
+  assert.ok(code.indexOf("pg_advisory_xact_lock(hashtext('flag_video_unplayable'))") > 0 && code.indexOf('pg_advisory_xact_lock') < code.indexOf('select * into existing') && code.indexOf('pg_advisory_xact_lock') < code.indexOf('select count(*) into recent'), 'the lock is taken before the per-video read, the cap count and the insert (atomic cap, no dropped racer)');
+  assert.match(code, /get diagnostics n = row_count;/); assert.match(code, /'counted', n = 1/, 'counted reflects the insert'); assert.match(code, /recent >= 200/); assert.match(code, /security definer set search_path = public, pg_temp/);
   assert.match(code, /revoke all on public\.video_playable_flags from public, anon, authenticated/); assert.match(code, /grant execute on function public\.flag_video_unplayable\(text, int\) to anon, authenticated/);
   assert.match(down, /drop function if exists public\.flag_video_unplayable\(text, int\)/); assert.match(down, /drop table if exists public\.video_playable_flags/); assert.doesNotMatch(down.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n'), /public\.videos\b(?!_)/);
 });

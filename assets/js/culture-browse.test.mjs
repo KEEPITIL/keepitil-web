@@ -167,3 +167,17 @@ test('verdict already cached ok: the iframe is created SYNCHRONOUSLY inside the 
   assert.match(f.src, /mute=0/);
   assert.equal(w.document.getElementById('cbMute').textContent, 'Sound on');
 });
+
+test('A -> B -> A: the FIRST open of A answers late and must not act on the latest watch of the same row (generation, not row identity)', async () => {
+  const w = harness(() => new Promise(() => {}));   /* oEmbed never answers: only the 2 s cap speaks */
+  w.eval(fs.readFileSync(new URL('./pages/culture-browse.js', import.meta.url), 'utf8'));
+  await wait(1700);
+  tap(w, 'a'); await wait(1500);                     /* first A: its 2 s cap is about to fire */
+  tap(w, 'b'); await wait(100);
+  tap(w, 'a');                                         /* same row object again: the latest watch */
+  await wait(600);                                     /* first A's cap fires now (2.0 s after its tap); the latest A is still waiting */
+  assert.equal(w.document.querySelector('#cbPlayerBody iframe'), null, 'a stale open of A must not mount or drop anything');
+  assert.equal(w.document.getElementById('cbPlayer').hidden, false);
+  await wait(1700);                                    /* the latest A reaches its own cap */
+  assert.match(w.document.querySelector('#cbPlayerBody iframe').src, /embed\/aaaaaaaaaaa\?/, 'the latest open mounts on its own verdict');
+}, { timeout: 15000 });

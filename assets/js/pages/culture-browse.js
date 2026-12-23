@@ -270,13 +270,13 @@
     if (p.hidden) ovOpen('watch', closePlayer);
     renderWatch(row, short);
     p.hidden = false; doc.documentElement.classList.add('cb-lock'); paintMute(); A.cultureAudioArmed = true;
-    var id = ytId(row), mine = row;
+    var id = ytId(row), mine = playerGen;   /* this open's own number: reopening the SAME row (A, B, A) never lets the first A's late answer act on the latest watch */
     if (isNative(row) || !id) { mountPlayer(row, short); return; }
     /* Verdict already known good: create and mount the iframe SYNCHRONOUSLY inside the tap, so iOS still counts it as the gesture and sound plays. */
     if (cachedOk(id)) { mountPlayer(row, short); return; }
     /* Otherwise await the verdict, at most 2 s (then mount as unknown, so the sheet is never empty). The gesture may be spent by then, so start muted: the next tap on "Tap for sound" turns it on. */
     verdictCapped(id, VERDICT_CAP).then(function (v) {
-      if (cur !== mine) return;   /* closed or switched meanwhile */
+      if (playerGen !== mine) return;   /* closed, switched or reopened meanwhile */
       if (v === 'bad') {
         dropDom(id);
         var next = (hops || 0) < 8 ? nextPlayable(short ? state.short : state.video, row, bad) : null;

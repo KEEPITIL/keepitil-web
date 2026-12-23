@@ -55,7 +55,7 @@ test('Edit sends only the changed fields, including the category; no change send
   assert.equal(el.querySelector('.ac-edit'), null, 'no change closes the form');
   el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick(); f = el.querySelector('.ac-edit');
   el.querySelectorAll('.ac-edit .ac-in')[0].value = 'Nick D.'; f.querySelector('select').value = 'brand'; submit(); await tick(); await tick();
-  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_profile')[1], { p_slug: 'nick-doe', p_fields: { display_name: 'Nick D.', entity_category: 'brand' }, p_note: null });
+  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_profile')[1], { p_slug: 'nick-doe', p_fields: { display_name: 'Nick D.', entity_category: 'brand' }, p_note: null, p_expected: { display_name: 'Nick Doe', entity_category: 'artist' } });
 });
 
 test('venue pages use the venue RPCs: hide = draft', async () => {
@@ -174,4 +174,32 @@ test('OFF-LIST CATEGORY stays unless changed on purpose; and SAVE IN FLIGHT disa
   assert.ok([...f.querySelectorAll('button')].every((b) => b.disabled)); submit(f); await tick(); assert.equal(n, 1);
   rel({ data: { ok: false, error: 'refused' }, error: null }); await tick(); await tick(); await tick();
   assert.ok([...f.querySelectorAll('button')].every((b) => !b.disabled));
+});
+
+test('ROW RACE: while a row\'s form is saving its Hide is off (a click is ignored), and while Hide runs a save is ignored', async () => {
+  const row = Object.assign({}, P, { bio: 'b', about: 'a' }); const hold = () => new Promise(() => {});
+  let [doc, el] = mk();
+  let sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_get_profile: full(row), admin_edit_profile: hold, admin_set_profile_status: ok });
+  await C.mount(el, sb, doc, { kind: 'profiles' }, () => true); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  let f = el.querySelector('.ac-edit'); f.querySelectorAll('.ac-in')[0].value = 'Renamed'; submit(f); await tick();
+  const hide = [...el.querySelectorAll('.ac-acts .ac-btn')][1];
+  assert.equal(hide.disabled, true); hide.click(); await tick();
+  assert.equal(sb.calls.filter((c) => /set_profile|status|hide/.test(c[0]) && c[0] !== 'admin_list_profiles').length, 0, 'a click during a pending save is ignored');
+  [doc, el] = mk();
+  sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_get_profile: full(row), admin_edit_profile: ok, admin_set_profile_status: hold });
+  await C.mount(el, sb, doc, { kind: 'profiles' }, () => true); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  f = el.querySelector('.ac-edit'); [...el.querySelectorAll('.ac-acts .ac-btn')][1].click(); await tick();
+  f.querySelectorAll('.ac-in')[0].value = 'Renamed'; submit(f); await tick();
+  assert.equal(sb.calls.filter((c) => c[0] === 'admin_edit_profile').length, 0, 'a save during a pending action is ignored');
+});
+
+test('CAS (Connect): a venue/profile save sends the original values; a stale refusal names the field and offers Reload', async () => {
+  const row = Object.assign({}, P, { bio: 'b', about: 'a' });
+  let [doc, el] = mk();
+  const stale = { data: { ok: false, error: 'changed since you opened it', stale: true, fields: ['display_name'] }, error: null };
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_get_profile: full(row), admin_edit_profile: stale });
+  await C.mount(el, sb, doc, { kind: 'profiles' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  const f = el.querySelector('.ac-edit'); f.querySelectorAll('.ac-in')[0].value = 'Renamed'; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_profile')[1].p_expected, { display_name: 'Nick Doe' });
+  assert.match(el.querySelector('.ac-msg').textContent, /display_name was changed by someone else/); assert.ok(el.querySelector('.ac-msg .ac-reload'));
 });

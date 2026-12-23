@@ -76,3 +76,15 @@ test('dashboard wires the Connect admin tab for admins only', () => {
   assert.match(DASH, /\['connect','Connect'\]/); assert.match(DASH, /ADMIN_PANELS=\{[^}]*connect:1/); assert.match(DASH, /id="tab-connect"/);
   assert.match(DASH, /<script src="\/assets\/js\/kil-admin-connect\.js\?v=h[0-9a-f]{8}"><\/script>/); assert.match(DASH, /g==='connect'\) loadConnectAdmin\(\)/);
 });
+
+test('Show runs the publish gate: its refusal text is shown as text in the panel, the row stays hidden, nothing reloads', async () => {
+  const [doc, el] = mk();
+  const gate = 'profile "nick-doe" cannot be published — missing: at least one verified source URL returning 200, <b>last_reviewed_at</b>';
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([Object.assign({}, P, { status: 'hidden' })]), admin_set_profile_status: { data: { ok: false, error: gate, gate: true }, error: null } });
+  await C.mount(el, sb, doc, {});
+  [...el.querySelectorAll('.ac-acts .ac-btn')][1].click(); await tick(); await tick();
+  const m = el.querySelector('.ac-msg'); assert.ok(m.textContent.includes(gate), 'the whole gate message');
+  assert.equal(m.querySelector('b'), null, 'text, never HTML');
+  assert.equal(sb.calls.filter((c) => c[0] === 'admin_list_profiles').length, 1, 'no reload after a refusal');
+  assert.match(el.querySelector('.ac-state').textContent, /Hidden/);
+});

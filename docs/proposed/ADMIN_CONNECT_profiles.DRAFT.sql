@@ -33,6 +33,10 @@ begin
 end $$;
 
 -- SET STATUS of a profile: published | hidden | review. Audited.
+-- NOTES (checked on keepitil-prod 2026-12-22, read only): profile_meta has NO check constraint on status (only account_type and plan_tier), default 'review'; 'hidden' is already what admin_set_listing_status writes.
+-- Trigger kil_profile_meta_status_guard only coerces non-admin signed-in callers to draft/review/published; admins and SQL (auth.uid() null) pass, so an admin's 'hidden' sticks (an owner can never set or clear it).
+-- Trigger profile_meta_publish_gate runs whenever a row becomes 'published' from anything but 'published' (so SHOWING a hidden profile runs it): public name, account_type, entity category, one verified source URL (200),
+-- a short description, last_reviewed_at and 2 of image/location/category/socials/links. If it refuses, this function returns {ok:false, error:<the gate's text>, gate:true} and changes nothing.
 create or replace function public.admin_set_profile_status(p_slug text, p_status text, p_note text default null)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare old text; note text := left(nullif(btrim(coalesce(p_note, '')), ''), 500);
@@ -45,6 +49,9 @@ begin
   update public.profile_meta set status = p_status, updated_at = now() where slug = p_slug;
   insert into public.admin_connect_audit (admin_user_id, kind, slug, action, note, before, after) values (auth.uid(), 'profile', p_slug, 'status', note, jsonb_build_object('status', old), jsonb_build_object('status', p_status));
   return jsonb_build_object('ok', true, 'slug', p_slug, 'status', p_status);
+exception when check_violation then
+  -- the publish gate (trigger profile_meta_publish_gate) refused: nothing changed, nothing audited (the block's subtransaction is rolled back). Its message is returned as text for the panel.
+  return jsonb_build_object('ok', false, 'error', sqlerrm, 'gate', true);
 end $$;
 
 -- EDIT a profile: p_fields may hold display_name, location, tagline, bio, about, entity_category (artist|brand|organizer|venue|services). Anything else is refused. Audited with before/after.
@@ -76,6 +83,8 @@ begin
   where slug = p_slug;
   insert into public.admin_connect_audit (admin_user_id, kind, slug, action, note, before, after) values (auth.uid(), 'profile', p_slug, 'edit', note, b, a);
   return jsonb_build_object('ok', true, 'slug', p_slug, 'changed', a);
+exception when check_violation then
+  return jsonb_build_object('ok', false, 'error', sqlerrm, 'gate', true);
 end $$;
 
 -- LIST venues (public.venues). filters: all | published | draft

@@ -22,14 +22,65 @@ const STANDIN = `
   create table public.app_admins (user_id uuid primary key);
   create function public.is_admin() returns boolean language sql stable security definer set search_path to 'public' as $$ select exists(select 1 from public.app_admins a where a.user_id = auth.uid()) $$;
   insert into public.app_admins values ('${ADM}');
-  create table public.profile_meta (slug text primary key, display_name text, handle text, location text, bio text, tagline text, about text, avatar_url text, account_type text, entity_category text, status text,
+  create table public.profile_meta (slug text primary key, display_name text, handle text, location text, bio text, tagline text, about text, avatar_url text, account_type text, entity_category text, status text default 'review',
+    sources jsonb not null default '[]', socials jsonb not null default '{}', links jsonb, last_reviewed_at timestamptz,
     plan_tier text not null default 'free', plan_paid_until timestamptz, updated_at timestamptz not null default now(),
-    constraint profile_meta_account_type_check check (account_type is null or account_type = any (array['editorial_artist','editorial_venue','editorial_organizer','editorial_brand','subscriber_profile'])));
+    constraint profile_meta_account_type_check check (account_type is null or account_type = any (array['editorial_artist','editorial_venue','editorial_organizer','editorial_brand','subscriber_profile'])),
+    constraint profile_meta_plan_tier_chk check (plan_tier = any (array['free','general'])));
+  -- the three REAL triggers of prod's profile_meta, copied from pg_get_functiondef on 2026-12-22 (read only)
+  create function public.kil_profile_meta_status_guard() returns trigger language plpgsql security definer set search_path to '' as $f$
+  begin
+    if auth.uid() is null or public.is_admin() then return new; end if;
+    if tg_op = 'INSERT' then
+      if new.status is null or new.status not in ('draft', 'review', 'published') then new.status := 'review'; end if;
+    elsif new.status is distinct from old.status
+          and (old.status is null or old.status not in ('draft', 'review', 'published')
+               or new.status is null or new.status not in ('draft', 'review', 'published')) then
+      new.status := old.status;
+    end if;
+    return new;
+  end $f$;
+  create function public.profile_meta_plan_guard() returns trigger language plpgsql set search_path to '' as $f$
+  begin
+    if current_user in ('anon','authenticated') and not coalesce(public.is_admin(), false) then
+      if tg_op = 'INSERT' then new.plan_tier := 'free'; new.plan_paid_until := null;
+      else new.plan_tier := old.plan_tier; new.plan_paid_until := old.plan_paid_until; end if;
+    end if;
+    return new;
+  end $f$;
+  create function public.profile_meta_publish_gate() returns trigger language plpgsql set search_path to '' as $f$
+  declare extras int; missing text[] := '{}'; owner_pub boolean := (auth.uid() is not null and not public.is_admin());
+  begin
+    if new.status is distinct from 'published' then return new; end if;
+    if tg_op = 'UPDATE' and old.status = 'published' then return new; end if;
+    if nullif(btrim(coalesce(new.display_name,'')),'') is null then missing := missing || 'public name'::text; end if;
+    if new.account_type is null then missing := missing || 'account_type (never NULL)'::text; end if;
+    if nullif(btrim(coalesce(new.entity_category,'')),'') is null then missing := missing || 'entity category'::text; end if;
+    if not owner_pub and (jsonb_typeof(new.sources) is distinct from 'array' or not exists (select 1 from jsonb_array_elements(new.sources) s where coalesce(s->>'url','') <> '' and (s->>'http_status') = '200')) then
+      missing := missing || 'at least one verified source URL returning 200'::text; end if;
+    if nullif(btrim(coalesce(new.about, new.bio, '')),'') is null then missing := missing || 'short description'::text; end if;
+    if not owner_pub and new.last_reviewed_at is null then missing := missing || 'last_reviewed_at'::text; end if;
+    if array_length(missing, 1) is not null then
+      raise exception 'profile "%" cannot be published — missing: %', new.slug, array_to_string(missing, ', ') using errcode = 'check_violation'; end if;
+    extras := (case when nullif(btrim(coalesce(new.avatar_url,'')),'') is not null then 1 else 0 end) + (case when nullif(btrim(coalesce(new.location,'')),'') is not null then 1 else 0 end)
+            + (case when nullif(btrim(coalesce(new.entity_category,'')),'') is not null then 1 else 0 end)
+            + (case when coalesce(jsonb_typeof(new.socials),'') = 'object' and (select count(*) from jsonb_object_keys(new.socials)) > 0 then 1 else 0 end)
+            + (case when coalesce(jsonb_typeof(new.links),'') = 'array' and jsonb_array_length(new.links) > 0 then 1 else 0 end);
+    if extras < 2 then raise exception 'profile "%" cannot be published — needs at least 2 of: image, location, genre/industry, relationship, working link (has %)', new.slug, extras using errcode = 'check_violation'; end if;
+    return new;
+  end $f$;
+  create trigger kil_profile_meta_status_guard before insert or update on public.profile_meta for each row execute function public.kil_profile_meta_status_guard();
+  create trigger profile_meta_plan_guard_trg before insert or update on public.profile_meta for each row execute function public.profile_meta_plan_guard();
+  create trigger profile_meta_publish_gate_trg before insert or update on public.profile_meta for each row execute function public.profile_meta_publish_gate();
   create table public.venues (slug text primary key, name text not null, tagline text, city text, address text, about text, booking_note text, owner_handle text, created_at timestamptz not null default now(),
     status text not null check (status in ('published','draft')));
+  set session_replication_role = replica;
   insert into public.profile_meta (slug, display_name, handle, location, account_type, entity_category, status, plan_tier) values
     ('nick-doe', 'Nick Doe', 'nick', 'LA', 'editorial_artist', 'artist', 'published', 'general'), ('brandy', 'Brandy', 'brandy', 'SF', 'editorial_brand', null, 'review', 'free'),
     ('sub1', 'Sub One', 'sub1', null, 'subscriber_profile', 'venue', 'published', 'free');
+  update public.profile_meta set sources = '[{"url":"https://x.example","http_status":"200"}]', about = 'About text', last_reviewed_at = now(), avatar_url = 'a.png' where slug in ('nick-doe', 'brandy'); update public.profile_meta set entity_category = 'brand' where slug = 'brandy';
+  set session_replication_role = origin;
+  grant select, update on public.profile_meta to authenticated;
   insert into public.venues (slug, name, city, status) values ('the-room', 'The Room', 'Long Beach', 'published'), ('old-hall', 'Old Hall', 'Oakland', 'draft');
 `;
 async function fresh() { const db = new PGlite(); await db.exec(STANDIN); await db.exec(UP); return db; }
@@ -38,6 +89,7 @@ async function call(db, role, uid, sql) {
   try { return (await db.query(sql)).rows[0].j; } finally { await db.exec('reset role'); await db.exec(`select set_config('request.jwt.claim.sub', '', false)`); }
 }
 const A = (db, sql) => call(db, 'authenticated', ADM, sql);
+const OWNER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const q1 = async (db, sql) => (await db.query(sql)).rows;
 
 test('non-admins get forbidden from every function; anon cannot execute', { skip }, async () => {
@@ -94,6 +146,35 @@ test('edit: whitelist only, category checked, before/after audited, plan/account
   assert.equal((await A(db, `select public.admin_edit_venue('the-room', '{"name":"The Room 2","booking_note":"call us"}') j`)).ok, true);
   assert.equal((await A(db, `select public.admin_edit_venue('the-room', '{"owner_handle":"x"}') j`)).error, 'field not editable: owner_handle');
   assert.deepEqual((await q1(db, "select name, booking_note, owner_handle from public.venues where slug='the-room'"))[0], { name: 'The Room 2', booking_note: 'call us', owner_handle: null });
+});
+
+test('PROD TRIGGERS (copied from prod): admin hide with status hidden sticks (status guard passes admins); an owner can neither set nor clear it', { skip }, async () => {
+  const db = await fresh();
+  assert.equal((await A(db, "select public.admin_set_profile_status('nick-doe','hidden') j")).ok, true);
+  assert.equal((await q1(db, "select status s from public.profile_meta where slug='nick-doe'"))[0].s, 'hidden');
+  await db.exec(`set role authenticated`); await db.exec(`select set_config('request.jwt.claim.sub', '${OWNER}', false)`);
+  await db.exec("update public.profile_meta set status = 'published' where slug = 'nick-doe'");     // an owner tries to un-hide: the guard keeps 'hidden'
+  await db.exec(`reset role`); await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
+  assert.equal((await q1(db, "select status s from public.profile_meta where slug='nick-doe'"))[0].s, 'hidden', 'owner cannot clear hidden');
+  assert.equal((await A(db, "select public.admin_set_profile_status('nick-doe','hidden') j")).error, 'already hidden');
+});
+
+test('PROD PUBLISH GATE: showing a profile that fails the gate returns the gate text, changes nothing, audits nothing; once complete it publishes', { skip }, async () => {
+  const db = await fresh();
+  await db.exec("update public.profile_meta set sources = '[]', about = null, last_reviewed_at = null where slug = 'nick-doe'");
+  await A(db, "select public.admin_set_profile_status('nick-doe','hidden') j");
+  const n0 = (await q1(db, 'select count(*)::int n from public.admin_connect_audit'))[0].n;
+  let r = await A(db, "select public.admin_set_profile_status('nick-doe','published') j");        // no sources, no description, no review date in the stand-in row
+  assert.equal(r.ok, false); assert.equal(r.gate, true);
+  assert.match(r.error, /cannot be published — missing: .*about|short description/); assert.match(r.error, /verified source URL/); assert.match(r.error, /last_reviewed_at/);
+  assert.equal((await q1(db, "select status s from public.profile_meta where slug='nick-doe'"))[0].s, 'hidden', 'unchanged');
+  assert.equal((await q1(db, 'select count(*)::int n from public.admin_connect_audit'))[0].n, n0, 'nothing audited');
+  await db.exec(`update public.profile_meta set sources = '[{"url":"https://x.example","http_status":"200"}]', about = 'A DJ', last_reviewed_at = now(), avatar_url = 'a.png' where slug = 'nick-doe'`);
+  r = await A(db, "select public.admin_set_profile_status('nick-doe','published') j");
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal((await q1(db, "select status s from public.profile_meta where slug='nick-doe'"))[0].s, 'published');
+  // an edit that is refused by the gate path also comes back as text (published -> edit is fine; a review row cannot be force-published by an edit)
+  assert.equal((await A(db, `select public.admin_edit_profile('nick-doe', '{"tagline":"ok"}') j`)).ok, true);
 });
 
 test('rollback drops only what the draft created', { skip }, async () => {

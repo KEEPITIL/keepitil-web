@@ -44,6 +44,7 @@ function boot(width) {
     function inGenre(){return true;}
     function gotoMonth(m){activeMonth=m;calls.push('month:'+m);} function setCat(c){activeCat=c;activeGenre='';calls.push('cat:'+c);} function setGenre(g){activeGenre=g;calls.push('genre:'+g);}
     function locMenuOpen(){areaOpened++;}
+    function showAllEvents(){ selState=null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue=''; activeCat=''; activeGenre=''; activeMonth=MONTHS[0]; buildMonths(); buildGenres(); }   /* the real one lives in index.html (tests/discover-followups.test.cjs) */
     var selWhen='', selPrice='', selVenue='', WHEN_OPTS=[['','Any date'],['weekend','This weekend']], PRICE_OPTS=[['','Any price'],['free','Free']];
     function optLabel(list,v){ for(var i=0;i<list.length;i++){ if(list[i][0]===v) return list[i][1]; } return ''; }
     function KF2(){ return null; } function venueScope(){ return []; } function priceKnown(){ return false; } function kilDefaultArea(){ return ''; } function buildExtras(){}
@@ -85,15 +86,15 @@ test('390: month / category / genre taps go through the same setters as the chip
   t.$('evx-farea').click(); assert.equal(t.w.eval('areaOpened'), 1);
 });
 
-test('390: Clear resets month, category, genre and area to the page default; the area label change refreshes the sheet', async () => {
+test('390: Clear (12-22: the show-all path) resets month, category, genre, area and extras so events always show; the area label change refreshes the sheet', async () => {
   const t = boot(390); t.btn().click();
   t.sheet().querySelector('[data-fm="2027-01"]').click(); t.sheet().querySelector('[data-fg="house"]').click();
   t.w.eval("selState='CA'; document.getElementById('evx-locdd-lb').textContent='CA';");
   await new Promise((r) => setTimeout(r, 10));
   assert.match(t.$('evx-fsum').textContent, /CA/);
   t.$('evx-fclear').click();
-  assert.equal(t.w.eval('activeMonth'), '2026-12'); assert.equal(t.w.eval('activeCat'), 'music'); assert.equal(t.w.eval('activeGenre'), ''); assert.equal(t.w.eval('selState'), null);
-  assert.equal(t.$('evx-fsum').textContent, 'Dec · MUSIC');
+  assert.equal(t.w.eval('activeMonth'), '2026-12'); assert.equal(t.w.eval('activeCat'), ''); assert.equal(t.w.eval('activeGenre'), ''); assert.equal(t.w.eval('selState'), null);
+  assert.equal(t.$('evx-fsum').textContent, 'Dec · ALL');
 });
 
 test('1280: the Filter button does nothing (the chip rows stay), so no sheet ever opens', () => {

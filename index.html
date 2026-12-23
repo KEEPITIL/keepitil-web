@@ -1953,23 +1953,25 @@ function applyDefaultArea(){
   if(picked) return;
   var ds=kilDefaultArea(); if(ds) selState=ds;
 }
+/* Joe 12-22 (Echo retest of #706): the month list is every month that has ANY event; buildMonths()/buildDays() already hide months with no days under the active filters. It used to be narrowed by the filters at one moment, so a later category/genre/area change kept a stale, partial month list. Call this on every category, genre, area and extra change. */
+function recomputeMonthKeys(){ var s={}; EVENTS.forEach(function(x){ if(x.date) s[x.date.slice(0,7)]=1; }); MONTHS=Object.keys(s).sort(); }
 /* Joe 12-22: "Discover needs to always show events by default." The month list used to be built from ALL events while the default state/category could match none, leaving a stale month and "No events for this filter." Now the defaults widen (state, then category) until events exist, and the month is the soonest one at or after today that has some. Only runs for the default view; a filter the visitor picks is never overridden. */
 function todayKey(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function settleDefaultView(){
   var k=KF2(); var r=k&&k.settleDefaults?k.settleDefaults(EVENTS,window.KIL_TODAY||todayKey(),{state:selState||'',cat:activeCat||''}):null;
   if(r&&r.month){ if(r.state!==(selState||'')){ selCounty={}; selCity={}; } selState=r.state||null; activeCat=r.cat; }
-  MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+  recomputeMonthKeys();
   if(r&&r.month&&MONTHS.indexOf(r.month)>=0) activeMonth=r.month; else activeMonth=MONTHS[0]||activeMonth;
 }
 function showAllEvents(){
   selState=null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue=''; activeCat=''; activeGenre=''; markAreaPicked();
   var lb=document.getElementById('evx-locdd-lb'); if(lb) lb.textContent=locLabel();
-  MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+  recomputeMonthKeys();
   activeMonth=MONTHS[0]||activeMonth;
   buildMonths(); buildGenres(); buildExtras(); buildMustSee(); buildRecent(); buildDays(); fsRefreshSummary();
 }
 function applyExtraChange(){
-  MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+  recomputeMonthKeys();
   if(MONTHS.indexOf(activeMonth)<0) activeMonth=MONTHS[0]||activeMonth;
   buildMonths(); buildMustSee(); buildRecent(); buildDays(); buildExtras(); fsRefreshSummary();
 }
@@ -2232,7 +2234,7 @@ function buildLocMenu(q){
 
       /* Rebuild months too: narrowing to San Diego can empty a month that only had LA events, and
          leaving a dead month selected shows an empty calendar for no reason. */
-      MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
+      recomputeMonthKeys();
       if(MONTHS.indexOf(activeMonth)<0) activeMonth=MONTHS[0]||activeMonth;
       buildMonths(); buildMustSee(); buildRecent(); buildDays();
     };
@@ -2317,15 +2319,7 @@ function fsBuild(){
   document.getElementById('evx-farea').onclick=function(ev){ ev.stopPropagation(); locMenuOpen(); };
   document.getElementById('evx-fdone').onclick=fsClose;
   document.getElementById('evx-fapply').onclick=fsClose;
-  document.getElementById('evx-fclear').onclick=function(){
-    selState=kilDefaultArea()||null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue='';
-    var lb=document.getElementById('evx-locdd-lb'); if(lb) lb.textContent=locLabel();
-    activeCat='music'; activeGenre='';
-    MONTHS=(function(){var s={};EVENTS.forEach(function(x){ if(x.date&&inGenre(x)) s[x.date.slice(0,7)]=1; });return Object.keys(s).sort();})();
-    activeMonth=MONTHS[0]||activeMonth;
-    buildMonths(); buildGenres(); buildExtras(); buildMustSee(); buildRecent(); buildDays();
-    fsBuild(); fsRefreshSummary();
-  };
+  document.getElementById('evx-fclear').onclick=function(){ showAllEvents(); fsBuild(); fsRefreshSummary(); };   /* Clear = the same show-all path as the empty-filter button: never lands on CA/MUSIC with zero (Echo 12-22) */
 }
 function fsOpen(){
   if(!fsIsPhone()) return;
@@ -2510,13 +2504,13 @@ function upd(car){var row=car.querySelector('.evx-row');var prev=car.querySelect
 function markScroll(){document.querySelectorAll('#evx .evx-carousel').forEach(upd);}
 function gotoMonth(mk){activeMonth=mk;document.querySelectorAll('#evx .evx-mo').forEach(function(b){b.classList.toggle('active',b.dataset.m===mk);});buildMustSee();buildRecent();var mh=document.getElementById('evx-mh-'+mk);if(mh)mh.scrollIntoView({behavior:'smooth',block:'start'});}
 function setCat(c){
-  activeCat=c; activeGenre=''; /* switching industry resets the sub-filter */
+  activeCat=c; activeGenre=''; recomputeMonthKeys(); /* switching industry resets the sub-filter */
   if(isDeskFilters()){ buildGenres(); } /* re-render dropdown label + inline subfilters */
   else { document.querySelectorAll('#evx-genres .evx-gn').forEach(function(b){b.classList.toggle('active',b.dataset.c===c);}); buildSubGenres(); }
   buildMonths(); buildMustSee(); buildRecent(); buildDays();
 }
 function setGenre(g){
-  activeGenre=g;
+  activeGenre=g; recomputeMonthKeys();
   document.querySelectorAll('#evx-subgenres .evx-gn,#evx-subinline .evx-gn').forEach(function(b){b.classList.toggle('active',b.dataset.g===g);});
   buildMonths(); buildMustSee(); buildRecent(); buildDays();
 }
@@ -2648,7 +2642,7 @@ function fyEnrich(sb){
 function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres();buildExtras();{var _lb=document.getElementById('evx-locdd-lb'); if(_lb) _lb.textContent=locLabel();} fsRefreshSummary();buildForYou();buildMustSee();buildRecent();buildDays();}
 /* Calendar = external/Posh music events (baked EVENTS above) + KEEPITIL member-created events layered on top additively. Only Founder-approved (status='published') KEEPITIL events surface. */
 (function(){
-  function boot2(){try{boot();}catch(e){}}
+  function boot2(){try{boot();}catch(e){ try{ if(window.console) console.error('Discover render failed',e); evxState('failed','Tap Try again to reload the calendar.'); }catch(_){} }}
   /* Multi-industry classifier (PRIORITY 3). Reads the event's genre/category text and
      returns {ecat: industry, gcat: sub-genre}. Non-music industries are checked FIRST so a
      "comedy night" or "art market" never gets swallowed by a music keyword. Unknown → music

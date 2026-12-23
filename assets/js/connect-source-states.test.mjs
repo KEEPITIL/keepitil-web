@@ -30,11 +30,11 @@ test('HTTP 500 on the profile source: Brands says it could not load, offers Try 
   const w = await boot((u) => (src(u) === 'profile' ? http500() : ok([]))); tap(w, 'brand');
   assert.match(grid(w), /Couldn’t load brands/); assert.ok(w.document.getElementById('connectRetry')); assert.doesNotMatch(grid(w), /No brands yet/); assert.equal(stat(w, 'cB'), '–');
   tap(w, 'venue'); assert.match(grid(w), /Couldn’t load venues/, 'venues also depend on the profile source');
-  tap(w, 'event'); assert.match(grid(w), /No events yet/, 'a healthy source still reads as empty');
+  tap(w, 'artist'); assert.doesNotMatch(grid(w), /Couldn’t load/, 'a healthy source is unaffected');
 });
 test('a network error (rejected fetch) is a failure, not an empty list', async () => {
-  const w = await boot((u) => (src(u) === 'events' ? Promise.reject(new Error('offline')) : ok([]))); tap(w, 'event');
-  assert.match(grid(w), /Couldn’t load events/);
+  const w = await boot((u) => (src(u) === 'venues' ? Promise.reject(new Error('offline')) : ok([]))); tap(w, 'venue');
+  assert.match(grid(w), /Couldn’t load venues/);
 });
 test('Try again re-reads only the failed sources and recovers', async () => {
   let fail = true; const w = await boot((u) => (src(u) === 'profile' && fail ? http500() : ok(src(u) === 'profile' ? [{ slug: 'brandy', display_name: 'Brandy', account_type: 'brand' }] : [])));
@@ -47,11 +47,12 @@ test('a 10 s timeout counts as failed (a hung source is not "empty")', async () 
   await wait(w, 120); tap(w, 'venue');
   assert.match(grid(w), /Couldn’t load venues/);
 });
-test('Events at the 60-row cap read "60+" (a floor), 59 rows read 59, and "x of y" follows', async () => {
-  const rows = (n) => Array.from({ length: n }, (_, i) => ({ slug: 'e' + i, title: 'E' + i, owner_handle: 'o', created_at: '2026-12-01T00:00:00Z' }));
-  let w = await boot((u) => ok(src(u) === 'events' ? rows(61) : [])); tap(w, 'event');
-  assert.equal(stat(w, 'cE'), '61+', 'rows at or over the cap are flagged'); assert.match(w.document.getElementById('count').textContent, /of 61\+$/);
-  w = await boot((u) => ok(src(u) === 'events' ? rows(60) : [])); tap(w, 'event'); assert.equal(stat(w, 'cE'), '60+');
-  w = await boot((u) => ok(src(u) === 'events' ? rows(59) : [])); tap(w, 'event'); assert.equal(stat(w, 'cE'), '59');
-  assert.match(JS, /limit=60/); assert.match(JS, /EV_CAP=60/);
+test('a retried source gets its own 10 s timeout: a hung retry ends as failed again, not stuck on loading (Duet nit on #709)', async () => {
+  let hang = false; const fast = JS.replace(/,10000\);/g, ',60);');
+  const w = await boot((u) => (src(u) === 'profile' ? (hang ? never() : http500()) : ok([])), fast); tap(w, 'brand');
+  assert.match(grid(w), /Couldn’t load brands/); hang = true;
+  w.document.getElementById('connectRetry').click(); await wait(w, 20);
+  assert.equal(w.document.getElementById('grid').getAttribute('aria-busy'), 'true', 'a retry in flight shows loading, not "No brands yet"'); assert.doesNotMatch(grid(w), /No brands yet|Couldn’t load/);
+  await wait(w, 150); assert.match(grid(w), /Couldn’t load brands/);
+  assert.match(JS, /var _t=setTimeout\(function\(\)\{ if\(SRC\[name\]==='loading'\)/);
 });

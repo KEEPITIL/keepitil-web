@@ -19,15 +19,16 @@ alter table public.admin_video_audit enable row level security;
 revoke all on public.admin_video_audit from public, anon, authenticated;
 
 -- LIST (filters: all | videos | shorts | review | hidden | flagged). Never returns a 'deleted' row. Read only (STABLE: no temp tables).
-create or replace function public.admin_list_videos(p_filter text default 'all', p_q text default null, p_limit int default 50, p_offset int default 0)
+-- KEYSET paging, newest first by (created_at, id): pass the last row's created_at + id as p_before_created / p_before_id for the next page. has_more says whether another page exists; counts[filter] is the total.
+create or replace function public.admin_list_videos(p_filter text default 'all', p_q text default null, p_limit int default 50, p_before_created timestamptz default null, p_before_id uuid default null)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare rows jsonb; counts jsonb; flt text := coalesce(p_filter, 'all'); q text := nullif(btrim(coalesce(p_q, '')), ''); lim int := least(greatest(coalesce(p_limit, 50), 1), 200); off int := greatest(coalesce(p_offset, 0), 0);
+declare rows jsonb; counts jsonb; flt text := coalesce(p_filter, 'all'); q text := nullif(btrim(coalesce(p_q, '')), ''); lim int := least(greatest(coalesce(p_limit, 50), 1), 200); more boolean;
         flags text := case when to_regclass('public.video_playable_flags') is not null then 'public.video_playable_flags' else '(select null::text as external_id, null::int as reports, null::int as code, null::timestamptz as last_flagged_at where false)' end;
 begin
   if not public.is_admin() then return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
   if flt not in ('all', 'videos', 'shorts', 'review', 'hidden', 'flagged') then return jsonb_build_object('ok', false, 'error', 'bad filter'); end if;
   execute format($q$
-    select coalesce(jsonb_agg(to_jsonb(t) order by t.created_at desc), '[]'::jsonb) from (
+    select coalesce(jsonb_agg(to_jsonb(t) order by t.created_at desc, t.id desc), '[]'::jsonb) from (
       select v.id, v.external_id, v.title, v.creator_name, v.is_short, v.review_status, v.embed_status, v.published_at, v.created_at,
              v.metadata->>'admin_hidden' as hidden_reason,
              f.reports as flag_reports, f.code as flag_code, f.last_flagged_at,
@@ -37,13 +38,16 @@ begin
          and ($1::text is null or v.title ilike '%%' || $1 || '%%' or v.creator_name ilike '%%' || $1 || '%%' or v.external_id = $1)
          and case $2 when 'videos' then not v.is_short when 'shorts' then v.is_short when 'review' then v.review_status = 'review'
                      when 'hidden' then v.embed_status in ('unavailable', 'blocked', 'needs_review') when 'flagged' then f.external_id is not null else true end
-       order by v.created_at desc limit $3 offset $4) t$q$, flags) into rows using q, flt, lim, off;
+         and ($4::timestamptz is null or (v.created_at, v.id) < ($4, $5))
+       order by v.created_at desc, v.id desc limit $3 + 1) t$q$, flags) into rows using q, flt, lim, p_before_created, p_before_id;
+  more := jsonb_array_length(rows) > lim;
+  if more then rows := rows - lim; end if;
   execute format($q$
     select jsonb_build_object('all', count(*) filter (where v.embed_status <> 'deleted'), 'videos', count(*) filter (where v.embed_status <> 'deleted' and not v.is_short),
            'shorts', count(*) filter (where v.embed_status <> 'deleted' and v.is_short), 'review', count(*) filter (where v.embed_status <> 'deleted' and v.review_status = 'review'),
            'hidden', count(*) filter (where v.embed_status in ('unavailable', 'blocked', 'needs_review')), 'flagged', count(f.external_id))
       from public.videos v left join %s f on f.external_id = v.external_id$q$, flags) into counts;
-  return jsonb_build_object('ok', true, 'rows', rows, 'counts', counts);
+  return jsonb_build_object('ok', true, 'rows', rows, 'counts', counts, 'has_more', more);
 end $$;
 
 -- SET STATE: approve | unapprove | hide | unhide. One row, locked, audited. hide saves the previous state in videos_playable_prestate first (updated_at = hidden_at, the SQL rollback's guard).
@@ -77,7 +81,9 @@ begin
   return jsonb_build_object('ok', true, 'id', v.id, 'state', a);
 end $$;
 
--- RESTORE from the saved pre-state (videos_playable_prestate): puts back embed_status, health_checked_at and metadata exactly as saved. The saved row is consumed (its content is in the audit row).
+-- RESTORE from the saved pre-state (videos_playable_prestate): puts back embed_status, health_checked_at and metadata as saved, but ONLY if the row is still exactly as the hide left it
+-- (embed_status 'unavailable' and updated_at = the snapshot's hidden_at). Anything else touched it since (an unhide, a re-check, an ingest): returns 'changed since hide' and KEEPS the snapshot.
+-- On success the snapshot is consumed (its content is in the audit row).
 create or replace function public.admin_restore_video(p_id uuid, p_note text default null)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare ps public.videos_playable_prestate%rowtype; v public.videos%rowtype; note text := left(nullif(btrim(coalesce(p_note, '')), ''), 500); a jsonb;
@@ -88,6 +94,7 @@ begin
   if not found or v.embed_status = 'deleted' then return jsonb_build_object('ok', false, 'error', 'not found'); end if;
   select * into ps from public.videos_playable_prestate where id = p_id for update;
   if not found then return jsonb_build_object('ok', false, 'error', 'no saved state'); end if;
+  if v.embed_status <> 'unavailable' or v.updated_at is distinct from ps.hidden_at then return jsonb_build_object('ok', false, 'error', 'changed since hide'); end if;
   update public.videos set embed_status = ps.embed_status, health_checked_at = ps.health_checked_at, metadata = coalesce(ps.metadata, '{}'::jsonb), updated_at = now() where id = p_id;
   delete from public.videos_playable_prestate where id = p_id;
   select jsonb_build_object('review_status', review_status, 'embed_status', embed_status) into a from public.videos where id = p_id;
@@ -120,7 +127,7 @@ begin
   return jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(to_jsonb(t)) from (select at, admin_user_id, video_id, external_id, action, note, before, after from public.admin_video_audit order by id desc limit least(greatest(coalesce(p_limit, 50), 1), 200)) t), '[]'::jsonb));
 end $$;
 
-revoke all on function public.admin_list_videos(text, text, int, int), public.admin_set_video_state(uuid, text, text), public.admin_restore_video(uuid, text), public.admin_dismiss_video_flag(text, text), public.admin_video_audit_list(int) from public, anon;
-grant execute on function public.admin_list_videos(text, text, int, int), public.admin_set_video_state(uuid, text, text), public.admin_restore_video(uuid, text), public.admin_dismiss_video_flag(text, text), public.admin_video_audit_list(int) to authenticated;
+revoke all on function public.admin_list_videos(text, text, int, timestamptz, uuid), public.admin_set_video_state(uuid, text, text), public.admin_restore_video(uuid, text), public.admin_dismiss_video_flag(text, text), public.admin_video_audit_list(int) from public, anon;
+grant execute on function public.admin_list_videos(text, text, int, timestamptz, uuid), public.admin_set_video_state(uuid, text, text), public.admin_restore_video(uuid, text), public.admin_dismiss_video_flag(text, text), public.admin_video_audit_list(int) to authenticated;
 
 commit;

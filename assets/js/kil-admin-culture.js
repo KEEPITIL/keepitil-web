@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   var FILTERS = [['all', 'All'], ['videos', 'Videos'], ['shorts', 'Shorts'], ['review', 'In review'], ['hidden', 'Hidden'], ['flagged', 'Player-flagged']];
-  var ID_RE = /^[0-9a-f-]{36}$/i, YT_RE = /^[A-Za-z0-9_-]{11}$/;
+  var PAGE = 50, ID_RE = /^[0-9a-f-]{36}$/i, YT_RE = /^[A-Za-z0-9_-]{11}$/;
 
   function call(sb, name, args) {
     return new Promise(function (resolve) {
@@ -51,7 +51,12 @@
     }
     actionsFor(v).forEach(function (x) {
       var b = el(doc, 'button', 'ac-btn', x[1]); b.type = 'button';
-      b.addEventListener('click', function () { act(v, x[0], x[2]); });
+      b.addEventListener('click', function () {
+        if (r.getAttribute('aria-busy') === 'true') return;                       /* one action per row at a time */
+        var p = act(v, x[0], x[2]); if (!p || !p.then) return;
+        r.setAttribute('aria-busy', 'true'); [].forEach.call(bar.querySelectorAll('button'), function (n) { n.disabled = true; });
+        p.then(function () { r.removeAttribute('aria-busy'); [].forEach.call(bar.querySelectorAll('button'), function (n) { n.disabled = false; }); });
+      });
       bar.appendChild(b);
     });
     r.appendChild(bar);
@@ -67,13 +72,18 @@
     state = state || {};
     var filter = FILTERS.some(function (f) { return f[0] === state.filter; }) ? state.filter : 'all';
     var q = state.q ? String(state.q).slice(0, 80) : '';
+    var cursors = Array.isArray(state.cursors) && state.cursors.length ? state.cursors : [null], page = Math.min(Math.max(Number(state.page) || 0, 0), cursors.length - 1);
+    var gen = box.__kilGen = (box.__kilGen || 0) + 1;                            /* only the LATEST mount into this box may paint */
     var ask = confirmFn || function (m) { return typeof confirm === 'function' ? confirm(m) : true; };
     function paint(nodes) { while (box.firstChild) box.removeChild(box.firstChild); nodes.forEach(function (n) { box.appendChild(n); }); }
-    function again(extra) { return mount(box, sb, doc, Object.assign({ filter: filter, q: q }, extra || {}), confirmFn); }
+    function again(extra) { return mount(box, sb, doc, Object.assign({ filter: filter, q: q, cursors: cursors, page: page }, extra || {}), confirmFn); }
+    function live() { return box.__kilGen === gen; }
     return call(sb, 'is_admin', {}).then(function (a) {
+      if (!live()) return 'stale';
       if (a.error || a.data !== true) { paint([el(doc, 'p', 'ac-empty', 'KEEPITIL team only. Log in with a team account.')]); return 'not_admin'; }
-      var req = state.audit ? call(sb, 'admin_video_audit_list', { p_limit: 50 }) : call(sb, 'admin_list_videos', { p_filter: filter, p_q: q || null, p_limit: 50, p_offset: 0 });
+      var req = state.audit ? call(sb, 'admin_video_audit_list', { p_limit: 50 }) : call(sb, 'admin_list_videos', { p_filter: filter, p_q: q || null, p_limit: PAGE, p_before_created: cursors[page] ? cursors[page].c : null, p_before_id: cursors[page] ? cursors[page].id : null });
       return req.then(function (res) {
+        if (!live()) return 'stale';
         var d = res && res.data;
         if (res.error || !d || d.ok === false) {
           var missing = res.error && /admin_list_videos|admin_video_audit_list|PGRST202|does not exist|Could not find/i.test(String(res.error.message || res.error.code || ''));
@@ -84,17 +94,17 @@
         var counts = d.counts || {};
         FILTERS.forEach(function (f) {
           var b = el(doc, 'button', 'ac-tab' + (!state.audit && f[0] === filter ? ' on' : ''), f[1] + (counts[f[0]] != null ? ' ' + Number(counts[f[0]]) : '')); b.type = 'button';
-          b.addEventListener('click', function () { again({ filter: f[0], audit: false }); }); bar.appendChild(b);
+          b.addEventListener('click', function () { again({ filter: f[0], audit: false, cursors: [null], page: 0 }); }); bar.appendChild(b);
         });
         var au = el(doc, 'button', 'ac-tab' + (state.audit ? ' on' : ''), 'Audit trail'); au.type = 'button';
-        au.addEventListener('click', function () { again({ audit: true }); }); bar.appendChild(au);
+        au.addEventListener('click', function () { again({ audit: true, cursors: [null], page: 0 }); }); bar.appendChild(au);
         if (state.audit) {
           var arows = Array.isArray(d.rows) ? d.rows : [];
           paint([bar].concat(arows.length ? arows.map(function (a) { return auditRow(doc, a || {}); }) : [el(doc, 'p', 'ac-empty', 'No admin changes yet.')]));
           return arows.length;
         }
         var form = el(doc, 'form', 'ac-search'); var inp = el(doc, 'input', 'ac-q'); inp.type = 'search'; inp.placeholder = 'Search title or channel'; inp.value = q; form.appendChild(inp);
-        form.addEventListener('submit', function (ev) { ev.preventDefault(); q = inp.value; again({ q: q }); });
+        form.addEventListener('submit', function (ev) { ev.preventDefault(); q = inp.value; again({ q: q, cursors: [null], page: 0 }); });
         var msg = el(doc, 'p', 'ac-msg', ''); msg.setAttribute('role', 'status');
         function act(v, action, needsConfirm) {
           if (!ID_RE.test(String(v.id || ''))) return;
@@ -105,12 +115,21 @@
           return p.then(function (r) {
             var dd = r && r.data;
             if (r.error || !dd || dd.ok === false) { msg.textContent = 'Could not change it: ' + ((r.error && r.error.message) || (dd && dd.error) || 'unknown error'); return 'failed'; }
+            if (!live()) return 'stale';
             return again({}).then(function () { return 'ok'; });
           });
         }
         var rows = Array.isArray(d.rows) ? d.rows : [];
         var list = rows.map(function (v) { return row(doc, v || {}, act); });
-        paint([bar, form, msg].concat(list.length ? list : [el(doc, 'p', 'ac-empty', 'Nothing here.')]));
+        var total = counts[filter], from = page * PAGE + 1;
+        var pager = el(doc, 'div', 'ac-pager');
+        pager.appendChild(el(doc, 'span', 'ac-pg', rows.length ? 'Showing ' + from + '-' + (from + rows.length - 1) + (total != null ? ' of ' + Number(total) : '') + ' · page ' + (page + 1) : ''));
+        var newer = el(doc, 'button', 'ac-btn', 'Newer'); newer.type = 'button'; newer.disabled = page === 0;
+        newer.addEventListener('click', function () { again({ page: page - 1 }); });
+        var older = el(doc, 'button', 'ac-btn', 'Older'); older.type = 'button'; older.disabled = !d.has_more || !rows.length;
+        older.addEventListener('click', function () { var last = rows[rows.length - 1]; again({ cursors: cursors.slice(0, page + 1).concat([{ c: last.created_at, id: last.id }]), page: page + 1 }); });
+        pager.appendChild(newer); pager.appendChild(older);
+        paint([bar, form, msg].concat(list.length ? list : [el(doc, 'p', 'ac-empty', 'Nothing here.')], [pager]));
         return list.length;
       });
     });

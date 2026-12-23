@@ -314,3 +314,16 @@ test('playabilityOf: a temporary / service / player-error message is UNKNOWN eve
   for (const reason of ['Video unavailable', 'This video is unavailable', 'This video is no longer available because the YouTube account was terminated', 'This video has been removed by the uploader', 'This video is private', 'Private video', 'This video contains content from X, who has blocked it on copyright grounds', 'The uploader has not made this video available in your country', 'Video unavailable. Watch on YouTube (embedding is disabled)'])
     for (const status of ['ERROR', 'UNPLAYABLE']) assert.equal(Y.playabilityOf(wpage({ ps: { status, reason, playableInEmbed: undefined } })).ok, false, status + ' / ' + reason);
 });
+
+test('playabilityOf: same TEMPORARY / SPECIFIC wording as find-my-weed tools/learn-videos.js @870c66c4 (shared fixtures)', () => {
+  const unknown = ['Temporarily unavailable', 'Video unavailable. Please try again later', 'Service unavailable', 'Network error: video unavailable', 'Connection lost', 'Server error', 'Something went wrong', 'Video unavailable. Something went wrong', 'Player error', 'An error occurred', 'Unexpected error, this video is unavailable', 'Please retry', 'Reload the page: video unavailable', 'Refresh and try again', 'Loading'];
+  const blocked = ['Video unavailable', 'This video is unavailable', 'This video has been removed', 'This video is no longer available', 'Private video', 'This video is private', 'The YouTube account was terminated', 'Blocked on copyright grounds', 'This video violates our policy', 'Not available in your country', 'Deleted by the uploader', 'Members-only content', 'Embedding disabled by the owner'];
+  for (const status of ['ERROR', 'UNPLAYABLE']) {
+    for (const reason of unknown) {
+      const want = /temporar|try again|later|service|network|connection|server|something went wrong|player error|error occurred|unexpected|retry|reload|refresh/i.test(reason) || !/video unavailable|this video is unavailable|removed|no longer available|private|terminated|copyright|violat|not available in your country|in your country|deleted|members?-only|embedd/i.test(reason) ? null : false;
+      assert.equal(Y.playabilityOf(wpage({ ps: { status, reason, playableInEmbed: undefined } })).ok, want, status + ' / ' + reason);
+    }
+    for (const reason of blocked) assert.equal(Y.playabilityOf(wpage({ ps: { status, reason, playableInEmbed: undefined } })).ok, false, status + ' / ' + reason);
+  }
+  for (const reason of ['Loading', 'Video blocked', 'Unavailable']) assert.equal(Y.playabilityOf(wpage({ ps: { status: 'ERROR', reason, playableInEmbed: undefined } })).ok, null, 'bare words are not specific: ' + reason);
+});

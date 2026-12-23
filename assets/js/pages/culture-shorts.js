@@ -60,6 +60,7 @@
       var fr = doc.createElement('iframe');
       fr.title = row.title || 'Short'; fr.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen'); fr.setAttribute('allowfullscreen', ''); fr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
       fr.src = embedSrc(id, muted, root.location.origin);
+      fr.setAttribute('data-gen', String(token));
       fr.addEventListener('load', function () {
         try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (e) {}
         post(fr, 'addEventListener', ['onError']);
@@ -135,6 +136,9 @@
   }
   root.addEventListener('message', function (ev) {
     if (!view || view.hidden || active < 0 || !/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(ev.origin)) return;
+    /* Only the ACTIVE slide's own frame, from the current mount, may skip or report; anything else (a stale frame, another iframe, a native card with no frame) is ignored. */
+    var af = mediaOf(active);
+    if (!af || af.tagName !== 'IFRAME' || !af.contentWindow || ev.source !== af.contentWindow || af.getAttribute('data-gen') !== String(mountToken)) return;
     var d = ev.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
     if (d && d.event === 'onError') {
       var code = d.info != null && typeof d.info === 'object' ? d.info.errorCode : d.info;

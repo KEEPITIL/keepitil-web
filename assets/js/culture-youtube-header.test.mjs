@@ -64,7 +64,8 @@ function page({ session = null, notifications = [], bad = null } = {}) {
   const w = dom.window;
   const mkv = (c, i, extra) => Object.assign({ id: 'r' + c + i, title: 'T ' + c + i, creator_name: 'Chan', embed_url: 'https://www.youtube.com/embed/' + (c + i).padEnd(11, c), source_url: 'https://www.youtube.com/watch?v=' + (c + i).padEnd(11, c), published_at: '2026-12-2' + i + 'T00:00:00Z', genre: 'house', description: 'x'.repeat(200) }, extra);
   const shorts = ['a', 'b', 'c'].map((c, i) => mkv(c, i)), videos = ['d', 'e', 'f'].map((c, i) => mkv(c, i));
-  w.fetch = (url) => (/oembed/.test(url) ? Promise.resolve({ status: 200 })
+  w.__flags = [];
+  w.fetch = (url, opts) => (/rpc\/flag_video_unplayable/.test(url) ? (w.__flags.push({ url, opts }), Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) })) : /oembed/.test(url) ? Promise.resolve({ status: 200 })
     : Promise.resolve({ ok: true, headers: { get: () => null }, json: () => Promise.resolve(/videos\?/.test(url) ? (/is_short=eq.true/.test(url) ? shorts : videos) : [{ title: 'Article Zed', image_url: '', url: '/article/z', artist_name: 'Zed', published_at: '2026-12-01T00:00:00Z' }]) }));
   const upd = [];
   w.supabase = { createClient: () => ({ auth: { getSession: () => Promise.resolve({ data: { session } }) },
@@ -258,15 +259,15 @@ test('check-playable function: hides (embed_status unavailable, nothing deleted)
   assert.doesNotMatch(code, /bad\.length \* 2/, 'blocked reads no longer trip the cap'); assert.doesNotMatch(code, /held/);
 });
 // a stub of the function's environment: the lock row, the videos rows, every read/write recorded
-function runPlayable({ locked = false, answers = [true], body = {}, failPrestate = false, raced = false } = {}) {
+function runPlayable({ locked = false, answers = [true], body = {}, failPrestate = false, raced = false, stampRaced = false } = {}) {
   const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8');
   const js = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')).replace('async (req: Request)', 'async (req)').replace(/\)!/g, ')').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];').replace('const hiddenSample: Array<{ id: string; why: string }> = [];', 'const hiddenSample = [];');
   const log = { prestate: [], prestateDeleted: [], hideFilters: [], warnsAll: [], prestate0: 0, failPrestate: false, lockClaims: 0, reads: [], videoReads: 0, videoWrites: [], limit: null, warns: [] }, rows = answers.map((_, i) => ({ id: 'id' + i, external_id: 'ext' + i, title: 't', metadata: {}, updated_at: '2026-12-01T00:00:00Z' }));
   const client = () => ({ from: (t) => {
-    const q = { select: (c) => (t === 'playable_run_lock' ? Promise.resolve({ data: locked ? [] : [{ id: 1 }], error: null }) : (c === 'id' ? Promise.resolve({ data: q._u && q._u.embed_status && raced ? [] : [{ id: 'x' }], error: null }) : q)),
+    const q = { select: (c) => (t === 'playable_run_lock' ? Promise.resolve({ data: locked ? [] : [{ id: 1 }], error: null }) : (c === 'id' ? Promise.resolve({ data: q._u && ((q._u.embed_status && raced) || (!q._u.embed_status && stampRaced)) ? [] : [{ id: 'x' }], error: null }) : q)),
       eq: (c, v) => { if (t === 'videos' && c === 'id') log.videoWrites.push([q._u, v]); if (t === 'videos' && q._u && q._u.embed_status) log.hideFilters.push([c, v]); if (t === 'videos_playable_prestate' && q._del) log.prestateDeleted.push([c, v]); return q; }, is: (c, v) => { log.hideFilters.push([c, v]); return q; },
       delete: () => { q._del = true; return q; }, lt: () => q, or: () => q, order: () => q,
-      limit: (n) => { log.videoReads++; log.limit = n; return Promise.resolve({ data: rows, error: null }); }, update: (u) => { if (t === 'playable_run_lock') log.lockClaims++; q._u = u; return q; }, insert: (r) => { log.prestate.push(r); return Promise.resolve({ error: failPrestate ? { message: 'x', code: '42P01' } : null }); } };
+      limit: (n) => { log.videoReads++; log.limit = n; return Promise.resolve({ data: rows, error: null }); }, update: (u) => { if (t === 'playable_run_lock') log.lockClaims++; q._u = u; return q; }, insert: (r) => { log.prestate.push(r); return Promise.resolve({ error: failPrestate ? { message: 'x', code: failPrestate === '23505' ? '23505' : '42P01' } : null }); } };
     Object.defineProperty(q, 'then', { get() { return q._del ? (f) => f({ error: null }) : undefined; } });
     return q; } });
   const h = new Function('Deno', 'createClient', 'checkPlayable', 'console', 'setTimeout', 'return ' + js)({ env: { get: () => 'K' } }, client, async (id) => { log.reads.push(id); return { ok: answers[Number(id.slice(3))], why: 'w' }; }, { warn: (m) => log.warns.push(m) }, (f) => f());
@@ -306,7 +307,7 @@ test('check-playable hide is CONDITIONAL (still active AND same updated_at as re
   const b = await runPlayable({ answers: [false], raced: true }), j = await b.r.json();
   assert.equal(j.hidden, 0, 'not counted: the row did not change'); assert.equal(j.not_hidden_row_changed, 1); assert.deepEqual(j.hidden_sample, []);
   assert.deepEqual(b.log.prestateDeleted, [['id', 'id0'], ['hidden_at', b.log.prestate[0].hidden_at]], 'the pre-state it just inserted is removed');
-  const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'); assert.match(src, /\.eq\("embed_status", "active"\)/); assert.match(src, /const h = await q\.select\("id"\)/); assert.match(src, /const k = await sb\.from\("videos"\)\.update\(\{ metadata: meta \}\)\.eq\("id", row\.id\)\.select\("id"\)/); assert.match(src, /if \(k\.error\)/);
+  const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'); assert.match(src, /\.eq\("embed_status", "active"\)/); assert.match(src, /const h = await q\.select\("id"\)/); assert.match(src, /const k = await kq\.select\("id"\)/); assert.match(src, /let kq = sb\.from\("videos"\)\.update\(\{ metadata: meta \}\)\.eq\("id", row\.id\)\.eq\("embed_status", "active"\)/);
 });
 test('playabilityOf: a temporary / service / player-error message is UNKNOWN even with the word "unavailable"; only clear video wording is a confirmed block', () => {
   for (const reason of ['Service temporarily unavailable. Please try again later.', 'This service is currently unavailable', 'Network error. Try again later', 'Playback error. Please try again.', 'An error occurred. Please try again later.', 'Server unavailable', 'Temporarily unavailable', 'The player is unavailable right now, try again'])
@@ -326,4 +327,47 @@ test('playabilityOf: same TEMPORARY / SPECIFIC wording as find-my-weed tools/lea
     for (const reason of blocked) assert.equal(Y.playabilityOf(wpage({ ps: { status, reason, playableInEmbed: undefined } })).ok, false, status + ' / ' + reason);
   }
   for (const reason of ['Loading', 'Video blocked', 'Unavailable']) assert.equal(Y.playabilityOf(wpage({ ps: { status: 'ERROR', reason, playableInEmbed: undefined } })).ok, null, 'bare words are not specific: ' + reason);
+});
+
+test('positive stamp is compare-and-set too: still active AND same updated_at; a stale row is skipped and reported, not stamped', async () => {
+  const a = await runPlayable({ answers: [true] }), ja = await a.r.json();
+  assert.equal(ja.playable, 1); assert.equal(ja.stamp_skipped_row_changed, 0);
+  assert.deepEqual(a.log.hideFilters.filter((f) => f[0] !== 'id'), [], 'filters on a stamp are not tracked as hide filters (no embed_status in the payload)');
+  const b = await runPlayable({ answers: [true, true], stampRaced: true }), jb = await b.r.json();
+  assert.equal(jb.playable, 0); assert.equal(jb.stamp_skipped_row_changed, 2); assert.equal(b.log.warns.length, 2);
+  const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8');
+  assert.match(src, /kq = row\.updated_at == null \? kq\.is\("updated_at", null\) : kq\.eq\("updated_at", row\.updated_at\)/);
+});
+test('23505 (a pre-state row already exists): the hide is skipped this run, reported, and nothing is written to videos', async () => {
+  const a = await runPlayable({ answers: [false], failPrestate: '23505' }), j = await a.r.json();
+  assert.equal(j.hidden, 0); assert.equal(j.not_hidden_prestate_exists, 1); assert.deepEqual(j.hidden_sample, []);
+  assert.equal(a.log.videoWrites.filter((w) => w[0].embed_status).length, 0, 'not hidden against the old hidden_at');
+  assert.deepEqual(a.log.prestateDeleted, [], 'the existing pre-state row is left alone');
+  assert.equal(a.log.warns.length, 1);
+});
+
+test('player refusal is REPORTED once as a flag for review: anon RPC flag_video_unplayable with the id and code, skipped at once, no direct hide of the video row', async () => {
+  const p = page(); await wait(1800); click(p, qa(p, '#cbShortRow .cb-short')[0]);
+  err(p, 150); await wait(50);
+  assert.equal(p.w.__flags.length, 1); const f = p.w.__flags[0];
+  assert.match(f.url, /\/rest\/v1\/rpc\/flag_video_unplayable$/); assert.equal(f.opts.method, 'POST');
+  assert.deepEqual(JSON.parse(f.opts.body), { p_external_id: 'a0aaaaaaaaa', p_code: 150 });
+  assert.equal(qa(p, '#cbShorts .cs-slide').length, 2, 'the Short is skipped at once'); assert.equal(p.upd.length, 0, 'no videos update from the page');
+  err(p, 101); await wait(50); assert.equal(p.w.__flags.length, 2, 'the next Short is its own report');
+  assert.equal(JSON.parse(p.w.__flags[1].opts.body).p_external_id, 'b1bbbbbbbbb');
+});
+test('not reported: another origin, a non-block code (2, 153), a repeat for the same id; and an invalid id is never sent', async () => {
+  const p = page(); await wait(1800); click(p, qa(p, '#cbShortRow .cb-short')[0]);
+  err(p, 150, 'https://evil.example'); err(p, 2); err(p, 153); await wait(50); assert.equal(p.w.__flags.length, 0);
+  const H = p.w.KilCultureBrowse.host; H.report('a0aaaaaaaaa', 150); H.report('a0aaaaaaaaa', 150); H.report('bad id!', 150); H.report('a0aaaaaaaaa', 2); await wait(20);
+  assert.equal(p.w.__flags.length, 1, 'one report for the same id, none for a bad id or a non-block code');
+});
+test('flag RPC draft: records a flag only (never touches videos), validates input, only listed videos, rate limited, anon may call it, table closed; the rollback drops both', () => {
+  const up = fs.readFileSync(new URL('../../docs/proposed/PLAYABLE_FLAG_rpc.DRAFT.sql', import.meta.url), 'utf8'), down = fs.readFileSync(new URL('../../docs/proposed/PLAYABLE_FLAG_rpc.DRAFT.rollback.sql', import.meta.url), 'utf8');
+  const code = up.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.doesNotMatch(code, /update\s+public\.videos|delete\s+from\s+public\.videos|insert\s+into\s+public\.videos/i);
+  assert.match(code, /p_code not in \(5, 100, 101, 150, 152\)/); assert.match(code, /\^\[A-Za-z0-9_-\]\{11\}\$/); assert.match(code, /from public\.videos v where v\.provider = 'youtube' and v\.external_id = p_external_id/);
+  assert.match(code, /interval '1 minute'/); assert.match(code, /recent >= 200/); assert.match(code, /security definer set search_path = public, pg_temp/);
+  assert.match(code, /revoke all on public\.video_playable_flags from public, anon, authenticated/); assert.match(code, /grant execute on function public\.flag_video_unplayable\(text, int\) to anon, authenticated/);
+  assert.match(down, /drop function if exists public\.flag_video_unplayable\(text, int\)/); assert.match(down, /drop table if exists public\.video_playable_flags/); assert.doesNotMatch(down.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n'), /public\.videos\b(?!_)/);
 });

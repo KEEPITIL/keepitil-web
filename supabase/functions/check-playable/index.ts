@@ -35,20 +35,27 @@ Deno.serve(async (req: Request) => {
      A CONFIRMED block is always applied. */
   const capped = verdicts.length >= 4 && unknown.length * 2 >= verdicts.length;
   if (capped) console.warn(`check-playable: ${unknown.length} of ${verdicts.length} reads were unknown (bot check?): nothing written for them`);
-  let hidden = 0, kept = 0, raced = 0; const hiddenSample: Array<{ id: string; why: string }> = [];
+  let hidden = 0, kept = 0, raced = 0, stampRaced = 0, dupPrestate = 0; const hiddenSample: Array<{ id: string; why: string }> = [];
   for (const { row, v } of verdicts) {
     if (v.ok === null) continue;
     const meta = { ...(row.metadata ?? {}), playable_checked_at: now };
     if (v.ok === true) {
       if (dry) { kept++; continue; }
-      const k = await sb.from("videos").update({ metadata: meta }).eq("id", row.id).select("id");
-      if (k.error) console.warn(`check-playable: stamp failed for ${row.external_id}: ${k.error.message}`); else kept++;
+      /* compare-and-set like the hide: only a row that is still active and untouched since we read it gets the stamp (a stale write must not overwrite an admin edit or a hide) */
+      let kq = sb.from("videos").update({ metadata: meta }).eq("id", row.id).eq("embed_status", "active");
+      kq = row.updated_at == null ? kq.is("updated_at", null) : kq.eq("updated_at", row.updated_at);
+      const k = await kq.select("id");
+      if (k.error) console.warn(`check-playable: stamp failed for ${row.external_id}: ${k.error.message}`);
+      else if (!k.data || !k.data.length) { stampRaced++; console.warn(`check-playable: stamp skipped for ${row.external_id} (row changed since it was read)`); }
+      else kept++;
       continue;
     }
     if (dry) { hidden++; hiddenSample.push({ id: row.external_id, why: v.why }); continue; }
     /* hide with its saved pre-state in public.videos_playable_prestate (hidden_at = updated_at = the same instant, the SQL rollback's guard); if the save fails the video is NOT hidden */
     const saved = await sb.from("videos_playable_prestate").insert({ id: row.id, external_id: row.external_id, embed_status: "active", health_checked_at: row.health_checked_at ?? null, metadata: row.metadata ?? {}, updated_at: row.updated_at ?? now, reason: v.why, hidden_at: now });
-    if (saved.error && String(saved.error.code) !== "23505") { console.warn(`check-playable: pre-state not saved for ${row.external_id}: ${saved.error.message}`); continue; }
+    /* 23505 = a pre-state row for this video already exists (an earlier hide or a restore not cleaned up). Hiding now would be recorded against the OLD hidden_at, so the guarded rollback could restore the wrong state: skip the hide this run and report it. */
+    if (saved.error && String(saved.error.code) === "23505") { dupPrestate++; console.warn(`check-playable: ${row.external_id} not hidden: a pre-state row already exists`); continue; }
+    if (saved.error) { console.warn(`check-playable: pre-state not saved for ${row.external_id}: ${saved.error.message}`); continue; }
     /* CONDITIONAL hide: only if the row is still active AND untouched since we read it (same updated_at). Counted only when a row really changed. */
     let q = sb.from("videos").update({ embed_status: "unavailable", health_checked_at: now, updated_at: now, metadata: { ...meta, playable_hidden: v.why } }).eq("id", row.id).eq("embed_status", "active");
     q = row.updated_at == null ? q.is("updated_at", null) : q.eq("updated_at", row.updated_at);
@@ -59,5 +66,5 @@ Deno.serve(async (req: Request) => {
     const d = await sb.from("videos_playable_prestate").delete().eq("id", row.id).eq("hidden_at", now);
     if (d.error) console.warn(`check-playable: could not remove the unused pre-state for ${row.external_id}: ${d.error.message}`);
   }
-  return new Response(JSON.stringify({ ok: true, dry, examined: verdicts.length, playable: kept, hidden, not_hidden_row_changed: raced, unknown: unknown.length, unknown_capped: capped, hidden_sample: hiddenSample }), { headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, dry, examined: verdicts.length, playable: kept, hidden, not_hidden_row_changed: raced, stamp_skipped_row_changed: stampRaced, not_hidden_prestate_exists: dupPrestate, unknown: unknown.length, unknown_capped: capped, hidden_sample: hiddenSample }), { headers: { "Content-Type": "application/json" } });
 });

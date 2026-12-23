@@ -36,7 +36,7 @@ insert into public.videos_playable_prestate (id, external_id, embed_status, heal
   select v.id, v.external_id, v.embed_status, v.health_checked_at, v.metadata, v.updated_at, b.reason
     from public.videos v join pv_bad b using (external_id) where v.provider = 'youtube' and v.embed_status = 'active'
   on conflict (id) do nothing;
-update public.videos v set embed_status = 'unavailable', health_checked_at = now()
+update public.videos v set embed_status = 'unavailable', health_checked_at = now(), updated_at = now()   -- updated_at = the prestate's hidden_at (same transaction, same now()): the rollback's guard
  where v.provider = 'youtube' and v.embed_status = 'active' and v.id in (select p.id from public.videos_playable_prestate p join pv_bad b using (external_id));
 -- 3) proof: every hidden row has its saved state (expected: 14 / 14)
 select count(*) as hidden_now, count(*) filter (where p.id is not null) as with_saved_state from public.videos v join public.videos_playable_prestate p on p.id = v.id where v.embed_status = 'unavailable';

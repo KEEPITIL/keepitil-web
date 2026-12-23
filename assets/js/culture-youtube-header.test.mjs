@@ -213,19 +213,24 @@ test('the feed only asks for approved + embed_status=active rows (check-playable
 });
 
 const Y = await import('../../supabase/functions/_shared/yt-playability.mjs');
-const wp = (extra, status = 'OK') => '<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"' + status + '"},' + (extra || '"playableInEmbed":true') + '};</script>';
-test('playabilityOf: only a page that plays in the app is OK; age-restricted, non-embeddable, private/unlisted, US-blocked, non-OK are dropped; a bot check keeps the video', () => {
+const OKX = '"playableInEmbed":true,"availableCountries":["US","CA"]';
+const wp = (extra, status = 'OK') => '<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"' + status + '"},' + (extra == null ? OKX : extra) + '};</script>';
+test('playabilityOf, three outcomes: ok needs status OK + explicit playableInEmbed:true + a present country list with US; a confirmed block is false; a bot check or missing/empty field is unknown (null)', () => {
   assert.deepEqual(Y.playabilityOf(wp()), { ok: true, why: '' });
-  assert.equal(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["US","CA"]')).ok, true);
-  assert.match(Y.playabilityOf(wp('"playableInEmbed":false')).why, /embedding/);
-  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"contentRating":{"ytRating":"ytAgeRestricted"}')).why, /age/);
-  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"isPrivate":true')).why, /private/); assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"isUnlisted":true')).why, /unlisted/);
-  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["CA","GB"]')).why, /US/);
-  assert.equal(Y.playabilityOf(wp('', 'UNPLAYABLE')).ok, false); assert.equal(Y.playabilityOf(wp('', 'ERROR')).ok, false);
+  assert.match(Y.playabilityOf(wp('"playableInEmbed":false,"availableCountries":["US"]')).why, /embedding/);
+  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["US"],"contentRating":{"ytRating":"ytAgeRestricted"}')).why, /age/);
+  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["US"],"isPrivate":true')).why, /private/); assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["US"],"isUnlisted":true')).why, /unlisted/);
+  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["CA","GB"]')).why, /US/); assert.equal(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["CA","GB"]')).ok, false);
+  assert.equal(Y.playabilityOf(wp('', 'UNPLAYABLE')).ok, false); assert.equal(Y.playabilityOf(wp('', 'ERROR')).ok, false); assert.equal(Y.playabilityOf(wp('', 'LIVE_STREAM_OFFLINE')).ok, false);
+  // UNKNOWN, never ok: no explicit playableInEmbed, no country list, empty country list
+  assert.equal(Y.playabilityOf(wp('"availableCountries":["US"]')).ok, null, 'no explicit playableInEmbed');
+  assert.equal(Y.playabilityOf(wp('"playableInEmbed":true')).ok, null, 'no country list');
+  assert.equal(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":[]')).ok, null, 'empty country list');
   const login = (reason) => '<script>{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"' + reason + '"}}</script>';
   for (const r of ['Sign in to confirm your age', 'This video may be inappropriate for some users', 'Age-restricted video', 'Must be 18+ to view']) assert.equal(Y.playabilityOf(login(r)).ok, false, r);
-  for (const r of ['Sign in to confirm you\u2019re not a bot', 'Sign in: we could not verify this message', 'Unusual usage detected, sign in to continue', 'Sign in to confirm you\u2019re not a bot. Reload this page']) assert.equal(Y.playabilityOf(login(r)).ok, null, r);
+  for (const r of ['Sign in to confirm you\u2019re not a bot', 'Sign in: we could not verify this message', 'Unusual usage detected, sign in to continue', 'Sign in to confirm you\u2019re not a bot. Reload this page', 'Please log in']) assert.equal(Y.playabilityOf(login(r)).ok, null, r);
   assert.equal(Y.playabilityOf('<html>nothing</html>').ok, null); assert.equal(Y.playabilityOf('').ok, null);
+  assert.equal(Y.playabilityOf('<script>{"playabilityStatus": {"status": "OK"}, "playableInEmbed": true, "availableCountries": ["US"]}</script>').ok, true, 'spacing in the JSON does not matter');
 });
 test('checkPlayable: a failed or non-200 read decides nothing', async () => {
   assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: true, text: async () => wp() }))).ok, true);
@@ -233,10 +238,26 @@ test('checkPlayable: a failed or non-200 read decides nothing', async () => {
   assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: false, status: 429 }))).ok, null);
   assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => { throw new Error('offline'); })).ok, null);
 });
-test('check-playable function: hides (embed_status unavailable, nothing deleted), keeps the previous state, never retires on an undecided answer, has the half-blocked safety cap', () => {
+test('check-playable function: hides (embed_status unavailable, nothing deleted), keeps the previous state; unknown is never written; the cap counts only UNKNOWN reads and a confirmed block is always applied', () => {
   const t = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'), code = t.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-  assert.doesNotMatch(code, /\.delete\(|\.upsert\(|\.insert\(/); assert.match(code, /embed_status: "unavailable"/); assert.match(code, /playable_prestate/);
-  assert.match(code, /if \(v\.ok === null\) \{ undecided\+\+; continue; \}/); assert.match(code, /bad\.length \* 2 >= verdicts\.length/); assert.match(code, /\.eq\("embed_status", "active"\)/);
+  assert.doesNotMatch(code, /\.delete\(|\.upsert\(|\.insert\(/); assert.match(code, /embed_status: "unavailable"/); assert.match(code, /playable_prestate/); assert.match(code, /\.eq\("embed_status", "active"\)/);
+  assert.match(code, /if \(v\.ok === null\) continue;/); assert.match(code, /unknown\.length \* 2 >= verdicts\.length/); assert.match(code, /console\.warn\(/);
+  assert.doesNotMatch(code, /bad\.length \* 2/, 'blocked reads no longer trip the cap'); assert.doesNotMatch(code, /held/);
+});
+test('check-playable caller check: only the built-in service-role key passes, anything else gets 401 before any database read', async () => {
+  const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8');
+  assert.ok(src.indexOf('unauthorized') > 0 && src.indexOf('unauthorized') < src.indexOf('createClient(Deno.env') && src.indexOf('status: 401') < src.indexOf('.from("videos")'));
+  // run the real handler with a stubbed Deno
+  const body = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')), calls = [];
+  const js = body.replace('async (req: Request)', 'async (req)').replace('createClient(Deno.env.get("SUPABASE_URL")!', 'createClient(Deno.env.get("SUPABASE_URL")').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];');
+  const handler = new Function('Deno', 'createClient', 'checkPlayable', 'console', 'return ' + js)(
+    { env: { get: (k) => (k === 'SUPABASE_SERVICE_ROLE_KEY' ? 'SERVICE-KEY' : 'https://x.supabase.co') } },
+    () => { calls.push('client'); return { from: () => { calls.push('from'); const q = { select: () => q, eq: () => q, or: () => q, order: () => q, limit: () => Promise.resolve({ data: [], error: null }) }; return q; } }; },
+    async () => ({ ok: true }), { warn() {} });
+  const call = (h) => handler({ headers: { get: (n) => (n === 'Authorization' ? h : null) }, json: async () => ({}) });
+  for (const h of [null, '', 'Bearer ANON-KEY', 'Bearer SERVICE-KEY2', 'SERVICE', 'Bearer ']) { const r = await call(h); assert.equal(r.status, 401, String(h)); }
+  assert.deepEqual(calls, [], 'no client, no read before the check passes');
+  const ok = await call('Bearer SERVICE-KEY'); assert.equal(ok.status, 200); assert.deepEqual(calls, ['client', 'from']);
 });
 test('hide-stored-videos SQL (draft): saves the previous state BEFORE hiding, deletes nothing, only touches embed_status of the named active rows; the rollback restores first, forgets after', () => {
   const dir = new URL('../../docs/proposed/', import.meta.url), up = fs.readFileSync(new URL('PLAYABLE_ONLY_hide_videos.DRAFT.sql', dir), 'utf8'), down = fs.readFileSync(new URL('PLAYABLE_ONLY_hide_videos.DRAFT.rollback.sql', dir), 'utf8');
@@ -246,4 +267,19 @@ test('hide-stored-videos SQL (draft): saves the previous state BEFORE hiding, de
   const ids = [...up.matchAll(/^\s+\('([A-Za-z0-9_-]{11})', '/gm)].map((m) => m[1]); assert.ok(ids.length >= 10 && new Set(ids).size === ids.length);
   for (const id of ['BTuBIdI-4ys', 'jexS1iLBV9U', 'd0PHFuDZa10', 'jDc2pCmqleE']) assert.ok(ids.includes(id), id + ' (Joe\u2019s age-restricted Rinse FM videos)');
   assert.ok(code(down).indexOf('update public.videos') < code(down).indexOf('delete from public.videos_playable_prestate'));
+  assert.match(code(up), /embed_status = 'unavailable', health_checked_at = now\(\), updated_at = now\(\)/, 'hidden_at (default now()) = updated_at, same transaction');
+  assert.match(code(down), /where p\.id = v\.id and v\.embed_status = 'unavailable' and v\.updated_at = p\.hidden_at/, 'restore only an untouched row'); assert.match(code(down), /raise notice 'rollback SKIPPED/); assert.match(code(down), /delete from public\.videos_playable_prestate where id in \(select id from pv_restored\)/); assert.match(code(down), /if not exists \(select 1 from public\.videos_playable_prestate\) then drop table/);
+});
+test('check-playable run: 3 unknown + 1 confirmed block of 4: warning, nothing written for the unknowns, the block is STILL applied; all-ok writes only the checked stamp', async () => {
+  const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8');
+  const js = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')).replace('async (req: Request)', 'async (req)').replace('createClient(Deno.env.get("SUPABASE_URL")!', 'createClient(Deno.env.get("SUPABASE_URL")').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];');
+  const run = async (answers) => {
+    const writes = [], warns = [], rows = answers.map((_, i) => ({ id: 'id' + i, external_id: 'ext' + i, title: 't', metadata: {} }));
+    const client = () => ({ from: () => { const q = { select: () => q, eq: (c, v) => { if (c === 'id') writes.push([q._u, v]); return q; }, or: () => q, order: () => q, limit: () => Promise.resolve({ data: rows, error: null }), update: (u) => { q._u = u; return q; } }; return q; } });
+    const h = new Function('Deno', 'createClient', 'checkPlayable', 'console', 'setTimeout', 'return ' + js)({ env: { get: (k) => (k === 'SUPABASE_SERVICE_ROLE_KEY' ? 'K' : 'u') } }, client, async (id) => ({ ok: answers[Number(id.slice(3))], why: 'why' }), { warn: (m) => warns.push(m) }, (f) => f());
+    const r = await h({ headers: { get: () => 'Bearer K' }, json: async () => ({}) }); return { out: await r.json(), writes, warns };
+  };
+  const a = await run([null, null, null, false]);
+  assert.equal(a.warns.length, 1); assert.equal(a.out.hidden, 1); assert.equal(a.out.unknown, 3); assert.equal(a.writes.length, 1); assert.equal(a.writes[0][0].embed_status, 'unavailable'); assert.equal(a.writes[0][1], 'id3');
+  const b = await run([true, true, null, true]); assert.equal(b.warns.length, 0); assert.equal(b.writes.length, 3); assert.ok(b.writes.every((w) => !w[0].embed_status));
 });

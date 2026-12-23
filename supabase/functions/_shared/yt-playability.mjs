@@ -3,17 +3,28 @@
 //   { ok: true }              plays embedded
 //   { ok: false, why }        will not: embedding off, age-restricted, private/unlisted, blocked in the US, or any non-OK playability status
 //   { ok: null,  why }        cannot tell (unreadable page, bot check / plain sign-in wall): NEVER a drop on its own, so a bot check cannot wipe the list
+const AGE_WORDS = /\bage\b|age-restricted|inappropriate|\b18\+?\b/i, BOT_WORDS = /not a bot|sign in|log ?in|verify|unusual/i;
+// THREE outcomes (same rule as find-my-weed tools/learn-videos.js playabilityOf, passed by Echo and Duet):
+//   ok: true   status OK AND an explicit playableInEmbed:true AND a PRESENT, non-empty availableCountries list that includes US
+//   ok: false  a CONFIRMED per-video restriction (non-OK status, age-restricted, embedding off, private/unlisted, country list without US)
+//   ok: null   unknown: unreadable page, bot check / sign-in wall, or a missing/empty field. Never a drop on its own, never a pass.
 export function playabilityOf(html) {
-  const t = String(html == null ? '' : html), st = /"playabilityStatus":\{"status":"([A-Z_]+)"(?:,"reason":"([^"]*)")?/.exec(t);
+  const t = String(html == null ? '' : html), st = /"playabilityStatus"\s*:\s*\{\s*"status"\s*:\s*"([A-Z_]+)"(?:\s*,\s*"reason"\s*:\s*"([^"]*)")?/.exec(t);
   if (!st) return { ok: null, why: 'unreadable' };
-  // a bot check or plain sign-in wall ("Sign in to confirm you're not a bot") says nothing about the VIDEO. Only age wording (word boundaries) makes a sign-in wall a block.
-  if (st[1] === 'LOGIN_REQUIRED' && !/\bage\b|age-restricted|inappropriate|\b18\+?\b/i.test(st[2] || '')) return { ok: null, why: 'sign-in wall (bot check?)' };
-  if (st[1] !== 'OK') return { ok: false, why: 'playability ' + st[1] + (st[2] ? ' (' + st[2].slice(0, 60) + ')' : '') };
-  if (/"playableInEmbed":false/.test(t)) return { ok: false, why: 'embedding is off' };
+  const reason = st[2] || '';
+  if (st[1] !== 'OK') {
+    if (AGE_WORDS.test(reason)) return { ok: false, why: 'age-restricted' };
+    if (st[1] === 'LOGIN_REQUIRED' || BOT_WORDS.test(reason)) return { ok: null, why: 'sign-in wall (bot check?)' };   // says nothing about the VIDEO
+    return { ok: false, why: 'playability ' + st[1] + (reason ? ' (' + reason.slice(0, 60) + ')' : '') };
+  }
+  if (/"playableInEmbed"\s*:\s*false/.test(t)) return { ok: false, why: 'embedding is off' };
   if (/ytAgeRestricted/.test(t)) return { ok: false, why: 'age-restricted' };
-  if (/"isPrivate":true/.test(t)) return { ok: false, why: 'private' };
-  if (/"isUnlisted":true/.test(t)) return { ok: false, why: 'unlisted' };
-  const c = /"availableCountries":\[([^\]]*)\]/.exec(t); if (c && c[1].trim() && !/"US"/.test(c[1])) return { ok: false, why: 'not available in the US' };
+  if (/"isPrivate"\s*:\s*true/.test(t)) return { ok: false, why: 'private' };
+  if (/"isUnlisted"\s*:\s*true/.test(t)) return { ok: false, why: 'unlisted' };
+  const c = /"availableCountries"\s*:\s*\[([^\]]*)\]/.exec(t), list = c ? c[1].trim() : '';
+  if (list && !/"US"/.test(list)) return { ok: false, why: 'not available in the US' };
+  if (!/"playableInEmbed"\s*:\s*true/.test(t)) return { ok: null, why: 'no explicit playableInEmbed' };
+  if (!list) return { ok: null, why: 'no country list' };
   return { ok: true, why: '' };
 }
 // fetch the watch page and judge it; a failed fetch decides nothing

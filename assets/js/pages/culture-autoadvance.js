@@ -27,7 +27,7 @@
   function jump(y){ try{ window.scrollTo({top:y, left:0, behavior:'instant'}); }catch(e){ window.scrollTo(0,y); } }
   function settle(){
     if(done) return; done=true;
-    root.classList.add('cul-in');          /* landing out of the page; desktop frozen */
+    if(hero()) root.classList.add('cul-in');   /* landing out of the page; desktop frozen. No hero (browse layout) = no landing to leave, and nothing to freeze: the document scrolls */
     root.classList.remove('cul-landing','cul-moving');  /* mobile's card snap resumes, on cards only */
     jump(0);                               /* same frame: content stays exactly where it was */
     try{ window.dispatchEvent(new Event('scroll')); }catch(e){}

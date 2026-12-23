@@ -67,7 +67,7 @@ const BLOCKS = [
 },
 {
 "file": "assets/js/pages/culture-autoadvance.js",
-"hash": "3c01d0f9c3718a9a2f319b4cef4608ae41fb1e369a9d5395b41334a453e0868a"
+"hash": "bb8eda1f28c47ba478cf8bfa5154c246ffdb3c2532d941f28c3ab2ef0ba1fcce"
 }
 ];   // [file, sha256 of main's inline block (outer newlines trimmed)], in page order
 const body = (file) => read(file).replace(/^\/\*[\s\S]*?\*\/\n/, "").replace(/^\n+|\n+$/g, "");

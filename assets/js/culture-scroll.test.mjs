@@ -32,7 +32,7 @@ test('no hero: landing state ends, and a scroll to 600 is NOT snapped back to 0'
   const t = boot('<main class="wrap"><div id="culBrowse"></div></main>');
   await wait(60);
   assert.equal(t.doc.documentElement.classList.contains('cul-landing'), false, 'cul-landing removed');
-  assert.equal(t.doc.documentElement.classList.contains('cul-in'), true);
+  assert.equal(t.doc.documentElement.classList.contains('cul-in'), false, 'no hero = nothing to freeze: cul-in (desktop overflow:hidden lock) is NOT set');
   const before = t.forced();
   t.setY(600);
   await wait(20);
@@ -57,4 +57,20 @@ test('with a hero the landing is still held at 0 (legacy behaviour kept)', async
   w.eval(SRC('culture-head-snap.js'));
   y = 500; w.dispatchEvent(new w.Event('scroll'));
   assert.equal(forced, 1);
+});
+
+test('desktop (>=861px): the legacy document lock is scoped away from the browse layout, so html/body can scroll; the lock still exists for the old feed', () => {
+  const css = HTML.slice(HTML.indexOf('<style id="cul-advance-css">'), HTML.indexOf('</style>', HTML.indexOf('<style id="cul-advance-css">')));
+  const lockRules = [...css.matchAll(/html\.cul-in[^{]*\{[^}]*overflow:hidden[^}]*\}/g)].map((m) => m[0]);
+  assert.ok(lockRules.length >= 1, 'the lock rule is still there for a real feed');
+  for (const r of lockRules) assert.match(r.split('{')[0], /:not\(:has\(body\.cul-browse\)\)/, 'every overflow lock excludes body.cul-browse: ' + r.slice(0, 80));
+  const at = css.indexOf('@media(min-width:861px)'); assert.ok(at > 0 && css.indexOf('overflow:hidden') > at, 'the lock only ever applies at desktop width');
+});
+test('phone and desktop alike: with the browse layout the page ends in a scrollable state (no cul-landing, no cul-in), and a scroll is never forced back', async () => {
+  for (const width of [375, 1363]) {
+    const t = boot('<main class="wrap"><div id="culBrowse" data-w="' + width + '"></div></main>'); await wait(60);
+    const c = t.doc.documentElement.classList;
+    assert.equal(c.contains('cul-landing') || c.contains('cul-in'), false, width + 'px: no lock class');
+    const before = t.forced(); t.setY(900); await wait(10); assert.equal(t.forced(), before, width + 'px: scroll kept');
+  }
 });

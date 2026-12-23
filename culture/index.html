@@ -1659,9 +1659,11 @@ html.cul-in header.hero{display:none!important;}
    because that snap is what moves the feed one card per swipe — the hero it used to fight
    is gone, so it can only ever land on a card. */
 @media(min-width:861px){
-  html.cul-in{scroll-snap-type:none!important;}
-  html.cul-in, html.cul-in body{overflow:hidden!important;overscroll-behavior:none;}
+  /* The freeze belongs to the OLD feed, which scrolls inside .feedcol. The browse layout (body.cul-browse) has no scroller of its own: the DOCUMENT is its one scroll container, so the lock
+     must not apply to it (Echo, 12-22: desktop Culture frozen, wheel left scrollY at 0, html/body overflow-y:hidden). */
+  html.cul-in:not(:has(body.cul-browse)){scroll-snap-type:none!important;}
+  html.cul-in:not(:has(body.cul-browse)), html.cul-in:not(:has(body.cul-browse)) body{overflow:hidden!important;overscroll-behavior:none;}
 }
 </style>
-<script src="/assets/js/pages/culture-autoadvance.js?v=h3402b551"></script>
+<script src="/assets/js/pages/culture-autoadvance.js?v=hf3ab8e28"></script>
 </body></html>

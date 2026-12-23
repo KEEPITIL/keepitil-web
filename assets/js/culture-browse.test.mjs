@@ -64,11 +64,11 @@ test('no customer-facing \"watch on YouTube\" fallback text anywhere in the modu
 test('page: Culture = Videos, Shorts, Articles only; no CREATE chip/stat; chips + skeleton + player exist; script loaded', () => {
   assert.doesNotMatch(HTML, /data-tp="create"/);
   assert.doesNotMatch(HTML, /class="stat photos"/);
-  /* 12-22 (Joe, Muse's YouTube-mobile design): the clickable counters row is gone; chips are the ONLY filter; sections run Shorts, Articles, Videos (12-22 YouTube-app header; pills All | Articles | Shorts | Videos) */
+  /* 12-22 (Joe, Muse's YouTube-mobile design): the clickable counters row is gone; chips are the ONLY filter; sections run Articles, Videos, Shorts (Joe 12-22 own words; pills All | Articles | Videos | Shorts) */
   assert.doesNotMatch(HTML, /class="stats"|class="stat |id="cbK[AVS]"/);
-  assert.deepEqual([...HTML.matchAll(/class="cb-chip[^"]*"[^>]*data-ch="(\w+)"/g)].map((m) => m[1]), ['all', 'article', 'short', 'video']);
-  assert.deepEqual([...HTML.matchAll(/id="(cbSec(?:Article|Video|Short))"/g)].map((m) => m[1]), ['cbSecShort', 'cbSecArticle', 'cbSecVideo']);
-  assert.doesNotMatch(HTML.slice(HTML.indexOf('class="cb-chips"'), HTML.indexOf('id="cbSecShort"')), /cb-n/);
+  assert.deepEqual([...HTML.matchAll(/class="cb-chip[^"]*"[^>]*data-ch="(\w+)"/g)].map((m) => m[1]), ['all', 'article', 'video', 'short']);
+  assert.deepEqual([...HTML.matchAll(/id="(cbSec(?:Article|Video|Short))"/g)].map((m) => m[1]), ['cbSecArticle', 'cbSecVideo', 'cbSecShort']);
+  assert.doesNotMatch(HTML.slice(HTML.indexOf('class="cb-chips"'), HTML.indexOf('id="cbSecArticle"')), /cb-n/);
   ['cbVideoGrid', 'cbShortRow', 'cbArtGrid', 'cbPlayer', 'cbMute'].forEach((id) => assert.match(HTML, new RegExp('id="' + id + '"')));
   assert.match(HTML, /<script src="\/assets\/js\/pages\/culture-browse\.js\?v=h[0-9a-f]{8}"><\/script>/);
   assert.match(HTML, /\.cb-vid \.cb-thumb,\.cb-sk\.cb-vid\{aspect-ratio:16\/9\}/);

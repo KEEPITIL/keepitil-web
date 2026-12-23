@@ -14,9 +14,9 @@ test('video id from embed or source url (shorts, watch, youtu.be), none for junk
   assert.equal(B.isNative({ embed_url: 'https://x.co/a.mp4?x=1' }), true);
   assert.equal(B.isNative({ embed_url: 'https://www.youtube.com/embed/abcdefghijk' }), false);
 });
-test('blocked videos: player error 100/101/150 and oEmbed 401/404 hide; 200 ok; 5xx unknown (kept)', () => {
-  [100, 101, 150, '150'].forEach((c) => assert.equal(B.isBlockedCode(c), true));
-  [2, 5, 0, undefined].forEach((c) => assert.equal(B.isBlockedCode(c), false));
+test('blocked videos: player error 5/100/101/150/152 and oEmbed 401/404 hide; 200 ok; 5xx unknown (kept)', () => {
+  [5, 100, 101, 150, '150', 152].forEach((c) => assert.equal(B.isBlockedCode(c), true));
+  [2, 153, 0, undefined].forEach((c) => assert.equal(B.isBlockedCode(c), false));
   assert.equal(B.oembedVerdict(401), 'bad'); assert.equal(B.oembedVerdict(404), 'bad'); assert.equal(B.oembedVerdict(200), 'ok'); assert.equal(B.oembedVerdict(503), 'unknown'); assert.equal(B.oembedVerdict(403), 'unknown'); assert.equal(B.oembedVerdict(429), 'unknown');
   const rows = [{ embed_url: 'https://www.youtube.com/embed/aaaaaaaaaaa' }, { embed_url: 'https://www.youtube.com/embed/bbbbbbbbbbb' }, { embed_url: 'https://x.co/a.mp4' }];
   assert.deepEqual(B.visible(rows, { aaaaaaaaaaa: 1 }).map((r) => r.embed_url), ['https://www.youtube.com/embed/bbbbbbbbbbb', 'https://x.co/a.mp4']);

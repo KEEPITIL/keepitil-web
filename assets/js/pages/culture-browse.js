@@ -50,7 +50,7 @@
   /* The rows to show: anything flagged bad (and not expired) on this device is hidden. */
   function visible(rows, bad, now) { return (rows || []).filter(function (r) { var id = ytId(r); return !(id && isBad(bad, id, now)); }); }
   /* YouTube player error codes that mean "cannot play embedded". */
-  function isBlockedCode(c) { c = Number(c); return c === 100 || c === 101 || c === 150; }
+  function isBlockedCode(c) { c = Number(c); return c === 5 || c === 100 || c === 101 || c === 150 || c === 152; }
   /* oEmbed status -> can it embed? 200 yes; 401 (embedding off / age-restricted) and 404 (gone / private) no; anything else: unknown, keep. */
   function oembedVerdict(status) { return status === 401 || status === 404 ? 'bad' : (status === 200 ? 'ok' : 'unknown'); }   /* 403 / 429 / 5xx = rate limit or outage: never cached, never hides */
   /* One shared mute state. el can be a native <video>/<audio> (muted property) or a YouTube iframe (postMessage). */

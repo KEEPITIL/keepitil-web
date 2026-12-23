@@ -22,7 +22,7 @@ Deno.serve(async (req: Request) => {
   const claim = await sb.from("playable_run_lock").update({ last_run_at: new Date().toISOString() }).eq("id", 1).lt("last_run_at", new Date(Date.now() - 50 * 60 * 1000).toISOString()).select("id");   // atomic: only one caller wins
   if (claim.error || !claim.data || !claim.data.length) return new Response(JSON.stringify({ ok: false, error: claim.error ? "lock unavailable" : "ran less than 50 minutes ago" }), { status: claim.error ? 503 : 429, headers: { "Content-Type": "application/json" } });
   const cutoff = new Date(Date.now() - maxAgeHours * 3600 * 1000).toISOString();
-  const { data: rows, error } = await sb.from("videos").select("id, external_id, title, metadata")
+  const { data: rows, error } = await sb.from("videos").select("id, external_id, title, metadata, health_checked_at, updated_at")
     .eq("provider", "youtube").eq("embed_status", "active")
     .or(`metadata->>playable_checked_at.is.null,metadata->>playable_checked_at.lt.${cutoff}`)
     .order("created_at", { ascending: false }).limit(limit);
@@ -41,7 +41,11 @@ Deno.serve(async (req: Request) => {
     const meta = { ...(row.metadata ?? {}), playable_checked_at: now };
     if (v.ok === true) { kept++; if (!dry) await sb.from("videos").update({ metadata: meta }).eq("id", row.id); continue; }
     hidden++;
-    if (!dry) await sb.from("videos").update({ embed_status: "unavailable", health_checked_at: now, metadata: { ...meta, playable_hidden: v.why, playable_prestate: { embed_status: "active", health_checked_at: row.health_checked_at ?? null } } }).eq("id", row.id);
+    if (dry) continue;
+    /* hide with its saved pre-state in public.videos_playable_prestate (hidden_at = updated_at = the same instant, the SQL rollback's guard); if the save fails the video is NOT hidden */
+    const saved = await sb.from("videos_playable_prestate").insert({ id: row.id, external_id: row.external_id, embed_status: "active", health_checked_at: row.health_checked_at ?? null, metadata: row.metadata ?? {}, updated_at: row.updated_at ?? now, reason: v.why, hidden_at: now });
+    if (saved.error && String(saved.error.code) !== "23505") { console.warn(`check-playable: pre-state not saved for ${row.external_id}: ${saved.error.message}`); continue; }
+    await sb.from("videos").update({ embed_status: "unavailable", health_checked_at: now, updated_at: now, metadata: { ...meta, playable_hidden: v.why } }).eq("id", row.id);
   }
   return new Response(JSON.stringify({ ok: true, dry, examined: verdicts.length, playable: kept, hidden, unknown: unknown.length, unknown_capped: capped, hidden_sample: bad.slice(0, 20).map((x) => ({ id: x.row.external_id, why: x.v.why })) }), { headers: { "Content-Type": "application/json" } });
 });

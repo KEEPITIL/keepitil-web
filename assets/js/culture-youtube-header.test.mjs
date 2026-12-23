@@ -213,45 +213,58 @@ test('the feed only asks for approved + embed_status=active rows (check-playable
 });
 
 const Y = await import('../../supabase/functions/_shared/yt-playability.mjs');
-const OKX = '"playableInEmbed":true,"availableCountries":["US","CA"]';
-const wp = (extra, status = 'OK') => '<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"' + status + '"},' + (extra == null ? OKX : extra) + '};</script>';
-test('playabilityOf, three outcomes: ok needs status OK + explicit playableInEmbed:true + a present country list with US; a confirmed block is false; a bot check or missing/empty field is unknown (null)', () => {
-  assert.deepEqual(Y.playabilityOf(wp()), { ok: true, why: '' });
-  assert.match(Y.playabilityOf(wp('"playableInEmbed":false,"availableCountries":["US"]')).why, /embedding/);
-  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["US"],"contentRating":{"ytRating":"ytAgeRestricted"}')).why, /age/);
-  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["US"],"isPrivate":true')).why, /private/); assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["US"],"isUnlisted":true')).why, /unlisted/);
-  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["CA","GB"]')).why, /US/); assert.equal(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["CA","GB"]')).ok, false);
-  assert.equal(Y.playabilityOf(wp('', 'UNPLAYABLE')).ok, false); assert.equal(Y.playabilityOf(wp('', 'ERROR')).ok, false); assert.equal(Y.playabilityOf(wp('', 'LIVE_STREAM_OFFLINE')).ok, false);
-  // UNKNOWN, never ok: no explicit playableInEmbed, no country list, empty country list
-  assert.equal(Y.playabilityOf(wp('"availableCountries":["US"]')).ok, null, 'no explicit playableInEmbed');
-  assert.equal(Y.playabilityOf(wp('"playableInEmbed":true')).ok, null, 'no country list');
-  assert.equal(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":[]')).ok, null, 'empty country list');
-  const login = (reason) => '<script>{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"' + reason + '"}}</script>';
-  for (const r of ['Sign in to confirm your age', 'This video may be inappropriate for some users', 'Age-restricted video', 'Must be 18+ to view']) assert.equal(Y.playabilityOf(login(r)).ok, false, r);
-  for (const r of ['Sign in to confirm you\u2019re not a bot', 'Sign in: we could not verify this message', 'Unusual usage detected, sign in to continue', 'Sign in to confirm you\u2019re not a bot. Reload this page', 'Please log in']) assert.equal(Y.playabilityOf(login(r)).ok, null, r);
-  assert.equal(Y.playabilityOf('<html>nothing</html>').ok, null); assert.equal(Y.playabilityOf('').ok, null);
-  assert.equal(Y.playabilityOf('<script>{"playabilityStatus": {"status": "OK"}, "playableInEmbed": true, "availableCountries": ["US"]}</script>').ok, true, 'spacing in the JSON does not matter');
+// a watch page the way YouTube serves it: the player object assigned to ytInitialPlayerResponse, plus unrelated JSON elsewhere
+const PR = (o = {}) => { const ps = Object.assign({ status: 'OK', playableInEmbed: true }, o.ps || {}); const r = { playabilityStatus: ps, videoDetails: Object.assign({ videoId: 'x' }, o.vd || {}), microformat: { playerMicroformatRenderer: Object.assign({ availableCountries: ['US', 'CA'] }, o.mf || {}) } };
+  if (o.noMf) delete r.microformat; return r; };
+const wpage = (o, extra = '') => '<html><script>var ytInitialPlayerResponse = ' + JSON.stringify(PR(o)) + ';</script><script>var other = ' + extra + ';</script></html>';
+const wp = wpage;
+test('playabilityOf parses only the ytInitialPlayerResponse object: ok needs OK + playabilityStatus.playableInEmbed:true + microformat availableCountries with US; unrelated nested flags prove nothing', () => {
+  assert.deepEqual(Y.playabilityOf(wpage()), { ok: true, why: '' });
+  // TRAPS: flags that look right but live elsewhere on the page / in other objects
+  assert.equal(Y.playabilityOf('<script>var ytInitialPlayerResponse = ' + JSON.stringify({ playabilityStatus: { status: 'OK' }, microformat: { playerMicroformatRenderer: {} } }) + ';</script><script>var related = {"playableInEmbed":true,"availableCountries":["US"]};</script>').ok, null, 'nested flags in another blob are not proof');
+  assert.equal(Y.playabilityOf('<script>var ytInitialPlayerResponse = ' + JSON.stringify({ playabilityStatus: { status: 'OK', playableInEmbed: true }, videoDetails: { shortDescription: 'x "availableCountries":["US"]' } }) + ';</script>').ok, null, 'text inside a string is not proof');
+  assert.equal(Y.playabilityOf('<script>var other = {"playabilityStatus":{"status":"OK","playableInEmbed":true}}; var ytInitialPlayerResponse = ' + JSON.stringify({ playabilityStatus: { status: 'UNPLAYABLE', reason: 'Video unavailable' } }) + ';</script>').ok, false, 'the player object decides, not an earlier look-alike');
+  assert.equal(Y.playabilityOf(wpage({ ps: { playableInEmbed: false } }, '{"playableInEmbed":true}')).ok, false, 'embedding off in the player object wins over a nested true');
+  assert.equal(Y.playabilityOf(wpage({ mf: { availableCountries: ['CA', 'GB'] } }, '{"availableCountries":["US"]}')).ok, false, 'a US elsewhere does not rescue a US-less list');
+  assert.equal(Y.playabilityOf('<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"OK","playableInEmbed":true,"x":"}\\"{"},"microformat":{"playerMicroformatRenderer":{"availableCountries":["US"]}}};</script>').ok, true, 'braces and quotes inside strings do not break the cut');
+  assert.equal(Y.playabilityOf('<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"OK"').ok, null, 'truncated / invalid JSON is unknown'); assert.equal(Y.playabilityOf('<html>nothing</html>').ok, null); assert.equal(Y.playabilityOf('').ok, null);
+});
+test('playabilityOf blocked (confirmed): age wording, embedding off, private, unlisted, removed / "Video unavailable", region without US, live not started', () => {
+  assert.equal(Y.playabilityOf(wpage({ ps: { playableInEmbed: false } })).why, 'embedding is off');
+  assert.equal(Y.playabilityOf(wpage({ ps: { contentRating: { ytRating: 'ytAgeRestricted' } } })).why, 'age-restricted');
+  assert.equal(Y.playabilityOf(wpage({ vd: { isPrivate: true } })).why, 'private'); assert.equal(Y.playabilityOf(wpage({ mf: { isUnlisted: true } })).why, 'unlisted');
+  const c = wpage({ mf: { availableCountries: ['CA', 'GB'] } }); assert.equal(Y.playabilityOf(c).ok, false); assert.match(Y.playabilityOf(c).why, /US/);
+  for (const reason of ['Video unavailable', 'This video has been removed by the uploader', 'This video is no longer available because the YouTube account was terminated', 'This video is private', 'The uploader has not made this video available in your country', 'This video contains content from X, who has blocked it in your country']) assert.equal(Y.playabilityOf(wpage({ ps: { status: 'UNPLAYABLE', reason, playableInEmbed: undefined } })).ok, false, reason);
+  assert.equal(Y.playabilityOf(wpage({ ps: { status: 'ERROR', reason: 'Video unavailable' } })).ok, false);
+  assert.equal(Y.playabilityOf(wpage({ ps: { status: 'LIVE_STREAM_OFFLINE', reason: 'This live event will begin in a few moments.' } })).ok, false);
+  for (const reason of ['Sign in to confirm your age', 'This video may be inappropriate for some users', 'Age-restricted video', 'Must be 18+ to view']) assert.equal(Y.playabilityOf(wpage({ ps: { status: 'LOGIN_REQUIRED', reason } })).ok, false, reason);
+});
+test('playabilityOf unknown (never a drop, never a pass): generic ERROR/UNPLAYABLE with no specific reason, bot check / sign-in wall, missing or empty fields', () => {
+  for (const reason of ['', 'Something went wrong. Try again later', 'An error occurred. Please try again later.', 'This content isn\u2019t available.']) for (const status of ['ERROR', 'UNPLAYABLE']) assert.equal(Y.playabilityOf(wpage({ ps: { status, reason, playableInEmbed: undefined } })).ok, null, status + ' / ' + reason);
+  for (const reason of ['Sign in to confirm you\u2019re not a bot', 'Sign in: we could not verify this message', 'Unusual usage detected, sign in to continue', 'Please log in']) assert.equal(Y.playabilityOf(wpage({ ps: { status: 'LOGIN_REQUIRED', reason } })).ok, null, reason);
+  assert.equal(Y.playabilityOf(wpage({ ps: { playableInEmbed: undefined } })).ok, null, 'no explicit playableInEmbed');
+  assert.equal(Y.playabilityOf(wpage({ noMf: true })).ok, null, 'no microformat / country list'); assert.equal(Y.playabilityOf(wpage({ mf: { availableCountries: [] } })).ok, null, 'empty country list');
 });
 test('checkPlayable: a failed or non-200 read decides nothing', async () => {
   assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: true, text: async () => wp() }))).ok, true);
-  assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: true, text: async () => wp('"playableInEmbed":false') }))).ok, false);
+  assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: true, text: async () => wp({ ps: { playableInEmbed: false } }) }))).ok, false);
   assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: false, status: 429 }))).ok, null);
   assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => { throw new Error('offline'); })).ok, null);
 });
 test('check-playable function: hides (embed_status unavailable, nothing deleted), keeps the previous state; unknown is never written; the cap counts only UNKNOWN reads and a confirmed block is always applied', () => {
   const t = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'), code = t.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-  assert.doesNotMatch(code, /\.delete\(|\.upsert\(|\.insert\(/); assert.match(code, /embed_status: "unavailable"/); assert.match(code, /playable_prestate/); assert.match(code, /\.eq\("embed_status", "active"\)/);
+  assert.doesNotMatch(code, /\.delete\(|\.upsert\(/); assert.equal((code.match(/\.insert\(/g) || []).length, 1); assert.match(code, /from\("videos_playable_prestate"\)\.insert\(/); assert.match(code, /embed_status: "unavailable"/); assert.match(code, /playable_prestate/); assert.match(code, /\.eq\("embed_status", "active"\)/);
   assert.match(code, /if \(v\.ok === null\) continue;/); assert.match(code, /unknown\.length \* 2 >= verdicts\.length/); assert.match(code, /console\.warn\(/);
   assert.doesNotMatch(code, /bad\.length \* 2/, 'blocked reads no longer trip the cap'); assert.doesNotMatch(code, /held/);
 });
 // a stub of the function's environment: the lock row, the videos rows, every read/write recorded
-function runPlayable({ locked = false, answers = [true], body = {} } = {}) {
+function runPlayable({ locked = false, answers = [true], body = {}, failPrestate = false } = {}) {
   const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8');
   const js = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')).replace('async (req: Request)', 'async (req)').replace(/\)!/g, ')').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];');
-  const log = { lockClaims: 0, reads: [], videoReads: 0, videoWrites: [], limit: null, warns: [] }, rows = answers.map((_, i) => ({ id: 'id' + i, external_id: 'ext' + i, title: 't', metadata: {} }));
+  const log = { prestate: [], failPrestate: false, lockClaims: 0, reads: [], videoReads: 0, videoWrites: [], limit: null, warns: [] }, rows = answers.map((_, i) => ({ id: 'id' + i, external_id: 'ext' + i, title: 't', metadata: {} }));
   const client = () => ({ from: (t) => {
     const q = { select: () => (t === 'playable_run_lock' ? Promise.resolve({ data: locked ? [] : [{ id: 1 }], error: null }) : q), eq: (c, v) => { if (t === 'videos' && c === 'id') log.videoWrites.push([q._u, v]); return q; }, lt: () => q, or: () => q, order: () => q,
-      limit: (n) => { log.videoReads++; log.limit = n; return Promise.resolve({ data: rows, error: null }); }, update: (u) => { if (t === 'playable_run_lock') log.lockClaims++; q._u = u; return q; } };
+      limit: (n) => { log.videoReads++; log.limit = n; return Promise.resolve({ data: rows, error: null }); }, update: (u) => { if (t === 'playable_run_lock') log.lockClaims++; q._u = u; return q; }, insert: (r) => { log.prestate.push(r); return Promise.resolve({ error: failPrestate ? { message: 'x', code: '42P01' } : null }); } };
     return q; } });
   const h = new Function('Deno', 'createClient', 'checkPlayable', 'console', 'setTimeout', 'return ' + js)({ env: { get: () => 'K' } }, client, async (id) => { log.reads.push(id); return { ok: answers[Number(id.slice(3))], why: 'w' }; }, { warn: (m) => log.warns.push(m) }, (f) => f());
   return h({ headers: { get: () => 'Bearer ANON' }, json: async () => body }).then((r) => ({ r, log }));
@@ -276,4 +289,10 @@ test('check-playable run: 3 unknown + 1 confirmed block of 4: warning, nothing w
   const a = await runPlayable({ answers: [null, null, null, false] });
   assert.equal(a.log.warns.length, 1); assert.equal((await a.r.json()).hidden, 1); assert.equal(a.log.videoWrites.length, 1); assert.equal(a.log.videoWrites[0][0].embed_status, 'unavailable'); assert.equal(a.log.videoWrites[0][1], 'id3');
   const b = await runPlayable({ answers: [true, true, null, true] }); assert.equal(b.log.warns.length, 0); assert.equal(b.log.videoWrites.length, 3); assert.ok(b.log.videoWrites.every((w) => !w[0].embed_status));
+});
+test('the function\u2019s own hides save the pre-state and set updated_at = hidden_at in the same statement, so the SQL rollback guard covers them; no saved pre-state = not hidden', async () => {
+  const a = await runPlayable({ answers: [true, false] }); assert.equal(a.log.prestate.length, 1);
+  const pre = a.log.prestate[0], upd = a.log.videoWrites.find((w) => w[0].embed_status === 'unavailable')[0];
+  assert.equal(pre.id, 'id1'); assert.equal(pre.embed_status, 'active'); assert.ok(pre.hidden_at); assert.equal(upd.updated_at, pre.hidden_at, 'updated_at = hidden_at');
+  const b = await runPlayable({ answers: [false], failPrestate: true }); assert.equal(b.log.videoWrites.filter((w) => w[0].embed_status).length, 0, 'pre-state not saved: not hidden');
 });

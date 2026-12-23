@@ -34,7 +34,7 @@ test('once the fetches settle, skeletons are gone; a search with no hit then say
   assert.ok(g.querySelector('.empty'), 'No matches after settle'); assert.equal(g.querySelector('.skel'), null);
 });
 test('negative control: with the loading rule removed the first paint has no skeleton (the test can fail)', () => {
-  const mutant = JS.replace('var loading=!_settled&&!list.length&&!failed;', 'var loading=false;');
+  const mutant = JS.replace('var loading=(!_settled||srcState(kind)===\'loading\')&&!list.length&&!failed;', 'var loading=false;');
   assert.notEqual(mutant, JS, 'the mutation applied');
   const w = page(); w.fetch = () => new Promise(() => {}); w.eval(mutant);
   assert.equal(w.document.getElementById('grid').querySelector('.skel'), null);

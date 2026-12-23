@@ -15,11 +15,11 @@ const run = async (js) => {
   return { w, urls };
 };
 
-test('no request to rpc/list_brands; the four roster reads that exist all fire', async () => {
+test('no request to rpc/list_brands; the three roster reads that exist all fire', async () => {
   const { urls } = await run(JS);
   assert.equal(urls.filter((u) => /list_brands/.test(u)).length, 0);
-  for (const t of ['profile_meta', 'blog_articles', '/events?', '/venues?']) assert.ok(urls.some((u) => u.includes(t)), t);
-  assert.equal(urls.length, 4);
+  for (const t of ['profile_meta', 'blog_articles', '/venues?']) assert.ok(urls.some((u) => u.includes(t)), t);
+  assert.equal(urls.length, 3);
 });
 test('the page still settles without it (skeletons gone, Brands stat/tab stay hidden as today)', async () => {
   const { w } = await run(JS);
@@ -28,7 +28,7 @@ test('the page still settles without it (skeletons gone, Brands stat/tab stay hi
   assert.equal(w.document.getElementById('cB').parentNode.style.display, 'none');
 });
 test('negative control: the old call re-added is caught by the request check', async () => {
-  const old = JS.replace('var _pending=4;', "var _pending=5; fetch(U+'/rest/v1/rpc/list_brands',{method:'POST',body:'{}'}).then(function(){_done();});");
+  const old = JS.replace('var _pending=3;', "var _pending=4; fetch(U+'/rest/v1/rpc/list_brands',{method:'POST',body:'{}'}).then(function(){_done();});");
   assert.notEqual(old, JS, 'the mutation applied');
   const { urls } = await run(old);
   assert.equal(urls.filter((u) => /list_brands/.test(u)).length, 1);

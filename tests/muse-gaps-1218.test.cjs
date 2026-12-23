@@ -10,11 +10,10 @@ const ROOT = path.join(__dirname, '..');
 const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const text = (html) => html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-test('Connect: no "0 Services" in the served HTML (the Services stat is an empty hidden shell)', () => {
+test('Connect: exactly Artists | Brands | Venues (Joe 12-22 17:40): no Services or Events tab/stat in the served HTML', () => {
   const h = rd('connect/index.html');
-  assert.match(h, /<div class="stat services" id="statSvc" style="display:none" hidden><\/div>/);
-  assert.doesNotMatch(text(h.replace(/<button data-k="services">Services<\/button>/, '')), /\b0\s+Services\b/);
-  assert.match(h, /<button data-k="services">Services<\/button>/, 'the Services filter tab stays (it lists real profiles when there are some)');
+  assert.doesNotMatch(h, /statSvc|data-k="services"|data-k="event"|id="cE"/);
+  assert.doesNotMatch(text(h), /\b0\s+Services\b/);
 });
 
 test('event page template: no "Private event", "password protected", "Tickets" or "Buy" words in the static HTML', () => {

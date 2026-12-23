@@ -30,8 +30,7 @@ test('owner nudge: shown only to the owner while draft/review; opens Edit Profil
   assert.ok(!mk('published', true).cta.el, 'published: no nudge'); assert.ok(!mk('review', false).cta.el, 'visitors never see it'); assert.ok(!mk('hidden', true).cta.el, 'staff-hidden: no nudge');
   assert.ok(!/data-click="[^"]*[Nn]udge/.test(src));
 });
-test('Connect: Services stat shows only when there is at least one Services listing', () => {
-  assert.ok(/id="statSvc" style="display:none"/.test(chtml));
-  assert.ok(/const showSvc=\(\)=>\{var n=cnt\('services'\)/.test(conn));
-  assert.strictEqual((conn.match(/showSvc\(\);/g) || []).length, 3);
+test('Connect: no Services stat and no showSvc hook (Connect is exactly three categories)', () => {
+  assert.ok(!/statSvc/.test(chtml));
+  assert.ok(!/showSvc/.test(conn));
 });

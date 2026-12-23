@@ -22,21 +22,17 @@ const KL={artist:'Artist',brand:'Brand',organizer:'Organizer',venue:'Venue',serv
 const KIND_MATCH={artist:['artist'],brand:['brand','organizer'],venue:['venue'],services:['services'],event:['event']};
 const matchesKind=(x,k)=>(KIND_MATCH[k]||[k]).some(kk=>(x.kinds||[]).includes(kk));
 const cnt=k=>DATA.filter(x=>matchesKind(x,k)).length;
-/* Services stat shows only once at least one Services listing is published (same rule as the Services tab). */
-const showSvc=()=>{var n=cnt('services'),w=document.getElementById('statSvc'),c=document.getElementById('cS');if(w&&c){c.textContent=n;w.style.display=n>0?'':'none';}};
 /* HONEST HERO COUNTS (rendering truth, 2026-12-18): the stats read "–" until every roster fetch has settled, so a visitor (or a crawler snapshot) never sees a "0" that only means "not loaded yet". Once settled a category with no published entries is hidden, the same rule syncTabs() applies to its tab. */
 let _settled=false;
 /* PER-SOURCE LOAD STATE (Echo's #707 review, 12-22): a failed fetch, an HTTP error or the 10 s timeout used to look exactly like a valid empty list ("No brands yet"). Each roster source is loading | ok | failed; an empty category whose source failed says so and offers Try again, and its hero count stays a dash instead of a 0 nobody measured. */
-const SRC={profile:'loading',articles:'loading',events:'loading',venues:'loading'};
-const KIND_SRC={artist:['articles'],brand:['profile'],venue:['profile','venues'],services:['profile'],event:['events']};
+const SRC={profile:'loading',articles:'loading',venues:'loading'};
+const KIND_SRC={artist:['articles'],brand:['profile'],venue:['profile','venues']};   /* Connect = exactly Artists | Brands | Venues (Joe 12-22 17:40); events live on Discover only */
 const srcState=k=>{var l=KIND_SRC[k]||[];return l.some(n=>SRC[n]==='failed')?'failed':(l.some(n=>SRC[n]==='loading')?'loading':'ok');};
-/* the events query is capped (limit=60): at the cap the count is a floor, never a total */
-const EV_CAP=60; let _evCapped=false;
-const fmtN=(k,n)=>n+((k==='event'&&_evCapped)?'+':'');
+const fmtN=(k,n)=>n;
 const curKind=()=>{try{return kind;}catch(e){return 'artist';}};   /* kind is declared further down; the first paintStats() runs before it */
 /* HERO COUNT FOLLOWS THE SELECTED TAB (Joe 12-22): one stat, the tab's own count ("15 ARTISTS", "N BRANDS", "N VENUES", "N EVENTS"). While loading it reads a dash in the same box; once settled an empty category reads 0 (its tab stays, with an empty state). */
-const paintStats=()=>{var k=curKind();[['cA','artist'],['cB','brand'],['cV','venue'],['cE','event']].forEach(function(p){var el=document.getElementById(p[0]);if(!el)return;var n=cnt(p[1]);el.textContent=(srcState(p[1])==='failed'&&!n)?'\u2013':(_settled?fmtN(p[1],n):(n?fmtN(p[1],n):'\u2013'));var w=el.parentNode;if(w)w.style.display=(p[1]===k)?'':'none';});};
-paintStats();showSvc();
+const paintStats=()=>{var k=curKind();[['cA','artist'],['cB','brand'],['cV','venue']].forEach(function(p){var el=document.getElementById(p[0]);if(!el)return;var n=cnt(p[1]);el.textContent=(srcState(p[1])==='failed'&&!n)?'\u2013':(_settled?fmtN(p[1],n):(n?fmtN(p[1],n):'\u2013'));var w=el.parentNode;if(w)w.style.display=(p[1]===k)?'':'none';});};
+paintStats();
 // ---- genre buckets (tightened) ----
 const BUCKETS=[['House',['house','tech house','deep house','bass house','latin house','jackin house','soulful house','organic house','disco tech','afro house','afro','disco']],
 ['Techno',['techno','hard techno','minimal techno','deep techno','dark techno','acid techno','ambient techno','melodic techno','peak-time','hypnotic','industrial','minimal','deep tech','psychedelic industrial techno','acid']],
@@ -59,7 +55,7 @@ function typeValues(kind){const items=DATA.filter(x=>matchesKind(x,kind));return
 let kind='artist',q='',sub=null; // sub={facet:'genre'|'type',val}
 try{
   var _k=new URLSearchParams(location.search).get('kind');
-  if(_k && ['artist','brand','venue','services','event'].indexOf(_k)!==-1) kind=_k;
+  if(_k && ['artist','brand','venue'].indexOf(_k)!==-1) kind=_k;
 }catch(e){}
 function initials(n){return (n||'?').split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();}
 function desc(x){return x.genre||x.category||x.type||'';}
@@ -124,7 +120,7 @@ function syncTabs(){
   var seg=document.getElementById('seg'); if(!seg) return;
   var btns=[...seg.children];
   /* Artists is the landing tab and always carries the pinned Get Featured card, so it is never empty. */
-  var has=k=>k!=='services'||cnt(k)>0;   /* Joe 12-22 (replaces the 12-13 hide-when-empty order): Artists, Brands, Venues, Events always show; an empty one gets an empty state. Services still appears only once it has a listing. */
+  var has=k=>true;   /* Joe 12-22 (replaces the 12-13 hide-when-empty order): Artists, Brands, Venues, Events always show; an empty one gets an empty state. Services still appears only once it has a listing. */
   btns.forEach(b=>{b.style.display=has(b.dataset.k)?'':'none';});
   var open=btns.filter(b=>has(b.dataset.k)).map(b=>b.dataset.k);
   if(open.length&&!_picked) kind=open.includes(_want)?_want:open[0];
@@ -163,7 +159,7 @@ function render(){
   paintStats();
   var pinned=(kind==='artist'&&!ql&&!sub)?pinnedCard():'';
   /* FIRST PAINT: until every roster fetch has settled, an empty result means "not loaded yet", never "no matches": show skeleton cards (after the pinned card), not a blank grid or the empty message. */
-  var loading=!_settled&&!list.length&&!failed;
+  var loading=(!_settled||srcState(kind)==='loading')&&!list.length&&!failed;
   g.innerHTML=list.length?(pinned+list.map(card).join('')):(loading?(pinned+skels()):(pinned||emptyHtml));
   g.setAttribute('aria-busy',loading?'true':'false');
   var rb=document.getElementById('connectRetry'); if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent='Retrying\u2026'; if(window.__kilConnectRetry) window.__kilConnectRetry(); };
@@ -211,7 +207,7 @@ renderSubs();render();
     if(!live.length) throw 0;
     live.sort(function(a,b){return a._order-b._order;});
     DATA=live;
-    paintStats();showSvc();
+    paintStats();
     renderSubs();render();
   }).catch(function(){/* sheet not shared/unreachable -> keep built-in roster */});
 })();
@@ -224,17 +220,18 @@ renderSubs();render();
   /* Artist articles live at /article/artist/<slug>/ (a directory); without the slash every card costs a 301 hop. */
   function artistHref(a){ var h = a.url || ('/article/artist/'+a.artist_slug); return /^\/article\/artist\/[^\/?#]+$/.test(h) ? h+'/' : h; }
   function _dedupe(){ var h={}; DATA.forEach(function(x){ h[String(x.blog||'').toLowerCase()]=1; h[String(x.name||'').toLowerCase()]=1; }); return h; }
-  var _pending=4; function _done(){ if(--_pending<=0){ _settled=true; _refresh(); } }
-  function _refresh(){ paintStats();showSvc(); renderSubs();render(); }
+  var _pending=3; function _done(){ if(--_pending<=0){ _settled=true; _refresh(); } }
+  function _refresh(){ paintStats(); renderSubs();render(); }
   /* If the fetches hang (offline / blocked), stop showing skeletons after 10 s and fall back to the honest state. */
   setTimeout(function(){ Object.keys(SRC).forEach(function(n){ if(SRC[n]==='loading') SRC[n]='failed'; }); if(!_settled) _settled=true; _refresh(); },10000);   /* a source still silent at 10 s counts as failed (a late answer still lands and clears it) */
   var HDR={headers:{apikey:K,Authorization:'Bearer '+K}};
   function load(name,url,onRows){
     SRC[name]='loading';
+    var _t=setTimeout(function(){ if(SRC[name]==='loading'){ SRC[name]='failed'; _refresh(); } },10000);   /* every load, first or retried, gets its own 10 s (Duet nit on #709) */
     return fetch(url,HDR).then(function(r){ if(r.ok===false) throw new Error('http '+r.status); return r.json(); })
       .then(function(rows){ if(!Array.isArray(rows)) throw new Error('shape'); onRows(rows); SRC[name]='ok'; })
       .catch(function(){ SRC[name]='failed'; })
-      .then(function(){ _done(); _refresh(); });
+      .then(function(){ clearTimeout(_t); _done(); _refresh(); });
   }
   var LOADERS={};
   window.__kilConnectRetry=function(){ Object.keys(LOADERS).forEach(function(n){ if(SRC[n]==='failed') LOADERS[n](); }); _refresh(); };
@@ -246,7 +243,7 @@ renderSubs();render();
       rows.forEach(function(p){
         var blog='/profile?slug='+p.slug;
         if(have[blog.toLowerCase()]||have[String(p.display_name||'').toLowerCase()]) return;
-        var kind=['brand','organizer','venue','services'].indexOf(p.account_type)>-1?p.account_type:(['venue','services'].indexOf(p.entity_category)>-1?p.entity_category:'');
+        var kind=['brand','organizer','venue'].indexOf(p.account_type)>-1?p.account_type:(p.entity_category==='venue'?'venue':'');   /* Services listings are not a Connect category */
         if(!kind) return;
         DATA.push({name:p.display_name||p.slug, city:p.location||'', county:'', genre:'', ig:'', img:p.cover_url||p.avatar_url||'', blog:blog, type:(p.account_type==='artist'?'DJ':''), kinds:[kind], keepitil:true});
       });
@@ -272,22 +269,7 @@ renderSubs();render();
       });
     }); }; LOADERS.articles();
 
-  /* EVENT POSTS (Joe 12-11 via KODE): one card per PUBLISHED event a member created, read straight from the same `events` row the
-     /create-event wizard writes (title, flyer, date, venue, organizer) and linking to its event page. No second entry and no new table: edit,
-     unpublish or cancel changes the row, so the card follows. Member-created = owner_handle is set (imported listings have none and stay on Discover).
-     Newest first by created_at. Every string goes through card() / escHtml. */
-  LOADERS.events=function(){ load('events',U+'/rest/v1/events?select=slug,title,venue,city,state,starts_at,tz,cover_url,owner_handle,created_at,show_on_explore&status=eq.published&owner_handle=not.is.null&or=(show_on_explore.is.null,show_on_explore.eq.true)&order=created_at.desc&limit=60',function(rows){
-      if(rows.length>=EV_CAP) _evCapped=true;
-      if(!rows.length) return;
-      var have=_dedupe();
-      rows.forEach(function(e){
-        if(!e||!/^[a-z0-9][a-z0-9-]{0,200}$/.test(String(e.slug||''))) return;
-        var href='/event?e='+encodeURIComponent(e.slug);
-        if(have[href.toLowerCase()]) return;
-        var when=''; try{ when=e.starts_at?new Date(e.starts_at).toLocaleDateString('en-US',{timeZone:e.tz||'America/Los_Angeles',weekday:'short',month:'short',day:'numeric',year:'numeric'}):''; }catch(x){}
-        DATA.push({name:e.title||e.slug, city:e.city||'', county:'', genre:[when,e.venue].filter(Boolean).join(' \u00B7 '), ig:e.owner_handle||'', img:e.cover_url||'', blog:href, type:'Event', kinds:['event'], keepitil:true});   /* ig = the organizer's handle, shown as @handle on the card */
-      });
-    }); }; LOADERS.events();
+  /* No events loader: Connect lists Artists, Brands and Venues only (Joe 12-22 17:40: "exactly 3 categories"). Member events stay on Discover. */
 
   // venues (incl. auto-created from events) from the venues table -> venue.html
   LOADERS.venues=function(){ load('venues',U+'/rest/v1/venues?select=slug,name,city,cover_url,logo_url&status=eq.published',function(rows){

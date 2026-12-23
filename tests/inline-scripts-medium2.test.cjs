@@ -19,7 +19,8 @@ const BLOCKS = [
 // 2026-12-21 (KODE): the rpc/list_brands call is gone (function absent on prod, 404 on every load); _pending 5 -> 4; test: assets/js/connect-no-list-brands.test.mjs. Was 578ae498…a29e.
 // 2026-12-22 (Joe via KODE): four category tabs always show, hero count follows the tab, per-category empty state and search prompt; test: assets/js/connect-categories.test.mjs. Was 64a51ac6…10fc.
 // 2026-12-22 (Echo #707 review): per-source loading/ok/failed state, Try again, capped Events count; test: assets/js/connect-source-states.test.mjs. Was 55bfc7ad…a4.
-"hash": "87dbf1b414f3fd3c032dd5bddef85561a105e489c68a8404a69c3689ee646bcb"
+// 2026-12-22 17:40 (Joe via KODE): Connect is exactly Artists | Brands | Venues: Events loader, Events/Services tabs and stats removed; each load (retries too) has its own 10 s timeout. Was 87dbf1b4…bcb.
+"hash": "a9b73b42323bda2bc02c527de68d3f3a4effea970122e62cce19a8e84fc408c0"
 },
 {
 "page": "earn/index.html",

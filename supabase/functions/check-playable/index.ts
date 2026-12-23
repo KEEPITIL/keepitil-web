@@ -35,17 +35,29 @@ Deno.serve(async (req: Request) => {
      A CONFIRMED block is always applied. */
   const capped = verdicts.length >= 4 && unknown.length * 2 >= verdicts.length;
   if (capped) console.warn(`check-playable: ${unknown.length} of ${verdicts.length} reads were unknown (bot check?): nothing written for them`);
-  let hidden = 0, kept = 0;
+  let hidden = 0, kept = 0, raced = 0; const hiddenSample: Array<{ id: string; why: string }> = [];
   for (const { row, v } of verdicts) {
     if (v.ok === null) continue;
     const meta = { ...(row.metadata ?? {}), playable_checked_at: now };
-    if (v.ok === true) { kept++; if (!dry) await sb.from("videos").update({ metadata: meta }).eq("id", row.id); continue; }
-    hidden++;
-    if (dry) continue;
+    if (v.ok === true) {
+      if (dry) { kept++; continue; }
+      const k = await sb.from("videos").update({ metadata: meta }).eq("id", row.id).select("id");
+      if (k.error) console.warn(`check-playable: stamp failed for ${row.external_id}: ${k.error.message}`); else kept++;
+      continue;
+    }
+    if (dry) { hidden++; hiddenSample.push({ id: row.external_id, why: v.why }); continue; }
     /* hide with its saved pre-state in public.videos_playable_prestate (hidden_at = updated_at = the same instant, the SQL rollback's guard); if the save fails the video is NOT hidden */
     const saved = await sb.from("videos_playable_prestate").insert({ id: row.id, external_id: row.external_id, embed_status: "active", health_checked_at: row.health_checked_at ?? null, metadata: row.metadata ?? {}, updated_at: row.updated_at ?? now, reason: v.why, hidden_at: now });
     if (saved.error && String(saved.error.code) !== "23505") { console.warn(`check-playable: pre-state not saved for ${row.external_id}: ${saved.error.message}`); continue; }
-    await sb.from("videos").update({ embed_status: "unavailable", health_checked_at: now, updated_at: now, metadata: { ...meta, playable_hidden: v.why } }).eq("id", row.id);
+    /* CONDITIONAL hide: only if the row is still active AND untouched since we read it (same updated_at). Counted only when a row really changed. */
+    let q = sb.from("videos").update({ embed_status: "unavailable", health_checked_at: now, updated_at: now, metadata: { ...meta, playable_hidden: v.why } }).eq("id", row.id).eq("embed_status", "active");
+    q = row.updated_at == null ? q.is("updated_at", null) : q.eq("updated_at", row.updated_at);
+    const h = await q.select("id");
+    if (!h.error && h.data && h.data.length) { hidden++; if (hiddenSample.length < 20) hiddenSample.push({ id: row.external_id, why: v.why }); continue; }
+    /* nothing changed (raced with an edit, or the update failed): remove the pre-state row we just inserted so the rollback never "restores" a row we did not hide */
+    raced++; console.warn(`check-playable: ${row.external_id} not hidden (${h.error ? h.error.message : "row changed since it was read"})`);
+    const d = await sb.from("videos_playable_prestate").delete().eq("id", row.id).eq("hidden_at", now);
+    if (d.error) console.warn(`check-playable: could not remove the unused pre-state for ${row.external_id}: ${d.error.message}`);
   }
-  return new Response(JSON.stringify({ ok: true, dry, examined: verdicts.length, playable: kept, hidden, unknown: unknown.length, unknown_capped: capped, hidden_sample: bad.slice(0, 20).map((x) => ({ id: x.row.external_id, why: x.v.why })) }), { headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, dry, examined: verdicts.length, playable: kept, hidden, not_hidden_row_changed: raced, unknown: unknown.length, unknown_capped: capped, hidden_sample: hiddenSample }), { headers: { "Content-Type": "application/json" } });
 });

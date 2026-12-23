@@ -253,18 +253,21 @@ test('checkPlayable: a failed or non-200 read decides nothing', async () => {
 });
 test('check-playable function: hides (embed_status unavailable, nothing deleted), keeps the previous state; unknown is never written; the cap counts only UNKNOWN reads and a confirmed block is always applied', () => {
   const t = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'), code = t.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-  assert.doesNotMatch(code, /\.delete\(|\.upsert\(/); assert.equal((code.match(/\.insert\(/g) || []).length, 1); assert.match(code, /from\("videos_playable_prestate"\)\.insert\(/); assert.match(code, /embed_status: "unavailable"/); assert.match(code, /playable_prestate/); assert.match(code, /\.eq\("embed_status", "active"\)/);
+  assert.doesNotMatch(code, /\.upsert\(/); assert.equal((code.match(/\.delete\(/g) || []).length, 1); assert.match(code, /from\("videos_playable_prestate"\)\.delete\(\)/); assert.equal((code.match(/\.insert\(/g) || []).length, 1); assert.match(code, /from\("videos_playable_prestate"\)\.insert\(/); assert.match(code, /embed_status: "unavailable"/); assert.match(code, /playable_prestate/); assert.match(code, /\.eq\("embed_status", "active"\)/);
   assert.match(code, /if \(v\.ok === null\) continue;/); assert.match(code, /unknown\.length \* 2 >= verdicts\.length/); assert.match(code, /console\.warn\(/);
   assert.doesNotMatch(code, /bad\.length \* 2/, 'blocked reads no longer trip the cap'); assert.doesNotMatch(code, /held/);
 });
 // a stub of the function's environment: the lock row, the videos rows, every read/write recorded
-function runPlayable({ locked = false, answers = [true], body = {}, failPrestate = false } = {}) {
+function runPlayable({ locked = false, answers = [true], body = {}, failPrestate = false, raced = false } = {}) {
   const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8');
-  const js = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')).replace('async (req: Request)', 'async (req)').replace(/\)!/g, ')').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];');
-  const log = { prestate: [], failPrestate: false, lockClaims: 0, reads: [], videoReads: 0, videoWrites: [], limit: null, warns: [] }, rows = answers.map((_, i) => ({ id: 'id' + i, external_id: 'ext' + i, title: 't', metadata: {} }));
+  const js = src.slice(src.indexOf('Deno.serve(') + 'Deno.serve('.length, src.lastIndexOf(');')).replace('async (req: Request)', 'async (req)').replace(/\)!/g, ')').replace('const verdicts: Array<{ row: any; v: { ok: boolean | null; why: string } }> = [];', 'const verdicts = [];').replace('const hiddenSample: Array<{ id: string; why: string }> = [];', 'const hiddenSample = [];');
+  const log = { prestate: [], prestateDeleted: [], hideFilters: [], warnsAll: [], prestate0: 0, failPrestate: false, lockClaims: 0, reads: [], videoReads: 0, videoWrites: [], limit: null, warns: [] }, rows = answers.map((_, i) => ({ id: 'id' + i, external_id: 'ext' + i, title: 't', metadata: {}, updated_at: '2026-12-01T00:00:00Z' }));
   const client = () => ({ from: (t) => {
-    const q = { select: () => (t === 'playable_run_lock' ? Promise.resolve({ data: locked ? [] : [{ id: 1 }], error: null }) : q), eq: (c, v) => { if (t === 'videos' && c === 'id') log.videoWrites.push([q._u, v]); return q; }, lt: () => q, or: () => q, order: () => q,
+    const q = { select: (c) => (t === 'playable_run_lock' ? Promise.resolve({ data: locked ? [] : [{ id: 1 }], error: null }) : (c === 'id' ? Promise.resolve({ data: q._u && q._u.embed_status && raced ? [] : [{ id: 'x' }], error: null }) : q)),
+      eq: (c, v) => { if (t === 'videos' && c === 'id') log.videoWrites.push([q._u, v]); if (t === 'videos' && q._u && q._u.embed_status) log.hideFilters.push([c, v]); if (t === 'videos_playable_prestate' && q._del) log.prestateDeleted.push([c, v]); return q; }, is: (c, v) => { log.hideFilters.push([c, v]); return q; },
+      delete: () => { q._del = true; return q; }, lt: () => q, or: () => q, order: () => q,
       limit: (n) => { log.videoReads++; log.limit = n; return Promise.resolve({ data: rows, error: null }); }, update: (u) => { if (t === 'playable_run_lock') log.lockClaims++; q._u = u; return q; }, insert: (r) => { log.prestate.push(r); return Promise.resolve({ error: failPrestate ? { message: 'x', code: '42P01' } : null }); } };
+    Object.defineProperty(q, 'then', { get() { return q._del ? (f) => f({ error: null }) : undefined; } });
     return q; } });
   const h = new Function('Deno', 'createClient', 'checkPlayable', 'console', 'setTimeout', 'return ' + js)({ env: { get: () => 'K' } }, client, async (id) => { log.reads.push(id); return { ok: answers[Number(id.slice(3))], why: 'w' }; }, { warn: (m) => log.warns.push(m) }, (f) => f());
   return h({ headers: { get: () => 'Bearer ANON' }, json: async () => body }).then((r) => ({ r, log }));
@@ -295,4 +298,19 @@ test('the function\u2019s own hides save the pre-state and set updated_at = hidd
   const pre = a.log.prestate[0], upd = a.log.videoWrites.find((w) => w[0].embed_status === 'unavailable')[0];
   assert.equal(pre.id, 'id1'); assert.equal(pre.embed_status, 'active'); assert.ok(pre.hidden_at); assert.equal(upd.updated_at, pre.hidden_at, 'updated_at = hidden_at');
   const b = await runPlayable({ answers: [false], failPrestate: true }); assert.equal(b.log.videoWrites.filter((w) => w[0].embed_status).length, 0, 'pre-state not saved: not hidden');
+});
+
+test('check-playable hide is CONDITIONAL (still active AND same updated_at as read), counted only when a row changed; if nothing changed the pre-state row it inserted is deleted', async () => {
+  const a = await runPlayable({ answers: [false] }); assert.equal((await a.r.json()).hidden, 1);
+  assert.deepEqual(a.log.hideFilters.filter((f) => f[0] !== 'id'), [['embed_status', 'active'], ['updated_at', '2026-12-01T00:00:00Z']]); assert.deepEqual(a.log.prestateDeleted, []);
+  const b = await runPlayable({ answers: [false], raced: true }), j = await b.r.json();
+  assert.equal(j.hidden, 0, 'not counted: the row did not change'); assert.equal(j.not_hidden_row_changed, 1); assert.deepEqual(j.hidden_sample, []);
+  assert.deepEqual(b.log.prestateDeleted, [['id', 'id0'], ['hidden_at', b.log.prestate[0].hidden_at]], 'the pre-state it just inserted is removed');
+  const src = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'); assert.match(src, /\.eq\("embed_status", "active"\)/); assert.match(src, /const h = await q\.select\("id"\)/); assert.match(src, /const k = await sb\.from\("videos"\)\.update\(\{ metadata: meta \}\)\.eq\("id", row\.id\)\.select\("id"\)/); assert.match(src, /if \(k\.error\)/);
+});
+test('playabilityOf: a temporary / service / player-error message is UNKNOWN even with the word "unavailable"; only clear video wording is a confirmed block', () => {
+  for (const reason of ['Service temporarily unavailable. Please try again later.', 'This service is currently unavailable', 'Network error. Try again later', 'Playback error. Please try again.', 'An error occurred. Please try again later.', 'Server unavailable', 'Temporarily unavailable', 'The player is unavailable right now, try again'])
+    for (const status of ['ERROR', 'UNPLAYABLE']) assert.equal(Y.playabilityOf(wpage({ ps: { status, reason, playableInEmbed: undefined } })).ok, null, status + ' / ' + reason);
+  for (const reason of ['Video unavailable', 'This video is unavailable', 'This video is no longer available because the YouTube account was terminated', 'This video has been removed by the uploader', 'This video is private', 'Private video', 'This video contains content from X, who has blocked it on copyright grounds', 'The uploader has not made this video available in your country', 'Video unavailable. Watch on YouTube (embedding is disabled)'])
+    for (const status of ['ERROR', 'UNPLAYABLE']) assert.equal(Y.playabilityOf(wpage({ ps: { status, reason, playableInEmbed: undefined } })).ok, false, status + ' / ' + reason);
 });

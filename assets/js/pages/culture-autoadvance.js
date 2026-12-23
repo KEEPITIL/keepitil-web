@@ -35,7 +35,7 @@
   }
   function advance(instant){
     if(started) return; started=true;
-    var h=hero(), w=wrap(); if(!h||!w){ done=true; return; }
+    var h=hero(), w=wrap(); if(!h||!w){ settle(); return; }   /* no landing hero (the browse layout has none): settle() ends the landing state, or head-snap pins the page at scrollY 0 forever */
     var reduce=false; try{ reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
     var t=target();
     if(instant||reduce||t<=0){ settle(); return; }
@@ -72,7 +72,7 @@
   }, true);
 
   function arm(){
-    var h=hero(); if(!h){ return; }
+    var h=hero(); if(!h){ started=true; settle(); return; }   /* same: nothing to slide, so the page must not stay in the landing state */
     var bg=getComputedStyle(h).backgroundImage||'', m=bg.match(/url\(["']?([^"')]+)["']?\)/);
     var go=function(){ if(!started) setTimeout(function(){ advance(false); }, 1500); };
     var once=false, fire=function(){ if(once) return; once=true; go(); };

@@ -10,11 +10,11 @@ const HTML = fs.readFileSync(new URL('../../culture/index.html', import.meta.url
 const SRC = (f) => fs.readFileSync(new URL('./pages/' + f, import.meta.url), 'utf8');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('page: header row 1 = "Search KEEPITIL" search + ONE bell; row 2 = pills All | Articles | Shorts | Videos; no big CULTURE title; sections Shorts, Articles, Videos', () => {
+test('page: header row 1 = "Search KEEPITIL" search + ONE bell; row 2 = pills All | Articles | Videos | Shorts; no big CULTURE title; sections Articles, Videos, Shorts (Joe 12-22: 1.) Articles 2.) videos 3.) shorts)', () => {
   assert.match(HTML, /<input id="cbSearch" type="search" placeholder="Search KEEPITIL"/);
   assert.equal([...HTML.matchAll(/id="cbBell"/g)].length, 1);
-  assert.deepEqual([...HTML.matchAll(/class="cb-chip[^"]*"[^>]*data-ch="(\w+)"/g)].map((m) => m[1]), ['all', 'article', 'short', 'video']);
-  assert.deepEqual([...HTML.matchAll(/id="(cbSec(?:Article|Video|Short))"/g)].map((m) => m[1]), ['cbSecShort', 'cbSecArticle', 'cbSecVideo']);
+  assert.deepEqual([...HTML.matchAll(/class="cb-chip[^"]*"[^>]*data-ch="(\w+)"/g)].map((m) => m[1]), ['all', 'article', 'video', 'short']);
+  assert.deepEqual([...HTML.matchAll(/id="(cbSec(?:Article|Video|Short))"/g)].map((m) => m[1]), ['cbSecArticle', 'cbSecVideo', 'cbSecShort']);
   assert.doesNotMatch(HTML, /<header class="hero">/, 'the big title header is gone');
   assert.doesNotMatch(HTML, /<h1 aria-hidden="true">CULTURE<\/h1>/);
   assert.match(HTML, /<h1 class="kil-sr-only">CULTURE/, 'the page keeps a screen-reader h1');

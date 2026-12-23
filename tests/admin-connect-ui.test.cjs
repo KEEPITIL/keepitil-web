@@ -47,13 +47,13 @@ test('Hide asks; OK sets status hidden then reloads; Show sets published', async
 
 test('Edit sends only the changed fields, including the category; no change sends nothing', async () => {
   const [doc, el] = mk();
-  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_edit_profile: ok });
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_get_profile: { data: { ok: true, row: Object.assign({}, P, { bio: 'Real bio', about: 'Real about' }) }, error: null }, admin_edit_profile: ok });
   await C.mount(el, sb, doc, {});
-  el.querySelector('.ac-acts .ac-btn').click();
+  el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
   let f = el.querySelector('.ac-edit'); const submit = () => f.dispatchEvent(new f.ownerDocument.defaultView.Event('submit', { cancelable: true }));
   submit(); await tick(); assert.equal(sb.calls.filter((c) => c[0] === 'admin_edit_profile').length, 0);
   assert.equal(el.querySelector('.ac-edit'), null, 'no change closes the form');
-  el.querySelector('.ac-acts .ac-btn').click(); f = el.querySelector('.ac-edit');
+  el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick(); f = el.querySelector('.ac-edit');
   el.querySelectorAll('.ac-edit .ac-in')[0].value = 'Nick D.'; f.querySelector('select').value = 'brand'; submit(); await tick(); await tick();
   assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_profile')[1], { p_slug: 'nick-doe', p_fields: { display_name: 'Nick D.', entity_category: 'brand' }, p_note: null });
 });
@@ -87,4 +87,70 @@ test('Show runs the publish gate: its refusal text is shown as text in the panel
   assert.equal(m.querySelector('b'), null, 'text, never HTML');
   assert.equal(sb.calls.filter((c) => c[0] === 'admin_list_profiles').length, 1, 'no reload after a refusal');
   assert.match(el.querySelector('.ac-state').textContent, /Hidden/);
+});
+
+const full = (o) => ({ data: { ok: true, row: o }, error: null });
+test('DATA LOSS FIX: the edit form loads the FULL row (existing bio/about/booking note show), and saving one field never sends the others', async () => {
+  const [doc, el] = mk();
+  const row = Object.assign({}, P, { tagline: 'A very long tagline that the list only previews', bio: 'Real bio text', about: 'Real about text' });
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([Object.assign({}, P, { tagline: 'A very long tag' })]), admin_get_profile: full(row), admin_edit_profile: ok });
+  await C.mount(el, sb, doc, {}); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_get_profile')[1], { p_slug: 'nick-doe' });
+  const vals = [...el.querySelectorAll('.ac-edit .ac-in')].map((i) => i.value);
+  assert.ok(vals.includes('Real bio text') && vals.includes('Real about text') && vals.includes('A very long tagline that the list only previews'), 'the real text is in the form: ' + vals);
+  const f = el.querySelector('.ac-edit'); const ins = [...f.querySelectorAll('.ac-in')];
+  ins[0].value = 'Nick Renamed';
+  f.dispatchEvent(new f.ownerDocument.defaultView.Event('submit', { cancelable: true })); await tick(); await tick();
+  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_profile')[1].p_fields, { display_name: 'Nick Renamed' }, 'only the changed field; bio/about/tagline untouched');
+});
+
+test('venue edit form loads about + booking note too, and a no-change save sends nothing', async () => {
+  const [doc, el] = mk(); const V = { slug: 'the-room', name: 'The Room', city: 'LB', status: 'published' };
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_venues: { data: { ok: true, rows: [V], counts: { all: 1 } }, error: null },
+    admin_get_venue: full(Object.assign({}, V, { about: 'Long about', booking_note: 'Call us' })), admin_edit_venue: ok });
+  await C.mount(el, sb, doc, { kind: 'venues' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  const vals = [...el.querySelectorAll('.ac-edit .ac-in')].map((i) => i.value); assert.ok(vals.includes('Long about') && vals.includes('Call us'), String(vals));
+  const f = el.querySelector('.ac-edit'); f.dispatchEvent(new f.ownerDocument.defaultView.Event('submit', { cancelable: true })); await tick();
+  assert.equal(sb.calls.filter((c) => c[0] === 'admin_edit_venue').length, 0);
+});
+
+test('if the full row cannot be loaded there is NO form (never an empty one) and the reason shows', async () => {
+  const [doc, el] = mk();
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_get_profile: { data: { ok: false, error: 'no such profile' }, error: null } });
+  await C.mount(el, sb, doc, {}); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  assert.equal(el.querySelector('.ac-edit'), null); assert.match(el.querySelector('.ac-msg').textContent, /no such profile/);
+});
+
+test('paging: Older sends (updated_at, slug) of the last row; 51 profiles show "Showing 1-50 of 51"; Newer returns', async () => {
+  const [doc, el] = mk();
+  const rows = (n, s0) => Array.from({ length: n }, (_, i) => Object.assign({}, P, { slug: 'p' + (s0 + i), display_name: 'P' + (s0 + i), updated_at: '2026-12-01T00:00:' + String(59 - (s0 + i) % 60).padStart(2, '0') + 'Z' }));
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: (a) => ({ data: { ok: true, rows: a.p_before_updated ? rows(1, 50) : rows(50, 0), has_more: !a.p_before_updated, counts: { all: 51 } }, error: null }) });
+  await C.mount(el, sb, doc, {});
+  assert.match(el.querySelector('.ac-pg').textContent, /Showing 1-50 of 51 · page 1/);
+  const btn = (t) => [...el.querySelectorAll('.ac-pager .ac-btn')].find((b) => b.textContent === t);
+  btn('Older').click(); await tick(); await tick();
+  const c2 = sb.calls.filter((c) => c[0] === 'admin_list_profiles')[1][1]; const last = rows(50, 0)[49];
+  assert.deepEqual([c2.p_before_updated, c2.p_before_slug], [last.updated_at, last.slug]);
+  assert.match(el.querySelector('.ac-pg').textContent, /Showing 51-51 of 51 · page 2/); assert.equal(btn('Older').disabled, true);
+  btn('Newer').click(); await tick(); await tick(); assert.equal(el.querySelectorAll('.ac-row').length, 50);
+});
+
+test('rapid tab switch: a stale reply never overwrites the latest tab', async () => {
+  const [doc, el] = mk(); let release; const slow = new Promise((r) => { release = r; });
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: (a) => (a.p_filter === 'artists' ? slow : LIST([Object.assign({}, P, { display_name: 'FRESH BRAND' })])) });
+  await C.mount(el, sb, doc, {});
+  [...el.querySelectorAll('.ac-tab')].find((b) => /^Artists/.test(b.textContent)).click(); await tick();
+  [...el.querySelectorAll('.ac-tab')].find((b) => /^Brands/.test(b.textContent)).click(); await tick(); await tick();
+  release(LIST([Object.assign({}, P, { display_name: 'STALE ARTIST' })])); await tick(); await tick();
+  assert.match(el.textContent, /FRESH BRAND/); assert.doesNotMatch(el.textContent, /STALE ARTIST/);
+  assert.ok([...el.querySelectorAll('.ac-tab.on')].some((b) => /^Brands/.test(b.textContent)));
+});
+
+test('a row\'s buttons are disabled while its action is pending; a second click is ignored', async () => {
+  const [doc, el] = mk(); let release, n = 0; const slow = new Promise((r) => { release = r; });
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_profiles: LIST([P]), admin_set_profile_status: () => { n++; return slow; } });
+  await C.mount(el, sb, doc, {}, () => true);
+  const row = el.querySelector('.ac-row'); const b = () => [...row.querySelectorAll('.ac-acts .ac-btn')];
+  b()[1].click(); await tick(); assert.ok(b().every((x) => x.disabled)); b()[0].click(); b()[1].click(); await tick(); assert.equal(n, 1);
+  release(ok); await tick(); await tick(); await tick(); assert.ok([...el.querySelectorAll('.ac-row .ac-btn')].every((x) => !x.disabled));
 });

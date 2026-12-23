@@ -9,14 +9,15 @@ create table if not exists public.admin_connect_audit (
 alter table public.admin_connect_audit enable row level security;
 revoke all on public.admin_connect_audit from public, anon, authenticated;
 
--- LIST profiles. filters: all | artists | brands | organizers | venues | hidden | review
-create or replace function public.admin_list_profiles(p_filter text default 'all', p_q text default null, p_limit int default 50, p_offset int default 0)
+-- LIST profiles. filters: all | artists | brands | organizers | venues | hidden | review. KEYSET paging, newest first by (updated_at, slug): pass the last row's updated_at + slug as p_before_updated / p_before_slug. has_more + counts[filter] = total.
+-- The list shows a SHORT tagline preview only; it is for display. The edit form never uses it: it loads the full row with admin_get_profile.
+create or replace function public.admin_list_profiles(p_filter text default 'all', p_q text default null, p_limit int default 50, p_before_updated timestamptz default null, p_before_slug text default null)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare flt text := coalesce(p_filter, 'all'); q text := nullif(btrim(coalesce(p_q, '')), ''); lim int := least(greatest(coalesce(p_limit, 50), 1), 200); off int := greatest(coalesce(p_offset, 0), 0); rows jsonb; counts jsonb;
+declare flt text := coalesce(p_filter, 'all'); q text := nullif(btrim(coalesce(p_q, '')), ''); lim int := least(greatest(coalesce(p_limit, 50), 1), 200); rows jsonb; counts jsonb; more boolean;
 begin
   if not public.is_admin() then return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
   if flt not in ('all', 'artists', 'brands', 'organizers', 'venues', 'hidden', 'review') then return jsonb_build_object('ok', false, 'error', 'bad filter'); end if;
-  select coalesce(jsonb_agg(to_jsonb(t) order by t.updated_at desc), '[]'::jsonb) into rows from (
+  select coalesce(jsonb_agg(to_jsonb(t) order by t.updated_at desc, t.slug desc), '[]'::jsonb) into rows from (
     select slug, display_name, handle, location, account_type, entity_category, status, updated_at, left(coalesce(tagline, ''), 120) as tagline
       from public.profile_meta m
      where (q is null or display_name ilike '%' || q || '%' or slug ilike '%' || q || '%' or handle ilike '%' || q || '%')
@@ -25,11 +26,14 @@ begin
                     when 'organizers' then coalesce(entity_category, '') = 'organizer' or account_type = 'editorial_organizer'
                     when 'venues' then coalesce(entity_category, '') = 'venue' or account_type = 'editorial_venue'
                     when 'hidden' then status = 'hidden' when 'review' then status = 'review' else true end
-     order by updated_at desc limit lim offset off) t;
+       and (p_before_updated is null or (m.updated_at, m.slug) < (p_before_updated, p_before_slug))
+     order by m.updated_at desc, m.slug desc limit lim + 1) t;
+  more := jsonb_array_length(rows) > lim;
+  if more then rows := rows - lim; end if;
   select jsonb_build_object('all', count(*), 'artists', count(*) filter (where coalesce(entity_category, '') = 'artist' or account_type = 'editorial_artist'),
     'brands', count(*) filter (where coalesce(entity_category, '') = 'brand' or account_type = 'editorial_brand'), 'organizers', count(*) filter (where coalesce(entity_category, '') = 'organizer' or account_type = 'editorial_organizer'),
     'venues', count(*) filter (where coalesce(entity_category, '') = 'venue' or account_type = 'editorial_venue'), 'hidden', count(*) filter (where status = 'hidden'), 'review', count(*) filter (where status = 'review')) into counts from public.profile_meta;
-  return jsonb_build_object('ok', true, 'rows', rows, 'counts', counts);
+  return jsonb_build_object('ok', true, 'rows', rows, 'counts', counts, 'has_more', more);
 end $$;
 
 -- SET STATUS of a profile: published | hidden | review. Audited.
@@ -87,19 +91,22 @@ exception when check_violation then
   return jsonb_build_object('ok', false, 'error', sqlerrm, 'gate', true);
 end $$;
 
--- LIST venues (public.venues). filters: all | published | draft
-create or replace function public.admin_list_venues(p_filter text default 'all', p_q text default null, p_limit int default 50, p_offset int default 0)
+-- LIST venues (public.venues). filters: all | published | draft. KEYSET paging by (created_at, slug) like the profiles list. The list never carries about/booking_note: the edit form loads them with admin_get_venue.
+create or replace function public.admin_list_venues(p_filter text default 'all', p_q text default null, p_limit int default 50, p_before_created timestamptz default null, p_before_slug text default null)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare flt text := coalesce(p_filter, 'all'); q text := nullif(btrim(coalesce(p_q, '')), ''); lim int := least(greatest(coalesce(p_limit, 50), 1), 200); off int := greatest(coalesce(p_offset, 0), 0); rows jsonb; counts jsonb;
+declare flt text := coalesce(p_filter, 'all'); q text := nullif(btrim(coalesce(p_q, '')), ''); lim int := least(greatest(coalesce(p_limit, 50), 1), 200); rows jsonb; counts jsonb; more boolean;
 begin
   if not public.is_admin() then return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
   if flt not in ('all', 'published', 'draft') then return jsonb_build_object('ok', false, 'error', 'bad filter'); end if;
-  select coalesce(jsonb_agg(to_jsonb(t) order by t.created_at desc), '[]'::jsonb) into rows from (
+  select coalesce(jsonb_agg(to_jsonb(t) order by t.created_at desc, t.slug desc), '[]'::jsonb) into rows from (
     select slug, name, city, address, tagline, status, owner_handle, created_at from public.venues
      where (q is null or name ilike '%' || q || '%' or slug ilike '%' || q || '%' or city ilike '%' || q || '%') and (flt = 'all' or status = flt)
-     order by created_at desc limit lim offset off) t;
+       and (p_before_created is null or (created_at, slug) < (p_before_created, p_before_slug))
+     order by created_at desc, slug desc limit lim + 1) t;
+  more := jsonb_array_length(rows) > lim;
+  if more then rows := rows - lim; end if;
   select jsonb_build_object('all', count(*), 'published', count(*) filter (where status = 'published'), 'draft', count(*) filter (where status = 'draft')) into counts from public.venues;
-  return jsonb_build_object('ok', true, 'rows', rows, 'counts', counts);
+  return jsonb_build_object('ok', true, 'rows', rows, 'counts', counts, 'has_more', more);
 end $$;
 
 -- SET STATUS of a venue: published | draft (hide = draft). Audited.
@@ -145,8 +152,31 @@ begin
   return jsonb_build_object('ok', true, 'slug', p_slug, 'changed', a);
 end $$;
 
-revoke all on function public.admin_list_profiles(text, text, int, int), public.admin_set_profile_status(text, text, text), public.admin_edit_profile(text, jsonb, text),
-  public.admin_list_venues(text, text, int, int), public.admin_set_venue_status(text, text, text), public.admin_edit_venue(text, jsonb, text) from public, anon;
-grant execute on function public.admin_list_profiles(text, text, int, int), public.admin_set_profile_status(text, text, text), public.admin_edit_profile(text, jsonb, text),
-  public.admin_list_venues(text, text, int, int), public.admin_set_venue_status(text, text, text), public.admin_edit_venue(text, jsonb, text) to authenticated;
+-- GET the FULL editable row for the edit form (the lists only carry short previews). Read only.
+create or replace function public.admin_get_profile(p_slug text)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare r jsonb;
+begin
+  if not public.is_admin() then return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
+  select jsonb_build_object('slug', slug, 'display_name', display_name, 'location', location, 'tagline', tagline, 'bio', bio, 'about', about, 'entity_category', entity_category, 'status', status, 'account_type', account_type)
+    into r from public.profile_meta where slug = p_slug;
+  if r is null then return jsonb_build_object('ok', false, 'error', 'no such profile'); end if;
+  return jsonb_build_object('ok', true, 'row', r);
+end $$;
+
+create or replace function public.admin_get_venue(p_slug text)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare r jsonb;
+begin
+  if not public.is_admin() then return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
+  select jsonb_build_object('slug', slug, 'name', name, 'tagline', tagline, 'city', city, 'address', address, 'about', about, 'booking_note', booking_note, 'status', status)
+    into r from public.venues where slug = p_slug;
+  if r is null then return jsonb_build_object('ok', false, 'error', 'no such venue'); end if;
+  return jsonb_build_object('ok', true, 'row', r);
+end $$;
+
+revoke all on function public.admin_list_profiles(text, text, int, timestamptz, text), public.admin_set_profile_status(text, text, text), public.admin_edit_profile(text, jsonb, text),
+  public.admin_list_venues(text, text, int, timestamptz, text), public.admin_set_venue_status(text, text, text), public.admin_edit_venue(text, jsonb, text), public.admin_get_profile(text), public.admin_get_venue(text) from public, anon;
+grant execute on function public.admin_list_profiles(text, text, int, timestamptz, text), public.admin_set_profile_status(text, text, text), public.admin_edit_profile(text, jsonb, text),
+  public.admin_list_venues(text, text, int, timestamptz, text), public.admin_set_venue_status(text, text, text), public.admin_edit_venue(text, jsonb, text), public.admin_get_profile(text), public.admin_get_venue(text) to authenticated;
 commit;

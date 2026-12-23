@@ -95,7 +95,7 @@ const q1 = async (db, sql) => (await db.query(sql)).rows;
 test('non-admins get forbidden from every function; anon cannot execute', { skip }, async () => {
   const db = await fresh();
   for (const sql of ["select public.admin_list_profiles() j", "select public.admin_set_profile_status('nick-doe','hidden') j", `select public.admin_edit_profile('nick-doe', '{"tagline":"x"}') j`,
-    "select public.admin_list_venues() j", "select public.admin_set_venue_status('the-room','draft') j", `select public.admin_edit_venue('the-room', '{"city":"x"}') j`]) {
+    "select public.admin_list_venues() j", "select public.admin_get_profile('nick-doe') j", "select public.admin_get_venue('the-room') j", "select public.admin_set_venue_status('the-room','draft') j", `select public.admin_edit_venue('the-room', '{"city":"x"}') j`]) {
     assert.equal((await call(db, 'authenticated', USR, sql)).error, 'forbidden', sql);
     await assert.rejects(() => call(db, 'anon', null, sql), /permission denied/, sql);
   }
@@ -177,6 +177,46 @@ test('PROD PUBLISH GATE: showing a profile that fails the gate returns the gate 
   assert.equal((await A(db, `select public.admin_edit_profile('nick-doe', '{"tagline":"ok"}') j`)).ok, true);
 });
 
+test('get_* return the FULL editable text the lists only preview; an edit of one field leaves bio/about/booking_note byte-identical', { skip }, async () => {
+  const db = await fresh();
+  const long = 'x'.repeat(500), about = 'About line one, "quotes" and unicode: n\u00e4\u00efve';
+  const u = await db.query("select set_config('session_replication_role', 'replica', false)");
+  await db.query('update public.profile_meta set tagline = $1, bio = $2, about = $3 where slug = $4', [long, 'Real bio', about, 'nick-doe']);
+  await db.query('update public.venues set about = $1, booking_note = $2 where slug = $3', ['Venue about', 'Call us', 'the-room']);
+  await db.query("select set_config('session_replication_role', 'origin', false)");
+  const list = await A(db, "select public.admin_list_profiles('all','nick') j");
+  assert.equal(list.rows[0].tagline.length, 120, 'the list only previews the tagline');
+  assert.equal('bio' in list.rows[0] || 'about' in list.rows[0], false, 'and omits bio/about');
+  const g = await A(db, "select public.admin_get_profile('nick-doe') j");
+  assert.deepEqual([g.row.tagline, g.row.bio, g.row.about], [long, 'Real bio', about]);
+  assert.equal((await A(db, `select public.admin_edit_profile('nick-doe', '{"display_name":"Nick R."}') j`)).ok, true);
+  const p = (await q1(db, "select tagline, bio, about, display_name from public.profile_meta where slug='nick-doe'"))[0];
+  assert.deepEqual([p.tagline, p.bio, p.about, p.display_name], [long, 'Real bio', about, 'Nick R.']);
+  const gv = await A(db, "select public.admin_get_venue('the-room') j");
+  assert.deepEqual([gv.row.about, gv.row.booking_note], ['Venue about', 'Call us']);
+  assert.equal('about' in (await A(db, "select public.admin_list_venues() j")).rows[0], false);
+  assert.equal((await A(db, "select public.admin_get_profile('nope') j")).error, 'no such profile');
+  assert.equal((await A(db, "select public.admin_get_venue('nope') j")).error, 'no such venue');
+});
+
+test('keyset paging: 51 profiles = 50 + has_more then 1; 51 venues too; no row twice or missed even with equal timestamps', { skip }, async () => {
+  const db = await fresh();   // 3 profiles + 2 venues are seeded: add 48 and 49 to reach 51 each
+  await db.query("select set_config('session_replication_role', 'replica', false)");
+  await db.query("insert into public.profile_meta (slug, display_name, status, updated_at) select 'p' || lpad(g::text, 3, '0'), 'P' || g, 'published', '2026-12-01'::timestamptz + (g / 4) * interval '1 minute' from generate_series(1, 48) g");
+  await db.query("insert into public.venues (slug, name, status, created_at) select 'v' || lpad(g::text, 3, '0'), 'V' || g, 'published', '2026-12-01'::timestamptz + (g / 4) * interval '1 minute' from generate_series(1, 49) g");
+  await db.query("select set_config('session_replication_role', 'origin', false)");
+  const p1 = await A(db, 'select public.admin_list_profiles() j');
+  assert.equal(p1.rows.length, 50); assert.equal(p1.has_more, true); assert.equal(p1.counts.all, 51);
+  const l = p1.rows[49];
+  const p2 = await A(db, `select public.admin_list_profiles('all', null, 50, '${l.updated_at}', '${l.slug}') j`);
+  assert.equal(p2.rows.length, 1); assert.equal(p2.has_more, false);
+  assert.equal(new Set([...p1.rows, ...p2.rows].map((r) => r.slug)).size, 51);
+  const v1 = await A(db, 'select public.admin_list_venues() j'); assert.equal(v1.rows.length, 50); assert.equal(v1.has_more, true);
+  const lv = v1.rows[49];
+  const v2 = await A(db, `select public.admin_list_venues('all', null, 50, '${lv.created_at}', '${lv.slug}') j`);
+  assert.equal(v2.rows.length, 1); assert.equal(new Set([...v1.rows, ...v2.rows].map((r) => r.slug)).size, 51);
+});
+
 test('rollback drops only what the draft created', { skip }, async () => {
   const db = await fresh(); await A(db, "select public.admin_set_profile_status('nick-doe','hidden') j"); await db.exec(DOWN);
   assert.deepEqual(await q1(db, "select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (proname like 'admin_%profile%' or proname like 'admin_%venue%')"), []);
@@ -185,7 +225,7 @@ test('rollback drops only what the draft created', { skip }, async () => {
 });
 
 test('static guard: every function checks is_admin; no delete; anon revoked', () => {
-  const fns = UP.split(/create or replace function /i).slice(1); assert.equal(fns.length, 6);
+  const fns = UP.split(/create or replace function /i).slice(1); assert.equal(fns.length, 8);
   for (const f of fns) assert.match(f, /if not public\.is_admin\(\)/, f.slice(0, 40));
   assert.doesNotMatch(UP, /delete\s+from|drop\s+table/i); assert.match(UP, /revoke all on function[\s\S]*from public, anon;/);
 });

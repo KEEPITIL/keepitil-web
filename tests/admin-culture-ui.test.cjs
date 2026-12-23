@@ -85,3 +85,44 @@ test('dashboard wires the Culture admin tab for admins only', () => {
   assert.match(DASH, /<script src="\/assets\/js\/kil-admin-culture\.js\?v=h[0-9a-f]{8}"><\/script>/);
   assert.match(DASH, /g==='culture'\) loadCultureAdmin\(\)/);
 });
+
+test('paging: 51 videos show "Showing 1-50 of 51 · page 1" with Older; Older sends the last row as cursor; Newer goes back', async () => {
+  const [doc, el] = mk();
+  const rows = (n, s) => Array.from({ length: n }, (_, i) => Object.assign({}, V, { id: '3000000' + String(s + i).padStart(1, '0') + '-0000-4000-8000-000000000000', title: 'V' + (s + i), created_at: '2026-12-01T00:' + String(59 - ((s + i) % 60)).padStart(2, '0') + ':00Z' }));
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_videos: (a) => (a.p_before_created ? { data: { ok: true, rows: rows(1, 50), has_more: false, counts: { all: 51 } }, error: null } : { data: { ok: true, rows: rows(50, 0), has_more: true, counts: { all: 51 } }, error: null }) });
+  await C.mount(el, sb, doc, {});
+  assert.equal(el.querySelectorAll('.ac-row').length, 50); assert.match(el.querySelector('.ac-pg').textContent, /Showing 1-50 of 51 · page 1/);
+  const btn = (t) => [...el.querySelectorAll('.ac-pager .ac-btn')].find((b) => b.textContent === t);
+  assert.equal(btn('Newer').disabled, true); assert.equal(btn('Older').disabled, false);
+  btn('Older').click(); await tick(); await tick();
+  const last = rows(50, 0)[49]; const call2 = sb.calls.filter((c) => c[0] === 'admin_list_videos')[1][1];
+  assert.deepEqual([call2.p_before_created, call2.p_before_id], [last.created_at, last.id]);
+  assert.equal(el.querySelectorAll('.ac-row').length, 1); assert.match(el.querySelector('.ac-pg').textContent, /Showing 51-51 of 51 · page 2/);
+  assert.equal(btn('Older').disabled, true); btn('Newer').click(); await tick(); await tick();
+  assert.equal(el.querySelectorAll('.ac-row').length, 50); assert.match(el.querySelector('.ac-pg').textContent, /page 1/);
+});
+
+test('rapid Videos -> Shorts: a stale Videos reply never overwrites the Shorts tab', async () => {
+  const [doc, el] = mk(); let releaseVideos;
+  const slow = new Promise((r) => { releaseVideos = r; });
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_videos: (a) => (a.p_filter === 'videos' ? slow : LIST([Object.assign({}, V, { title: 'A SHORT', is_short: true })])) });
+  await C.mount(el, sb, doc, {});                                                   // All (fast)
+  [...el.querySelectorAll('.ac-tab')].find((b) => /^Videos/.test(b.textContent)).click(); await tick();   // Videos: reply is slow
+  [...el.querySelectorAll('.ac-tab')].find((b) => /^Shorts/.test(b.textContent)).click(); await tick(); await tick();
+  assert.match(el.textContent, /A SHORT/);
+  releaseVideos(LIST([Object.assign({}, V, { title: 'STALE VIDEO' })])); await tick(); await tick();
+  assert.match(el.textContent, /A SHORT/); assert.doesNotMatch(el.textContent, /STALE VIDEO/);
+  assert.ok([...el.querySelectorAll('.ac-tab.on')].some((b) => /^Shorts/.test(b.textContent)), 'the latest selection stays selected');
+});
+
+test('a row\'s buttons are disabled while its action is pending; a second click is ignored; they come back after', async () => {
+  const [doc, el] = mk(); let release, n = 0; const slow = new Promise((r) => { release = r; });
+  const sb = fake({ is_admin: { data: true, error: null }, admin_list_videos: LIST([V]), admin_set_video_state: () => { n++; return slow; } });
+  await C.mount(el, sb, doc, {}, () => true);
+  const row = el.querySelector('.ac-row'); const b = () => [...row.querySelectorAll('.ac-btn')];
+  b()[1].click(); await tick();                                                      // Send to review: pending
+  assert.ok(b().every((x) => x.disabled), 'all of the row\'s buttons disabled'); b()[0].click(); b()[1].click(); await tick();
+  assert.equal(n, 1, 'no second action while pending');
+  release({ data: { ok: true }, error: null }); await tick(); await tick(); await tick();
+  assert.ok([...el.querySelectorAll('.ac-row .ac-btn')].every((x) => !x.disabled), 'fresh row, enabled again');
+});

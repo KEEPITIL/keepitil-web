@@ -57,7 +57,7 @@ test('inbox helpers: unread count, 9+ badge, safe links, relative time, escaping
   assert.match(I.itemHtml({ title: '<b>x</b>', body: 'y', link: 'javascript:1', created_at: '2026-12-22T11:00:00Z', read: false }, now), /^<a class="ci-item unread" href="#">.*&lt;b&gt;x&lt;\/b&gt;/);
 });
 
-function page({ session = null, notifications = [], bad = null } = {}) {
+function page({ session = null, notifications = [], bad = null, oembed = null } = {}) {
   const { JSDOM } = req('jsdom');
   const a = HTML.indexOf('<section id="culBrowse"'), b = HTML.indexOf('<div class="merge">');
   const dom = new JSDOM('<!doctype html><body><nav><a id="navCul" href="/culture/">Culture</a></nav><main class="wrap">' + HTML.slice(a, b) + '</main></body>', { url: 'https://keepitil.com/culture/', pretendToBeVisual: true, runScripts: 'outside-only' });
@@ -65,7 +65,7 @@ function page({ session = null, notifications = [], bad = null } = {}) {
   const mkv = (c, i, extra) => Object.assign({ id: 'r' + c + i, title: 'T ' + c + i, creator_name: 'Chan', embed_url: 'https://www.youtube.com/embed/' + (c + i).padEnd(11, c), source_url: 'https://www.youtube.com/watch?v=' + (c + i).padEnd(11, c), published_at: '2026-12-2' + i + 'T00:00:00Z', genre: 'house', description: 'x'.repeat(200) }, extra);
   const shorts = ['a', 'b', 'c'].map((c, i) => mkv(c, i)), videos = ['d', 'e', 'f'].map((c, i) => mkv(c, i));
   w.__flags = [];
-  w.fetch = (url, opts) => (/rpc\/flag_video_unplayable/.test(url) ? (w.__flags.push({ url, opts }), Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) })) : /oembed/.test(url) ? Promise.resolve({ status: 200 })
+  w.fetch = (url, opts) => (/rpc\/flag_video_unplayable/.test(url) ? (w.__flags.push({ url, opts }), Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) })) : /oembed/.test(url) ? (oembed ? oembed(url) : Promise.resolve({ status: 200 }))
     : Promise.resolve({ ok: true, headers: { get: () => null }, json: () => Promise.resolve(/videos\?/.test(url) ? (/is_short=eq.true/.test(url) ? shorts : videos) : [{ title: 'Article Zed', image_url: '', url: '/article/z', artist_name: 'Zed', published_at: '2026-12-01T00:00:00Z' }]) }));
   const upd = [];
   w.supabase = { createClient: () => ({ auth: { getSession: () => Promise.resolve({ data: { session } }) },
@@ -416,4 +416,24 @@ test('native card (no iframe): a YouTube error message does nothing', async () =
   qa(p, '#cbShorts iframe').forEach((f) => f.remove());   // a native <video> slide has no frame
   err(p, 150, undefined, p.w); err(p, 150); await wait(30);
   assert.equal(qa(p, '#cbShorts .cs-slide').length, 3); assert.equal(p.w.__flags.length, 0);
+});
+
+test('a LATE bad verdict for Short A after the viewer was closed (or reopened elsewhere) mutates nothing and never throws; the id is still remembered', async () => {
+  const unhandled = []; const onU = (e) => unhandled.push(e); process.on('unhandledRejection', onU);
+  for (const reopen of [false, true]) {
+    let release; const gate = new Promise((r) => { release = r; });
+    const p = page({ oembed: (url) => (/a0aaaaaaaaa/.test(url) ? gate : Promise.resolve({ status: 200 })) });
+    await wait(1800);
+    click(p, qa(p, '#cbShortRow .cb-short')[0]);                       // A: verdict pending (not cached ok), no iframe yet
+    assert.equal(qa(p, '#cbShorts .cs-slide').length, 3); assert.equal(qa(p, '#cbShorts iframe').length, 0, 'A waits for its verdict');
+    click(p, q(p, '#csBack')); await wait(100); assert.equal(q(p, '#cbShorts').hidden, true, 'closed');
+    if (reopen) { click(p, qa(p, '#cbShortRow .cb-short')[1]); await wait(50); assert.equal(qa(p, '#cbShorts .cs-slide').length, 3); }
+    release({ status: 404 }); await wait(100);                          // the late bad verdict for A
+    if (reopen) {
+      assert.equal(qa(p, '#cbShorts .cs-slide').length, 3, 'no slide removed by a stale verdict'); assert.equal(q(p, '#cbShorts').hidden, false);
+      assert.match(qa(p, '#cbShorts iframe')[0].src, /embed\/b1bbbbbbbbb\?/, 'B keeps playing');
+    } else assert.equal(q(p, '#cbShorts').hidden, true);
+    assert.ok(JSON.parse(p.w.localStorage.getItem('kil_cul_bad'))['a0aaaaaaaaa'], 'the verdict is still remembered on this device');
+  }
+  process.off('unhandledRejection', onU); assert.deepEqual(unhandled, []);
 });

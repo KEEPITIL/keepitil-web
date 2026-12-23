@@ -70,12 +70,20 @@
     }
     if (H.isNative(row) || !id) { put(); return; }
     if (H.cachedOk(id)) { put(); return; }   /* verdict known good: the iframe is created synchronously (inside the tap for the first Short) */
-    H.verdictCapped(id, 2000).then(function (v) { if (v === 'bad') { removeSlide(i, id); return; } put(); });
+    H.verdictCapped(id, 2000).then(function (v) {
+      if (v === 'bad') {
+        /* a LATE bad verdict may only touch the DOM if this very mount is still the live one: same token, viewer open, same slide, same row. Otherwise (closed, reopened, swiped on, list changed) just remember the verdict. */
+        if (token !== mountToken || !rail || !view || view.hidden || active !== i || rows[i] !== row) { if (id) H.drop(id, 7 * 86400000); return; }
+        removeSlide(i, id); return;
+      }
+      put();
+    });
   }
 
   /* a Short that cannot be embedded is dropped silently and the viewer moves on */
   function removeSlide(i, id) {
     if (id) H.drop(id, 7 * 86400000);
+    if (!rail) return;
     var sl = rail.children[i]; if (!sl) return;
     var wasActive = i === active;
     rows.splice(i, 1); sl.parentNode.removeChild(sl);

@@ -80,6 +80,32 @@ test('hide saves the pre-state, unhide puts it live again, restore returns the s
   assert.ok((await q1(db, 'select count(*)::int n from public.admin_video_audit where admin_user_id is not null'))[0].n === 4);
 });
 
+test('restore is conditional: if anything touched the row after the hide, it answers "changed since hide" and KEEPS the snapshot; unhidden rows too', { skip }, async () => {
+  const db = await fresh(false);
+  await call(db, 'authenticated', ADM, `select public.admin_set_video_state('${ID.live}', 'hide') j`);
+  await db.exec(`update public.videos set updated_at = updated_at + interval '1 second', metadata = metadata || '{"later":1}' where id='${ID.live}'`);   // a re-check / ingest touched it
+  assert.equal((await call(db, 'authenticated', ADM, `select public.admin_restore_video('${ID.live}') j`)).error, 'changed since hide');
+  assert.equal((await q1(db, 'select count(*)::int n from public.videos_playable_prestate'))[0].n, 1, 'snapshot kept');
+  assert.equal((await q1(db, `select metadata->>'later' l, embed_status e from public.videos where id='${ID.live}'`))[0].l, '1', 'the newer metadata was not overwritten');
+  await db.exec(`update public.videos set updated_at = (select hidden_at from public.videos_playable_prestate where id='${ID.live}') where id='${ID.live}'`);
+  assert.equal((await call(db, 'authenticated', ADM, `select public.admin_restore_video('${ID.live}') j`)).ok, true, 'back in the hide state: restore works');
+  await call(db, 'authenticated', ADM, `select public.admin_set_video_state('${ID.short}', 'hide') j`);
+  await call(db, 'authenticated', ADM, `select public.admin_set_video_state('${ID.short}', 'unhide') j`);
+  assert.equal((await call(db, 'authenticated', ADM, `select public.admin_restore_video('${ID.short}') j`)).error, 'changed since hide', 'already unhidden: not restored over');
+});
+
+test('keyset paging: 51 videos = page of 50 + has_more, then the last one; no row twice or missed; same created_at ties are stable', { skip }, async () => {
+  const db = await fresh(false);
+  await db.exec(`delete from public.videos; insert into public.videos (id, external_id, title, created_at) select ('20000000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid, 'v' || lpad(g::text, 10, '0'), 'V' || g, '2026-12-01'::timestamptz + (g / 3) * interval '1 minute' from generate_series(1, 51) g`);
+  const p1 = await call(db, 'authenticated', ADM, 'select public.admin_list_videos() j');
+  assert.equal(p1.rows.length, 50); assert.equal(p1.has_more, true); assert.equal(p1.counts.all, 51);
+  const last = p1.rows[49];
+  const p2 = await call(db, 'authenticated', ADM, `select public.admin_list_videos('all', null, 50, '${last.created_at}', '${last.id}') j`);
+  assert.equal(p2.rows.length, 1); assert.equal(p2.has_more, false);
+  const ids = [...p1.rows, ...p2.rows].map((r) => r.id); assert.equal(new Set(ids).size, 51);
+  const small = await call(db, 'authenticated', ADM, 'select public.admin_list_videos(\'all\', null, 10) j'); assert.equal(small.rows.length, 10); assert.equal(small.has_more, true);
+});
+
 test('approve / unapprove; refuses no-ops, bad input, a deleted or unknown row; the row count never shrinks', { skip }, async () => {
   const db = await fresh(false); const n0 = (await q1(db, 'select count(*)::int n from public.videos'))[0].n;
   assert.equal((await call(db, 'authenticated', ADM, `select public.admin_set_video_state('${ID.rev}', 'approve') j`)).ok, true);

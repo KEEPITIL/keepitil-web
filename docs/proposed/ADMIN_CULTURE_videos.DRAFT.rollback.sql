@@ -6,6 +6,6 @@ drop function if exists public.admin_video_audit_list(int);
 drop function if exists public.admin_dismiss_video_flag(text, text);
 drop function if exists public.admin_restore_video(uuid, text);
 drop function if exists public.admin_set_video_state(uuid, text, text);
-drop function if exists public.admin_list_videos(text, text, int, int);
+drop function if exists public.admin_list_videos(text, text, int, timestamptz, uuid);
 drop table if exists public.admin_video_audit;
 commit;

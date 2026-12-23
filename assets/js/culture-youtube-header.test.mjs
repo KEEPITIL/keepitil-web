@@ -57,7 +57,7 @@ test('inbox helpers: unread count, 9+ badge, safe links, relative time, escaping
   assert.match(I.itemHtml({ title: '<b>x</b>', body: 'y', link: 'javascript:1', created_at: '2026-12-22T11:00:00Z', read: false }, now), /^<a class="ci-item unread" href="#">.*&lt;b&gt;x&lt;\/b&gt;/);
 });
 
-function page({ session = null, notifications = [] } = {}) {
+function page({ session = null, notifications = [], bad = null } = {}) {
   const { JSDOM } = req('jsdom');
   const a = HTML.indexOf('<section id="culBrowse"'), b = HTML.indexOf('<div class="merge">');
   const dom = new JSDOM('<!doctype html><body><nav><a id="navCul" href="/culture/">Culture</a></nav><main class="wrap">' + HTML.slice(a, b) + '</main></body>', { url: 'https://keepitil.com/culture/', pretendToBeVisual: true, runScripts: 'outside-only' });
@@ -70,6 +70,7 @@ function page({ session = null, notifications = [] } = {}) {
   w.supabase = { createClient: () => ({ auth: { getSession: () => Promise.resolve({ data: { session } }) },
     from: () => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => Promise.resolve({ data: notifications }), update: (v) => { upd.push(v); return q; }, then: (f) => f({}) }; return q; } }) };
   w.IntersectionObserver = class { constructor(cb) { this.cb = cb; w.__io = w.__io || []; w.__io.push(this); } observe() {} unobserve() {} disconnect() {} };   // jsdom has no layout: tests fire the observer by hand
+  if (bad) w.localStorage.setItem('kil_cul_bad', JSON.stringify(bad));
   w.eval(SRC('culture-browse.js')); w.eval(SRC('culture-shorts.js')); w.eval(SRC('culture-inbox.js'));
   return { w, d: w.document, upd, shorts, videos };
 }
@@ -175,4 +176,74 @@ test('Culture in the nav, even when already here, returns to the Culture home: A
 test('a plain Culture card keeps its address for the app: the in-page player handles the tap (kil-native lets #culBrowse cards through)', () => {
   assert.doesNotMatch(SRC('culture-browse.js'), /window\.open|location\.href\s*=\s*r\.source_url/);
   assert.match(HTML, /class="cb-chip on"/);
+});
+
+// ---- PLAYABLE ONLY (Joe 2026-12-22: "Should only allow videos that can play on the app") ----
+const err = (p, code, origin = 'https://www.youtube-nocookie.com') => p.w.dispatchEvent(new p.w.MessageEvent('message', { data: JSON.stringify({ event: 'onError', info: code }), origin }));
+test('a Short the player refuses (onError 150, also 101/100/5/152, and an age-restricted object form) never shows YouTube\u2019s error screen: the card goes, the feed moves to the next Short, the id is remembered', async () => {
+  for (const code of [150, 101, 100, 5, 152, { errorCode: 150 }]) {
+    const p = page(); await wait(1800);
+    click(p, qa(p, '#cbShortRow .cb-short')[0]);
+    assert.equal(qa(p, '#cbShorts .cs-slide').length, 3);
+    err(p, code);
+    const slides = qa(p, '#cbShorts .cs-slide'), f = qa(p, '#cbShorts iframe');
+    assert.equal(slides.length, 2, 'the bad slide is removed (' + JSON.stringify(code) + ')'); assert.equal(f.length, 1, 'one player, now on the NEXT Short'); assert.match(f[0].src, /embed\/b1bbbbbbbbb\?/);
+    assert.ok(JSON.parse(p.w.localStorage.getItem('kil_cul_bad'))['a0aaaaaaaaa'], 'remembered on this device');
+    assert.equal(q(p, '#cbShorts').hidden, false, 'the viewer stays open on the next Short');
+  }
+});
+test('an error from another origin, or a code that is not a block (e.g. 2 = bad id param, 153 = app referrer), does not remove anything', async () => {
+  const p = page(); await wait(1800); click(p, qa(p, '#cbShortRow .cb-short')[0]);
+  err(p, 150, 'https://evil.example'); err(p, 2); err(p, 153);
+  assert.equal(qa(p, '#cbShorts .cs-slide').length, 3);
+});
+test('the last Short failing closes the viewer instead of showing an error', async () => {
+  const p = page(); await wait(1800); click(p, qa(p, '#cbShortRow .cb-short')[0]);
+  for (let i = 0; i < 3; i++) err(p, 150);
+  await wait(400); assert.equal(q(p, '#cbShorts').hidden, true);
+});
+test('ids flagged bad (age-restricted / non-embeddable, remembered or hidden in data) never render in the Shorts row or the Videos grid', async () => {
+  const p = page({ bad: { a0aaaaaaaaa: 1, d0ddddddddd: Date.now() + 86400000 } }); await wait(1800);
+  const ids = (sel) => qa(p, sel).map((c) => c.outerHTML).join('');
+  assert.equal(qa(p, '#cbShortRow .cb-card').length, 2); assert.doesNotMatch(ids('#cbShortRow .cb-card'), /a0aaaaaaaaa/);
+  assert.equal(qa(p, '#cbVideoGrid .cb-card').length, 2); assert.doesNotMatch(ids('#cbVideoGrid .cb-card'), /d0ddddddddd/);
+});
+test('the feed only asks for approved + embed_status=active rows (check-playable moves an age-restricted / non-embeddable video out of active)', () => {
+  assert.match(fs.readFileSync(new URL('./pages/culture-browse.js', import.meta.url), 'utf8'), /review_status=eq\.approved&embed_status=eq\.active/);
+});
+
+const Y = await import('../../supabase/functions/_shared/yt-playability.mjs');
+const wp = (extra, status = 'OK') => '<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"' + status + '"},' + (extra || '"playableInEmbed":true') + '};</script>';
+test('playabilityOf: only a page that plays in the app is OK; age-restricted, non-embeddable, private/unlisted, US-blocked, non-OK are dropped; a bot check keeps the video', () => {
+  assert.deepEqual(Y.playabilityOf(wp()), { ok: true, why: '' });
+  assert.equal(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["US","CA"]')).ok, true);
+  assert.match(Y.playabilityOf(wp('"playableInEmbed":false')).why, /embedding/);
+  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"contentRating":{"ytRating":"ytAgeRestricted"}')).why, /age/);
+  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"isPrivate":true')).why, /private/); assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"isUnlisted":true')).why, /unlisted/);
+  assert.match(Y.playabilityOf(wp('"playableInEmbed":true,"availableCountries":["CA","GB"]')).why, /US/);
+  assert.equal(Y.playabilityOf(wp('', 'UNPLAYABLE')).ok, false); assert.equal(Y.playabilityOf(wp('', 'ERROR')).ok, false);
+  const login = (reason) => '<script>{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"' + reason + '"}}</script>';
+  for (const r of ['Sign in to confirm your age', 'This video may be inappropriate for some users', 'Age-restricted video', 'Must be 18+ to view']) assert.equal(Y.playabilityOf(login(r)).ok, false, r);
+  for (const r of ['Sign in to confirm you\u2019re not a bot', 'Sign in: we could not verify this message', 'Unusual usage detected, sign in to continue', 'Sign in to confirm you\u2019re not a bot. Reload this page']) assert.equal(Y.playabilityOf(login(r)).ok, null, r);
+  assert.equal(Y.playabilityOf('<html>nothing</html>').ok, null); assert.equal(Y.playabilityOf('').ok, null);
+});
+test('checkPlayable: a failed or non-200 read decides nothing', async () => {
+  assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: true, text: async () => wp() }))).ok, true);
+  assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: true, text: async () => wp('"playableInEmbed":false') }))).ok, false);
+  assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => ({ ok: false, status: 429 }))).ok, null);
+  assert.equal((await Y.checkPlayable('AAAAAAAAAAA', async () => { throw new Error('offline'); })).ok, null);
+});
+test('check-playable function: hides (embed_status unavailable, nothing deleted), keeps the previous state, never retires on an undecided answer, has the half-blocked safety cap', () => {
+  const t = fs.readFileSync(new URL('../../supabase/functions/check-playable/index.ts', import.meta.url), 'utf8'), code = t.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+  assert.doesNotMatch(code, /\.delete\(|\.upsert\(|\.insert\(/); assert.match(code, /embed_status: "unavailable"/); assert.match(code, /playable_prestate/);
+  assert.match(code, /if \(v\.ok === null\) \{ undecided\+\+; continue; \}/); assert.match(code, /bad\.length \* 2 >= verdicts\.length/); assert.match(code, /\.eq\("embed_status", "active"\)/);
+});
+test('hide-stored-videos SQL (draft): saves the previous state BEFORE hiding, deletes nothing, only touches embed_status of the named active rows; the rollback restores first, forgets after', () => {
+  const dir = new URL('../../docs/proposed/', import.meta.url), up = fs.readFileSync(new URL('PLAYABLE_ONLY_hide_videos.DRAFT.sql', dir), 'utf8'), down = fs.readFileSync(new URL('PLAYABLE_ONLY_hide_videos.DRAFT.rollback.sql', dir), 'utf8');
+  const code = (t) => t.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.doesNotMatch(code(up), /\bdelete\b|\btruncate\b|\bdrop table\b/i); assert.ok(code(up).indexOf('insert into public.videos_playable_prestate') < code(up).indexOf('update public.videos v set embed_status'));
+  assert.match(code(up), /embed_status = 'unavailable'/); assert.match(code(up), /v\.embed_status = 'active'/); assert.doesNotMatch(code(up), /review_status|set title|set thumbnail/);
+  const ids = [...up.matchAll(/^\s+\('([A-Za-z0-9_-]{11})', '/gm)].map((m) => m[1]); assert.ok(ids.length >= 10 && new Set(ids).size === ids.length);
+  for (const id of ['BTuBIdI-4ys', 'jexS1iLBV9U', 'd0PHFuDZa10', 'jDc2pCmqleE']) assert.ok(ids.includes(id), id + ' (Joe\u2019s age-restricted Rinse FM videos)');
+  assert.ok(code(down).indexOf('update public.videos') < code(down).indexOf('delete from public.videos_playable_prestate'));
 });

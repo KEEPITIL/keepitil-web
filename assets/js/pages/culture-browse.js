@@ -191,7 +191,7 @@
      (100/101/150/152/5) we tell the server once per video per session; public.flag_video_unplayable only records a flag (rate limited, anon, no videos write) and an admin or the hourly SQL decides. Fire and forget. */
   var reported = {};
   function report(id, code) {
-    if (!id || reported[id] || !/^[A-Za-z0-9_-]{11}$/.test(id) || !isBlockedCode(code) || !root.fetch) return;
+    if (!id || reported[id] || !/^[A-Za-z0-9_-]{11}$/.test(id) || !isBlockedCode(code) || Number(code) === 5 || !root.fetch) return;   /* 5 = the HTML5 player failed on THIS device: skip, but it says nothing about the video, so never report it */
     reported[id] = 1;
     try {
       root.fetch(SB.U + '/rest/v1/rpc/flag_video_unplayable', { method: 'POST', headers: { apikey: SB.K, Authorization: 'Bearer ' + SB.K, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_external_id: id, p_code: Number(code) }) })
@@ -236,7 +236,7 @@
   function closeAllOverlays() { while (ovStack.length) ovStack.pop().close(); }
 
   /* ── player sheet = the watch page for videos ── */
-  var cur = null, curShort = false, softMuted = false;   /* softMuted: started muted only because the tap gesture was spent awaiting the verdict */
+  var cur = null, curShort = false, softMuted = false, playerGen = 0;   /* playerGen: one number per opened player; a YouTube error counts only from THAT player's own frame */   /* softMuted: started muted only because the tap gesture was spent awaiting the verdict */
   function paintMute() {
     var b = $('cbMute'); if (!b) return;
     b.setAttribute('aria-pressed', A.userMuted ? 'true' : 'false');
@@ -245,7 +245,7 @@
   }
   function closePlayer() {
     var p = $('cbPlayer'); if (!p) return;
-    p.hidden = true; softMuted = false; $('cbPlayerBody').innerHTML = ''; doc.documentElement.classList.remove('cb-lock'); cur = null;
+    p.hidden = true; softMuted = false; $('cbPlayerBody').innerHTML = ''; doc.documentElement.classList.remove('cb-lock'); cur = null; playerGen++;
     if (A) A.cultureAudioArmed = true;
   }
   function renderWatch(row, short) {
@@ -266,7 +266,7 @@
   /* Tap: the sheet opens at once (empty), the oEmbed verdict is awaited, a bad video is dropped silently and the next one is tried; the iframe never loads for a video that cannot embed. */
   function openPlayer(row, short, hops) {
     var p = $('cbPlayer'), body = $('cbPlayerBody'); if (!p || !body) return;
-    cur = row; curShort = !!short; body.className = 'cb-pbody ' + (short ? 'cb-p916' : 'cb-p169'); body.innerHTML = '';
+    playerGen++; cur = row; curShort = !!short; body.className = 'cb-pbody ' + (short ? 'cb-p916' : 'cb-p169'); body.innerHTML = '';
     if (p.hidden) ovOpen('watch', closePlayer);
     renderWatch(row, short);
     p.hidden = false; doc.documentElement.classList.add('cb-lock'); paintMute(); A.cultureAudioArmed = true;
@@ -296,7 +296,7 @@
     } else if (id) {
       body.innerHTML = '<iframe title="' + esc(row.title || 'Video') + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/'
         + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&mute=' + (mute ? 1 : 0) + '&origin=' + encodeURIComponent(root.location.origin) + '"></iframe>';
-      var f = body.querySelector('iframe');
+      var f = body.querySelector('iframe'); f.setAttribute('data-gen', String(playerGen));
       f.addEventListener('load', function () {
         try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (e) {}
         ['onError'].forEach(function (ev) { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: [ev] }), '*'); } catch (e) {} });
@@ -309,6 +309,9 @@
   }
   root.addEventListener('message', function (ev) {
     if (!cur || !/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(ev.origin)) return;
+    /* Only the CURRENT player's own frame may skip or report: a late error from the previous video, another frame on the page or a native card (no frame) is ignored. */
+    var pf = $('cbPlayerBody') && $('cbPlayerBody').querySelector('iframe');
+    if (!pf || !pf.contentWindow || ev.source !== pf.contentWindow || pf.getAttribute('data-gen') !== String(playerGen)) return;
     var d = ev.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
     if (d && d.event === 'onError') {
       var code = d.info != null && typeof d.info === 'object' ? d.info.errorCode : d.info;

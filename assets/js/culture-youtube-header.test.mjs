@@ -180,7 +180,9 @@ test('a plain Culture card keeps its address for the app: the in-page player han
 });
 
 // ---- PLAYABLE ONLY (Joe 2026-12-22: "Should only allow videos that can play on the app") ----
-const err = (p, code, origin = 'https://www.youtube-nocookie.com') => p.w.dispatchEvent(new p.w.MessageEvent('message', { data: JSON.stringify({ event: 'onError', info: code }), origin }));
+// a YouTube error as the browser delivers it: from the CURRENT player's own frame by default (the page now ignores any other source)
+const curFrame = (p) => { const w = q(p, '#cbPlayerBody iframe'); if (w) return w; const sl = qa(p, '#cbShorts .cs-slide iframe'); return sl[0] || null; };
+const err = (p, code, origin = 'https://www.youtube-nocookie.com', source) => p.w.dispatchEvent(new p.w.MessageEvent('message', { data: JSON.stringify({ event: 'onError', info: code }), origin, source: source === undefined ? (curFrame(p) ? curFrame(p).contentWindow : null) : source }));
 test('a Short the player refuses (onError 150, also 101/100/5/152, and an age-restricted object form) never shows YouTube\u2019s error screen: the card goes, the feed moves to the next Short, the id is remembered', async () => {
   for (const code of [150, 101, 100, 5, 152, { errorCode: 150 }]) {
     const p = page(); await wait(1800);
@@ -359,17 +361,59 @@ test('player refusal is REPORTED once as a flag for review: anon RPC flag_video_
 test('not reported: another origin, a non-block code (2, 153), a repeat for the same id; and an invalid id is never sent', async () => {
   const p = page(); await wait(1800); click(p, qa(p, '#cbShortRow .cb-short')[0]);
   err(p, 150, 'https://evil.example'); err(p, 2); err(p, 153); await wait(50); assert.equal(p.w.__flags.length, 0);
-  const H = p.w.KilCultureBrowse.host; H.report('a0aaaaaaaaa', 150); H.report('a0aaaaaaaaa', 150); H.report('bad id!', 150); H.report('a0aaaaaaaaa', 2); await wait(20);
-  assert.equal(p.w.__flags.length, 1, 'one report for the same id, none for a bad id or a non-block code');
+  const H = p.w.KilCultureBrowse.host; H.report('a0aaaaaaaaa', 150); H.report('a0aaaaaaaaa', 150); H.report('bad id!', 150); H.report('a0aaaaaaaaa', 2); H.report('b1bbbbbbbbb', 5); await wait(20);
+  assert.equal(p.w.__flags.length, 1, 'one report for the same id, none for a bad id, a non-block code or code 5');
 });
 test('flag RPC draft: records a flag only (never touches videos), validates input, only listed videos, rate limited, anon may call it, table closed; the rollback drops both', () => {
   const up = fs.readFileSync(new URL('../../docs/proposed/PLAYABLE_FLAG_rpc.DRAFT.sql', import.meta.url), 'utf8'), down = fs.readFileSync(new URL('../../docs/proposed/PLAYABLE_FLAG_rpc.DRAFT.rollback.sql', import.meta.url), 'utf8');
   const code = up.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
   assert.doesNotMatch(code, /update\s+public\.videos|delete\s+from\s+public\.videos|insert\s+into\s+public\.videos/i);
-  assert.match(code, /p_code not in \(5, 100, 101, 150, 152\)/); assert.match(code, /\^\[A-Za-z0-9_-\]\{11\}\$/); assert.match(code, /from public\.videos v where v\.provider = 'youtube' and v\.external_id = p_external_id/);
+  assert.match(code, /p_code not in \(100, 101, 150, 152\)/); assert.match(code, /\^\[A-Za-z0-9_-\]\{11\}\$/); assert.match(code, /from public\.videos v where v\.provider = 'youtube' and v\.external_id = p_external_id and v\.embed_status = 'active' and v\.review_status = 'approved'/);
   assert.match(code, /interval '1 minute'/);
-  assert.ok(code.indexOf("pg_advisory_xact_lock(hashtext('flag_video_unplayable'))") > 0 && code.indexOf('pg_advisory_xact_lock') < code.indexOf('select * into existing') && code.indexOf('pg_advisory_xact_lock') < code.indexOf('select count(*) into recent'), 'the lock is taken before the per-video read, the cap count and the insert (atomic cap, no dropped racer)');
+  assert.ok(code.indexOf("pg_try_advisory_xact_lock(hashtext('flag_video_unplayable'))") > 0 && code.indexOf('pg_try_advisory_xact_lock') < code.indexOf('select * into existing') && code.indexOf('pg_try_advisory_xact_lock') < code.indexOf('select count(*) into recent'), 'the lock is taken before the per-video read, the cap count and the insert (atomic cap, no dropped racer)');
   assert.match(code, /get diagnostics n = row_count;/); assert.match(code, /'counted', n = 1/, 'counted reflects the insert'); assert.match(code, /recent >= 200/); assert.match(code, /security definer set search_path = public, pg_temp/);
   assert.match(code, /revoke all on public\.video_playable_flags from public, anon, authenticated/); assert.match(code, /grant execute on function public\.flag_video_unplayable\(text, int\) to anon, authenticated/);
   assert.match(down, /drop function if exists public\.flag_video_unplayable\(text, int\)/); assert.match(down, /drop table if exists public\.video_playable_flags/); assert.doesNotMatch(down.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n'), /public\.videos\b(?!_)/);
+});
+
+test('flag RPC draft: try-lock (no queueing), only active + approved videos, code 5 not accepted, no auto-hide at any count, rollback revokes then drops', () => {
+  const up = fs.readFileSync(new URL('../../docs/proposed/PLAYABLE_FLAG_rpc.DRAFT.sql', import.meta.url), 'utf8'), down = fs.readFileSync(new URL('../../docs/proposed/PLAYABLE_FLAG_rpc.DRAFT.rollback.sql', import.meta.url), 'utf8');
+  const code = up.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.doesNotMatch(code, /perform pg_advisory_xact_lock/); assert.match(code, /if not pg_try_advisory_xact_lock\(hashtext\('flag_video_unplayable'\)\) then\s+return jsonb_build_object\('ok', false, 'error', 'busy'\)/);
+  assert.match(code, /embed_status = 'active' and v\.review_status = 'approved'/); assert.doesNotMatch(code, /p_code not in \([^)]*\b5\b/);
+  assert.doesNotMatch(code, /embed_status\s*=\s*'unavailable'|update\s+public\.videos/i, 'no auto-hide at any count');
+  const dn = down.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n'); assert.ok(dn.indexOf('revoke execute') < dn.indexOf('drop function'));
+});
+// --- the player acts only on an error from ITS OWN current frame (Echo 12-22 20:30)
+test('watch page: a stale error from video A arriving after B opened, an unrelated frame, or a window that is no frame are ignored; a valid error from B skips and reports', async () => {
+  const p = page(); await wait(1800);
+  click(p, qa(p, '#cbVideoGrid .cb-vid')[0]); await wait(400);
+  const fA = q(p, '#cbPlayerBody iframe'); assert.ok(fA, 'the watch page mounted a player frame');
+  const winA = fA.contentWindow, idA = fA.src.match(/embed\/([^?]+)/)[1];
+  const stray = p.d.createElement('iframe'); p.d.body.appendChild(stray);
+  err(p, 150, undefined, stray.contentWindow); err(p, 150, undefined, p.w); err(p, 150, undefined, null); await wait(30);
+  assert.equal(p.w.__flags.length, 0, 'unrelated frame / top window / no source: ignored'); assert.equal(q(p, '#cbPlayerBody iframe'), fA, 'nothing skipped');
+  err(p, 150); await wait(400);
+  const fB = q(p, '#cbPlayerBody iframe'); assert.ok(fB && fB !== fA, 'valid error from the current frame skips to the next video'); assert.equal(p.w.__flags.length, 1); assert.equal(JSON.parse(p.w.__flags[0].opts.body).p_external_id, idA);
+  err(p, 150, undefined, winA); await wait(30);
+  assert.equal(p.w.__flags.length, 1, 'a late error from A (now removed) after B opened: no skip, no report'); assert.equal(q(p, '#cbPlayerBody iframe'), fB);
+});
+test('Shorts viewer: stale / unrelated / no-frame errors are ignored; the active frame\u2019s own error skips and reports; code 5 skips but is not reported', async () => {
+  const p = page(); await wait(1800); click(p, qa(p, '#cbShortRow .cb-short')[0]);
+  const f0 = qa(p, '#cbShorts iframe')[0], win0 = f0.contentWindow;
+  const stray = p.d.createElement('iframe'); p.d.body.appendChild(stray);
+  err(p, 150, undefined, stray.contentWindow); err(p, 150, undefined, p.w); err(p, 150, undefined, null); await wait(30);
+  assert.equal(qa(p, '#cbShorts .cs-slide').length, 3, 'nothing removed'); assert.equal(p.w.__flags.length, 0);
+  err(p, 150); await wait(50);
+  assert.equal(qa(p, '#cbShorts .cs-slide').length, 2); assert.equal(p.w.__flags.length, 1);
+  err(p, 150, undefined, win0); await wait(30);
+  assert.equal(qa(p, '#cbShorts .cs-slide').length, 2, 'a late error from the first Short (removed) cannot skip the second'); assert.equal(p.w.__flags.length, 1);
+  err(p, 5); await wait(50);
+  assert.equal(qa(p, '#cbShorts .cs-slide').length, 1, 'code 5 still skips'); assert.equal(p.w.__flags.length, 1, 'but is not reported');
+});
+test('native card (no iframe): a YouTube error message does nothing', async () => {
+  const p = page(); await wait(1800); click(p, qa(p, '#cbShortRow .cb-short')[0]);
+  qa(p, '#cbShorts iframe').forEach((f) => f.remove());   // a native <video> slide has no frame
+  err(p, 150, undefined, p.w); err(p, 150); await wait(30);
+  assert.equal(qa(p, '#cbShorts .cs-slide').length, 3); assert.equal(p.w.__flags.length, 0);
 });

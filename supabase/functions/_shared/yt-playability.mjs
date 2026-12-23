@@ -4,8 +4,10 @@
 //   { ok: false, why }        will not: embedding off, age-restricted, private/unlisted, blocked in the US, or any non-OK playability status
 //   { ok: null,  why }        cannot tell (unreadable page, bot check / plain sign-in wall): NEVER a drop on its own, so a bot check cannot wipe the list
 const AGE_WORDS = /\bage\b|age-restricted|inappropriate|\b18\+?\b/i, BOT_WORDS = /not a bot|sign in|log ?in|verify|unusual/i;
-// a SPECIFIC reason for a non-OK status: removed / unavailable / private / copyright / region. A generic "Something went wrong" is not one.
-const SPECIFIC = /video unavailable|unavailable|removed|no longer available|private|terminated|copyright|violat|not available in your country|in your country|blocked|embedd|deleted|members?-only/i;
+// TEMPORARY / service wording: a passing outage or player error says nothing about THIS video, so it is unknown even when the word "unavailable" is in it ("Service temporarily unavailable. Please try again later.").
+const TEMPORARY = /temporar|service|network|connection|server|try again|try later|please retry|player error|an error occurred|something went wrong|loading/i;
+// CLEAR VIDEO wording for a non-OK status: the video itself is gone, private, removed, blocked by country, or not embeddable. Nothing else is a confirmed block.
+const SPECIFIC = /video unavailable|this video is unavailable|this video is (?:no longer available|private|not available)|removed|private video|terminated|copyright|not available in your country|in your country|embedd|deleted by|has been deleted/i;
 // the actual ytInitialPlayerResponse object, cut out with a string-aware brace match and JSON.parse'd. null when absent or not valid JSON.
 export function playerResponseOf(html) {
   const t = String(html == null ? '' : html), m = /ytInitialPlayerResponse\s*=\s*\{/.exec(t); if (!m) return null;
@@ -29,7 +31,7 @@ export function playabilityOf(html) {
   if (ps.status !== 'OK') {
     if (AGE_WORDS.test(reason) || ps.status === 'AGE_CHECK_REQUIRED') return { ok: false, why: 'age-restricted' };
     if (ps.status === 'LOGIN_REQUIRED' || BOT_WORDS.test(reason)) return { ok: null, why: 'sign-in wall (bot check?)' };   // says nothing about the VIDEO
-    if ((ps.status === 'ERROR' || ps.status === 'UNPLAYABLE') && !SPECIFIC.test(reason)) return { ok: null, why: 'generic ' + ps.status + (reason ? ' (' + reason.slice(0, 40) + ')' : '') };
+    if ((ps.status === 'ERROR' || ps.status === 'UNPLAYABLE') && (TEMPORARY.test(reason) || !SPECIFIC.test(reason))) return { ok: null, why: 'generic ' + ps.status + (reason ? ' (' + reason.slice(0, 40) + ')' : '') };
     return { ok: false, why: 'playability ' + ps.status + (reason ? ' (' + reason.slice(0, 60) + ')' : '') };
   }
   if (ps.playableInEmbed === false) return { ok: false, why: 'embedding is off' };

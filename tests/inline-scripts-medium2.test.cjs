@@ -20,7 +20,8 @@ const BLOCKS = [
 // 2026-12-22 (Joe via KODE): four category tabs always show, hero count follows the tab, per-category empty state and search prompt; test: assets/js/connect-categories.test.mjs. Was 64a51ac6…10fc.
 // 2026-12-22 (Echo #707 review): per-source loading/ok/failed state, Try again, capped Events count; test: assets/js/connect-source-states.test.mjs. Was 55bfc7ad…a4.
 // 2026-12-22 17:40 (Joe via KODE): Connect is exactly Artists | Brands | Venues: Events loader, Events/Services tabs and stats removed; each load (retries too) has its own 10 s timeout. Was 87dbf1b4…bcb.
-"hash": "a9b73b42323bda2bc02c527de68d3f3a4effea970122e62cce19a8e84fc408c0"
+// 2026-12-22 (Joe via KODE, admin PR 2): the profile_meta read also matches the real prod values editorial_brand/organizer/venue and entity_category brand/organizer, so Brands and Venues fill; test: assets/js/connect-venue-services.test.mjs. Was a9b73b42…08c0.
+"hash": "ff7d7674109fca05c2f9537f72f1309a79667380b157168c355b81f0fa3de0d5"
 },
 {
 "page": "earn/index.html",

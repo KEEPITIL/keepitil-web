@@ -99,6 +99,7 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
 .ac-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.ac-tab,.ac-btn{background:var(--card,#1a1c26);color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:999px;font-size:.76rem;padding:6px 12px;cursor:pointer}.ac-tab.on{background:#7c3aed;border-color:#7c3aed}
 .ac-search{margin-bottom:10px}.ac-q{width:100%;max-width:360px;background:var(--card,#1a1c26);color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 12px}
 .ac-row{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;margin-bottom:8px}.ac-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ac-kind,.ac-state{font-size:.7rem;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:2px 8px}
+.ac-edit{display:grid;gap:6px;margin-top:8px}.ac-fl{display:grid;gap:2px;font-size:.78rem}.ac-in{background:var(--card,#1a1c26);color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 10px;font:inherit}
 .ac-hidden{border-color:#f87171;color:#f87171}.ac-live{border-color:#4ade80;color:#4ade80}.ac-meta,.ac-aud,.ac-msg{color:var(--muted,#9aa0b0);font-size:.8rem;margin:4px 0}.ac-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.ac-link{font-size:.76rem}.ac-empty{color:var(--muted);font-size:.9rem}
 /* sub-nav tabs + panels */
 /* M1 sweep: grow into the status-bar band, do not offset below it. */
@@ -272,6 +273,11 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
       <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 12px">Approve, hide or restore any video or Short on the public Culture page. Nothing is deleted; every change is logged. Team only.</div>
       <div id="cultureAdminBox"></div>
     </div>
+    <div class="panel" id="tab-connect">
+      <div class="head2">Connect: profiles &amp; venues</div>
+      <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 12px">Edit, re-categorise, hide or show any Connect profile or venue page. Nothing is deleted; every change is logged. Team only.</div>
+      <div id="connectAdminBox"></div>
+    </div>
     <div class="panel" id="tab-signups">
       <div class="head2">Signups <span class="ct" id="suCt"></span><button class="btn" style="margin-left:auto;font-size:.78rem;padding:8px 14px" data-click="signupsRefresh">Refresh</button></div>
       <div style="color:var(--muted,#9aa0b0);font-size:.85rem;margin:-4px 0 12px">Every KEEPITIL account and its listing, newest first. Team only. Plan reads from the saved plan and its paid-until date, never from a checkout click.</div>
@@ -308,6 +314,7 @@ body::before{display:none!important} /* organizer tool page — no decorative ba
 <script src="/assets/js/kil-sales.js?v=h750d2fa7"></script>
 <script src="/assets/js/kil-creator.js?v=hda2db27b"></script>
 <script src="/assets/js/kil-admin-culture.js?v=h9be9b050"></script>
+<script src="/assets/js/kil-admin-connect.js?v=h3126448c"></script>
 <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
 <script>
@@ -421,9 +428,9 @@ async function load(){
 /* ===== Admin console: sub-nav tabs ===== */
 var ZAP_HOOK='', IS_ADMIN=false, TAB_LOADED={};
 var AGENTS=[['cho','CHO'],['atlas','ATLAS'],['fable','FABLE'],['pulse','PULSE'],['xus','XUS'],['sentinel','SENTINEL'],['oracle','ORACLE'],['nova','NOVA'],['luna','LUNA'],['lyric','LYRIC'],['vibe','VIBE'],['scout','SCOUT'],['merch','MERCH'],['beacon','BEACON']];
-var ADMIN_TABS=[['posts','FEED'],['social','Social Command'],['campaigns','Campaigns'],['analytics','Analytics'],['agents','Crew & Brain'],['venues','Venue Bookings'],['chat','Chat'],['access','Access'],['signups','Signups'],['culture','Culture']];
+var ADMIN_TABS=[['posts','FEED'],['social','Social Command'],['campaigns','Campaigns'],['analytics','Analytics'],['agents','Crew & Brain'],['venues','Venue Bookings'],['chat','Chat'],['access','Access'],['signups','Signups'],['culture','Culture'],['connect','Connect']];
 /* Internal tools stay admin-only: staging, nightly heal (QA), knowledge bank, and the rest of the crew console. */
-var ADMIN_PANELS={posts:1,social:1,campaigns:1,analytics:1,agents:1,venues:1,chat:1,access:1,signups:1,culture:1,knowledge:1,learning:1,staging:1,qa:1,recommendations:1};
+var ADMIN_PANELS={posts:1,social:1,campaigns:1,analytics:1,agents:1,venues:1,chat:1,access:1,signups:1,culture:1,connect:1,knowledge:1,learning:1,staging:1,qa:1,recommendations:1};
 async function buildAdminTabs(){
   try{ var a=await supa.rpc('is_admin'); IS_ADMIN=!!(a&&a.data); }catch(e){}
   /* The dashboard is where profile management lives now (Founder 2026-08-26). DASH used to
@@ -629,6 +636,7 @@ function showTab(name){
     else if(g==='access') loadAdmins();
     else if(g==='signups') loadSignups();
     else if(g==='culture') loadCultureAdmin();
+    else if(g==='connect') loadConnectAdmin();
     else if(g==='insights') loadInsights();
   });
 }
@@ -1275,6 +1283,7 @@ async function loadSignups(){
   }catch(e){ if(box) box.innerHTML='<div class="rv-empty">Could not load signups.</div>'; }
 }
 function loadCultureAdmin(){ var b=$('cultureAdminBox'); if(b&&window.KilAdminCulture) window.KilAdminCulture.mount(b,supa,document,{}); }
+function loadConnectAdmin(){ var b=$('connectAdminBox'); if(b&&window.KilAdminConnect) window.KilAdminConnect.mount(b,supa,document,{}); }
 function signupsRefresh(){ TAB_LOADED.signups=false; loadSignups(); }
 function signupsFilter(f){ SU_FILTER=f; suRender(); }
 async function suSetStatus(slug,status){

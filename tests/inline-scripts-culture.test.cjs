@@ -7,7 +7,7 @@ const executableInline = (html) => [...mask(html).matchAll(/<script((?:\s[^>]*)?
 const BLOCKS = [
 {
 "file": "assets/js/pages/culture-head-snap.js",
-"hash": "1b2de4cad473b207f2144d1f078d30caf8d56c513ef2205a7b769ce594ec97d5"
+"hash": "30173079412f4a7ec3c7c8a82b81b4608b6aef39c32767646d1882ad4716cd42"
 },
 {
 "file": "assets/js/pages/culture-head-warm.js",
@@ -67,7 +67,7 @@ const BLOCKS = [
 },
 {
 "file": "assets/js/pages/culture-autoadvance.js",
-"hash": "10020b770e84addc189633f45d916f7e41b3ef043d5f877e2364fb2999052fb0"
+"hash": "3c01d0f9c3718a9a2f319b4cef4608ae41fb1e369a9d5395b41334a453e0868a"
 }
 ];   // [file, sha256 of main's inline block (outer newlines trimmed)], in page order
 const body = (file) => read(file).replace(/^\/\*[\s\S]*?\*\/\n/, "").replace(/^\n+|\n+$/g, "");

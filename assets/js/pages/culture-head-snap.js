@@ -9,7 +9,7 @@
    transition instead (see cul-advance). */
 (function(){ var h=document.documentElement; h.classList.add('cul-landing');
   addEventListener('scroll', function(){
-    if(h.classList.contains('cul-landing') && !h.classList.contains('cul-moving') && scrollY!==0){
+    if(h.classList.contains('cul-landing') && !h.classList.contains('cul-moving') && scrollY!==0 && document.querySelector('header.hero')){   /* only while there IS a landing hero to hold: without one the page must scroll */
       try{ window.scrollTo({top:0, left:0, behavior:'instant'}); }catch(e){ window.scrollTo(0,0); }
     }
   }, {passive:true});

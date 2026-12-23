@@ -15,6 +15,7 @@ const wait = (w, ms = 60) => new Promise((r) => w.setTimeout(r, ms));
 async function boot(handler, js = JS) {
   const w = new JSDOM(HTML.replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, ''), { runScripts: 'outside-only', url: 'https://keepitil.com/connect/', pretendToBeVisual: true }).window;
   w.fetch = (url) => handler(String(url));
+  w.eval(readFileSync(new URL('assets/js/kil-profile-kind.js', root), 'utf8'));   /* the shared kind rule the page loads before the roster */
   w.eval(js); await wait(w); return w;
 }
 const grid = (w) => w.document.getElementById('grid').textContent;

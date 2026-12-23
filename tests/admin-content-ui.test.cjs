@@ -205,3 +205,49 @@ test('SAVE IN FLIGHT: while a save is pending the form buttons are disabled and 
     assert.ok([...f.querySelectorAll('button')].every((b) => !b.disabled), kind + ' re-enabled after the refusal'); assert.match(el.querySelector('.ac-msg').textContent, /refused/);
   }
 });
+
+test('ROW RACE: while a row\'s form is saving its actions are off (a click is ignored), and while an action runs a save is ignored', async () => {
+  const row = { slug: 'pub-night', title: 'Pub Night', venue: 'The Room', city: 'Long Beach', starts_at: '2031-01-02T04:00:00+00:00', featured: false };
+  const gate = {}; const hold = (k) => new Promise((res) => { gate[k] = () => res({ data: { ok: true, status: 'published' }, error: null }); });
+  /* A: save pending, then a Cancel click */
+  let [doc, el] = mk();
+  let sb = fake(Object.assign({ admin_list_events: EL([E]), admin_get_event: full(row), admin_edit_event: () => hold('edit'), admin_set_event_status: ok }, ADMIN));
+  await C.mount(el, sb, doc, { kind: 'events' }, () => true); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  let f = el.querySelector('.ac-edit'); f.querySelectorAll('.ac-in')[0].value = 'Renamed'; submit(f); await tick();
+  const cancelBtn = [...el.querySelectorAll('.ac-acts .ac-btn')][1];
+  assert.equal(f.getAttribute('aria-busy'), 'true'); assert.equal(cancelBtn.disabled, true, 'the row action is off while the form saves');
+  cancelBtn.click(); await tick(); assert.equal(sb.calls.filter((c) => c[0] === 'admin_set_event_status').length, 0, 'a click during a pending save is ignored');
+  /* B: action pending, then a Save */
+  [doc, el] = mk();
+  sb = fake(Object.assign({ admin_list_events: EL([E]), admin_get_event: full(row), admin_edit_event: ok, admin_set_event_status: () => hold('act') }, ADMIN));
+  await C.mount(el, sb, doc, { kind: 'events' }, () => true); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  f = el.querySelector('.ac-edit'); [...el.querySelectorAll('.ac-acts .ac-btn')][1].click(); await tick();
+  f.querySelectorAll('.ac-in')[0].value = 'Renamed'; submit(f); await tick();
+  assert.equal(sb.calls.filter((c) => c[0] === 'admin_edit_event').length, 0, 'a save during a pending row action is ignored');
+  assert.ok([...f.querySelectorAll('button')].every((b) => b.disabled), 'the form buttons are off while the action runs');
+});
+
+test('CAS: a save sends the ORIGINAL values of the changed fields; a stale refusal shows what changed + Reload; an old database (no p_expected) still saves', async () => {
+  const row = { slug: 'pub-night', title: 'Pub Night', venue: 'The Room', city: 'Long Beach', starts_at: '2031-01-02T04:00:00+00:00', featured: false, tags: null };
+  let [doc, el] = mk();
+  const stale = { data: { ok: false, error: 'changed since you opened it', stale: true, fields: ['title'] }, error: null };
+  let sb = fake(Object.assign({ admin_list_events: EL([E]), admin_get_event: full(row), admin_edit_event: stale }, ADMIN));
+  await C.mount(el, sb, doc, { kind: 'events' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  let f = el.querySelector('.ac-edit'); f.querySelectorAll('.ac-in')[0].value = 'Renamed'; [...f.querySelectorAll('.ac-in')].pop().checked = true; submit(f); await tick(); await tick();
+  assert.deepEqual(sb.calls.find((c) => c[0] === 'admin_edit_event')[1], { p_slug: 'pub-night', p_fields: { title: 'Renamed', featured: true }, p_note: null, p_expected: { title: 'Pub Night', featured: false } });
+  assert.match(el.querySelector('.ac-msg').textContent, /Not saved: title was changed by someone else/); const rl = el.querySelector('.ac-msg .ac-reload'); assert.ok(rl, 'Reload offered');
+  const before = sb.calls.filter((c) => c[0] === 'admin_list_events').length; rl.click(); await tick(); await tick(); assert.equal(sb.calls.filter((c) => c[0] === 'admin_list_events').length, before + 1, 'Reload re-reads the list');
+  assert.ok([...f.querySelectorAll('button')].every((b) => !b.disabled) || !f.isConnected, 'the form is usable again after a refusal');
+  /* the database has no p_expected argument yet: one retry without it */
+  [doc, el] = mk(); let n = 0;
+  sb = fake(Object.assign({ admin_list_events: EL([E]), admin_get_event: full(row), admin_edit_event: (a) => { n++; return 'p_expected' in a ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.admin_edit_event(p_expected, p_fields, p_note, p_slug) in the schema cache' } } : { data: { ok: true, status: 'published' }, error: null }; } }, ADMIN));
+  await C.mount(el, sb, doc, { kind: 'events' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  f = el.querySelector('.ac-edit'); f.querySelectorAll('.ac-in')[0].value = 'Renamed'; submit(f); await tick(); await tick(); await tick();
+  assert.equal(n, 2); assert.ok(!('p_expected' in sb.calls.filter((c) => c[0] === 'admin_edit_event')[1][1])); assert.match(el.querySelector('.ac-msg').textContent, /Saved/);
+  /* tags: the loaded array is what is expected */
+  [doc, el] = mk();
+  sb = fake(Object.assign({ admin_list_articles: AL([AR]), admin_get_article: full({ slug: 'live-story', title: 'Live Story', category: 'Music', tags: ['a', 'b'], featured: true }), admin_edit_article: ok }, ADMIN));
+  await C.mount(el, sb, doc, { kind: 'articles' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  f = el.querySelector('.ac-edit'); const tg = [...f.querySelectorAll('textarea')].pop(); tg.value = 'a\nb\nc'; submit(f); await tick(); await tick();
+  const a = sb.calls.find((c) => c[0] === 'admin_edit_article')[1]; assert.deepEqual([a.p_fields, a.p_expected], [{ tags: ['a', 'b', 'c'] }, { tags: ['a', 'b'] }]);
+});

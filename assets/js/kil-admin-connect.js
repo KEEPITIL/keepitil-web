@@ -9,12 +9,21 @@
   var CATS = ['', 'artist', 'brand', 'organizer', 'venue', 'services'];
   var PFIELDS = [['display_name', 'Name'], ['location', 'Location'], ['tagline', 'Tagline'], ['bio', 'Bio'], ['about', 'About']];
   var VFIELDS = [['name', 'Name'], ['city', 'City'], ['address', 'Address'], ['tagline', 'Tagline'], ['about', 'About'], ['booking_note', 'Booking note']];
+  var K = (typeof module !== 'undefined' && module.exports) ? require('./kil-profile-kind.js') : root.KilProfileKind;
   var PAGE = 50, SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$/;
 
   function call(sb, name, args) {
     return new Promise(function (resolve) {
       try { Promise.resolve(sb.rpc(name, args)).then(function (r) { resolve(r || { error: { message: 'no answer' } }); }, function (e) { resolve({ error: e || { message: 'failed' } }); }); }
       catch (e) { resolve({ error: e }); }
+    });
+  }
+  /* SAME-FIELD CAS: send the ORIGINAL values (as loaded by admin_get_*) of the fields being changed. Until the database has the p_expected argument the call is repeated without it (the old, unchecked save). */
+  function expectedOf(full, changed) { var e = {}; Object.keys(changed).forEach(function (k) { e[k] = full[k] === undefined ? null : full[k]; }); return e; }
+  function callCas(sb, name, args) {
+    return call(sb, name, args).then(function (r) {
+      if (r && r.error && /PGRST202|Could not find the function/i.test(String(r.error.message || r.error.code || ''))) { var a = Object.assign({}, args); delete a.p_expected; return call(sb, name, a); }
+      return r;
     });
   }
   function el(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -43,19 +52,27 @@
     var s = el(doc, 'button', 'ac-btn', 'Save'); s.type = 'submit'; var c = el(doc, 'button', 'ac-btn', 'Cancel'); c.type = 'button';
     c.addEventListener('click', cancel); f.appendChild(s); f.appendChild(c);
     f.addEventListener('submit', function (ev) {
-      ev.preventDefault(); if (f.getAttribute('aria-busy') === 'true') return; var changed = {};
+      ev.preventDefault(); var w = f.parentNode;
+      if (f.getAttribute('aria-busy') === 'true' || (w && w.getAttribute && w.getAttribute('aria-busy') === 'true')) return;   /* a save, or a row action, is already running on this row */
+      var changed = {};
       fields.forEach(function (x) { var cur = r[x[0]] == null ? '' : String(r[x[0]]); if (inputs[x[0]].value !== cur) changed[x[0]] = inputs[x[0]].value; });
       if (cat && cat.value !== (r.entity_category || '')) changed.entity_category = cat.value || null;
       if (!Object.keys(changed).length) { cancel(); return; }
-      f.setAttribute('aria-busy', 'true'); [].forEach.call(f.querySelectorAll('button'), function (n) { n.disabled = true; });
-      Promise.resolve(save(changed)).then(function () { f.removeAttribute('aria-busy'); [].forEach.call(f.querySelectorAll('button'), function (n) { n.disabled = false; }); });
+      /* while the form saves, the row's own actions (cancel, publish, hide, reopen, status) are off: they can never race the pending edit; the row click guard ignores them too */
+      var bar = w && w.querySelector ? w.querySelector('.ac-acts') : null;
+      function lock(on) {
+        [f, w].forEach(function (n) { if (n) { if (on) n.setAttribute('aria-busy', 'true'); else n.removeAttribute('aria-busy'); } });
+        [].concat([].slice.call(f.querySelectorAll('button')), bar ? [].slice.call(bar.querySelectorAll('button')) : []).forEach(function (n) { n.disabled = on; });
+      }
+      lock(true);
+      Promise.resolve(save(changed)).then(function () { lock(false); });
     });
     return f;
   }
   function row(doc, kind, r, act, saveEdit, loadFull) {
     var w = el(doc, 'div', 'ac-row'), top = el(doc, 'div', 'ac-top');
     top.appendChild(el(doc, 'strong', 'ac-title', (kind === 'venues' ? r.name : r.display_name) || r.slug));
-    var cat = kind === 'venues' ? 'venue page' : (r.entity_category || String(r.account_type || '').replace(/^editorial_/, '') || 'no category');
+    var cat = kind === 'venues' ? 'venue page' : (K.kind(r.account_type, r.entity_category) || 'no category');
     top.appendChild(el(doc, 'span', 'ac-kind', cat.replace(/_/g, ' ')));
     top.appendChild(el(doc, 'span', 'ac-state ' + (isHidden(kind, r) ? 'ac-hidden' : 'ac-live'), isHidden(kind, r) ? 'Hidden' : (r.status || '')));
     w.appendChild(top);
@@ -77,8 +94,8 @@
           });
         } else p = act(r, x[0], x[2]);
         if (!p || !p.then) return;
-        w.setAttribute('aria-busy', 'true'); [].forEach.call(bar.querySelectorAll('button'), function (n) { n.disabled = true; });
-        p.then(function () { w.removeAttribute('aria-busy'); [].forEach.call(bar.querySelectorAll('button'), function (n) { n.disabled = false; }); });
+        w.setAttribute('aria-busy', 'true'); [].forEach.call(w.querySelectorAll('.ac-acts button, .ac-edit button'), function (n) { n.disabled = true; });   /* the row's form is off too while an action runs */
+        p.then(function () { w.removeAttribute('aria-busy'); [].forEach.call(w.querySelectorAll('.ac-acts button, .ac-edit button'), function (n) { n.disabled = false; }); });
       });
       bar.appendChild(b);
     });
@@ -121,6 +138,12 @@
         var msg = el(doc, 'p', 'ac-msg', ''); msg.setAttribute('role', 'status');
         function done(r) {
           var dd = r && r.data;
+          if (dd && dd.stale) {
+            /* someone else changed one of the fields since this form was opened: nothing was written. Offer Reload (a fresh list; Edit then loads the current values). */
+            msg.textContent = 'Not saved: ' + (Array.isArray(dd.fields) && dd.fields.length ? dd.fields.join(', ') + ' was' : 'it was') + ' changed by someone else since you opened it. ';
+            var rl = el(doc, 'button', 'ac-btn ac-reload', 'Reload'); rl.type = 'button'; rl.addEventListener('click', function () { again({ notice: '' }); }); msg.appendChild(rl);
+            return 'stale_edit';
+          }
           if (r.error || !dd || dd.ok === false) { msg.textContent = 'Could not change it: ' + ((r.error && r.error.message) || (dd && dd.error) || 'unknown error'); return 'failed'; }
           if (!live()) return 'stale';
           return again({}).then(function () { return 'ok'; });
@@ -139,7 +162,7 @@
           });
         }
         function saveEdit(r, changed) {
-          return call(sb, kind === 'venues' ? 'admin_edit_venue' : 'admin_edit_profile', { p_slug: r.slug, p_fields: changed, p_note: null }).then(done);
+          return callCas(sb, kind === 'venues' ? 'admin_edit_venue' : 'admin_edit_profile', { p_slug: r.slug, p_fields: changed, p_note: null, p_expected: expectedOf(r, changed) }).then(done);
         }
         var rows = Array.isArray(d.rows) ? d.rows : [];
         var list = rows.map(function (r) { return row(doc, kind, r || {}, act, saveEdit, loadFull); });

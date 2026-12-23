@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
+const KIND = createRequire(import.meta.url)('./kil-profile-kind.js');
 
 const root = new URL('../../', import.meta.url);
 const JS = readFileSync(new URL('assets/js/pages/connect-roster.js', root), 'utf8');
@@ -27,7 +29,7 @@ function run(rows, have = {}) {
   const i = JS.indexOf("LOADERS.profile=function"), j = JS.indexOf('/* ARTIST CARDS = ARTIST ARTICLES');
   const block = JS.slice(i, j); const DATA = []; let refreshed = 0;
   const load = (_n, _u, cb) => cb(rows);
-  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => have, _refresh: () => { refreshed++; }, _done: () => {}, load, LOADERS: {}, Array, String });
+  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => have, _refresh: () => { refreshed++; }, _done: () => {}, load, LOADERS: {}, Array, String, window: { KilProfileKind: KIND } });
   vm.runInContext(block, ctx); return { DATA, refreshed };
 }
 test('rows become Venue / Brand / Organizer cards linking to the profile; Services and unknown categories are dropped', () => {
@@ -43,8 +45,8 @@ test('rows become Venue / Brand / Organizer cards linking to the profile; Servic
   assert.equal(DATA[0].city, 'Long Beach'); assert.equal(DATA[0].img, 'a.png');
   assert.equal(refreshed, 0, 'the loader (not the row handler) repaints');
 });
-test('account_type wins over entity_category; duplicates already on the Scene are skipped', () => {
-  let r = run([{ slug: 'x', display_name: 'X', account_type: 'brand', entity_category: 'venue' }]); assert.equal(r.DATA[0].kinds[0], 'brand');
+test('entity_category wins over account_type (the admin\'s choice; one canonical kind); duplicates already on the Scene are skipped', () => {
+  let r = run([{ slug: 'x', display_name: 'X', account_type: 'brand', entity_category: 'venue' }]); assert.equal(r.DATA[0].kinds[0], 'venue');
   r = run([{ slug: 'x', display_name: 'The Room', account_type: 'venue' }], { 'the room': 1 }); assert.equal(r.DATA.length, 0);
 });
 test('Joe 12-22 17:40: every Connect tab always shows (syncTabs has no hide rule)', () => {

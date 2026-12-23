@@ -21,7 +21,7 @@ const BLOCKS = [
 // 2026-12-22 (Echo #707 review): per-source loading/ok/failed state, Try again, capped Events count; test: assets/js/connect-source-states.test.mjs. Was 55bfc7ad…a4.
 // 2026-12-22 17:40 (Joe via KODE): Connect is exactly Artists | Brands | Venues: Events loader, Events/Services tabs and stats removed; each load (retries too) has its own 10 s timeout. Was 87dbf1b4…bcb.
 // 2026-12-22 (Joe via KODE, admin PR 2): the profile_meta read also matches the real prod values editorial_brand/organizer/venue and entity_category brand/organizer, so Brands and Venues fill; test: assets/js/connect-venue-services.test.mjs. Was a9b73b42…08c0.
-"hash": "ff7d7674109fca05c2f9537f72f1309a79667380b157168c355b81f0fa3de0d5"
+"hash": "71933d5f9e50d1818967eb2e2a116c9adb1df281c0ebb0dbcf004fd78eab0fc5"
 },
 {
 "page": "earn/index.html",

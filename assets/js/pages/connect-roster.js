@@ -243,7 +243,7 @@ renderSubs();render();
       rows.forEach(function(p){
         var blog='/profile?slug='+p.slug;
         if(have[blog.toLowerCase()]||have[String(p.display_name||'').toLowerCase()]) return;
-        var at=String(p.account_type||'').replace(/^editorial_/,''); var kind=['brand','organizer','venue'].indexOf(at)>-1?at:(['brand','organizer','venue'].indexOf(p.entity_category)>-1?p.entity_category:'');   /* Services listings are not a Connect category */
+        var kind=window.KilProfileKind.kind(p.account_type,p.entity_category); if(['brand','organizer','venue'].indexOf(kind)<0) kind='';   /* one canonical kind: the admin's entity_category wins, account_type is the fallback; Services listings are not a Connect category */
         if(!kind) return;
         DATA.push({name:p.display_name||p.slug, city:p.location||'', county:'', genre:'', ig:'', img:p.cover_url||p.avatar_url||'', blog:blog, type:(p.account_type==='artist'?'DJ':''), kinds:[kind], keepitil:true});
       });

@@ -227,7 +227,7 @@ test('ROW RACE: while a row\'s form is saving its actions are off (a click is ig
   assert.ok([...f.querySelectorAll('button')].every((b) => b.disabled), 'the form buttons are off while the action runs');
 });
 
-test('CAS: a save sends the ORIGINAL values of the changed fields; a stale refusal shows what changed + Reload; an old database (no p_expected) still saves', async () => {
+test('CAS: a save sends the ORIGINAL values of the changed fields; a stale refusal shows what changed + Reload; FAILS CLOSED when the checked call cannot be made', async () => {
   const row = { slug: 'pub-night', title: 'Pub Night', venue: 'The Room', city: 'Long Beach', starts_at: '2031-01-02T04:00:00+00:00', featured: false, tags: null };
   let [doc, el] = mk();
   const stale = { data: { ok: false, error: 'changed since you opened it', stale: true, fields: ['title'] }, error: null };
@@ -238,16 +238,27 @@ test('CAS: a save sends the ORIGINAL values of the changed fields; a stale refus
   assert.match(el.querySelector('.ac-msg').textContent, /Not saved: title was changed by someone else/); const rl = el.querySelector('.ac-msg .ac-reload'); assert.ok(rl, 'Reload offered');
   const before = sb.calls.filter((c) => c[0] === 'admin_list_events').length; rl.click(); await tick(); await tick(); assert.equal(sb.calls.filter((c) => c[0] === 'admin_list_events').length, before + 1, 'Reload re-reads the list');
   assert.ok([...f.querySelectorAll('button')].every((b) => !b.disabled) || !f.isConnected, 'the form is usable again after a refusal');
-  /* the database has no p_expected argument yet: one retry without it */
+  /* the database cannot take p_expected: NOTHING is saved unchecked (no retry without it) */
   [doc, el] = mk(); let n = 0;
   sb = fake(Object.assign({ admin_list_events: EL([E]), admin_get_event: full(row), admin_edit_event: (a) => { n++; return 'p_expected' in a ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.admin_edit_event(p_expected, p_fields, p_note, p_slug) in the schema cache' } } : { data: { ok: true, status: 'published' }, error: null }; } }, ADMIN));
   await C.mount(el, sb, doc, { kind: 'events' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
   f = el.querySelector('.ac-edit'); f.querySelectorAll('.ac-in')[0].value = 'Renamed'; submit(f); await tick(); await tick(); await tick();
-  assert.equal(n, 2); assert.ok(!('p_expected' in sb.calls.filter((c) => c[0] === 'admin_edit_event')[1][1])); assert.match(el.querySelector('.ac-msg').textContent, /Saved/);
+  assert.equal(n, 1, 'one call only, never a second unchecked one'); assert.match(el.querySelector('.ac-msg').textContent, /Couldn't save safely, reload and try again/); assert.doesNotMatch(el.querySelector('.ac-msg').textContent, /Saved/);
   /* tags: the loaded array is what is expected */
   [doc, el] = mk();
   sb = fake(Object.assign({ admin_list_articles: AL([AR]), admin_get_article: full({ slug: 'live-story', title: 'Live Story', category: 'Music', tags: ['a', 'b'], featured: true }), admin_edit_article: ok }, ADMIN));
   await C.mount(el, sb, doc, { kind: 'articles' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
   f = el.querySelector('.ac-edit'); const tg = [...f.querySelectorAll('textarea')].pop(); tg.value = 'a\nb\nc'; submit(f); await tick(); await tick();
   const a = sb.calls.find((c) => c[0] === 'admin_edit_article')[1]; assert.deepEqual([a.p_fields, a.p_expected], [{ tags: ['a', 'b', 'c'] }, { tags: ['a', 'b'] }]);
+});
+
+test('Connect: fails closed too, and the category edit says Artist shows publicly once they have an article', async () => {
+  const row = { slug: 'nick-doe', display_name: 'Nick Doe', entity_category: 'artist', account_type: 'editorial_artist', status: 'published' };
+  const { JSDOM } = require('jsdom'); const doc = new JSDOM('<div id="b"></div>').window.document, el = doc.getElementById('b'); let n = 0;
+  const Cn = require(path.join(ROOT, 'assets', 'js', 'kil-admin-connect.js'));
+  const sb = fake({ is_admin: ADMIN.is_admin, admin_list_profiles: { data: { ok: true, rows: [row], counts: { all: 1 } }, error: null }, admin_get_profile: full(row), admin_edit_profile: () => { n++; return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }; } });
+  await Cn.mount(el, sb, doc, { kind: 'profiles' }); el.querySelector('.ac-acts .ac-btn').click(); await tick(); await tick();
+  const f = el.querySelector('.ac-edit'); assert.match(f.querySelector('.ac-hint').textContent, /Artist shows publicly once they have an article/);
+  f.querySelectorAll('.ac-in')[0].value = 'X'; submit(f); await tick(); await tick();
+  assert.equal(n, 1); assert.match(el.querySelector('.ac-msg').textContent, /Couldn't save safely/);
 });

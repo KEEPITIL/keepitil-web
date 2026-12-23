@@ -18,11 +18,11 @@
       catch (e) { resolve({ error: e }); }
     });
   }
-  /* SAME-FIELD CAS: send the ORIGINAL values (as loaded by admin_get_*) of the fields being changed. Until the database has the p_expected argument the call is repeated without it (the old, unchecked save). */
+  /* SAME-FIELD CAS: send the ORIGINAL values (as loaded by admin_get_*) of the fields being changed. FAIL CLOSED: if the checked call cannot be made (no such function / argument, schema cache), nothing is saved unchecked. */
   function expectedOf(full, changed) { var e = {}; Object.keys(changed).forEach(function (k) { e[k] = full[k] === undefined ? null : full[k]; }); return e; }
   function callCas(sb, name, args) {
     return call(sb, name, args).then(function (r) {
-      if (r && r.error && /PGRST202|Could not find the function/i.test(String(r.error.message || r.error.code || ''))) { var a = Object.assign({}, args); delete a.p_expected; return call(sb, name, a); }
+      if (r && r.error && /PGRST202|Could not find the function/i.test(String(r.error.message || r.error.code || ''))) return { error: { message: "Couldn't save safely, reload and try again" } };
       return r;
     });
   }
@@ -48,6 +48,7 @@
       var have = r.entity_category == null ? '' : String(r.entity_category);
       if (CATS.indexOf(have) < 0) { var odd = el(doc, 'option', '', have + ' (not on the list)'); odd.value = have; cat.appendChild(odd); }   /* an off-list stored value is kept unless changed on purpose */
       cat.value = have; l.appendChild(cat); f.appendChild(l);
+      f.appendChild(el(doc, 'p', 'ac-hint', 'Artist shows publicly once they have an article.'));   /* the public Artist tab lists artist ARTICLES (free-article model), not bare profiles */
     }
     var s = el(doc, 'button', 'ac-btn', 'Save'); s.type = 'submit'; var c = el(doc, 'button', 'ac-btn', 'Cancel'); c.type = 'button';
     c.addEventListener('click', cancel); f.appendChild(s); f.appendChild(c);

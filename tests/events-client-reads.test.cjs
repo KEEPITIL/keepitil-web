@@ -15,7 +15,7 @@ const LISTS = [   // lists: must carry the listing filter in the query itself
   ["index.html", /from\('events'\)\.select\('slug,title[^\n]*/],
   ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz'\)\s*\n\s*\.eq\('venue'[^\n]*/],
   ["assets/js/event-page.js", /sb\.from\('events'\)\.select\('slug,title,cover_url,starts_at,tz'\)\s*\n\s*\.eq\('city'[^\n]*/],
-  ["assets/js/pages/connect-roster.js", /fetch\(U\+'\/rest\/v1\/events\?[^\n]*/],   // Connect Events category (member-created, published, listed)
+  ["assets/js/pages/connect-roster.js", /load\('events',U\+'\/rest\/v1\/events\?[^\n]*/],   // Connect Events category (member-created, published, listed)
 ];
 test("every list read of events filters unlisted rows in the query", () => {
   for (const [file, re] of LISTS) { const m = read(file).match(re); assert.ok(m, file + " " + re); assert.ok(m[0].includes(F), file + ": " + m[0].slice(0, 90)); }

@@ -19,7 +19,7 @@ test('the Events segment exists, is styled, and ?kind=event is a valid deep link
 });
 
 test('the read is the events row itself: published, member-created, newest first, anon REST, no RPC and no other table', () => {
-  const m = JS.match(/fetch\(U\+'(\/rest\/v1\/events\?[^']+)'/);
+  const m = JS.match(/load\('events',U\+'(\/rest\/v1\/events\?[^']+)'/);
   assert.ok(m, 'events fetch present');
   const q = m[1];
   assert.match(q, /status=eq\.published/);
@@ -33,21 +33,21 @@ test('the read is the events row itself: published, member-created, newest first
 });
 
 test('rows become Event cards that link to the event page, with a slug guard (behavioural: the real mapping code runs)', () => {
-  const block = JS.slice(JS.indexOf("fetch(U+'/rest/v1/events?"), JS.indexOf('// venues (incl. auto-created'));
+  const block = JS.slice(JS.indexOf("LOADERS.events=function"), JS.indexOf('// venues (incl. auto-created'));
   const rows = [
     { slug: 'my-night', title: 'My Night <b>', venue: 'The Room', city: 'Long Beach', starts_at: '2026-12-20T05:00:00Z', tz: 'America/Los_Angeles', cover_url: 'https://x/y.jpg', owner_handle: 'org1' },
     { slug: 'Bad Slug/../x', title: 'nope', owner_handle: 'org1' },
   ];
   const DATA = []; let refreshed = 0;
-  const fake = { then(f) { f({ json: () => rows }); return { then(g) { g(rows); return { catch() {} }; } }; } };   // synchronous stand-in for fetch().then().then().catch()
-  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => ({}), _refresh: () => { refreshed++; }, _done: () => {}, fetch: () => fake, encodeURIComponent, Array, String, Date });
+  const load = (_n, _u, cb) => cb(rows);   // synchronous stand-in for the per-source loader
+  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => ({}), _refresh: () => { refreshed++; }, _done: () => {}, load, LOADERS: {}, EV_CAP: 60, _evCapped: false, encodeURIComponent, Array, String, Date });
   vm.runInContext(block, ctx);
   assert.equal(DATA.length, 1, 'bad slug dropped');
   const e = DATA[0];
   assert.equal(e.blog, '/event?e=my-night'); assert.equal(JSON.stringify(e.kinds), '["event"]'); assert.equal(e.img, 'https://x/y.jpg'); assert.equal(e.ig, 'org1');
   assert.match(e.genre, /Dec 19|Dec 20/); assert.match(e.genre, /The Room/);
   assert.equal(e.name, 'My Night <b>', 'raw text is kept: card() escapes it on render');
-  assert.equal(refreshed, 1);
+  assert.equal(refreshed, 0, 'the loader (not the row handler) repaints');
 });
 
 test('NEGATIVE CONTROL: card() output is escaped, and imported listings (no owner) are not in the query', () => {

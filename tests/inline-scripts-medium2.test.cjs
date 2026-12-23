@@ -18,7 +18,8 @@ const BLOCKS = [
 // 2026-12-21 (KODE): hero stats layout-stable: an empty Brands/Venues stat is hidden from first paint (no dash that later vanishes); test: assets/js/connect-hero-stable.test.mjs. Was cb4a2028…6a28.
 // 2026-12-21 (KODE): the rpc/list_brands call is gone (function absent on prod, 404 on every load); _pending 5 -> 4; test: assets/js/connect-no-list-brands.test.mjs. Was 578ae498…a29e.
 // 2026-12-22 (Joe via KODE): four category tabs always show, hero count follows the tab, per-category empty state and search prompt; test: assets/js/connect-categories.test.mjs. Was 64a51ac6…10fc.
-"hash": "55bfc7adeaddb5a3cb860f25be8fb58d199a79002571ecaafa25e42ba46a2da4"
+// 2026-12-22 (Echo #707 review): per-source loading/ok/failed state, Try again, capped Events count; test: assets/js/connect-source-states.test.mjs. Was 55bfc7ad…a4.
+"hash": "87dbf1b414f3fd3c032dd5bddef85561a105e489c68a8404a69c3689ee646bcb"
 },
 {
 "page": "earn/index.html",

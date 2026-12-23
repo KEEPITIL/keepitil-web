@@ -18,7 +18,7 @@ test('a Services tab exists, is styled, deep-linkable, and has a label + kind ma
   assert.match(JS, /services:\['services'\]/);
 });
 test('the read is profile_meta, published only, venue/services by account_type or entity_category, anon REST, only public columns', () => {
-  const m = JS.match(/fetch\(U\+'(\/rest\/v1\/profile_meta\?[^']+)'/);
+  const m = JS.match(/load\('profile',U\+'(\/rest\/v1\/profile_meta\?[^']+)'/);
   assert.ok(m); const q = m[1];
   assert.match(q, /status=eq\.published/);
   assert.ok(q.includes('account_type.in.(brand,organizer,venue,services)'));
@@ -27,10 +27,10 @@ test('the read is profile_meta, published only, venue/services by account_type o
   for (const c of q.match(/select=([^&]+)/)[1].split(',')) assert.ok(['slug', 'display_name', 'account_type', 'entity_category', 'location', 'cover_url', 'avatar_url'].includes(c), c);
 });
 function run(rows, have = {}) {
-  const i = JS.indexOf("fetch(U+'/rest/v1/profile_meta?"), j = JS.indexOf('/* ARTIST CARDS = ARTIST ARTICLES');
+  const i = JS.indexOf("LOADERS.profile=function"), j = JS.indexOf('/* ARTIST CARDS = ARTIST ARTICLES');
   const block = JS.slice(i, j); const DATA = []; let refreshed = 0;
-  const fake = { then(f) { f({ json: () => rows }); return { then(g) { g(rows); return { catch() {} }; } }; } };
-  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => have, _refresh: () => { refreshed++; }, _done: () => {}, fetch: () => fake, Array, String });
+  const load = (_n, _u, cb) => cb(rows);
+  const ctx = vm.createContext({ DATA, U: 'u', K: 'k', _dedupe: () => have, _refresh: () => { refreshed++; }, _done: () => {}, load, LOADERS: {}, Array, String });
   vm.runInContext(block, ctx); return { DATA, refreshed };
 }
 test('rows become Venue / Services / Brand / Organizer cards linking to the profile; unknown categories are dropped', () => {
@@ -44,7 +44,7 @@ test('rows become Venue / Services / Brand / Organizer cards linking to the prof
   const by = Object.fromEntries(DATA.map((d) => [d.blog, d.kinds[0]]));
   assert.deepEqual(by, { '/profile?slug=the-room': 'venue', '/profile?slug=sound-co': 'services', '/profile?slug=brandy': 'brand', '/profile?slug=orgy': 'organizer' });
   assert.equal(DATA[0].city, 'Long Beach'); assert.equal(DATA[0].img, 'a.png'); assert.equal(DATA[1].img, 'c.png');
-  assert.equal(refreshed, 1);
+  assert.equal(refreshed, 0, 'the loader (not the row handler) repaints');
 });
 test('account_type wins over entity_category; duplicates already on the Scene are skipped', () => {
   let r = run([{ slug: 'x', display_name: 'X', account_type: 'brand', entity_category: 'venue' }]); assert.equal(r.DATA[0].kinds[0], 'brand');

@@ -257,6 +257,26 @@
     keep.also.push({ title: title, url: url });
   }
 
+  /* A page with no genre of its own (the city hub "EDM events", "Raves this weekend", the /discover/ directory) is an ELECTRONIC list: it shows only events whose own genres say so.
+     The tags were always right (Macy Gray = "pop rnb rock soul"); the lists just did not look at them. A blank genre is not guessed, same rule as the genre pages. */
+  var ELECTRONIC_RE = /(^| )(electronic|electronica|edm|house|techno|trance|dubstep|dnb|ebm|rave|drum and bass|bass music)( |$)/;
+  function isElectronic(raw) {
+    var s = String(raw == null ? '' : raw).toLowerCase().replace(/[-_/|,+&]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return !!s && ELECTRONIC_RE.test(s);
+  }
+  /* Records that are not a night out: a parking / add-on / upgrade product listed as an event, or a start time that is exactly 12:00 AM local (the importer's "unknown time").
+     They stay out of every list until verified. A time or venue is never invented to replace them. */
+  var NOT_AN_EVENT_RE = /\bparking\b|\b(add[- ]?ons?|upgrades?|shuttle|lockers?|camping)\b/i;
+  function unlistable(e, tz) {
+    if (!e) return true;
+    if (NOT_AN_EVENT_RE.test(String(e.venue || '')) || NOT_AN_EVENT_RE.test(String(e.title || ''))) return true;
+    try {
+      var p = new Intl.DateTimeFormat('en-GB', { timeZone: safeTz(e.tz || tz), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(e.starts_at));
+      if (p === '00:00') return true;
+    } catch (x) {}
+    return false;
+  }
+
   function dedupe(events, tz) {
     var groups = Object.create(null);
     var order = [];
@@ -309,6 +329,8 @@
       if (isNaN(t) || t < nowMs) return false;
       if (!matchesCity(e, opts.city, opts.state)) return false;
       if (opts.genre && genreTags(e.genres).indexOf(opts.genre) === -1) return false;
+      if (!opts.genre && !isElectronic(e.genres)) return false;
+      if (unlistable(e, tz)) return false;
       return true;
     });
     list = dedupe(list, tz);
@@ -418,7 +440,7 @@
   }
 
   function section(title, events, tz, emptyHtml) {
-    var count = events.length ? '<p class="disc-seccount">' + events.length + (events.length === 1 ? ' event' : ' events') + '</p>' : '';
+    var count = events.length ? '<p class="disc-seccount" data-total="' + events.length + '">' + events.length + (events.length === 1 ? ' event' : ' events') + '</p>' : '';
     var body = events.length
       ? '<div class="disc-grid">' + events.map(function (e) { return card(e, tz); }).join('') + '</div>'
       : (emptyHtml || '');
@@ -542,7 +564,7 @@
   var CITY_PAGE = 1000;          /* the API's row cap per request */
   var CITY_MAX_PAGES = 6;        /* read at most 6000 rows; past that the index says so */
   var CITY_ROWS_LIMIT = CITY_PAGE * CITY_MAX_PAGES;
-  var CITY_COLUMNS = 'id,city,state,title,venue,starts_at,tz';   /* what the city view's de-duplication needs, so a chip count equals what that city shows */
+  var CITY_COLUMNS = 'id,city,state,title,venue,starts_at,tz,genres';   /* what the city view's de-duplication needs, so a chip count equals what that city shows */
   function buildCitiesQuery(client, nowIso, from, to) {
     from = from || 0; to = to == null ? CITY_PAGE - 1 : to;
     return client.from('events').select(CITY_COLUMNS)
@@ -585,16 +607,19 @@
       }
       g.rows.push(e);
     });
+    var tzOf = function (g) { return tzFromGeo(geos, g.name, g.state, fallbackTz || 'America/Los_Angeles'); };
     return order.map(function (k) {
       var g = groups[k];
       /* each city is de-duplicated in ITS OWN timezone, the same tzFromGeo() the city view uses, so a chip never differs from the city view for a non-Pacific city (the old code used one LA timezone for all) */
-      g.n = dedupe(g.rows, tzFromGeo(geos, g.name, g.state, fallbackTz || 'America/Los_Angeles')).length;
+      var gtz = tzOf(g);
+      g.n = dedupe(g.rows.filter(function (e) { return isElectronic(e.genres) && !unlistable(e, gtz); }), gtz).length;   /* a chip counts what the city view lists */
       delete g.rows;
       g.href = (g.slug === 'los-angeles' && (!g.state || g.state === 'CA'))
         ? '/discover/los-angeles/'
         : '#city=' + encodeURIComponent(g.name) + (g.state ? '&state=' + encodeURIComponent(g.state) : '');
       return g;
-    }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
+    }).filter(function (c) { return c.n > 0; })   /* a city with no electronic, listable event has no chip (no "0 events") */
+      .sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
   }
 
   function renderCities(list, opts) {
@@ -713,6 +738,12 @@
     var secs = rootEl.querySelectorAll('.disc-sec');
     for (var j = 0; j < secs.length; j++) {
       secs[j].hidden = !!norm(q) && !secs[j].querySelector('.disc-card:not([hidden])');
+      /* the section total follows the search: "1 of 12 events" while narrowed, "12 events" when cleared */
+      var sc = secs[j].querySelector ? secs[j].querySelector('.disc-seccount') : null;
+      if (sc && sc.getAttribute) {
+        var tot = Number(sc.getAttribute('data-total')) || 0, vis = secs[j].querySelectorAll ? secs[j].querySelectorAll('.disc-card:not([hidden])').length : tot;
+        sc.textContent = (norm(q) && vis !== tot) ? (vis + ' of ' + tot + (tot === 1 ? ' event' : ' events')) : (tot + (tot === 1 ? ' event' : ' events'));
+      }
     }
     var st = root.document.getElementById('disc-q-status');
     if (st) st.textContent = !norm(q) ? '' : (shown ? shown + (shown === 1 ? ' event matches' : ' events match') + ' \u201c' + String(q).trim() + '\u201d.' : 'No events match \u201c' + String(q).trim() + '\u201d. Clear the search to see them all.');
@@ -897,6 +928,8 @@
     mount: mount,
     mountCities: mountCities,
     GEO_TIMEOUT_MS: GEO_TIMEOUT_MS,
+    isElectronic: isElectronic,
+    unlistable: unlistable,
     searchMatch: searchMatch,
     applySearch: applySearch,
     settle: settle

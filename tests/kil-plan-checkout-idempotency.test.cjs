@@ -348,11 +348,13 @@ test('kill switch: KIL_CHECKOUT_PAUSED=1 answers 503 before any row or Stripe se
   assert.ok(c.w.document.querySelector('[data-pay-retry]')); assert.deepEqual(c.nav, []);
   assert.equal((await s.post(b)).status, 200, 'unpaused again: works and the same id is honoured'); void env;
 });
-test('rollback runbook is in the draft header: pause, export mapping, revert page, rollback SQL + previous function, unpause, and why retries cannot duplicate', () => {
+test('rollback runbook: PRIMARY is logical (pause the new function, keep additive columns, revert JS only if needed); the destructive SQL rollback is last resort with its caveats; prod has 0 rows', () => {
   const up = R('db/drafts/2026-12-25-plan-orders-request-id.sql'), head = up.slice(0, up.indexOf('-- DRAFT, NOT APPLIED.'));
   assert.match(head, /ROLLBACK RUNBOOK/); const at = (re) => { const m = re.exec(head); assert.ok(m, String(re)); return m.index; };
-  const order = [at(/1\. PAUSE checkout[^\n]*KIL_CHECKOUT_PAUSED=1/), at(/2\. EXPORT the mapping/), at(/3\. REVERT the page JS/), at(/4\. Run 2026-12-25-plan-orders-request-id\.rollback\.sql[^\n]*PREVIOUS kil-plan-checkout/), at(/5\. UNPAUSE/)];
-  assert.deepEqual(order, [...order].sort((a, b) => a - b)); assert.match(head, /OLD function IGNORES ids/); assert.match(head, /cannot create duplicates/);
+  const order = [at(/PRIMARY ROLLBACK IS LOGICAL/), at(/1\. PAUSE the NEW function[^\n]*KIL_CHECKOUT_PAUSED=1/), at(/2\. Revert the page JS[^\n]*only if needed/), at(/3\. Fix forward, then UNPAUSE/), at(/LAST RESORT ONLY[^\n]*rollback\.sql[^\n]*DESTRUCTIVE/)];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.match(head, /Keep the column, the check and the unique index/); assert.match(head, /PREVIOUS function ignores it AND ignores request ids/); assert.match(head, /stale tabs outlive the cache/);
+  assert.match(head, /second order and session/); assert.match(head, /plan_orders had 0 rows when read \(KODE, 12-25 14:50 PT\)/); assert.match(head, /export it first/);
   assert.match(R('supabase/functions/kil-plan-checkout/index.ts'), /Deno\.env\.get\("KIL_CHECKOUT_PAUSED"\) === "1"\) return json\(\{ error: "checkout is paused/);
 });
 test('draft SQL + rollback exist, are unapplied drafts, and match the function', () => {

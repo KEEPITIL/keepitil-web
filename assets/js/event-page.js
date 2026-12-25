@@ -527,6 +527,7 @@
               if(ss&&now<ss){ dis=true; status='Starts '+fmtDT(ss,ev.tz); }
               else if(se&&now>se){ dis=true; status='Sales ended'; }
               else if(remaining!=null&&remaining<=0){ dis=true; status='Sold out'; }
+              if(purchaseClosed(ev.startsAt, ev.endsAt)){ dis=true; status=ev.cancelled?'Cancelled':'Event ended'; }   /* the one rule: a cancelled or ended event sells nothing, whatever the tier says (create-checkout refuses it too) */
               /* hidden until hover: available count (only if the organizer made it public) + description */
               var avTxt=''; if(t.show_qty && remaining!=null){ avTxt=(remaining<=10?('Only '+remaining+' left'):(remaining+' available')); }
               var avLow=(remaining!=null&&remaining<=10);
@@ -571,7 +572,8 @@
               if(minus) minus.addEventListener('click',function(){ var n=parseInt(numEl.textContent,10)||0; if(n<=0) return; numEl.textContent=(n-1); sync(); });
             });
             recalc();
-            try{ if(window.KilEventExtras) KilEventExtras.tiers(ev,{sec:sec,foot:$('ev-tixfoot'),buy:$('tf-buy'),anyPaid:anyPaid}); }catch(_kx){}   /* event-extras: RSVP-only events show no fee and no Buy */
+            try{ if(window.KilEventExtras) KilEventExtras.tiers(ev,{sec:sec,foot:$('ev-tixfoot'),buy:$('tf-buy'),anyPaid:anyPaid}); }catch(_kx){}
+            if(!box.querySelector('.tixrow:not(.closed)')){ var _tf=$('ev-tixfoot'); if(_tf) _tf.style.display='none'; }   /* every row closed: no Buy bar either */   /* event-extras: RSVP-only events show no fee and no Buy */
             /* SINGLE Buy button — bundles every selected tier into ONE order */
             $('tf-buy').addEventListener('click', async function(){
               var buy=this, paid=[], free=[], count=0;

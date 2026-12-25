@@ -48,7 +48,7 @@ test('front end: flag payments defaults ON; an explicit false touches nothing; i
   const run = (flags) => { const listeners = []; const w = { KIL_FLAGS: flags }; vm.runInNewContext(js, { window: w, document: { addEventListener: (e, f) => listeners.push(f) }, localStorage: { getItem: () => null }, location: { search: '' }, fetch: () => { throw new Error('no fetch'); } }); return { w, listeners }; };
   assert.equal(run(undefined).w.KIL_FLAGS.payments, true); assert.equal(run(undefined).listeners.length, 1);
   const off = run({ payments: false }); assert.equal(off.w.KIL_FLAGS.payments, false); assert.equal(off.listeners.length, 0);
-  assert.match(js, /JSON\.stringify\(\{profile_slug:slug,item:item,client_request_id:reqId\(slug,item\)\}\)/); assert.match(js, /checkout\\\.stripe\\\.com/);
+  assert.match(js, /post\(t,\{profile_slug:slug,item:item,client_request_id:reqId\(slug,item\)\}\)/); assert.match(js, /JSON\.stringify\(body\)/); assert.match(js, /checkout\\\.stripe\\\.com/);
   const svc = R('services/index.html'), pr = R('pricing/index.html');
   assert.ok(/kil-payments\.js/.test(svc) && /kil-payments\.js/.test(pr));
   assert.match(pr, /data-pay-item="general_monthly" href="mailto:/); assert.match(pr, /data-pay-item="general_yearly" href="mailto:/);

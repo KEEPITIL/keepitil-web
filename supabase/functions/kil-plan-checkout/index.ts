@@ -31,8 +31,12 @@ Deno.serve(async (req) => {
 
     // Idempotency: the client sends one request id per (profile, item). It is the unique key on the pending row AND the Stripe Idempotency-Key,
     // so a double-click, a retry or a lost reply gives ONE pending order and ONE Checkout session. Requires db/drafts/2026-12-25-plan-orders-request-id.sql.
-    const rid = (body as { client_request_id?: unknown } | null)?.client_request_id;
-    if (typeof rid !== "string" || !RID_RE.test(rid)) return json({ error: "missing request id" }, 400);
+    // A page cached from before this change sends no id: accept it with a server-made id (no idempotency for that legacy call) and log it. A present but malformed id is a 400.
+    const sent = (body as { client_request_id?: unknown } | null)?.client_request_id;
+    if (sent !== undefined && sent !== null && (typeof sent !== "string" || !RID_RE.test(sent))) return json({ error: "bad request id" }, 400);
+    const legacy = sent === undefined || sent === null;
+    const rid: string = legacy ? "srv_" + crypto.randomUUID().replaceAll("-", "") : (sent as string);
+    if (legacy) console.warn("kil-plan-checkout: legacy call without client_request_id", it.key);
 
     let order: { id: number; profile_slug: string; item: string; cents: number; mode: string; stripe_session_id: string | null } | null = null;
     const ins = await admin.from("plan_orders").insert({
@@ -59,7 +63,8 @@ Deno.serve(async (req) => {
     const meta = { plan_order_id: String(order.id), item: it.key, profile_slug: it.slug };
     const price_data: Record<string, unknown> = { currency: "usd", unit_amount: it.cents, product_data: { name: `${it.name} — ${it.slug}` } };
     if (it.mode === "subscription") price_data.recurring = { interval: it.interval };
-    const session = await stripe.checkout.sessions.create({
+    let session;
+    try { session = await stripe.checkout.sessions.create({
       mode: it.mode,
       line_items: [{ quantity: 1, price_data }],
       metadata: meta,
@@ -67,6 +72,11 @@ Deno.serve(async (req) => {
       success_url: `${SITE}/profile?slug=${encodeURIComponent(it.slug)}&plan=paid`,
       cancel_url: `${SITE}/profile?slug=${encodeURIComponent(it.slug)}&plan=cancel`,
     }, { idempotencyKey: `kilplan:${u.user.id}:${rid}` });
+    } catch (se) {
+      // Stripe answers a second identical request that arrives while the first is still in flight with idempotency_key_in_use: say "try again" (503), never a terminal 4xx that would make the client start a new order.
+      if ((se as { code?: string })?.code === "idempotency_key_in_use") return json({ error: "checkout is being created; please try again" }, 503);
+      throw se;
+    }
     const { error: lerr } = await admin.from("plan_orders").update({ stripe_session_id: session.id }).eq("id", order.id);
     // Never report success when the link did not save: the order would have no session on file. A retry with the same request id gets the same session (Stripe idempotency) and links it again.
     if (lerr) return json({ error: "could not save the checkout link; please try again" }, 500);

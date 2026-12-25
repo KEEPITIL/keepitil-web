@@ -11,7 +11,7 @@ function slugFromUrl(){ var m=/[?&]slug=([a-z0-9-]{1,80})(?:&|$)/.exec(location.
 /* Every profile the signed-in user owns. A failed lookup is an error (never "no profile"), so a network blip cannot send an owner to the wrong place. */
 /* The signed-in user's id, from the session token. RLS on profile_owners lets everyone read every row, so the lookup MUST filter by owner_id. */
 function uid(t){ try{ var p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); var s=JSON.parse(atob(p+'==='.slice((p.length+3)%4))).sub; return /^[0-9a-f-]{36}$/i.test(s||'')?s:''; }catch(e){ return ''; } }
-function ownSlugs(t){ var id=uid(t); if(!id) return Promise.reject(new Error('no user')); return fetch(BASE+'/rest/v1/profile_owners?select=profile_slug&owner_id=eq.'+id+'&order=profile_slug',{headers:{Authorization:'Bearer '+t,apikey:t}}).then(function(r){ if(!r.ok) throw new Error('lookup'); return r.json(); }).then(function(rows){ var out=[]; (Array.isArray(rows)?rows:[]).forEach(function(x){ if(x&&typeof x.profile_slug==='string'&&out.indexOf(x.profile_slug)<0) out.push(x.profile_slug); }); return out; }); }
+function ownSlugs(t){ var id=uid(t); if(!id) return Promise.reject(TERMINAL('no user')); return fetch(BASE+'/rest/v1/profile_owners?select=profile_slug&owner_id=eq.'+id+'&order=profile_slug',{headers:{Authorization:'Bearer '+t,apikey:t}}).then(function(r){ if(!r.ok) throw new Error('lookup'); return r.json(); }).then(function(rows){ var out=[]; (Array.isArray(rows)?rows:[]).forEach(function(x){ if(x&&typeof x.profile_slug==='string'&&out.indexOf(x.profile_slug)<0) out.push(x.profile_slug); }); return out; }); }
 /* One profile: the explicit ?slug=, else the only one the user owns, else ask. Resolves '' when the user has none; rejects with 'cancel' when they dismiss the picker. Never silently picks the first. */
 function chooseSlug(t){
   if(slugFromUrl()) return Promise.resolve(slugFromUrl());
@@ -34,27 +34,66 @@ function pick(list){
 }
 /* One checkout at a time. The lock is taken synchronously, before any await, so a double-click cannot start two; every failure and cancel releases it. After a successful hand-off to Stripe it stays held until the page is shown again (back button). */
 var busy=false, handedOff=false;
-/* Back from a paid checkout: forget this tab's request ids for the profile so buying the same item again starts a new order (not a 409). */
-(function(){ try{ if(/[?&]plan=paid(?:&|$)/.test(location.search)){ var sl=slugFromUrl(), pre='kilpay:'+(sl?sl+'|':''), del=[]; for(var i=0;i<sessionStorage.length;i++){ var k=sessionStorage.key(i); if(k&&k.indexOf(pre)===0) del.push(k); } del.forEach(function(k){ sessionStorage.removeItem(k); }); } }catch(e){} })();
+/* Back from a paid checkout (?plan=paid): forget a request id ONLY after reading the order back as paid (own plan_orders rows are readable by the owner). The URL alone proves nothing.
+   Before the webhook has marked the row paid, or if the read fails, the id is kept: a re-click then returns the same session instead of a duplicate. */
+function storedFor(sl){ var out=[]; try{ for(var i=0;i<sessionStorage.length;i++){ var k=sessionStorage.key(i); if(k&&k.indexOf('kilpay:'+sl+'|')===0) out.push(k); } }catch(e){} return out; }
+(function(){
+  if(!/[?&]plan=paid(?:&|$)/.test(location.search)) return;
+  var sl=slugFromUrl(), t=token(), id=t&&uid(t); if(!sl||!id) return;
+  var n=0, gap=window.KIL_PAY_POLL_MS||2500;
+  (function look(){
+    if(!storedFor(sl).length) return;
+    fetch(BASE+'/rest/v1/plan_orders?select=item,client_request_id&status=eq.paid&owner_id=eq.'+id+'&profile_slug=eq.'+encodeURIComponent(sl),{headers:{Authorization:'Bearer '+t,apikey:t}})
+      .then(function(r){ return r.ok?r.json():[]; }).then(function(rows){
+        (Array.isArray(rows)?rows:[]).forEach(function(o){ if(!o||!o.client_request_id||typeof o.item!=='string') return; var k='kilpay:'+sl+'|'+o.item; try{ if(sessionStorage.getItem(k)===o.client_request_id) sessionStorage.removeItem(k); }catch(e){} });
+        if(storedFor(sl).length&&++n<4) setTimeout(look,gap);
+      }).catch(function(){});
+  })();
+})();
 function release(btn){ busy=false; if(btn) btn.removeAttribute('aria-busy'); }
 /* A client request id per (profile, item), kept for the tab: a repeat click or a retry after a lost reply carries the same id, so the server returns the same pending order and the same Stripe session. */
 function newId(){ try{ var a=new Uint8Array(16); (window.crypto||{}).getRandomValues(a); var s=''; for(var i=0;i<a.length;i++) s+=(a[i]<16?'0':'')+a[i].toString(16); return s; }catch(e){ return String(Date.now())+Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2); } }
 function reqId(slug,item,fresh){ var k='kilpay:'+slug+'|'+item, v=''; try{ v=fresh?'':sessionStorage.getItem(k)||''; if(!v){ v=newId(); sessionStorage.setItem(k,v); } }catch(e){ v=v||newId(); } return v; }
+var lastBtn=null, lastItem='';
+function clearErr(btn){ var e=btn&&btn.parentNode&&btn.parentNode.querySelector('[data-pay-err]'); if(e) e.parentNode.removeChild(e); }
+/* Explicit Try again for anything that may have reached the server (timeout, network error, 5xx incl. 502, 429): the request id is KEPT, so the retry returns the same order and session. No silent switch to the email. */
+function showRetry(btn){
+  clearErr(btn); if(!btn||!btn.parentNode) return;
+  var s=document.createElement('span'); s.setAttribute('data-pay-err','1'); s.setAttribute('role','alert'); s.style.cssText='display:block;margin-top:6px;font-size:.85em';
+  s.appendChild(document.createTextNode("We couldn't start checkout. ")); var r=document.createElement('button'); r.type='button'; r.setAttribute('data-pay-retry','1'); r.textContent='Try again'; r.style.cssText='margin-left:4px;cursor:pointer'; s.appendChild(r);
+  btn.parentNode.insertBefore(s,btn.nextSibling); try{ r.focus(); }catch(e){}
+}
+function post(t,body){
+  var ctl=typeof AbortController==='function'?new AbortController():null, tm=ctl&&setTimeout(function(){ ctl.abort(); },window.KIL_PAY_TIMEOUT_MS||30000);
+  return fetch(BASE+'/functions/v1/kil-plan-checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
+    .then(function(r){ clearTimeout(tm); return r; },function(e){ clearTimeout(tm); throw e; });
+}
+function TERMINAL(m){ var e=new Error(m||'terminal'); e.terminal=true; return e; }
 function go(btn,item){
   if(busy) return;
-  busy=true;
+  busy=true; lastBtn=btn; lastItem=item; clearErr(btn);
   var t=token(); if(!t){ release(btn); location.href='/signup'; return; }
   btn.setAttribute('aria-busy','true');
-  var fallback=function(){ release(btn); location.href=btn.getAttribute('href')||'/pricing'; };   // any failure: fall back to the email request
   chooseSlug(t).then(function(slug){
     if(!slug){ release(btn); location.href='/profile'; return; }
-    return fetch(BASE+'/functions/v1/kil-plan-checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({profile_slug:slug,item:item,client_request_id:reqId(slug,item)})})
-      .then(function(r){ return r.json().then(function(j){ if(!r.ok) reqId(slug,item,true); return j; }); })
-      .then(function(j){ if(j&&typeof j.url==='string'&&/^https:\/\/checkout\.stripe\.com\//.test(j.url)){ handedOff=true; location.href=j.url; } else throw new Error('no url'); });
-  }).catch(function(e){ if(e&&e.message==='cancel') release(btn); else fallback(); });
+    return post(t,{profile_slug:slug,item:item,client_request_id:reqId(slug,item)}).then(function(r){
+      return r.json().catch(function(){ return null; }).then(function(j){
+        if(r.ok&&j&&typeof j.url==='string'&&/^https:\/\/checkout\.stripe\.com\//.test(j.url)){ handedOff=true; location.href=j.url; return; }
+        // A server-confirmed terminal answer (400, 409, 401, 403 ...) ends this request id; anything that may have created the order (5xx, 429, 408, a 200 without a url) keeps it.
+        if(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429){ reqId(slug,item,true); throw TERMINAL(); }
+        throw new Error('retry');
+      });
+    });
+  }).catch(function(e){
+    if(e&&e.message==='cancel') return release(btn);
+    release(btn);
+    if(e&&e.terminal){ location.href=btn.getAttribute('href')||'/pricing'; return; }   // confirmed refusal: fall back to the email request
+    showRetry(btn);
+  });
 }
 if(window.addEventListener) window.addEventListener('pageshow',function(e){ if(handedOff&&e&&e.persisted){ handedOff=false; busy=false; var b=document.querySelector('[data-pay-item][aria-busy]'); if(b) b.removeAttribute('aria-busy'); } });
 document.addEventListener('click',function(e){
+  var rt=e.target.closest&&e.target.closest('[data-pay-retry]'); if(rt&&lastBtn){ e.preventDefault(); go(lastBtn,lastItem); return; }
   var b=e.target.closest&&e.target.closest('[data-pay-item]'); if(!b||e.metaKey||e.ctrlKey||e.shiftKey) return;
   e.preventDefault(); go(b,b.getAttribute('data-pay-item'));
 });

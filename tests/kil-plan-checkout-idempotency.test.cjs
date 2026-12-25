@@ -24,7 +24,7 @@ function client(opts) {
   const click = () => btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   return { w, calls, nav, btn, click, checkout: () => calls.filter((c) => /kil-plan-checkout/.test(c.url)) };
 }
-const ok = (j, st) => Promise.resolve({ ok: st ? st < 400 : true, json: () => Promise.resolve(j) });
+const ok = (j, st) => Promise.resolve({ ok: st ? st < 400 : true, status: st || 200, json: () => Promise.resolve(j) });
 // Like prod RLS (SELECT true): returns EVERYONE's rows unless the request filters owner_id=eq.<me>. Mine are the slugs passed in; others' are noise.
 const ME = '11111111-2222-3333-4444-555555555555';
 const owners = (rows) => (url) => { if (!/profile_owners/.test(url)) return null; const mine = new RegExp('[?&]owner_id=eq\\.' + ME + '(&|$)').test(url);
@@ -41,25 +41,27 @@ test('double click: one checkout request, the second click is ignored while the 
   assert.equal(c.btn.getAttribute('aria-busy'), 'true', 'stays busy while the browser leaves for Stripe');
   c.click(); await tick(); assert.equal(c.checkout().length, 1, 'still locked after hand-off');
 });
-test('lost reply: the failure releases the lock, falls back to the email, and the retry carries the SAME client_request_id', async () => {
+test('lost reply (network error): no mailto switch, explicit Try again, and the retry carries the SAME client_request_id', async () => {
   let n = 0;
   const c = client({ search: '?slug=a-band', fetch: () => (++n === 1 ? Promise.reject(new Error('network')) : ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' })) });
   c.click(); await tick(20);
-  assert.deepEqual(c.nav, ['mailto:x@y.z']); assert.equal(c.btn.getAttribute('aria-busy'), null, 'released');
-  c.click(); await tick(20);
+  assert.deepEqual(c.nav, [], 'no automatic mailto'); assert.equal(c.btn.getAttribute('aria-busy'), null, 'released');
+  const retry = c.w.document.querySelector('[data-pay-retry]'); assert.ok(retry, 'Try again is offered'); assert.equal(retry.textContent, 'Try again');
+  retry.click(); await tick(20);
   const [a, b] = c.checkout();
   assert.ok(a.body.client_request_id && /^[A-Za-z0-9_-]{16,64}$/.test(a.body.client_request_id));
   assert.equal(a.body.client_request_id, b.body.client_request_id, 'retry reuses the id so the server returns the same session');
   assert.deepEqual(Object.keys(a.body).sort(), ['client_request_id', 'item', 'profile_slug']);
-  assert.equal(c.nav[c.nav.length - 1], 'https://checkout.stripe.com/c/pay/cs_test_1');
+  assert.deepEqual(c.nav, ['https://checkout.stripe.com/c/pay/cs_test_1']); assert.equal(c.w.document.querySelector('[data-pay-retry]'), null, 'message cleared');
 });
-test('a server refusal rotates the request id; a bad or non-Stripe url is a failure (no success redirect)', async () => {
-  const replies = [() => ok({ error: 'no' }, 500), () => ok({ url: 'https://evil.example/x' }), () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_2' })];
+test('id lifetime: 5xx, 502, 429 and a 200 without a Stripe url KEEP the id (Try again); a confirmed 409/400 ROTATES it and falls back to the email', async () => {
+  const replies = [() => ok({ error: 'x' }, 500), () => ok({ error: 'x' }, 502), () => ok({ error: 'x' }, 429), () => ok({ url: 'https://evil.example/x' }), () => ok({ error: 'order already paid' }, 409), () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_2' })];
   let i = 0; const c = client({ search: '?slug=a-band', fetch: () => replies[i++]() });
-  c.click(); await tick(20); c.click(); await tick(20); c.click(); await tick(20);
+  for (let k = 0; k < 6; k++) { c.click(); await tick(20); }
   const ids = c.checkout().map((x) => x.body.client_request_id);
-  assert.notEqual(ids[0], ids[1], 'a refused request does not keep its id'); assert.equal(ids[1], ids[2], 'a 200 without a Stripe url keeps it');
-  assert.deepEqual(c.nav, ['mailto:x@y.z', 'mailto:x@y.z', 'https://checkout.stripe.com/c/pay/cs_test_2']);
+  assert.equal(new Set(ids.slice(0, 5)).size, 1, 'same id through 500, 502, 429, bad url and the 409 attempt itself');
+  assert.notEqual(ids[5], ids[0], 'rotated only after the confirmed 409');
+  assert.deepEqual(c.nav, ['mailto:x@y.z', 'https://checkout.stripe.com/c/pay/cs_test_2']);
 });
 test('one owned profile: used directly, no picker', async () => {
   const c = client({ fetch: (u) => owners(['only-one'])(u) || ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_3' }) });
@@ -101,21 +103,27 @@ test('picker: Escape cancels, focus goes to the first choice and back to the but
   d.dispatchEvent(new c.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(20);
   assert.equal(d.getElementById('kil-pay-pick'), null); assert.equal(d.activeElement, c.btn); assert.equal(c.checkout().length, 0); assert.equal(c.btn.getAttribute('aria-busy'), null);
 });
-test('plan=paid return clears the stored request ids for that profile, so a re-buy starts a new order', async () => {
-  const dom = client({ search: '?slug=a-band&plan=paid', fetch: () => ok({}) });
-  assert.equal(dom.w.sessionStorage.length, 0);
-  const c = client({ search: '?slug=a-band', fetch: () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_8' }) });
-  c.click(); await tick(20); assert.equal(c.w.sessionStorage.length, 1);
-  const k = c.w.sessionStorage.key(0), v = c.w.sessionStorage.getItem(k);
-  c.w.sessionStorage.setItem('kilpay:other|x', 'keep');
-  const w2 = c.w; w2.eval('(function(location){' + js + '\n})').call(w2, { search: '?slug=a-band&plan=paid', set href(x) {}, get href() { return ''; } });
-  assert.equal(w2.sessionStorage.getItem(k), null, 'ids for a-band cleared'); assert.equal(w2.sessionStorage.getItem('kilpay:other|x'), 'keep'); assert.ok(v);
+test('plan=paid: the id is cleared only after the order reads back as paid; the URL alone, a pending/failed read or another id leaves it', async () => {
+  const mk = async (rowsFor) => {
+    const c = client({ search: '?slug=a-band', fetch: () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_8' }) });
+    c.click(); await tick(20); const k = c.w.sessionStorage.key(0), v = c.w.sessionStorage.getItem(k); c.w.sessionStorage.setItem('kilpay:other|x', 'keep');
+    const calls = []; c.w.fetch = (u) => { calls.push(u); return rowsFor(v); };
+    c.w.KIL_PAY_POLL_MS = 10;
+    c.w.eval('(function(location){' + js + '\n})').call(c.w, { search: '?slug=a-band&plan=paid', set href(x) {}, get href() { return ''; } });
+    await tick(80); return { c, k, v, calls };
+  };
+  const paid = await mk((v) => ok([{ item: 'logo-design', client_request_id: v }]));
+  assert.match(paid.calls[0], /plan_orders\?select=item,client_request_id&status=eq\.paid&owner_id=eq\.11111111/); assert.equal(paid.c.w.sessionStorage.getItem(paid.k), null); assert.equal(paid.c.w.sessionStorage.getItem('kilpay:other|x'), 'keep');
+  const pending = await mk(() => ok([])); assert.ok(pending.c.w.sessionStorage.getItem(pending.k), 'not paid yet: kept'); assert.ok(pending.calls.length > 1, 'it asks again for a while');
+  const failed = await mk(() => ok({}, 500)); assert.ok(failed.c.w.sessionStorage.getItem(failed.k), 'read failed: kept');
+  const otherId = await mk(() => ok([{ item: 'logo-design', client_request_id: 'someone_elses_request' }])); assert.ok(otherId.c.w.sessionStorage.getItem(otherId.k), 'another id: kept');
+  const none = client({ search: '?slug=a-band&plan=paid', fetch: () => ok([]) }); assert.equal(none.calls.length, 0, 'nothing stored: no read');
 });
 test('explicit ?slug= wins: no lookup, no picker; a failed lookup is a failure (never "no profile")', async () => {
   const a = client({ search: '?slug=chosen', fetch: () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_6' }) });
   a.click(); await tick(20); assert.equal(a.calls.length, 1); assert.equal(a.checkout()[0].body.profile_slug, 'chosen');
   const b = client({ fetch: (u) => /profile_owners/.test(u) ? ok({}, 500) : ok({ url: 'https://checkout.stripe.com/x' }) });
-  b.click(); await tick(20); assert.equal(b.checkout().length, 0); assert.deepEqual(b.nav, ['mailto:x@y.z']);
+  b.click(); await tick(20); assert.equal(b.checkout().length, 0); assert.deepEqual(b.nav, []); assert.ok(b.w.document.querySelector('[data-pay-retry]'), 'a failed lookup offers Try again');
   const none = client({ fetch: (u) => owners([])(u) }); none.click(); await tick(20); assert.deepEqual(none.nav, ['/profile']); assert.equal(none.btn.getAttribute('aria-busy'), null);
 });
 
@@ -123,7 +131,7 @@ test('explicit ?slug= wins: no lookup, no picker; a failed lookup is a failure (
 const strip = mod.stripTypeScriptTypes;
 async function server() {
   const { pick } = await import(path.join(__dirname, '..', 'supabase/functions/kil-plan-checkout/items.mjs'));
-  const state = { orders: [], sessions: new Map(), creates: 0, failLink: 0, nextId: 1, owners: [{ owner_id: 'u1', profile_slug: 'a-band' }] };
+  const state = { inflight: new Set(), createDelay: 0, orders: [], sessions: new Map(), creates: 0, failLink: 0, nextId: 1, owners: [{ owner_id: 'u1', profile_slug: 'a-band' }] };
   const query = (table) => {
     const q = { f: [], op: 'select', row: null, patch: null };
     const api = {
@@ -147,7 +155,7 @@ async function server() {
   };
   const admin = { from: query, auth: { getUser: async (t) => ({ data: { user: t === 'tok' ? { id: 'u1' } : null } }) } };
   class Stripe { constructor() { this.checkout = { sessions: {
-    create: async (params, o) => { const k = o && o.idempotencyKey; if (!k) throw new Error('no idempotency key'); if (state.sessions.has(k)) return state.sessions.get(k); state.creates++; const s = { id: 'cs_test_' + state.creates, url: 'https://checkout.stripe.com/c/pay/cs_test_' + state.creates, status: 'open', params }; state.sessions.set(k, s); return s; },
+    create: async (params, o) => { const k = o && o.idempotencyKey; if (!k) throw new Error('no idempotency key'); if (state.sessions.has(k)) return state.sessions.get(k); if (state.inflight.has(k)) { const e = new Error('in use'); e.code = 'idempotency_key_in_use'; throw e; } state.inflight.add(k); if (state.createDelay) await tick(state.createDelay); state.inflight.delete(k); state.creates++; const s = { id: 'cs_test_' + state.creates, url: 'https://checkout.stripe.com/c/pay/cs_test_' + state.creates, status: 'open', params }; state.sessions.set(k, s); return s; },
     retrieve: async (id) => [...state.sessions.values()].find((s) => s.id === id),
   } }; } }
   const src = strip(R('supabase/functions/kil-plan-checkout/index.ts'))
@@ -155,7 +163,8 @@ async function server() {
   let handler; const Deno = { env: { get: () => 'x' }, serve: (h) => { handler = h; } };
   new Function('Deno', 'Stripe', 'createClient', 'pick', src)(Deno, Stripe, () => admin, pick);
   const post = async (body, tok) => { const r = await handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) })); return { status: r.status, j: await r.json() }; };
-  return { state, post };
+  const raw = (body, tok) => handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) }));
+  return { state, post, raw };
 }
 const RID = 'req_0123456789abcdef';
 test('server: a repeated click (same request id) gives one pending order and one Stripe session, same url', async (t) => {
@@ -184,19 +193,79 @@ test('server: a failed session-link save is an error, not a success; the retry r
   assert.equal(good.status, 200); assert.equal(good.j.url, 'https://checkout.stripe.com/c/pay/cs_test_1');
   assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1); assert.equal(s.state.orders[0].stripe_session_id, 'cs_test_1');
 });
-test('server: no request id is refused before any row; a reused id for another item, or for a paid order, is refused without a new row or session', async (t) => {
+test('server: a legacy call with NO id is accepted (server-made id, logged); a malformed id is 400; a reused id for another item or a paid order is 409; no new row or session', async (t) => {
   if (!strip) return t.skip('node lacks stripTypeScriptTypes');
-  const s = await server();
-  assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design' })).status, 400);
+  const s = await server(); const warn = console.warn; const logged = []; console.warn = (...a) => logged.push(a.join(' '));
+  try {
+    const legacy = await s.post({ profile_slug: 'a-band', item: 'logo-design' });
+    assert.equal(legacy.status, 200); assert.match(s.state.orders[0].client_request_id, /^srv_[0-9a-f]{32}$/); assert.equal(logged.length, 1); assert.match(logged[0], /legacy/);
+  } finally { console.warn = warn; }
   assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: 'short' })).status, 400);
-  assert.equal(s.state.orders.length, 0); assert.equal(s.state.creates, 0);
+  assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: 12345678901234567 })).status, 400);
+  assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1);
   await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: RID });
   assert.equal((await s.post({ profile_slug: 'a-band', item: 'event-flyer', client_request_id: RID })).status, 409);
-  s.state.orders[0].status = 'paid';
+  s.state.orders[1].status = 'paid';
   assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: RID })).status, 409);
-  assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1);
+  assert.equal(s.state.orders.length, 2); assert.equal(s.state.creates, 2);
   assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: RID }, 'bad')).status, 401);
   assert.equal((await s.post({ profile_slug: 'not-mine', item: 'logo-design', client_request_id: 'req_aaaaaaaaaaaaaaaa' })).status, 403);
+});
+// ── end to end: the REAL client driving the REAL handler over fake Stripe + DB ────
+async function e2e(wrap) {
+  const s = await server();
+  const c = client({ search: '?slug=a-band', fetch: (url, init) => {
+    const body = JSON.parse(init.body); const run = () => s.raw(body);
+    return wrap ? wrap(run, init) : run();
+  } });
+  return { s, c };
+}
+test('e2e: first link save fails, the user taps Try again: same id, ONE order, ONE session, and the user lands on that session', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const { s, c } = await e2e(); s.state.failLink = 1;
+  c.click(); await tick(30);
+  assert.deepEqual(c.nav, [], 'no success, no mailto'); assert.equal(s.state.creates, 1); assert.equal(s.state.orders[0].stripe_session_id, null);
+  c.w.document.querySelector('[data-pay-retry]').click(); await tick(30);
+  const ids = c.checkout().map((x) => x.body.client_request_id); assert.equal(ids.length, 2); assert.equal(ids[0], ids[1]);
+  assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1); assert.equal(s.state.orders[0].stripe_session_id, 'cs_test_1');
+  assert.deepEqual(c.nav, ['https://checkout.stripe.com/c/pay/cs_test_1']);
+});
+test('e2e: a 502 from the gateway after the server finished, and a client timeout, both keep the id: ONE order, ONE session', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const a = await e2e((run, init) => run().then(() => ({ ok: false, status: 502, json: () => Promise.reject(new Error('html')) })));   // server did the work, the reply became a 502
+  a.c.click(); await tick(30); assert.deepEqual(a.c.nav, []); assert.ok(a.c.w.document.querySelector('[data-pay-retry]'));
+  const real = a.c.w.fetch; a.c.w.fetch = (u, i) => real(u, i);   // same stub; retry hits it again (still 502): the id must still not change
+  a.c.w.document.querySelector('[data-pay-retry]').click(); await tick(30);
+  assert.equal(new Set(a.c.checkout().map((x) => x.body.client_request_id)).size, 1); assert.equal(a.s.state.orders.length, 1); assert.equal(a.s.state.creates, 1);
+  let n = 0;
+  const b = await e2e((run, init) => (++n === 1 ? new Promise((_, rej) => { run(); init.signal.addEventListener('abort', () => rej(new Error('aborted'))); }) : run()));   // reply never arrives
+  b.c.w.KIL_PAY_TIMEOUT_MS = 40; b.c.click(); await tick(120);
+  assert.deepEqual(b.c.nav, [], 'timeout: no mailto'); b.c.w.document.querySelector('[data-pay-retry]').click(); await tick(40);
+  assert.equal(new Set(b.c.checkout().map((x) => x.body.client_request_id)).size, 1); assert.equal(b.s.state.orders.length, 1); assert.equal(b.s.state.creates, 1);
+  assert.deepEqual(b.c.nav, ['https://checkout.stripe.com/c/pay/cs_test_1']);
+});
+test('e2e: two concurrent requests with one id (two tabs sharing it, or a retry racing the first): one order, one session, the loser is told to retry (503), never a terminal 4xx', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const s = await server(); s.state.createDelay = 30; const body = { profile_slug: 'a-band', item: 'logo-design', client_request_id: RID };
+  const [x, y] = await Promise.all([s.raw(body), s.raw(body)]);
+  assert.deepEqual([x.status, y.status].sort(), [200, 503]); assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1);
+  const again = await s.raw(body); assert.equal(again.status, 200); assert.equal(s.state.creates, 1);
+  const { c } = await e2e(() => Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({ error: 'busy' }) })); c.click(); await tick(30);
+  assert.ok(c.w.document.querySelector('[data-pay-retry]'), '503 shows Try again and keeps the id');
+});
+test('e2e: paid, cancelled and expired end the id: the client falls back to the email, and the next click makes a NEW order and session', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  for (const how of ['paid', 'cancelled', 'expired']) {
+    const { s, c } = await e2e();
+    c.click(); await tick(30); const first = c.checkout()[0].body.client_request_id; assert.equal(c.nav.length, 1);   // lands on Stripe
+    c.w.dispatchEvent(new c.w.Event('pageshow')); const pe = new c.w.Event('pageshow'); pe.persisted = true; c.w.dispatchEvent(pe);   // back from Stripe
+    if (how === 'expired') [...s.state.sessions.values()][0].status = 'expired'; else s.state.orders[0].status = how;
+    c.click(); await tick(30);
+    assert.equal(c.checkout()[1].body.client_request_id, first, how + ': same id is sent'); assert.equal(c.nav[c.nav.length - 1], 'mailto:x@y.z', how + ': 409 is terminal'); assert.equal(s.state.creates, 1, how + ': no duplicate session');
+    c.click(); await tick(30);
+    assert.notEqual(c.checkout()[2].body.client_request_id, first, how + ': rotated after the 409'); assert.equal(s.state.orders.length, 2); assert.equal(s.state.creates, 2);
+    assert.equal(c.nav[c.nav.length - 1], 'https://checkout.stripe.com/c/pay/cs_test_2');
+  }
 });
 test('draft SQL + rollback exist, are unapplied drafts, and match the function', () => {
   const up = R('db/drafts/2026-12-25-plan-orders-request-id.sql'), down = R('db/drafts/2026-12-25-plan-orders-request-id.rollback.sql'), fn = R('supabase/functions/kil-plan-checkout/index.ts');

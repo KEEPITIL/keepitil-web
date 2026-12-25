@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     try {
       const supabase = admin();
       const res = await handleInvoicePaid(event, {
-        findOrder: async (id: number) => (await supabase.from("plan_orders").select("owner_id,profile_slug,item").eq("id", id).maybeSingle()).data,
+        findOrder: (id: number) => planDb().findOrder(id),
         insertInvoiceOrder: async (row: Record<string, unknown>) => {
           const { error } = await supabase.from("plan_orders").insert(row);
           if (error) { if (error.code === "23505") return 0; throw new Error(error.message); }   // unique stripe_invoice_id: this invoice was already recorded
@@ -89,6 +89,7 @@ Deno.serve(async (req) => {
       const supabase = admin();
       const res = await handlePlanOrder(event, {
         markPaid: (id: number, amount: number | null, sessionId: string, meta: Record<string, string> | null) => planDb().markPaid(id, amount, sessionId, meta),
+        linkSubscription: (id: number, sub: string) => planDb().linkSubscription(id, sub),
         periodEnd: async (session: Stripe.Checkout.Session) => {
           if (typeof session.subscription !== "string") return null;
           try { return (await stripe.subscriptions.retrieve(session.subscription)).current_period_end; } catch (_e) { return null; }

@@ -16,11 +16,21 @@ export function makePlanDb(sb) {
         return n(await q.select('id'));
       },
     }, id, amount, sessionId, meta),
+    // Stripe subscription id of a General order, recorded once from checkout.session.completed and never overwritten (needs 2026-12-25-plan-orders-subscription-id.sql).
+    linkSubscription: async (id, sub) => n(await sb.from('plan_orders').update({ stripe_subscription_id: sub }).eq('id', id).is('stripe_subscription_id', null).select('id')),
+    // The order a renewal refers to, plus whether a NEWER paid subscription order for the same profile has replaced it.
+    findOrder: async (id) => {
+      const { data, error } = await sb.from('plan_orders').select('id,owner_id,profile_slug,item,mode,status,stripe_subscription_id').eq('id', id).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) return null;
+      const r = await sb.from('plan_orders').select('id').eq('profile_slug', data.profile_slug).eq('mode', 'subscription').eq('status', 'paid').gt('id', data.id).not('stripe_subscription_id', 'is', null).neq('stripe_subscription_id', data.stripe_subscription_id ?? '');
+      if (r.error) throw new Error(r.error.message);
+      return { ...data, superseded: (r.data || []).length > 0 };
+    },
+    // only when the stored period is empty or earlier: a delayed older renewal never shortens a newer paid period, and the tier is set General only together with a real extension
     setTier: (slug, untilIso) => applyTier({
-      // only when the stored period is empty or earlier: a delayed older renewal never shortens a newer paid period
       extendUntil: async (s, until) => n(await sb.from('profile_meta').update({ plan_tier: 'general', plan_paid_until: until }).eq('slug', s)
         .or(`plan_paid_until.is.null,plan_paid_until.lt.${until}`).select('slug')),
-      setGeneral: async (s) => { const { error } = await sb.from('profile_meta').update({ plan_tier: 'general' }).eq('slug', s); if (error) throw new Error(error.message); },
     }, slug, untilIso),
   };
 }

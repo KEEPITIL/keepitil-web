@@ -60,6 +60,13 @@
      "official seller". The label names the source (the importer's own tag when we know it, else the address's host) and never says "official". */
   var SOURCE_NAMES={seatgeek:'SeatGeek',ticketmaster:'Ticketmaster',eventbrite:'Eventbrite',dice:'DICE',ra:'Resident Advisor',posh:'Posh',axs:'AXS',tixr:'Tixr'};
   function sourceName(source, host){ var k=String(source||'').toLowerCase().replace(/[^a-z0-9]/g,''); return SOURCE_NAMES[k] || host; }
+  /* OUR OWN EVENTS' HERO BUY (2026-12-25, KODE). An own (non-external) event that really has an open ticket tier gets ONE Buy button in the hero card. It points at this page's own tickets card (#sec-tickets), where the
+     checkout runs through create-checkout: a fixed in-page address, so nothing in the URL can steer it. ev.ownBuy is set only after the event's own tiers have been read from the database. */
+  function ownBuyHtml(){
+    if(!ev.ownBuy || ev.is_external===true || ev.cancelled || evEnded(ev.startsAt, ev.endsAt)) return '';
+    var lbl='Buy tickets'; try{ if(ev.row && KF() && KF().priceLabel(ev.row)==='FREE') lbl='RSVP free'; }catch(_l){}
+    return '<a class="cta cta-tix" id="ev-ownbuy" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="#sec-tickets">🎟 '+lbl+'</a>';
+  }
   function evLanding(sb, row){
     var esc2 = esc, host='';
     /* window.URL: this page declares its own `const URL` (the Supabase address), which hides the browser's URL constructor, so a bare `new URL` threw here and the About block never showed its source line */
@@ -243,6 +250,7 @@
       c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener noreferrer'+(ev.is_external===true?' nofollow':'')+'">🎟 '+(_eh?('Get tickets on '+esc(_eh)+' &#8599;'):(ev.row&&KF()?KF().ctaLabel(ev.row):'Buy tickets'))+'</a>';
       if(_eh) c+='<div class="ev-leaving" id="ev-leaving">Opens '+esc(_eh)+' in a new tab: you are leaving KEEPITIL. The seller handles the order; KEEPITIL does not resell tickets.</div>';
     }
+    c+=ownBuyHtml();
     if(!_ended && !ev.cancelled && ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
     /* 3rd-party (external) events are listings only — NO community room / event chat */
     var _isExt = (ev.is_external===true) || (ev.is_external===undefined && /^https?:\/\//.test(ev.ticket||'') && !/\/v31\/event\.html/.test(ev.ticket||''));
@@ -533,7 +541,9 @@
             }).join('');
             var _th=$('tix-hd'); if(_th&&!_th.textContent) _th.textContent='Tickets'; var _tb=$('tf-buy'); if(_tb&&!_tb.textContent) _tb.textContent='Buy';   /* the static HTML carries no Tickets/Buy words: crawlers must not read a ticket shell with no tiers */
             sec.style.display=''; $('ev-tixfoot').style.display='flex'; if(anyPaid){ var tt=$('tix-terms'); if(tt){ if(!$('tix-fee')){ var fl=document.createElement('div'); fl.id='tix-fee'; fl.className='tix-terms'; fl.textContent='Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable. You see the fee and the total here before you pay.'; tt.parentNode.insertBefore(fl,tt); } tt.style.display=''; } }
-            var ctas=$('ev-ctas'); if(ctas){ ctas.querySelectorAll('.cta-tix,.cta-vip').forEach(function(a){ a.remove(); }); }
+            var ctas=$('ev-ctas'); if(ctas){ ctas.querySelectorAll('.cta-tix,.cta-vip').forEach(function(a){ a.remove(); });
+              /* own event with an open tier: ONE hero Buy that scrolls to the tiers card (driven by the tiers just read, never the URL) */
+              ev.ownBuy=!!box.querySelector('.tixrow:not(.closed)'); var _ob=ownBuyHtml(); if(_ob){ ctas.insertAdjacentHTML('afterbegin',_ob); ctas.style.display=''; } }
             function money(c){ var s=(c/100).toFixed(2); return '$'+s.replace(/\.00$/,''); }
             function recalc(){
               var count=0, sub=0;

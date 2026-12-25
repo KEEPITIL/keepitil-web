@@ -24,7 +24,7 @@ const ROW = (o) => Object.assign({ id: 7, slug: 'sg-night', title: 'Night Shift'
 // a chainable, awaitable fake query: every method returns itself, awaiting it gives { data: [] }
 function chain(result) { const t = { then: (ok, no) => Promise.resolve(result).then(ok, no), catch: (no) => Promise.resolve(result).catch(no) }; return new Proxy(t, { get: (o, k) => (k in o ? o[k] : () => chain(result)) }); }
 
-async function run({ query = '', row = ROW(), eventFails = false, session = { user: { id: 'u1' } }, tickets = { data: [] }, wait = 80 } = {}) {
+async function run({ query = '', row = ROW(), eventFails = false, session = { user: { id: 'u1' } }, tickets = { data: [] }, tiers = [], wait = 80 } = {}) {
   const dom = new JSDOM(TEMPLATE, { url: 'https://keepitil.com/event?e=sg-night' + query, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, calls = [];
   w.qrcode = () => ({ addData() {}, make() {}, createDataURL: () => 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' });
@@ -34,7 +34,7 @@ async function run({ query = '', row = ROW(), eventFails = false, session = { us
   const sb = {
     auth: { getSession: () => Promise.resolve({ data: { session } }) },
     rpc: (name, args) => { calls.push(name); if (name === 'get_event_view') return eventFails ? Promise.reject(new Error('network down')) : Promise.resolve({ data: [row] }); if (name === 'get_my_tickets') return tickets instanceof Error ? Promise.reject(tickets) : Promise.resolve(tickets); return Promise.resolve({ data: null }); },
-    from: () => chain({ data: [] }),
+    from: (t) => chain({ data: t === 'ticket_tiers' ? tiers : [] }),
   };
   w.supabase = { createClient: () => sb };
   w.eval(SRC);
@@ -127,4 +127,34 @@ test('a real owned paid order for this event (fixture) DOES show the confirmatio
   assert.equal(yes.paid(), true); assert.match(yes.q('#ev-paid').textContent, /Your ticket is confirmed/); yes.done();
   const nomarker = await run({ tickets: order });
   assert.equal(nomarker.paid(), false, 'no ?paid=1, no banner'); nomarker.done();
+});
+
+// OUR OWN events (not external): the hero Buy is driven by the tiers read from the database, points only at our own tickets card/checkout, and never at the URL.
+const OWN = (o) => ROW(Object.assign({ is_external: false, source: null, source_url: null, slug: 'sg-night' }, o || {}));
+const TIER = (o) => Object.assign({ id: 11, event_id: 7, name: 'General', price_cents: 2500, currency: 'usd', sort: 1, active: true, qty_total: 100, qty_sold: 0, description: '' }, o || {});
+
+test('an own ticketed event shows the hero Buy, pointing to our own tickets card (checkout), and the tiers card still sells', async () => {
+  const r = await run({ row: OWN(), tiers: [TIER()] });
+  const a = r.q('#ev-ctas a.cta-tix');
+  assert.ok(a, 'hero Buy present'); assert.equal(a.getAttribute('href'), '#sec-tickets'); assert.equal(a.getAttribute('target'), null);
+  assert.match(a.textContent, /Buy tickets/);
+  assert.equal(r.q('#ev-ctas').querySelectorAll('.cta-tix').length, 1, 'ONE ticket action');
+  assert.ok(r.q('#sec-tickets .tixrow'), 'the tiers card is there');
+  assert.ok(r.q(a.getAttribute('href')), 'the anchor target exists on the page');
+  r.done();
+});
+
+test('an own event with ?tix injected still points only to our checkout', async () => {
+  const r = await run({ row: OWN(), tiers: [TIER()], query: '&tix=' + encodeURIComponent('https://evil.example/pay') + '&vip=1' });
+  const hrefs = [...r.w.document.querySelectorAll('#ev-ctas a')].map((x) => x.getAttribute('href'));
+  assert.deepEqual(hrefs, ['#sec-tickets']);
+  assert.doesNotMatch(r.w.document.documentElement.innerHTML, /evil\.example/);
+  r.done();
+});
+
+test('an own event with no tiers, only closed tiers, a cancelled or an ended event shows no Buy', async () => {
+  for (const [label, o] of [['no tiers', { tiers: [] }], ['sold-out tier only', { tiers: [TIER({ qty_total: 5, qty_sold: 5 })] }], ['cancelled', { row: OWN({ status: 'cancelled' }), tiers: [TIER()] }], ['ended', { row: OWN({ starts_at: PAST }), tiers: [TIER()] }]]) {
+    const r = await run(Object.assign({ row: OWN() }, o));
+    assert.equal(r.q('#ev-ctas a.cta-tix'), null, label); r.done();
+  }
 });

@@ -61,13 +61,14 @@ test('Los Angeles slug, LA alias, and Long Beach stays separate', function () {
 
 test('LA weekend keeps a Friday-night row and drops Long Beach, past, hidden, and protected rows', function () {
   var rows = [
-    { title: 'LED presents DENNETT', slug: 'dennett', city: 'Los Angeles', state: 'CA', venue: 'Exchange LA', starts_at: '2026-11-07T05:00:00Z', tz: TZ, genres: '', status: 'published', show_on_explore: true, source_url: 'https://tickets.example/dennett' },
+    { title: 'LED presents DENNETT', slug: 'dennett', city: 'Los Angeles', state: 'CA', venue: 'Exchange LA', starts_at: '2026-11-07T05:00:00Z', tz: TZ, genres: 'electronic', status: 'published', show_on_explore: true, source_url: 'https://tickets.example/dennett' },
+    { title: 'No genre Friday', slug: 'nogenre', city: 'Los Angeles', state: 'CA', venue: 'Room', starts_at: '2026-11-07T05:30:00Z', tz: TZ, genres: '', status: 'published', show_on_explore: true },
     { title: 'Eli Brown', slug: 'eli', city: 'Los Angeles', state: 'CA', venue: 'City Market', starts_at: '2026-11-15T05:00:00Z', tz: TZ, genres: 'techno', status: 'published', show_on_explore: true },
-    { title: 'Dreamstate', slug: 'ds', city: 'Long Beach', state: 'CA', venue: 'Arena', starts_at: '2026-11-07T05:00:00Z', tz: TZ, status: 'published' },
-    { title: 'Already started', slug: 'past', city: 'Los Angeles', state: 'CA', starts_at: '2026-11-06T20:00:00Z', status: 'published' },
-    { title: 'Hidden', slug: 'hid', city: 'Los Angeles', state: 'CA', starts_at: '2026-11-07T06:00:00Z', status: 'published', show_on_explore: false },
-    { title: 'Draft', slug: 'dr', city: 'Los Angeles', state: 'CA', starts_at: '2026-11-07T06:00:00Z', status: 'draft' },
-    { title: 'Secret', slug: 'sec', city: 'Los Angeles', state: 'CA', starts_at: '2026-11-07T06:00:00Z', status: 'published', event_password_hash: 'not-a-real-hash' }
+    { title: 'Dreamstate', slug: 'ds', city: 'Long Beach', state: 'CA', venue: 'Arena', starts_at: '2026-11-07T05:00:00Z', tz: TZ, genres: 'electronic', status: 'published' },
+    { title: 'Already started', slug: 'past', city: 'Los Angeles', state: 'CA', starts_at: '2026-11-06T20:00:00Z', genres: 'electronic', status: 'published' },
+    { title: 'Hidden', slug: 'hid', city: 'Los Angeles', state: 'CA', starts_at: '2026-11-07T06:00:00Z', genres: 'electronic', status: 'published', show_on_explore: false },
+    { title: 'Draft', slug: 'dr', city: 'Los Angeles', state: 'CA', starts_at: '2026-11-07T06:00:00Z', genres: 'electronic', status: 'draft' },
+    { title: 'Secret', slug: 'sec', city: 'Los Angeles', state: 'CA', starts_at: '2026-11-07T06:00:00Z', genres: 'electronic', status: 'published', event_password_hash: 'not-a-real-hash' }
   ];
   var part = D.prepare(rows, { now: NOW, tz: TZ, city: 'los-angeles', state: 'CA' });
   assert.deepEqual(part.weekend.map(function (e) { return e.slug; }), ['dennett']);
@@ -75,7 +76,7 @@ test('LA weekend keeps a Friday-night row and drops Long Beach, past, hidden, an
   var html = D.renderLists({ failed: false, view: 'weekend', cityName: 'Los Angeles', tz: TZ, weekend: part.weekend, upcoming: part.upcoming, later: part.later });
   assert.match(html, /LED presents DENNETT/);
   assert.match(html, /Eli Brown/);
-  assert.doesNotMatch(html, /Dreamstate|Already started|Hidden|Draft|Secret|not-a-real-hash/);
+  assert.doesNotMatch(html, /Dreamstate|Already started|Hidden|Draft|Secret|not-a-real-hash|No genre Friday/);
   assert.match(html, /href="\/event\?e=dennett"/);
   assert.match(html, /https:\/\/tickets\.example\/dennett/);
 });
@@ -94,8 +95,8 @@ test('techno filter keeps techno and tech house, not bare house or a blank genre
 
 test('ticket-variant rows at one venue collapse, and the event title wins', function () {
   var rows = [
-    { title: 'Dreamstate SoCal - 2 Day Pass (18+)', slug: 'pass', city: 'Long Beach', state: 'CA', venue: 'Long Beach Arena', starts_at: '2026-11-20T11:30:00Z', tz: TZ, source_url: 'https://tickets.example/pass', status: 'published' },
-    { title: 'Dreamstate SoCal - Friday (18+)', slug: 'fri', city: 'Long Beach', state: 'CA', venue: 'Long Beach Arena', starts_at: '2026-11-20T11:30:00Z', tz: TZ, source_url: 'https://tickets.example/fri', status: 'published' }
+    { title: 'Dreamstate SoCal - 2 Day Pass (18+)', slug: 'pass', city: 'Long Beach', state: 'CA', venue: 'Long Beach Arena', starts_at: '2026-11-20T11:30:00Z', tz: TZ, source_url: 'https://tickets.example/pass', genres: 'electronic', status: 'published' },
+    { title: 'Dreamstate SoCal - Friday (18+)', slug: 'fri', city: 'Long Beach', state: 'CA', venue: 'Long Beach Arena', starts_at: '2026-11-20T11:30:00Z', tz: TZ, source_url: 'https://tickets.example/fri', genres: 'electronic', status: 'published' }
   ];
   var part = D.prepare(rows, { now: NOW, tz: TZ, city: 'long-beach', state: 'CA' });
   var all = part.weekend.concat(part.upcoming, part.later);
@@ -140,7 +141,7 @@ test('titles are escaped and JSON-LD lists only the rows it was given, with no p
   assert.doesNotMatch(html, /javascript:/);
   assert.doesNotMatch(html, /insecure\.example/);
   var list = D.itemList([
-    { title: 'Eli Brown', slug: 'eli', city: 'Los Angeles', state: 'CA', venue: 'City Market', starts_at: '2026-11-15T05:00:00Z', ends_at: '2026-11-15T12:00:00Z', source_url: 'https://tickets.example/eli', cover_url: 'https://img.example/eli.jpg' }
+    { title: 'Eli Brown', slug: 'eli', city: 'Los Angeles', state: 'CA', venue: 'City Market', starts_at: '2026-11-15T05:00:00Z', ends_at: '2026-11-15T12:00:00Z', genres: 'electronic', source_url: 'https://tickets.example/eli', cover_url: 'https://img.example/eli.jpg' }
   ], 'https://keepitil.com/discover/los-angeles/techno/', 'Techno events in Los Angeles');
   assert.equal(list.numberOfItems, 1);
   assert.equal(list.itemListElement[0].item['@type'], 'Event');
@@ -234,11 +235,11 @@ test('sitemap lists the directory and robots still allows /discover/', function 
 });
 
 /* ---- /discover/ index: every city with a published upcoming event is listed (root cause of "17 published, 0 on /discover": only Los Angeles had a page) ---- */
-const PUB = (city, state, extra) => Object.assign({ city: city, state: state, status: 'published' }, extra || {});
+const PUB = (city, state, extra) => Object.assign({ city: city, state: state, status: 'published', genres: 'electronic' }, extra || {});
 
 test('cityList: every city that has a published upcoming event is listed with its count, Long Beach and Oakland included, LA alias folded into Los Angeles', function () {
-  var rows = [PUB('Long Beach', 'CA'), PUB('Long Beach', 'CA'), PUB('Oakland', 'CA'), PUB('Las Vegas', 'NV'), PUB('LA', 'CA'), PUB('Los Angeles', 'CA'), PUB('San Diego', 'CA')];
-  var list = D.cityList(rows);
+  var rows = [PUB('Long Beach', 'CA'), PUB('Long Beach', 'CA'), PUB('Oakland', 'CA'), PUB('Las Vegas', 'NV'), PUB('LA', 'CA'), PUB('Los Angeles', 'CA'), PUB('San Diego', 'CA'), PUB('Boise', 'ID', { genres: '' }), PUB('Oakland', 'CA', { genres: 'jazz' })];
+  var list = D.cityList(rows);   /* the two rows without an electronic genre add nothing: Boise has no chip, Oakland stays at 1 */
   assert.deepEqual(list.map(function (c) { return c.name + '|' + c.state + '|' + c.n; }),
     ['Long Beach|CA|2', 'Los Angeles|CA|2', 'Las Vegas|NV|1', 'Oakland|CA|1', 'San Diego|CA|1']);
   assert.equal(list.find(function (c) { return c.name === 'Los Angeles'; }).href, '/discover/los-angeles/');
@@ -291,7 +292,7 @@ test('queries: the cities query reads the de-dup columns with the same filters, 
 });
 
 /* ---- counts match what the city shows (after de-duplication) and the list is complete past one API page ---- */
-const SG = (city, title, venue, startsAt, extra) => Object.assign({ city: city, state: 'CA', status: 'published', title: title, venue: venue, starts_at: startsAt, tz: 'America/Los_Angeles' }, extra || {});
+const SG = (city, title, venue, startsAt, extra) => Object.assign({ city: city, state: 'CA', status: 'published', title: title, venue: venue, starts_at: startsAt, tz: 'America/Los_Angeles', genres: 'electronic' }, extra || {});
 
 test('cityList counts AFTER the city view de-duplication: the same show at one venue on one local day is ONE event (Long Beach 13 rows -> what the city page lists)', function () {
   var rows = [SG('Long Beach', 'Zombie Apocalypse 18 - 2 Day Pass', 'Convention Center', '2026-12-05T20:00:00Z'), SG('Long Beach', 'Zombie Apocalypse 18 - VIP', 'Convention Center', '2026-12-05T21:00:00Z'),
@@ -351,7 +352,7 @@ test('every Los Angeles page asks for Los Angeles rows only, so its list never d
 });
 
 test('cityList de-duplicates each city in ITS OWN timezone (tzFromGeo, like the city view): same venue + title either side of LOCAL midnight in Austin is TWO, and the chip equals the city view (NEGATIVE CONTROL: the LA-timezone version counts 1)', function () {
-  var mk = function (city, state, startsAt) { return { city: city, state: state, status: 'published', title: 'Night Owl', venue: 'The Club', starts_at: startsAt }; };   /* no row tz, so the city timezone decides */
+  var mk = function (city, state, startsAt) { return { city: city, state: state, status: 'published', title: 'Night Owl', venue: 'The Club', starts_at: startsAt, genres: 'electronic' }; };   /* no row tz, so the city timezone decides */
   var rows = [mk('Austin', 'TX', '2026-12-06T05:30:00Z'), mk('Austin', 'TX', '2026-12-06T07:30:00Z')];   /* 23:30 Dec 5 and 01:30 Dec 6 in Chicago time; both Dec 5 in Los Angeles */
   var geos = [{ city: 'Austin', state: 'TX', tz: 'America/Chicago' }];
   var chip = D.cityList(rows, 'America/Los_Angeles', geos)[0].n;
@@ -392,7 +393,7 @@ async function mountWith(opts, hash) {
   finally { globalThis.document = saved.document; globalThis.supabase = saved.supabase; globalThis.location = saved.location; }
   return { f: f, cities: cities, lists: lists };
 }
-var AUS = function (t, extra) { return Object.assign({ id: 'a' + t, city: 'Austin', state: 'TX', title: 'Night Owl', venue: 'The Club', starts_at: t, tz: null }, extra || {}); };
+var AUS = function (t, extra) { return Object.assign({ id: 'a' + t, city: 'Austin', state: 'TX', title: 'Night Owl', venue: 'The Club', starts_at: t, tz: null, genres: 'electronic' }, extra || {}); };
 
 test('index: 1 events request + 1 city_geo request, and city_geo is requested in parallel (before the events request settles)', async function () {
   var rows = [AUS('2027-12-06T05:30:00Z'), AUS('2027-12-06T07:30:00Z')];
@@ -473,7 +474,7 @@ test('CLS reserve: the screen reserved for the list (.disc-reserve) is given bac
 /* ---- ordering on /discover/ is a pure read of date and locality: no ranking layer (Grok / Muse) ---- */
 var ORDER_FLAGS = { featured: true, sponsored: true, paid: true, boost: 99, rank: 1, priority: 1, promoted: true, score: 100, weight: 100 };
 test('event order is by starts_at only: ranking-looking fields on the rows change nothing (NEGATIVE CONTROL: a comparator that honoured them would reorder)', function () {
-  var base = function (id, t) { return { id: id, slug: id, title: 'Show ' + id, venue: 'V' + id, city: 'Long Beach', state: 'CA', status: 'published', starts_at: t, tz: 'America/Los_Angeles' }; };
+  var base = function (id, t) { return { id: id, slug: id, title: 'Show ' + id, venue: 'V' + id, city: 'Long Beach', state: 'CA', status: 'published', genres: 'electronic', starts_at: t, tz: 'America/Los_Angeles' }; };
   var rows = [base('c', '2027-03-03T20:00:00Z'), base('a', '2027-01-01T20:00:00Z'), base('b', '2027-02-02T20:00:00Z')];
   var plain = D.prepare(rows, { now: new Date('2026-11-25T00:00:00Z'), tz: 'America/Los_Angeles', city: 'long-beach', state: 'CA' });
   var flagged = D.prepare(rows.map(function (r, i) { return Object.assign({}, r, ORDER_FLAGS, i === 0 ? { featured: true } : {}); }), { now: new Date('2026-11-25T00:00:00Z'), tz: 'America/Los_Angeles', city: 'long-beach', state: 'CA' });
@@ -483,7 +484,7 @@ test('event order is by starts_at only: ranking-looking fields on the rows chang
   assert.equal(rankAware[0].id, 'c', 'control: a rank-aware sort WOULD put the flagged late event first, so the test can tell');
 });
 test('city order is event count (descending) then name: no paid or rank field exists in the query or the sort', function () {
-  var mk = function (c, n) { var a = []; for (var i = 0; i < n; i++) a.push({ city: c, state: 'CA', status: 'published', title: 'T' + c + i, venue: 'V' + c + i, starts_at: '2027-01-0' + (1 + i) + 'T20:00:00Z', tz: 'America/Los_Angeles' }); return a; };
+  var mk = function (c, n) { var a = []; for (var i = 0; i < n; i++) a.push({ city: c, state: 'CA', status: 'published', title: 'T' + c + i, venue: 'V' + c + i, genres: 'electronic', starts_at: '2027-01-0' + (1 + i) + 'T20:00:00Z', tz: 'America/Los_Angeles' }); return a; };
   var rows = [].concat(mk('Oakland', 1), mk('Long Beach', 3), mk('Anaheim', 1)).map(function (r) { return Object.assign({}, r, ORDER_FLAGS); });
   assert.deepEqual(D.cityList(rows).map(function (c) { return c.name + ':' + c.n; }), ['Long Beach:3', 'Anaheim:1', 'Oakland:1']);
   var src = readFileSync(new URL('./kil-discover.js', import.meta.url), 'utf8');

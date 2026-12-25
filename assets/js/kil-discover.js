@@ -618,7 +618,8 @@
         ? '/discover/los-angeles/'
         : '#city=' + encodeURIComponent(g.name) + (g.state ? '&state=' + encodeURIComponent(g.state) : '');
       return g;
-    }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
+    }).filter(function (c) { return c.n > 0; })   /* a city with no electronic, listable event has no chip (no "0 events") */
+      .sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
   }
 
   function renderCities(list, opts) {

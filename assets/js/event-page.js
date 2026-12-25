@@ -26,7 +26,10 @@
   function timeAgo(iso){ if(!iso) return ''; var d=new Date(iso); if(isNaN(d)) return ''; var s=Math.floor((Date.now()-d.getTime())/1000); if(s<60)return 'just now'; var m=Math.floor(s/60); if(m<60)return m+'m ago'; var h=Math.floor(m/60); if(h<24)return h+'h ago'; var dd=Math.floor(h/24); if(dd<7)return dd+'d ago'; return MON[d.getMonth()]+' '+d.getDate(); }
   var ev={
     slug:g('e')||window.__kilPrerenderSlug||'', title:g('t')||'KEEPITIL Event', venue:g('v'), city:g('c'),
-    date:g('d'), genre:g('g'), img:g('img'), ticket:g('tix'), price:g('pr'), vip:g('vip')==='1'
+    date:g('d'), genre:g('g'), img:g('img'),
+    /* TICKET DATA NEVER COMES FROM THE URL (Echo 2026-12-25): a link such as ?tix=https://evil.example/&vip=1 must not become a ticket button, a VIP button or a JSON-LD Offer.
+       ticket and vip start empty and are set only from the event's own database record (the get_event_view answer below). tests/event-ticket-trust.test.cjs pins this. */
+    ticket:'', price:'', vip:false
   };
   var buyerEmail='';  /* logged-in buyer's account email — pre-fills checkout so the ticket links to their account */
 
@@ -35,7 +38,7 @@
      missing it is omitted rather than guessed, and the summary never claims a lineup, a price
      or an age policy we were not given. Where an organizer HAS written a description, that wins
      and the generated summary is not shown at all. */
-  /* OUTBOUND LINK TO THE OFFICIAL SELLER (Grok 2026-11-24). The page already says "KEEPITIL links to the official seller" but gave no link, so a visitor had nowhere to go.
+  /* OUTBOUND LINK TO THE LISTING'S SOURCE (Grok 2026-11-24; relabelled Echo 2026-12-25: a source is not an "official" seller). The page names where the listing came from and gives a link, so a visitor has somewhere to go.
      A plain outbound link to the listing's own address (rows.source_url): http(s) only, never a javascript: or data: address, no checkout, no payment, nothing sent to us.
      Skipped when the page already has that same address as its Buy Tickets button. tests/event-seller-link.test.cjs runs this function. */
   /* ENDED EVENTS (live sweep D13, 2026-12-03): a past event offered "Buy Tickets" and the seller link with no sign it was over.
@@ -52,6 +55,17 @@
       if(ticketUrl && String(ticketUrl) === u.href) return '';
       return '<a class="seller" href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer nofollow">Tickets / info on '+esc(u.hostname.replace(/^www\./,''))+' &#8599;</a>';
     }catch(e){ return ''; }
+  }
+  /* WHERE A LISTING CAME FROM, NOT WHO ENDORSES IT (Echo 2026-12-25). source_url is the address the listing was imported from, a distributor such as SeatGeek included: that makes it a source, not an
+     "official seller". The label names the source (the importer's own tag when we know it, else the address's host) and never says "official". */
+  var SOURCE_NAMES={seatgeek:'SeatGeek',ticketmaster:'Ticketmaster',eventbrite:'Eventbrite',dice:'DICE',ra:'Resident Advisor',posh:'Posh',axs:'AXS',tixr:'Tixr'};
+  function sourceName(source, host){ var k=String(source||'').toLowerCase().replace(/[^a-z0-9]/g,''); return SOURCE_NAMES[k] || host; }
+  /* OUR OWN EVENTS' HERO BUY (2026-12-25, KODE). An own (non-external) event that really has an open ticket tier gets ONE Buy button in the hero card. It points at this page's own tickets card (#sec-tickets), where the
+     checkout runs through create-checkout: a fixed in-page address, so nothing in the URL can steer it. ev.ownBuy is set only after the event's own tiers have been read from the database. */
+  function ownBuyHtml(){
+    if(!ev.ownBuy || ev.is_external===true || ev.cancelled || evEnded(ev.startsAt, ev.endsAt)) return '';
+    var lbl='Buy tickets'; try{ if(ev.row && KF() && KF().priceLabel(ev.row)==='FREE') lbl='RSVP free'; }catch(_l){}
+    return '<a class="cta cta-tix" id="ev-ownbuy" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="#sec-tickets">🎟 '+lbl+'</a>';
   }
   function evLanding(sb, row){
     var esc2 = esc, host='';
@@ -81,7 +95,7 @@
         if(when)      bits.push('on '+esc2(when));
         body = '<p>'+bits.join(' ')+'.</p>';
       }
-      var src = host ? '<div class="src">Listing and ticketing via <b>'+esc2(host)+'</b>. KEEPITIL links to the official seller — we do not resell tickets.</div>'+(evEnded(row.starts_at, row.ends_at) ? '' : sellerLinkHtml(row.source_url, ev.ticket)) : '';
+      var src = host ? '<div class="src">Tickets via <b>'+esc2(sourceName(row.source, host))+'</b>. KEEPITIL does not sell or resell these tickets.</div>'+(evEnded(row.starts_at, row.ends_at) ? '' : sellerLinkHtml(row.source_url, ev.ticket)) : '';
       var sg = /(^|\.)seatgeek\.com$/i.test(host) || /^seatgeek$/i.test(String(row.source||''));
       if(sg){   /* SeatGeek-sourced page: no search indexing. The SeatGeek logo/attribution was removed 2026-12-18 (their affiliate application was declined Sep 22; owner decision pending on the data itself). */
         var rb = document.querySelector('meta[name="robots"]'); if(rb) rb.setAttribute('content','noindex,follow');
@@ -93,8 +107,7 @@
     /* ---- SHARE ---- */
     var sh=$('ev-share');
     if(sh){
-      var url = (location.hostname==='keepitil.com') ? location.href
-              : ('https://keepitil.com/event?e='+encodeURIComponent(ev.slug||''));
+      var url = canonFor(ev.slug);   /* the clean public address, never location.href: a shared link must not carry along whatever query string the page was opened with (?tix=, ?paid=) */
       var txt = encodeURIComponent(ev.title + (ev.date?(' — '+fmt(ev.date)):''));
       var u   = encodeURIComponent(url);
       sh.innerHTML =
@@ -230,14 +243,15 @@
     var c='';
     var _ended = evEnded(ev.startsAt, ev.endsAt);
     if(_ended) c+='<span class="ev-ended" role="status">This event has ended</span>';
-    else if(ev.ticket && ev.ticket!=='#'){
+    else if(!ev.cancelled && ev.ticket && ev.ticket!=='#'){   /* a cancelled event offers no ticket action (the banner says so) */
       /* ONE clear tickets action. A 3rd-party listing's action is the organizer's own outside link (Ticketmaster / Eventbrite / DICE / Posh ...), named for where it goes,
          with the leaving notice under it. Our own events keep "Buy Tickets" (their tiers / free RSVP sit in the card). */
       var _eh=''; if(ev.is_external===true){ try{ _eh=new window.URL(ev.ticket).hostname.replace(/^www\./,''); }catch(_x){} }
       c+='<a class="cta cta-tix" data-kt="ticket_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener noreferrer'+(ev.is_external===true?' nofollow':'')+'">🎟 '+(_eh?('Get tickets on '+esc(_eh)+' &#8599;'):(ev.row&&KF()?KF().ctaLabel(ev.row):'Buy tickets'))+'</a>';
       if(_eh) c+='<div class="ev-leaving" id="ev-leaving">Opens '+esc(_eh)+' in a new tab: you are leaving KEEPITIL. The seller handles the order; KEEPITIL does not resell tickets.</div>';
     }
-    if(!_ended && ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
+    c+=ownBuyHtml();
+    if(!_ended && !ev.cancelled && ev.vip && ev.ticket) c+='<a class="cta cta-vip" data-kt="vip_click" data-event-slug="'+esc(ev.slug)+'" href="'+esc(ev.ticket)+'" target="_blank" rel="noopener">🍾 Book VIP Table</a>';
     /* 3rd-party (external) events are listings only — NO community room / event chat */
     var _isExt = (ev.is_external===true) || (ev.is_external===undefined && /^https?:\/\//.test(ev.ticket||'') && !/\/v31\/event\.html/.test(ev.ticket||''));
       /* Join Community Room removed 2026-08-26: /event-chat.html was a v31 page and no
@@ -295,7 +309,7 @@
          shape that changes with the row count is the kind of thing that breaks a consumer the
          first time a second tier is added. */
       ld.offers=offers;
-    } else if(ev.ticket && ev.ticket!=='#'){
+    } else if(!ev.cancelled && ev.ticket && ev.ticket!=='#'){
       /* No tiers of our own, but a real link to buy. NOTE: no `availability`. This line used
          to assert "https://schema.org/InStock" for every external ticket link, which is a
          claim about someone else's inventory that this page has never checked -- exactly the
@@ -395,8 +409,27 @@
   paint();
   /* back button → the logged-in user's own profile Events section (not "all events") */
   try{ if(window.supabase){ var _bsb=window.supabase.createClient(URL,KEY); _bsb.auth.getSession().then(function(sr){ var s=sr&&sr.data?sr.data.session:null; var bk=document.getElementById('ev-back'); if(!bk||!s) return; _bsb.rpc('my_profile_slug').then(function(rr){ if(rr&&!rr.error&&rr.data){ bk.setAttribute('href','/profile?slug='+encodeURIComponent(rr.data)+'&tab=shows'); } },function(){}); }); } }catch(e){}
-  /* returned from a successful checkout → surface the in-account ticket */
-  if(p.get('paid')==='1'){ try{ var _ann=document.getElementById('ev-ann'); if(_ann){ var _d=document.createElement('div'); _d.className='ann'; _d.style.cssText='border-left-color:#22e39b;background:linear-gradient(90deg,rgba(34,227,155,.14),rgba(34,227,155,.04));border-color:rgba(34,227,155,.4)'; _d.innerHTML='<div class="t" style="color:#22e39b">🎟 You\'re in!</div><div class="b">Your ticket is confirmed and saved to your account. <a href="/tickets" style="color:#22e39b;font-weight:800">View your ticket →</a></div>'; _ann.parentNode.insertBefore(_d,_ann); } }catch(e){} }
+  /* returned from checkout (?paid=1): that marker is only a hint. "Your ticket is confirmed" shows ONLY when the signed-in buyer's own paid order for THIS event is read back (get_my_tickets: paid orders matched to the buyer's account),
+     so a typed or shared ?paid=1 shows nothing. A missing order, no session or any error shows nothing (fails closed). The webhook can land a beat after the redirect, so a few spaced re-reads. */
+  function confirmPaid(sb, tries){
+    if(p.get('paid')!=='1' || !sb || !ev.id) return;
+    var gone=function(){ return !!$('ev-paid'); };
+    var again=function(){ if(tries>1 && !gone()) setTimeout(function(){ confirmPaid(sb,tries-1); }, 2500); };
+    try{
+      sb.auth.getSession().then(function(sr){
+        var s=sr&&sr.data?sr.data.session:null; if(!s) return;
+        return sb.rpc('get_my_tickets').then(function(o){
+          var rows=(o&&!o.error&&Array.isArray(o.data))?o.data:null; if(!rows) return again();
+          var mine=rows.some(function(t){ return t && t.status==='paid' && (String(t.event_id)===String(ev.id) || (ev.slug && t.slug===ev.slug)); });
+          if(!mine) return again();
+          var _ann=$('ev-ann'); if(!_ann || gone()) return;
+          var _d=document.createElement('div'); _d.id='ev-paid'; _d.className='ann'; _d.style.cssText='border-left-color:#22e39b;background:linear-gradient(90deg,rgba(34,227,155,.14),rgba(34,227,155,.04));border-color:rgba(34,227,155,.4)';
+          _d.innerHTML='<div class="t" style="color:#22e39b">🎟 You\'re in!</div><div class="b">Your ticket is confirmed and saved to your account. <a href="/tickets" style="color:#22e39b;font-weight:800">View your ticket →</a></div>';
+          _ann.parentNode.insertBefore(_d,_ann);
+        });
+      }).catch(function(){});
+    }catch(_c){}
+  }
   /* P0d: shared/bookmarked links with numeric ?id=NN used to dead-end — resolve the slug and reload cleanly */
   try{
     var _eid=g('id');
@@ -444,13 +477,15 @@
           ev.id=x.id; ev.reg=Array.isArray(x.reg_questions)?x.reg_questions:[];
           ev.show_lineup=x.show_lineup!==false; ev.show_gallery=x.show_gallery!==false; ev.show_feed=x.show_feed!==false; ev.is_external=x.is_external===true;
           /* the same events row answers every surface: a listing's seller link (source_url) is the ticket action even when the URL carried no &tix= */
-          if(ev.is_external && (!ev.ticket || ev.ticket==='#')){ try{ var _su=new window.URL(x.source_url); if(_su.protocol==='https:'||_su.protocol==='http:') ev.ticket=_su.href; }catch(_e){} }
+          /* ticket + VIP come ONLY from this record (never from the URL); a record without a usable address leaves them empty = no ticket action, no Offer */
+          ev.ticket=''; ev.vip=(x.vip===true);
+          if(ev.is_external){ try{ var _su=new window.URL(x.source_url); if(_su.protocol==='https:'||_su.protocol==='http:') ev.ticket=_su.href; }catch(_e){} }
           if(!ev.show_feed){ var sf=$('sec-feed'); if(sf) sf.style.display='none'; }
           /* HOST button — only shown once a real organizer resolves (no dead "Host" chip) */
           var _hb=$('ev-host'); if(_hb){ if(x.owner_handle){ _hb.innerHTML='<span style="opacity:.6;font-size:.72rem;letter-spacing:.06em;margin-right:2px">HOST</span> <a href="/profile?slug='+encodeURIComponent(x.owner_handle)+'">'+esc(x.owner_name||x.owner_handle)+'</a>'; _hb.style.display='flex'; try{ if(window.KilVerified) window.KilVerified.mount(_hb,sb,x.owner_handle); }catch(_kv){} } else { _hb.style.display='none'; } }   /* R7: Verified pill when the host's Stripe payouts are set up */
           /* social proof — "N going" */
           sb.rpc('get_event_social',{p_slug:ev.slug}).then(function(gr){ var n=(gr&&typeof gr.data==='number')?gr.data:0; var g=$('ev-going'); if(g && g.getAttribute('data-bumped')==='1') n+=1; if(g && n>0){ g.setAttribute('data-n',String(n)); g.textContent=n+' going'; g.style.display='inline-flex'; } }).catch(function(){});
-          paint(); loadExtras(sb);
+          paint(); loadExtras(sb); confirmPaid(sb,4);
           try{ if(window.KilEventExtras) KilEventExtras.time(ev); }catch(_kt){}   /* event-extras: start time + zone next to the date */
           try{ if(window.KilRsvp && !ev.cancelled && !ev.is_external) window.KilRsvp.mount(document.getElementById('ev-rsvp'),{ev:ev,sb:sb,going:document.getElementById('ev-going'),track:function(k,slug){ try{ Promise.resolve(sb.rpc('kil_track',{p_kind:'event',p_target_slug:slug,p_event_type:'rsvp'})).catch(function(){}); }catch(_t){} }}); }catch(_rs){}   /* one-tap RSVP: never blocks the page */
           try{ evLanding(sb, x); }catch(_el){}   /* about + share + venue + more-like-this */
@@ -506,7 +541,9 @@
             }).join('');
             var _th=$('tix-hd'); if(_th&&!_th.textContent) _th.textContent='Tickets'; var _tb=$('tf-buy'); if(_tb&&!_tb.textContent) _tb.textContent='Buy';   /* the static HTML carries no Tickets/Buy words: crawlers must not read a ticket shell with no tiers */
             sec.style.display=''; $('ev-tixfoot').style.display='flex'; if(anyPaid){ var tt=$('tix-terms'); if(tt){ if(!$('tix-fee')){ var fl=document.createElement('div'); fl.id='tix-fee'; fl.className='tix-terms'; fl.textContent='Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable. You see the fee and the total here before you pay.'; tt.parentNode.insertBefore(fl,tt); } tt.style.display=''; } }
-            var ctas=$('ev-ctas'); if(ctas){ ctas.querySelectorAll('.cta-tix,.cta-vip').forEach(function(a){ a.remove(); }); }
+            var ctas=$('ev-ctas'); if(ctas){ ctas.querySelectorAll('.cta-tix,.cta-vip').forEach(function(a){ a.remove(); });
+              /* own event with an open tier: ONE hero Buy that scrolls to the tiers card (driven by the tiers just read, never the URL) */
+              ev.ownBuy=!!box.querySelector('.tixrow:not(.closed)'); var _ob=ownBuyHtml(); if(_ob){ ctas.insertAdjacentHTML('afterbegin',_ob); ctas.style.display=''; } }
             function money(c){ var s=(c/100).toFixed(2); return '$'+s.replace(/\.00$/,''); }
             function recalc(){
               var count=0, sub=0;

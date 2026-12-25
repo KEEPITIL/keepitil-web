@@ -27,7 +27,7 @@ test('Event page: ONE tickets action up in the hero card; a 3rd-party listing na
   assert.match(j, /_vn\.parentNode\.insertBefore\(_cx, _vn\.nextSibling\)/, 'the action sits right under date + place');
   assert.match(j, /_cx\.style\.display = c \? '' : 'none'/, 'the inline display:none no longer hides the action');
   assert.match(j, /!ev\.cancelled && !ev\.is_external\) window\.KilRsvp\.mount/, 'a 3rd-party listing has no free RSVP');
-  assert.match(j, /ev\.is_external && \(!ev\.ticket \|\| ev\.ticket==='#'\)/, 'the same row answers the seller link when the URL carried no tix');
+  assert.match(j, /ev\.ticket=''; ev\.vip=\(x\.vip===true\);\n\s*if\(ev\.is_external\)\{ try\{ var _su=new window\.URL\(x\.source_url\)/, 'the ticket action comes from the record only (Echo 2026-12-25), never the URL');
   assert.match(j, /\[ev\.venue, ev\.city, ev\.state\]/, 'venue + city + state are shown');
   assert.match(read('event.html'), /\.ev-leaving\{/);
 });

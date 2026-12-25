@@ -8,7 +8,7 @@
 import Stripe from "npm:stripe@16";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { classify, handle } from "./webhook.mjs";
-import { planOrderId, handlePlanOrder, invoiceOrderId, handleInvoicePaid } from "./plan-order.mjs";
+import { planOrderId, handlePlanOrder, invoiceOrderId, handleInvoicePaid, guardedMarkPaid, applyTier } from "./plan-order.mjs";
 import { makeTicketEmailSender } from "./ticket-email.mjs";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -43,8 +43,20 @@ async function ledger(event: Stripe.Event, outcome: string, detail: Record<strin
 }
 
 async function setPlanTier(slug: string, untilIso: string) {
-  const { error } = await admin().from("profile_meta").update({ plan_tier: "general", plan_paid_until: untilIso }).eq("slug", slug);
-  if (error) throw new Error(error.message);
+  const sb = admin();
+  await applyTier({
+    // only when the stored period is empty or earlier: a delayed older renewal never shortens a newer paid period
+    extendUntil: async (s: string, until: string) => {
+      const { data, error } = await sb.from("profile_meta").update({ plan_tier: "general", plan_paid_until: until }).eq("slug", s)
+        .or(`plan_paid_until.is.null,plan_paid_until.lt.${until}`).select("slug");
+      if (error) throw new Error(error.message);
+      return (data || []).length;
+    },
+    setGeneral: async (s: string) => {
+      const { error } = await sb.from("profile_meta").update({ plan_tier: "general" }).eq("slug", s);
+      if (error) throw new Error(error.message);
+    },
+  }, slug, untilIso);
 }
 
 Deno.serve(async (req) => {
@@ -89,12 +101,24 @@ Deno.serve(async (req) => {
     try {
       const supabase = admin();
       const res = await handlePlanOrder(event, {
-        markPaid: async (id: number, amount: number | null, sessionId: string) => {
-          const { data, error } = await supabase.from("plan_orders").update({ status: "paid", stripe_session_id: sessionId })
-            .eq("id", id).in("status", ["pending", "paid"]).eq("cents", amount ?? -1).select("id");   // idempotent: a retry re-matches the paid row
-          if (error) throw new Error(error.message);
-          return (data || []).length;
-        },
+        markPaid: async (id: number, amount: number | null, sessionId: string, meta: Record<string, string> | null) => guardedMarkPaid({
+          // the order's own linked session only (idempotent: a retry re-matches the paid row)
+          updateLinked: async (oid: number, amt: number | null, sid: string) => {
+            const { data, error } = await supabase.from("plan_orders").update({ status: "paid" })
+              .eq("id", oid).in("status", ["pending", "paid"]).eq("cents", amt ?? -1).eq("stripe_session_id", sid).select("id");
+            if (error) throw new Error(error.message);
+            return (data || []).length;
+          },
+          // an order with NO linked session whose metadata matches exactly; a row linked to another session is never touched
+          updateOrphan: async (oid: number, amt: number | null, sid: string, slug: string, item: string, ownerId: string | null) => {
+            let q = supabase.from("plan_orders").update({ status: "paid", stripe_session_id: sid })
+              .eq("id", oid).eq("status", "pending").is("stripe_session_id", null).eq("cents", amt ?? -1).eq("profile_slug", slug).eq("item", item);
+            if (ownerId) q = q.eq("owner_id", ownerId);
+            const { data, error } = await q.select("id");
+            if (error) throw new Error(error.message);
+            return (data || []).length;
+          },
+        }, id, amount, sessionId, meta),
         periodEnd: async (session: Stripe.Checkout.Session) => {
           if (typeof session.subscription !== "string") return null;
           try { return (await stripe.subscriptions.retrieve(session.subscription)).current_period_end; } catch (_e) { return null; }

@@ -57,6 +57,8 @@ Deno.serve(async (req) => {
     if (order.stripe_session_id) {
       const old = await stripe.checkout.sessions.retrieve(order.stripe_session_id);
       if (old.status === "open" && old.url) return json({ url: old.url });
+      // Paid at Stripe but the webhook has not marked the order paid yet: NOT a terminal answer. Keep the id; the client waits and must not start another checkout.
+      if (old.status === "complete") return json({ state: "payment_processing" }, 202);
       return json({ error: "checkout session is no longer open" }, 409);
     }
 
@@ -74,7 +76,13 @@ Deno.serve(async (req) => {
     }, { idempotencyKey: `kilplan:${u.user.id}:${rid}` });
     } catch (se) {
       // Stripe answers a second identical request that arrives while the first is still in flight with idempotency_key_in_use: say "try again" (503), never a terminal 4xx that would make the client start a new order.
-      if ((se as { code?: string })?.code === "idempotency_key_in_use") return json({ error: "checkout is being created; please try again" }, 503);
+      const e = se as { code?: string; type?: string; rawType?: string };
+      if (e?.code === "idempotency_key_in_use") return json({ error: "checkout is being created; please try again" }, 503);
+      // Same key, different parameters (e.g. the price changed within 24h): this request id can never succeed. Close the orphan order and tell the client to start fresh.
+      if (e?.type === "StripeIdempotencyError" || e?.rawType === "idempotency_error" || e?.code === "idempotency_error") {
+        await admin.from("plan_orders").update({ status: "cancelled" }).eq("id", order.id).eq("status", "pending");
+        return json({ error: "request id no longer valid; please start again" }, 409);
+      }
       throw se;
     }
     const { error: lerr } = await admin.from("plan_orders").update({ stripe_session_id: session.id }).eq("id", order.id);

@@ -54,7 +54,21 @@ function release(btn){ busy=false; if(btn) btn.removeAttribute('aria-busy'); }
 /* A client request id per (profile, item), kept for the tab: a repeat click or a retry after a lost reply carries the same id, so the server returns the same pending order and the same Stripe session. */
 function newId(){ try{ var a=new Uint8Array(16); (window.crypto||{}).getRandomValues(a); var s=''; for(var i=0;i<a.length;i++) s+=(a[i]<16?'0':'')+a[i].toString(16); return s; }catch(e){ return String(Date.now())+Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2); } }
 function reqId(slug,item,fresh){ var k='kilpay:'+slug+'|'+item, v=''; try{ v=fresh?'':sessionStorage.getItem(k)||''; if(!v){ v=newId(); sessionStorage.setItem(k,v); } }catch(e){ v=v||newId(); } return v; }
-var lastBtn=null, lastItem='';
+var lastBtn=null, lastItem='', confirming=false;
+function showNote(btn,text){ clearErr(btn); if(!text||!btn||!btn.parentNode) return; var s=document.createElement('span'); s.setAttribute('data-pay-err','1'); s.setAttribute('role','status'); s.style.cssText='display:block;margin-top:6px;font-size:.85em'; s.textContent=text; btn.parentNode.insertBefore(s,btn.nextSibling); }
+/* The Stripe session is complete but the webhook has not marked the order paid yet: keep the id, say so, and poll this order until it reads paid or cancelled. No email fallback and no new checkout meanwhile. */
+function confirmOrder(btn,slug,item,rid,t){
+  var id=uid(t), n=0, gap=window.KIL_PAY_POLL_MS||3000; confirming=true; showNote(btn,'Payment received, confirming\u2026');
+  (function look(){
+    var again=function(){ if(++n<20) setTimeout(look,gap); else { confirming=false; showNote(btn,'Still confirming your payment. It will show on your profile shortly.'); } };
+    fetch(BASE+'/rest/v1/plan_orders?select=status&owner_id=eq.'+id+'&client_request_id=eq.'+encodeURIComponent(rid),{headers:{Authorization:'Bearer '+t,apikey:t}})
+      .then(function(r){ return r.ok?r.json():[]; }).then(function(rows){
+        var st=rows&&rows[0]&&rows[0].status;
+        if(st==='paid'||st==='cancelled'){ try{ sessionStorage.removeItem('kilpay:'+slug+'|'+item); }catch(e){} confirming=false; showNote(btn,st==='paid'?'Payment confirmed. Thank you!':''); return; }
+        again();
+      }).catch(again);
+  })();
+}
 function clearErr(btn){ var e=btn&&btn.parentNode&&btn.parentNode.querySelector('[data-pay-err]'); if(e) e.parentNode.removeChild(e); }
 /* Explicit Try again for anything that may have reached the server (timeout, network error, 5xx incl. 502, 429): the request id is KEPT, so the retry returns the same order and session. No silent switch to the email. */
 function showRetry(btn){
@@ -70,14 +84,16 @@ function post(t,body){
 }
 function TERMINAL(m){ var e=new Error(m||'terminal'); e.terminal=true; return e; }
 function go(btn,item){
-  if(busy) return;
+  if(busy||confirming) return;
   busy=true; lastBtn=btn; lastItem=item; clearErr(btn);
   var t=token(); if(!t){ release(btn); location.href='/signup'; return; }
   btn.setAttribute('aria-busy','true');
   chooseSlug(t).then(function(slug){
     if(!slug){ release(btn); location.href='/profile'; return; }
-    return post(t,{profile_slug:slug,item:item,client_request_id:reqId(slug,item)}).then(function(r){
+    var rid=reqId(slug,item);
+    return post(t,{profile_slug:slug,item:item,client_request_id:rid}).then(function(r){
       return r.json().catch(function(){ return null; }).then(function(j){
+        if(r.ok&&j&&j.state==='payment_processing'){ release(btn); confirmOrder(btn,slug,item,rid,t); return; }
         if(r.ok&&j&&typeof j.url==='string'&&/^https:\/\/checkout\.stripe\.com\//.test(j.url)){ handedOff=true; location.href=j.url; return; }
         // A server-confirmed terminal answer (400, 409, 401, 403 ...) ends this request id; anything that may have created the order (5xx, 429, 408, a 200 without a url) keeps it.
         if(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429){ reqId(slug,item,true); throw TERMINAL(); }

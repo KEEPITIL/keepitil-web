@@ -155,7 +155,7 @@ async function server() {
   };
   const admin = { from: query, auth: { getUser: async (t) => ({ data: { user: t === 'tok' ? { id: 'u1' } : null } }) } };
   class Stripe { constructor() { this.checkout = { sessions: {
-    create: async (params, o) => { const k = o && o.idempotencyKey; if (!k) throw new Error('no idempotency key'); if (state.sessions.has(k)) return state.sessions.get(k); if (state.inflight.has(k)) { const e = new Error('in use'); e.code = 'idempotency_key_in_use'; throw e; } state.inflight.add(k); if (state.createDelay) await tick(state.createDelay); state.inflight.delete(k); state.creates++; const s = { id: 'cs_test_' + state.creates, url: 'https://checkout.stripe.com/c/pay/cs_test_' + state.creates, status: 'open', params }; state.sessions.set(k, s); return s; },
+    create: async (params, o) => { const k = o && o.idempotencyKey; if (!k) throw new Error('no idempotency key'); if (state.mismatch) { state.mismatch = false; const e = new Error('Keys for idempotent requests can only be used with the same parameters'); e.type = 'StripeIdempotencyError'; e.code = 'idempotency_error'; throw e; } if (state.sessions.has(k)) return state.sessions.get(k); if (state.inflight.has(k)) { const e = new Error('in use'); e.code = 'idempotency_key_in_use'; throw e; } state.inflight.add(k); if (state.createDelay) await tick(state.createDelay); state.inflight.delete(k); state.creates++; const s = { id: 'cs_test_' + state.creates, url: 'https://checkout.stripe.com/c/pay/cs_test_' + state.creates, status: 'open', params }; state.sessions.set(k, s); return s; },
     retrieve: async (id) => [...state.sessions.values()].find((s) => s.id === id),
   } }; } }
   const src = strip(R('supabase/functions/kil-plan-checkout/index.ts'))
@@ -215,6 +215,7 @@ test('server: a legacy call with NO id is accepted (server-made id, logged); a m
 async function e2e(wrap) {
   const s = await server();
   const c = client({ search: '?slug=a-band', fetch: (url, init) => {
+    if (/plan_orders/.test(url)) { const m = /client_request_id=eq\.([^&]+)/.exec(url); return ok(s.state.orders.filter((o) => o.client_request_id === m[1]).map((o) => ({ status: o.status }))); }
     const body = JSON.parse(init.body); const run = () => s.raw(body);
     return wrap ? wrap(run, init) : run();
   } });
@@ -266,6 +267,34 @@ test('e2e: paid, cancelled and expired end the id: the client falls back to the 
     assert.notEqual(c.checkout()[2].body.client_request_id, first, how + ': rotated after the 409'); assert.equal(s.state.orders.length, 2); assert.equal(s.state.creates, 2);
     assert.equal(c.nav[c.nav.length - 1], 'https://checkout.stripe.com/c/pay/cs_test_2');
   }
+});
+test('e2e: Stripe session complete but the webhook has not marked the order paid: 202 payment_processing, id KEPT, no email fallback, no new checkout; it settles when the order reads paid', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const { s, c } = await e2e(); c.w.KIL_PAY_POLL_MS = 15;
+  c.click(); await tick(30); const first = c.checkout()[0].body.client_request_id; assert.equal(c.nav.length, 1);
+  const pe = new c.w.Event('pageshow'); pe.persisted = true; c.w.dispatchEvent(pe);
+  [...s.state.sessions.values()][0].status = 'complete';          // customer paid; webhook is late
+  c.click(); await tick(40);
+  assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1); assert.equal(c.nav.length, 1, 'no mailto and no second Stripe redirect');
+  assert.match(c.w.document.querySelector('[data-pay-err]').textContent, /Payment received, confirming/);
+  c.click(); await tick(20); assert.equal(c.checkout().length, 2, 'while confirming, clicks do not start anything');
+  assert.equal(c.checkout()[1].body.client_request_id, first, 'id kept');
+  s.state.orders[0].status = 'paid'; await tick(60);
+  assert.match(c.w.document.querySelector('[data-pay-err]').textContent, /Payment confirmed/); assert.equal(c.w.sessionStorage.length, 0, 'id cleared only after the order read paid');
+  c.click(); await tick(30); assert.notEqual(c.checkout()[2].body.client_request_id, first); assert.equal(s.state.orders.length, 2);
+  const direct = await server(); const b = { profile_slug: 'a-band', item: 'logo-design', client_request_id: RID }; await direct.post(b);
+  [...direct.state.sessions.values()][0].status = 'complete'; const r = await direct.post(b); assert.deepEqual([r.status, r.j], [202, { state: 'payment_processing' }]); assert.equal(direct.state.orders.length, 1); assert.equal(direct.state.creates, 1);
+});
+test('e2e: Stripe idempotency_error (same key, changed parameters) is a terminal 409: the orphan order is cancelled, the id rotates, the next click starts fresh', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const { s, c } = await e2e(); s.state.failLink = 1; s.state.mismatch = false;
+  c.click(); await tick(30); const first = c.checkout()[0].body.client_request_id;
+  s.state.mismatch = true;                                           // the retry hits a key Stripe saw with other parameters
+  c.w.document.querySelector('[data-pay-retry]').click(); await tick(30);
+  assert.equal(c.nav[c.nav.length - 1], 'mailto:x@y.z', '409 is terminal, not a Try again loop'); assert.equal(c.w.document.querySelector('[data-pay-retry]'), null);
+  assert.equal(s.state.orders[0].status, 'cancelled', 'orphan pending order closed');
+  c.click(); await tick(30);
+  assert.notEqual(c.checkout()[2].body.client_request_id, first); assert.equal(s.state.orders.length, 2); assert.equal(c.nav[c.nav.length - 1].startsWith('https://checkout.stripe.com/'), true);
 });
 test('draft SQL + rollback exist, are unapplied drafts, and match the function', () => {
   const up = R('db/drafts/2026-12-25-plan-orders-request-id.sql'), down = R('db/drafts/2026-12-25-plan-orders-request-id.rollback.sql'), fn = R('supabase/functions/kil-plan-checkout/index.ts');

@@ -495,3 +495,133 @@ test('city order is event count (descending) then name: no paid or rank field ex
   assert.doesNotMatch(cols, /feature|sponsor|paid|boost|rank|priorit|promo|score|weight|pin/i, 'the queries select no ranking, paid or placement column');
   assert.match(src, /\.order\('starts_at', \{ ascending: true \}\)/);
 });
+
+/* ---- mountCities: a slow reply for an earlier pick must never overwrite a newer screen (Echo source review 12-25) ---- */
+async function raceRig(hash0) {
+  var pending = {}, order = [];
+  var idx = [['Oakland', 'CA'], ['San Diego', 'CA']].map(function (c, i) { return { id: 'i' + i, city: c[0], state: c[1], title: 'T', venue: 'V', starts_at: '2027-02-0' + (i + 1) + 'T20:00:00Z', tz: 'America/Los_Angeles', genres: 'electronic', status: 'published' }; });
+  var client = { from: function (t) {
+    var q = { city: null, isIndex: false };
+    ['select', 'gte', 'or', 'order', 'limit', 'in', 'neq'].forEach(function (m) { q[m] = function () { return q; }; });
+    q.eq = function (k, v) { if (k === 'city') q.city = v; return q; };
+    q.range = function () { q.isIndex = true; return q; };
+    q.then = function (res, rej) {
+      if (t === 'city_geo') return Promise.resolve({ data: [], error: null }).then(res, rej);
+      if (q.isIndex) return Promise.resolve({ data: idx, error: null }).then(res, rej);
+      return new Promise(function (go) { pending[q.city] = pending[q.city] || []; pending[q.city].push(go); order.push(q.city); }).then(res, rej);
+    };
+    return q;
+  } };
+  var handlers = [], dom = {};
+  var mkEl = function () { var e = { innerHTML: '', textContent: '', style: { minHeight: '100vh' }, hidden: false, addEventListener: function () {} }; return e; };
+  var cities = mkEl(), lists = mkEl(); lists.parentNode = { insertBefore: function (b) { dom['disc-search'] = b; } };
+  lists.querySelector = function (s) { return s === '.disc-card' && /class="disc-card"/.test(lists.innerHTML) ? {} : null; };
+  lists.querySelectorAll = function (s) { return s === '.disc-card' ? (lists.innerHTML.match(/class="disc-card"/g) || []).map(function () { return { textContent: lists.innerHTML, hidden: false }; }) : []; };
+  var saved = { document: globalThis.document, supabase: globalThis.supabase, location: globalThis.location, add: globalThis.addEventListener };
+  dom['disc-count'] = mkEl(); dom['disc-q-status'] = mkEl();
+  globalThis.document = { readyState: 'complete', querySelector: function () { return null; },
+    getElementById: function (id) { return dom[id] || null; },
+    createElement: function () { var inp = { value: '', addEventListener: function () {} }, b = { hidden: false, className: '', id: '', innerHTML: '', querySelector: function (s) { return s === 'input' ? inp : null; } }; return b; } };
+  globalThis.supabase = { createClient: function () { return client; } };
+  globalThis.location = { hash: hash0 || '' };
+  globalThis.addEventListener = function (n, h) { if (n === 'hashchange') handlers.push(h); };
+  var run = D.mountCities(cities, lists, { kind: 'cities', fallbackTz: 'America/Los_Angeles' });
+  var tick = function () { return new Promise(function (r) { setTimeout(r, 5); }); };
+  var rig = {
+    lists: lists, dom: dom, order: order, pending: pending,
+    go: async function (h) { globalThis.location.hash = h; handlers.forEach(function (fn) { fn(); }); await tick(); await tick(); },   /* not awaited: a load stays in flight until the test answers it */
+    reply: async function (city, rows, fail) { var go = pending[city].shift(); go(fail ? { data: null, error: new Error('down') } : { data: rows, error: null }); await tick(); await tick(); },
+    startedRun: run, tick: tick,
+    restore: function () { globalThis.document = saved.document; globalThis.supabase = saved.supabase; globalThis.location = saved.location; globalThis.addEventListener = saved.add; }
+  };
+  await tick(); await tick();
+  return rig;
+}
+var OAKR = [{ id: 'o1', slug: 'o1', title: 'Oakland Rave', venue: 'Fox', city: 'Oakland', state: 'CA', starts_at: '2027-02-10T20:00:00Z', tz: 'America/Los_Angeles', genres: 'electronic', status: 'published' }];
+var SDR = [{ id: 's1', slug: 's1', title: 'San Diego Rave', venue: 'Spin', city: 'San Diego', state: 'CA', starts_at: '2027-02-11T20:00:00Z', tz: 'America/Los_Angeles', genres: 'electronic', status: 'published' }];
+var OAK = '#city=Oakland&state=CA', SD = '#city=San%20Diego&state=CA';
+
+test('race: Oakland then San Diego, replies completed in REVERSE: the screen shows San Diego and the late Oakland reply is dropped', async function () {
+  var r = await raceRig('');
+  try {
+    await r.go(OAK); await r.go(SD);
+    assert.deepEqual(r.order, ['Oakland', 'San Diego']);
+    await r.reply('San Diego', SDR);
+    assert.match(r.lists.innerHTML, /San Diego Rave/);
+    await r.reply('Oakland', OAKR);                       /* the stale one lands last */
+    assert.match(r.lists.innerHTML, /San Diego Rave/); assert.doesNotMatch(r.lists.innerHTML, /Oakland Rave/);
+    assert.doesNotMatch(r.dom['disc-count'].textContent, /Oakland/);
+  } finally { r.restore(); }
+});
+
+test('race: A then B then A, replies in reverse order: the last pick (A) wins whichever reply lands last', async function () {
+  var r = await raceRig('');
+  try {
+    await r.go(OAK); await r.go(SD); await r.go(OAK);
+    assert.deepEqual(r.order, ['Oakland', 'San Diego', 'Oakland']);
+    await r.reply('Oakland', OAKR);   /* the 3rd request is the pending[Oakland][1]; the first is shifted here, so it is the STALE one */
+    assert.doesNotMatch(r.lists.innerHTML, /Oakland Rave/, 'the first (stale) Oakland reply must not draw');
+    await r.reply('San Diego', SDR);
+    assert.doesNotMatch(r.lists.innerHTML, /San Diego Rave/, 'the middle pick must not draw either');
+    await r.reply('Oakland', OAKR);   /* the newest */
+    assert.match(r.lists.innerHTML, /Oakland Rave/);
+    assert.doesNotMatch(r.lists.innerHTML, /San Diego Rave/);
+  } finally { r.restore(); }
+});
+
+test('race: clearing the hash while a load is in flight leaves the index alone (no late list, no retry)', async function () {
+  var r = await raceRig('');
+  try {
+    await r.go(OAK); assert.match(r.lists.innerHTML, /Loading/);
+    await r.go('');   assert.equal(r.lists.innerHTML, '');
+    await r.reply('Oakland', OAKR);
+    assert.equal(r.lists.innerHTML, '', 'the reply that arrives after the user went back to the index draws nothing');
+    assert.match(r.dom['disc-count'].textContent, /Pick a city/);
+  } finally { r.restore(); }
+});
+
+test('race: a stale FAILURE does not paint its retry button over a newer city (NEGATIVE: the newest failing still does)', async function () {
+  var r = await raceRig('');
+  try {
+    await r.go(OAK); await r.go(SD);
+    await r.reply('San Diego', SDR);
+    await r.reply('Oakland', null, true);
+    assert.doesNotMatch(r.lists.innerHTML, /disc-retry|couldn&#39;t load/, 'stale failure is silent');
+    assert.match(r.lists.innerHTML, /San Diego Rave/);
+    await r.go(OAK); await r.reply('Oakland', null, true);
+    assert.match(r.lists.innerHTML, /disc-retry/, 'control: the current pick failing shows its retry');
+  } finally { r.restore(); }
+});
+
+test('search box and status: shown for a city with cards; hidden and reset while loading, on an empty city, on a failed city and after the hash is cleared', async function () {
+  var r = await raceRig('');
+  try {
+    await r.go(OAK); await r.reply('Oakland', OAKR);
+    var box = r.dom['disc-search']; assert.ok(box && box.hidden === false, 'a city with cards has the search box');
+    box.querySelector('input').value = 'rave'; r.dom['disc-q-status'].textContent = '1 event matches \u201crave\u201d.';
+    await r.go(SD);   /* loading the next city */
+    assert.equal(box.hidden, true, 'hidden while the next city loads'); assert.equal(box.querySelector('input').value, ''); assert.equal(r.dom['disc-q-status'].textContent, '');
+    await r.reply('San Diego', []);   /* empty city */
+    assert.equal(box.hidden, true, 'an empty city has no search box'); assert.equal(r.dom['disc-q-status'].textContent, '');
+    await r.go(OAK); await r.reply('Oakland', OAKR); assert.equal(box.hidden, false, 'control: a city with cards brings it back');
+    r.dom['disc-q-status'].textContent = 'stale status';
+    await r.go(SD); await r.reply('San Diego', null, true);   /* failed city */
+    assert.equal(box.hidden, true); assert.equal(r.dom['disc-q-status'].textContent, '');
+    await r.go(OAK); await r.reply('Oakland', OAKR); assert.equal(box.hidden, false);
+    await r.go(''); assert.equal(box.hidden, true, 'back at the index there is no search box');
+  } finally { r.restore(); }
+});
+
+test('built pages: the static discover shells carry no events; the event JSON-LD is built in the browser from the already-filtered list (same predicate)', function () {
+  ['discover/index.html', 'discover/los-angeles/index.html', 'discover/los-angeles/this-weekend/index.html', 'discover/los-angeles/techno/index.html'].forEach(function (rel) {
+    var h = readFileSync(join(root, rel), 'utf8');
+    assert.doesNotMatch(h, /"@type":"Event"|Macy Gray|Parking/i, rel);
+    assert.equal((h.match(/application\/ld\+json/g) || []).length, 1, rel + ' ships only the breadcrumb');
+  });
+  var rows = [{ title: 'Trivecta', slug: 'tri', city: 'Los Angeles', state: 'CA', venue: 'Hall', starts_at: '2027-01-15T05:00:00Z', tz: TZ, genres: 'electronic', status: 'published' },
+    { title: 'Macy Gray', slug: 'macy', city: 'Los Angeles', state: 'CA', venue: 'Blue Note Los Angeles Parking', starts_at: '2027-01-16T05:00:00Z', tz: TZ, genres: 'pop rnb rock soul', status: 'published' },
+    { title: 'Parking Pass', slug: 'pp', city: 'Los Angeles', state: 'CA', venue: 'Lot', starts_at: '2027-01-17T05:00:00Z', tz: TZ, genres: 'electronic', status: 'published' }];
+  var part = D.prepare(rows, { now: new Date('2027-01-10T00:00:00Z'), tz: TZ, city: 'los-angeles', state: 'CA' });
+  var ld = JSON.stringify(D.itemList(D.eventsForSchema({ view: 'hub' }, part), 'https://keepitil.com/discover/los-angeles/', 'EDM'));
+  assert.match(ld, /Trivecta/); assert.doesNotMatch(ld, /Macy Gray|Parking/);
+});

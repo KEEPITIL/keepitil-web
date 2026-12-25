@@ -749,9 +749,20 @@
     if (st) st.textContent = !norm(q) ? '' : (shown ? shown + (shown === 1 ? ' event matches' : ' events match') + ' \u201c' + String(q).trim() + '\u201d.' : 'No events match \u201c' + String(q).trim() + '\u201d. Clear the search to see them all.');
     return shown;
   }
-  function addSearch(rootEl) {
-    if (!rootEl.querySelector('.disc-card')) return;
+  /* A list with nothing to search (empty city, failed load, loading, hash cleared) must not keep the previous city's box with its typed text and "1 event matches" status. */
+  function hideSearch() {
     var box = root.document.getElementById('disc-search');
+    if (!box) return;
+    box.hidden = true;
+    var inp = box.querySelector ? box.querySelector('input') : null;
+    if (inp) inp.value = '';
+    var st = root.document.getElementById('disc-q-status');
+    if (st) st.textContent = '';
+  }
+  function addSearch(rootEl) {
+    if (!rootEl.querySelector('.disc-card')) { hideSearch(); return; }
+    var box = root.document.getElementById('disc-search');
+    if (box) box.hidden = false;
     if (!box) {
       box = root.document.createElement('div');
       box.id = 'disc-search'; box.className = 'disc-search';
@@ -772,6 +783,7 @@
     }
     rootEl.innerHTML = renderLists(state);
     settle(rootEl);
+    if (result.failed) hideSearch();
     if (!result.failed) { try { addSearch(rootEl); } catch (e) { /* the list is already drawn; search is an extra */ } }
     var count = root.document.getElementById('disc-count');
     var meta = root.document.querySelector('meta[name="description"]');
@@ -836,15 +848,19 @@
       return client;
     }
     var countEl = root.document.getElementById('disc-count');
+    var gen = 0;   /* every openCity() takes a number; only the newest one may draw, so a slow reply for an earlier pick (or one that lands after the hash was cleared) is dropped */
     async function openCity() {
+      var mine = ++gen;
       var sel = parseCityHash(root.location && root.location.hash);
-      if (!sel) { listsEl.innerHTML = ''; if (countEl) countEl.textContent = cities.length ? 'Pick a city to see its events.' : ''; return; }
+      if (!sel) { listsEl.innerHTML = ''; hideSearch(); if (countEl) countEl.textContent = cities.length ? 'Pick a city to see its events.' : ''; return; }
       var c = mk();
-      if (!c) { listsEl.innerHTML = renderLists({ failed: true }); return; }
+      if (!c) { listsEl.innerHTML = renderLists({ failed: true }); hideSearch(); return; }
+      hideSearch();
       listsEl.innerHTML = '<p class="disc-loading">Loading published events\u2026</p>';
       var cfg2 = { city: citySlug(sel.city), cityName: sel.city, state: sel.state, cityExact: sel.city, view: 'hub', genre: '', noMeta: true,
         cityHref: '/discover/#city=' + encodeURIComponent(sel.city) + (sel.state ? '&state=' + encodeURIComponent(sel.state) : ''), fallbackTz: cfg.fallbackTz || 'America/Los_Angeles' };
       var result = await load(c, cfg2, new Date(), geos);
+      if (mine !== gen) return;   /* a newer pick (or a cleared hash) owns the screen now: no draw, no retry button, no count */
       draw(listsEl, cfg2, result, '');
     }
     async function run() {

@@ -16,6 +16,8 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  // Kill switch for the rollback runbook (db/drafts/2026-12-25-plan-orders-request-id.sql): with KIL_CHECKOUT_PAUSED=1 nothing is read or written. 503 = the page keeps its request id and offers Try again.
+  if (Deno.env.get("KIL_CHECKOUT_PAUSED") === "1") return json({ error: "checkout is paused; please try again shortly" }, 503);
   try {
     const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: u } = await admin.auth.getUser(token);

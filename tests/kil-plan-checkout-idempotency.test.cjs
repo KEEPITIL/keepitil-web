@@ -187,11 +187,12 @@ async function server() {
   } }; } }
   const src = strip(R('supabase/functions/kil-plan-checkout/index.ts'))
     .replace(/^import Stripe .*$/m, '').replace(/^import \{ createClient \}.*$/m, '').replace(/^import \{ pick \}.*$/m, '');
-  let handler; const Deno = { env: { get: () => 'x' }, serve: (h) => { handler = h; } };
+  let handler; const Deno = { env: { get: (k) => (k === 'KIL_CHECKOUT_PAUSED' ? (globalThis.__paused ? '1' : undefined) : 'x') }, serve: (h) => { handler = h; } };
   new Function('Deno', 'Stripe', 'createClient', 'pick', src)(Deno, Stripe, () => admin, pick);
   const post = async (body, tok) => { const r = await handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) })); return { status: r.status, j: await r.json() }; };
   const raw = (body, tok) => handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) }));
-  return { state, post, raw };
+  const postPaused = async (body) => { const r = await handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer tok' }, body: JSON.stringify(body) })); globalThis.__paused = false; return { status: r.status, j: await r.json() }; };
+  return { state, post, raw, postPaused };
 }
 const RID = 'req_0123456789abcdef';
 test('server: a repeated click (same request id) gives one pending order and one Stripe session, same url', async (t) => {
@@ -337,6 +338,22 @@ test('CI runs the plan-orders PGlite proof: tests/*.mjs is in the node test job 
   assert.match(wf, /node --test [^\n]*tests\/\*\.mjs/); assert.match(wf, /KIL_PGLITE: \$\{\{ github\.workspace \}\}\/node_modules\/@electric-sql\/pglite/);
   assert.ok(fs.existsSync(path.join(__dirname, 'plan-orders-request-id.pglite.test.mjs')));
   assert.match(R('package.json'), /"@electric-sql\/pglite"/);
+});
+test('kill switch: KIL_CHECKOUT_PAUSED=1 answers 503 before any row or Stripe session, and the page treats it as Try again with the same id', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const s = await server(); const env = process.env; globalThis.__paused = true;
+  const b = { profile_slug: 'a-band', item: 'logo-design', client_request_id: RID };
+  const r = await s.postPaused(b); assert.equal(r.status, 503); assert.equal(s.state.orders.length, 0); assert.equal(s.state.creates, 0);
+  const { c } = await e2e(() => Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({ error: 'paused' }) })); c.click(); await tick(30);
+  assert.ok(c.w.document.querySelector('[data-pay-retry]')); assert.deepEqual(c.nav, []);
+  assert.equal((await s.post(b)).status, 200, 'unpaused again: works and the same id is honoured'); void env;
+});
+test('rollback runbook is in the draft header: pause, export mapping, revert page, rollback SQL + previous function, unpause, and why retries cannot duplicate', () => {
+  const up = R('db/drafts/2026-12-25-plan-orders-request-id.sql'), head = up.slice(0, up.indexOf('-- DRAFT, NOT APPLIED.'));
+  assert.match(head, /ROLLBACK RUNBOOK/); const at = (re) => { const m = re.exec(head); assert.ok(m, String(re)); return m.index; };
+  const order = [at(/1\. PAUSE checkout[^\n]*KIL_CHECKOUT_PAUSED=1/), at(/2\. EXPORT the mapping/), at(/3\. REVERT the page JS/), at(/4\. Run 2026-12-25-plan-orders-request-id\.rollback\.sql[^\n]*PREVIOUS kil-plan-checkout/), at(/5\. UNPAUSE/)];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b)); assert.match(head, /OLD function IGNORES ids/); assert.match(head, /cannot create duplicates/);
+  assert.match(R('supabase/functions/kil-plan-checkout/index.ts'), /Deno\.env\.get\("KIL_CHECKOUT_PAUSED"\) === "1"\) return json\(\{ error: "checkout is paused/);
 });
 test('draft SQL + rollback exist, are unapplied drafts, and match the function', () => {
   const up = R('db/drafts/2026-12-25-plan-orders-request-id.sql'), down = R('db/drafts/2026-12-25-plan-orders-request-id.rollback.sql'), fn = R('supabase/functions/kil-plan-checkout/index.ts');

@@ -323,6 +323,21 @@ test('e2e: Stripe idempotency_error (same key, changed parameters) is a terminal
   c.click(); await tick(30);
   assert.notEqual(c.checkout()[2].body.client_request_id, first); assert.equal(s.state.orders.length, 2); assert.equal(c.nav[c.nav.length - 1].startsWith('https://checkout.stripe.com/'), true);
 });
+test('Stripe metadata carries the signed-in owner_id on the session, the payment intent / subscription, so the webhook orphan check can match the owner', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  for (const item of ['logo-design', 'general_monthly']) {
+    const s = await server(); await s.post({ profile_slug: 'a-band', item, client_request_id: RID });
+    const p = [...s.state.sessions.values()][0].params, want = { plan_order_id: '1', item, profile_slug: 'a-band', owner_id: 'u1' };
+    assert.deepEqual(p.metadata, want); assert.deepEqual((p.payment_intent_data || p.subscription_data).metadata, want);
+  }
+  assert.match(R('supabase/functions/kil-plan-checkout/index.ts'), /owner_id: u\.user\.id \}/);
+});
+test('CI runs the plan-orders PGlite proof: tests/*.mjs is in the node test job and KIL_PGLITE is set there (so it is not skipped)', () => {
+  const wf = R('.github/workflows/node-tests.yml');
+  assert.match(wf, /node --test [^\n]*tests\/\*\.mjs/); assert.match(wf, /KIL_PGLITE: \$\{\{ github\.workspace \}\}\/node_modules\/@electric-sql\/pglite/);
+  assert.ok(fs.existsSync(path.join(__dirname, 'plan-orders-request-id.pglite.test.mjs')));
+  assert.match(R('package.json'), /"@electric-sql\/pglite"/);
+});
 test('draft SQL + rollback exist, are unapplied drafts, and match the function', () => {
   const up = R('db/drafts/2026-12-25-plan-orders-request-id.sql'), down = R('db/drafts/2026-12-25-plan-orders-request-id.rollback.sql'), fn = R('supabase/functions/kil-plan-checkout/index.ts');
   assert.match(up, /DRAFT, NOT APPLIED/); assert.match(up, /add column if not exists client_request_id text/); assert.match(up, /unique index if not exists plan_orders_owner_request_uq on public\.plan_orders \(owner_id, client_request_id\)/);

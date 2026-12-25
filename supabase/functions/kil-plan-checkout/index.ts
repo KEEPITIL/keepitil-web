@@ -62,7 +62,8 @@ Deno.serve(async (req) => {
       return json({ error: "checkout session is no longer open" }, 409);
     }
 
-    const meta = { plan_order_id: String(order.id), item: it.key, profile_slug: it.slug };
+    // owner_id lets the webhook's orphan recovery check the owner as well as order, profile, item and amount.
+    const meta = { plan_order_id: String(order.id), item: it.key, profile_slug: it.slug, owner_id: u.user.id };
     const price_data: Record<string, unknown> = { currency: "usd", unit_amount: it.cents, product_data: { name: `${it.name} — ${it.slug}` } };
     if (it.mode === "subscription") price_data.recurring = { interval: it.interval };
     let session;

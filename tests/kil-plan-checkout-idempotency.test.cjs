@@ -1,0 +1,175 @@
+'use strict';
+// Money-path batch (Echo review of /services): synthetic only, no network, no Stripe, no database.
+// 1) one in-flight lock in go(); 2) a multi-profile owner is asked which profile (never the first); 3) kil-plan-checkout is idempotent on a client request id
+//    and never reports success when the session link did not save.
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), mod = require('module');
+const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const { JSDOM } = require('jsdom');
+const js = R('assets/js/kil-payments.js');
+const tick = (n) => new Promise((r) => setTimeout(r, n || 5));
+
+// ── client ────────────────────────────────────────────────────────────────
+function client(opts) {
+  opts = opts || {};
+  const dom = new JSDOM('<!doctype html><body><a id="b" data-pay-item="logo-design" href="mailto:x@y.z">Buy</a></body>', { url: 'https://keepitil.com/services' + (opts.search || ''), runScripts: 'outside-only' });
+  const w = dom.window, calls = [], nav = [];
+  w.localStorage.setItem('sb-ovmqtzjfpzrbzrlkxwgw-auth-token', JSON.stringify({ access_token: 'tok' }));
+  w.fetch = (url, init) => {
+    calls.push({ url, body: init && init.body ? JSON.parse(init.body) : null });
+    return opts.fetch(url, init, calls);
+  };
+  const loc = { search: opts.search || '', set href(v) { nav.push(v); }, get href() { return nav[nav.length - 1] || ''; } };
+  w.eval('(function(location){' + js + '\n})').call(w, loc);   // hand the script a recording location
+  const btn = w.document.getElementById('b');
+  const click = () => btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  return { w, calls, nav, btn, click, checkout: () => calls.filter((c) => /kil-plan-checkout/.test(c.url)) };
+}
+const ok = (j, st) => Promise.resolve({ ok: st ? st < 400 : true, json: () => Promise.resolve(j) });
+const owners = (rows) => (url) => /profile_owners/.test(url) ? ok(rows.map((s) => ({ profile_slug: s }))) : null;
+
+test('double click: one checkout request, the second click is ignored while the first is in flight', async () => {
+  let release; const gate = new Promise((r) => { release = r; });
+  const c = client({ search: '?slug=a-band', fetch: (url) => gate.then(() => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' })) });
+  c.click(); c.click(); c.click();
+  await tick(); release(); await tick(20);
+  assert.equal(c.checkout().length, 1, 'one request for three clicks');
+  assert.deepEqual(c.nav, ['https://checkout.stripe.com/c/pay/cs_test_1']);
+  assert.equal(c.btn.getAttribute('aria-busy'), 'true', 'stays busy while the browser leaves for Stripe');
+  c.click(); await tick(); assert.equal(c.checkout().length, 1, 'still locked after hand-off');
+});
+test('lost reply: the failure releases the lock, falls back to the email, and the retry carries the SAME client_request_id', async () => {
+  let n = 0;
+  const c = client({ search: '?slug=a-band', fetch: () => (++n === 1 ? Promise.reject(new Error('network')) : ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' })) });
+  c.click(); await tick(20);
+  assert.deepEqual(c.nav, ['mailto:x@y.z']); assert.equal(c.btn.getAttribute('aria-busy'), null, 'released');
+  c.click(); await tick(20);
+  const [a, b] = c.checkout();
+  assert.ok(a.body.client_request_id && /^[A-Za-z0-9_-]{16,64}$/.test(a.body.client_request_id));
+  assert.equal(a.body.client_request_id, b.body.client_request_id, 'retry reuses the id so the server returns the same session');
+  assert.deepEqual(Object.keys(a.body).sort(), ['client_request_id', 'item', 'profile_slug']);
+  assert.equal(c.nav[c.nav.length - 1], 'https://checkout.stripe.com/c/pay/cs_test_1');
+});
+test('a server refusal rotates the request id; a bad or non-Stripe url is a failure (no success redirect)', async () => {
+  const replies = [() => ok({ error: 'no' }, 500), () => ok({ url: 'https://evil.example/x' }), () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_2' })];
+  let i = 0; const c = client({ search: '?slug=a-band', fetch: () => replies[i++]() });
+  c.click(); await tick(20); c.click(); await tick(20); c.click(); await tick(20);
+  const ids = c.checkout().map((x) => x.body.client_request_id);
+  assert.notEqual(ids[0], ids[1], 'a refused request does not keep its id'); assert.equal(ids[1], ids[2], 'a 200 without a Stripe url keeps it');
+  assert.deepEqual(c.nav, ['mailto:x@y.z', 'mailto:x@y.z', 'https://checkout.stripe.com/c/pay/cs_test_2']);
+});
+test('one owned profile: used directly, no picker', async () => {
+  const c = client({ fetch: (u) => owners(['only-one'])(u) || ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_3' }) });
+  c.click(); await tick(20);
+  assert.equal(c.checkout()[0].body.profile_slug, 'only-one'); assert.equal(c.w.document.getElementById('kil-pay-pick'), null);
+  assert.ok(!/limit=1/.test(c.calls[0].url), 'the lookup reads every owned profile, not just the first row');
+});
+test('two owned profiles: asks which one, never the first; the chosen profile is sent', async () => {
+  const c = client({ fetch: (u) => owners(['alpha', 'bravo'])(u) || ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_4' }) });
+  c.click(); await tick(20);
+  const pick = c.w.document.getElementById('kil-pay-pick'); assert.ok(pick, 'picker shown');
+  assert.equal(c.checkout().length, 0, 'nothing is charged or created before the user chooses');
+  assert.deepEqual([...pick.querySelectorAll('[data-pick-slug]')].map((x) => x.getAttribute('data-pick-slug')), ['alpha', 'bravo']);
+  pick.querySelector('[data-pick-slug="bravo"]').click(); await tick(20);
+  assert.equal(c.checkout().length, 1); assert.equal(c.checkout()[0].body.profile_slug, 'bravo');
+  assert.equal(c.w.document.getElementById('kil-pay-pick'), null, 'picker closed');
+});
+test('two owned profiles: Cancel shows no success, makes no request, no redirect, and releases the lock', async () => {
+  const c = client({ fetch: (u) => owners(['alpha', 'bravo'])(u) || ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_5' }) });
+  c.click(); await tick(20);
+  c.w.document.querySelector('[data-pick-cancel]').click(); await tick(20);
+  assert.equal(c.checkout().length, 0); assert.deepEqual(c.nav, []); assert.equal(c.btn.getAttribute('aria-busy'), null);
+  c.click(); await tick(20); assert.ok(c.w.document.getElementById('kil-pay-pick'), 'can start again');
+});
+test('explicit ?slug= wins: no lookup, no picker; a failed lookup is a failure (never "no profile")', async () => {
+  const a = client({ search: '?slug=chosen', fetch: () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_6' }) });
+  a.click(); await tick(20); assert.equal(a.calls.length, 1); assert.equal(a.checkout()[0].body.profile_slug, 'chosen');
+  const b = client({ fetch: (u) => /profile_owners/.test(u) ? ok({}, 500) : ok({ url: 'https://checkout.stripe.com/x' }) });
+  b.click(); await tick(20); assert.equal(b.checkout().length, 0); assert.deepEqual(b.nav, ['mailto:x@y.z']);
+  const none = client({ fetch: (u) => owners([])(u) }); none.click(); await tick(20); assert.deepEqual(none.nav, ['/profile']); assert.equal(none.btn.getAttribute('aria-busy'), null);
+});
+
+// ── edge function (type-stripped, run against in-memory fakes) ───────────────
+const strip = mod.stripTypeScriptTypes;
+async function server() {
+  const { pick } = await import(path.join(__dirname, '..', 'supabase/functions/kil-plan-checkout/items.mjs'));
+  const state = { orders: [], sessions: new Map(), creates: 0, failLink: 0, nextId: 1, owners: [{ owner_id: 'u1', profile_slug: 'a-band' }] };
+  const query = (table) => {
+    const q = { f: [], op: 'select', row: null, patch: null };
+    const api = {
+      select() { return api; }, eq(k, v) { q.f.push([k, v]); return api; },
+      insert(row) { q.op = 'insert'; q.row = row; return api; }, update(p) { q.op = 'update'; q.patch = p; return api; },
+      single() { return run(true); }, maybeSingle() { return run(false); },
+      then(res, rej) { return run(false).then(res, rej); },
+    };
+    const match = (r) => q.f.every(([k, v]) => r[k] === v);
+    function run() {
+      if (table === 'profile_owners') return Promise.resolve({ data: state.owners.find(match) || null });
+      if (q.op === 'insert') {
+        const dup = q.row.client_request_id && state.orders.find((o) => o.owner_id === q.row.owner_id && o.client_request_id === q.row.client_request_id);
+        if (dup) return Promise.resolve({ data: null, error: { code: '23505' } });
+        const o = { stripe_session_id: null, ...q.row, id: state.nextId++ }; state.orders.push(o); return Promise.resolve({ data: o, error: null });
+      }
+      if (q.op === 'update') { if (state.failLink > 0) { state.failLink--; return Promise.resolve({ error: { message: 'down' } }); } state.orders.filter(match).forEach((o) => Object.assign(o, q.patch)); return Promise.resolve({ error: null }); }
+      return Promise.resolve({ data: state.orders.find(match) || null });
+    }
+    return api;
+  };
+  const admin = { from: query, auth: { getUser: async (t) => ({ data: { user: t === 'tok' ? { id: 'u1' } : null } }) } };
+  class Stripe { constructor() { this.checkout = { sessions: {
+    create: async (params, o) => { const k = o && o.idempotencyKey; if (!k) throw new Error('no idempotency key'); if (state.sessions.has(k)) return state.sessions.get(k); state.creates++; const s = { id: 'cs_test_' + state.creates, url: 'https://checkout.stripe.com/c/pay/cs_test_' + state.creates, status: 'open', params }; state.sessions.set(k, s); return s; },
+    retrieve: async (id) => [...state.sessions.values()].find((s) => s.id === id),
+  } }; } }
+  const src = strip(R('supabase/functions/kil-plan-checkout/index.ts'))
+    .replace(/^import Stripe .*$/m, '').replace(/^import \{ createClient \}.*$/m, '').replace(/^import \{ pick \}.*$/m, '');
+  let handler; const Deno = { env: { get: () => 'x' }, serve: (h) => { handler = h; } };
+  new Function('Deno', 'Stripe', 'createClient', 'pick', src)(Deno, Stripe, () => admin, pick);
+  const post = async (body, tok) => { const r = await handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) })); return { status: r.status, j: await r.json() }; };
+  return { state, post };
+}
+const RID = 'req_0123456789abcdef';
+test('server: a repeated click (same request id) gives one pending order and one Stripe session, same url', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const s = await server(); const body = { profile_slug: 'a-band', item: 'logo-design', client_request_id: RID };
+  const [x, y, z] = [await s.post(body), await s.post(body), await s.post(body)];
+  assert.deepEqual([x.status, y.status, z.status], [200, 200, 200]); assert.equal(x.j.url, y.j.url); assert.equal(y.j.url, z.j.url);
+  assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1);
+  assert.equal(s.state.orders[0].client_request_id, RID); assert.equal(s.state.orders[0].stripe_session_id, 'cs_test_1');
+});
+test('server: a lost reply is retried with the same id and returns the same session (the client never saw the first answer)', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const s = await server(); const body = { profile_slug: 'a-band', item: 'logo-design', client_request_id: RID };
+  await s.post(body);                                   // reply "lost"
+  const again = await s.post(body);
+  assert.equal(again.status, 200); assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1);
+  const other = await s.post({ ...body, client_request_id: 'req_fedcba9876543210' });   // a genuinely new attempt is a new order
+  assert.equal(other.status, 200); assert.equal(s.state.orders.length, 2);
+});
+test('server: a failed session-link save is an error, not a success; the retry returns the same session and links it, no duplicate', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const s = await server(); s.state.failLink = 1; const body = { profile_slug: 'a-band', item: 'logo-design', client_request_id: RID };
+  const bad = await s.post(body);
+  assert.equal(bad.status, 500); assert.ok(!bad.j.url, 'no checkout url on a failed link save'); assert.equal(s.state.orders[0].stripe_session_id, null);
+  const good = await s.post(body);
+  assert.equal(good.status, 200); assert.equal(good.j.url, 'https://checkout.stripe.com/c/pay/cs_test_1');
+  assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1); assert.equal(s.state.orders[0].stripe_session_id, 'cs_test_1');
+});
+test('server: no request id is refused before any row; a reused id for another item, or for a paid order, is refused without a new row or session', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const s = await server();
+  assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design' })).status, 400);
+  assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: 'short' })).status, 400);
+  assert.equal(s.state.orders.length, 0); assert.equal(s.state.creates, 0);
+  await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: RID });
+  assert.equal((await s.post({ profile_slug: 'a-band', item: 'event-flyer', client_request_id: RID })).status, 409);
+  s.state.orders[0].status = 'paid';
+  assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: RID })).status, 409);
+  assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1);
+  assert.equal((await s.post({ profile_slug: 'a-band', item: 'logo-design', client_request_id: RID }, 'bad')).status, 401);
+  assert.equal((await s.post({ profile_slug: 'not-mine', item: 'logo-design', client_request_id: 'req_aaaaaaaaaaaaaaaa' })).status, 403);
+});
+test('draft SQL + rollback exist, are unapplied drafts, and match the function', () => {
+  const up = R('db/drafts/2026-12-25-plan-orders-request-id.sql'), down = R('db/drafts/2026-12-25-plan-orders-request-id.rollback.sql'), fn = R('supabase/functions/kil-plan-checkout/index.ts');
+  assert.match(up, /DRAFT, NOT APPLIED/); assert.match(up, /add column if not exists client_request_id text/); assert.match(up, /unique index if not exists plan_orders_owner_request_uq on public\.plan_orders \(owner_id, client_request_id\)/);
+  assert.match(down, /drop index if exists public\.plan_orders_owner_request_uq/); assert.match(down, /drop column if exists client_request_id/);
+  assert.match(fn, /idempotencyKey: `kilplan:\$\{u\.user\.id\}:\$\{rid\}`/); assert.match(fn, /client_request_id: rid/);
+});

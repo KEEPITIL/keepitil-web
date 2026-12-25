@@ -9,6 +9,7 @@ import { pick } from "./items.mjs";
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, { apiVersion: "2024-06-20" });
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const SITE = "https://keepitil.com";
+const RID_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -28,10 +29,32 @@ Deno.serve(async (req) => {
     const { data: own } = await admin.from("profile_owners").select("owner_id").eq("profile_slug", it.slug).eq("owner_id", u.user.id).maybeSingle();
     if (!own) return json({ error: "not your profile" }, 403);
 
-    const { data: order, error: oerr } = await admin.from("plan_orders").insert({
-      profile_slug: it.slug, owner_id: u.user.id, item: it.key, cents: it.cents, mode: it.mode, status: "pending",
-    }).select("id").single();
-    if (oerr || !order?.id) return json({ error: "could not start the order" }, 500);
+    // Idempotency: the client sends one request id per (profile, item). It is the unique key on the pending row AND the Stripe Idempotency-Key,
+    // so a double-click, a retry or a lost reply gives ONE pending order and ONE Checkout session. Requires db/drafts/2026-12-25-plan-orders-request-id.sql.
+    const rid = (body as { client_request_id?: unknown } | null)?.client_request_id;
+    if (typeof rid !== "string" || !RID_RE.test(rid)) return json({ error: "missing request id" }, 400);
+
+    let order: { id: number; profile_slug: string; item: string; cents: number; mode: string; stripe_session_id: string | null } | null = null;
+    const ins = await admin.from("plan_orders").insert({
+      profile_slug: it.slug, owner_id: u.user.id, item: it.key, cents: it.cents, mode: it.mode, status: "pending", client_request_id: rid,
+    }).select("id,profile_slug,item,cents,mode,stripe_session_id").single();
+    if (ins.error) {
+      if (ins.error.code !== "23505") return json({ error: "could not start the order" }, 500);
+      const { data: prior } = await admin.from("plan_orders").select("id,profile_slug,item,cents,mode,status,stripe_session_id").eq("owner_id", u.user.id).eq("client_request_id", rid).maybeSingle();
+      if (!prior) return json({ error: "could not start the order" }, 500);
+      // The same request id for a different profile or item is a client bug: refuse rather than reuse the wrong order.
+      if (prior.profile_slug !== it.slug || prior.item !== it.key || prior.cents !== it.cents) return json({ error: "request id already used" }, 409);
+      if (prior.status !== "pending") return json({ error: "order already " + prior.status }, 409);
+      order = prior;
+    } else order = ins.data;
+    if (!order?.id) return json({ error: "could not start the order" }, 500);
+
+    // A retry whose first attempt already linked a session: hand back that same session while it is still open.
+    if (order.stripe_session_id) {
+      const old = await stripe.checkout.sessions.retrieve(order.stripe_session_id);
+      if (old.status === "open" && old.url) return json({ url: old.url });
+      return json({ error: "checkout session is no longer open" }, 409);
+    }
 
     const meta = { plan_order_id: String(order.id), item: it.key, profile_slug: it.slug };
     const price_data: Record<string, unknown> = { currency: "usd", unit_amount: it.cents, product_data: { name: `${it.name} — ${it.slug}` } };
@@ -43,8 +66,10 @@ Deno.serve(async (req) => {
       ...(it.mode === "subscription" ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta } }),
       success_url: `${SITE}/profile?slug=${encodeURIComponent(it.slug)}&plan=paid`,
       cancel_url: `${SITE}/profile?slug=${encodeURIComponent(it.slug)}&plan=cancel`,
-    });
-    await admin.from("plan_orders").update({ stripe_session_id: session.id }).eq("id", order.id);
+    }, { idempotencyKey: `kilplan:${u.user.id}:${rid}` });
+    const { error: lerr } = await admin.from("plan_orders").update({ stripe_session_id: session.id }).eq("id", order.id);
+    // Never report success when the link did not save: the order would have no session on file. A retry with the same request id gets the same session (Stripe idempotency) and links it again.
+    if (lerr) return json({ error: "could not save the checkout link; please try again" }, 500);
     return json({ url: session.url });
   } catch (e) {
     return json({ error: String(e) }, 500);

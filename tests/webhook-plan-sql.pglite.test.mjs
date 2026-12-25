@@ -146,3 +146,18 @@ test('subscription id: recorded once, never overwritten, unique per subscription
   const before = await cols(base); const x = await fresh(); await x.exec(drafts('2026-12-25-plan-orders-subscription-id.rollback.sql')); assert.deepEqual(await cols(x), before);
   assert.equal((await x.query(`select count(*)::int n from pg_indexes where indexname='plan_orders_subscription_uq'`)).rows[0].n, 0); await x.exec(drafts('2026-12-25-plan-orders-subscription-id.rollback.sql'));
 });
+
+test('plan switch: old sub A paid, new sub B paid later: B is NOT superseded and its renewal grants; A is superseded and its renewal is needs_review (fails without .gt id)', { skip }, async () => {
+  const d = await fresh(), pd = makePlanDb(shim(d));
+  const a = await addOrder(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'paid', sid: 'cs_A', sub: 'sub_A' });
+  const b = await addOrder(d, { item: 'general_yearly', cents: 10000, mode: 'subscription', status: 'paid', sid: 'cs_B', sub: 'sub_B' });
+  assert.equal((await pd.findOrder(a)).superseded, true, 'A was replaced by the later B');
+  assert.equal((await pd.findOrder(b)).superseded, false, 'B is the newest: nothing replaces it');
+  const evB = (i, end) => { const x = inv(i, end, { subscription: 'sub_B' }); x.data.object.subscription_details = { metadata: { plan_order_id: String(b), item: 'general_yearly', profile_slug: 'a' } }; return x; };
+  const evA = (i, end) => { const x = inv(i, end, { subscription: 'sub_A' }); x.data.object.subscription_details = { metadata: { plan_order_id: String(a), item: 'general_monthly', profile_slug: 'a' } }; return x; };
+  assert.equal((await handleInvoicePaid(evB('in_B1', 2000000000), handlerFor(d, pd))).outcome, 'plan_invoice_paid');
+  const r = await until(d, 'a'); assert.equal(r.plan_tier, 'general'); assert.equal(r.plan_paid_until.toISOString(), iso(2000000000));
+  const snap = await snapAll(d);
+  assert.equal((await handleInvoicePaid(evA('in_A1', 2100000000), handlerFor(d, pd))).outcome, 'needs_review', 'the old subscription renewal is refused');
+  assert.equal(await snapAll(d), snap, 'and changes nothing');
+});

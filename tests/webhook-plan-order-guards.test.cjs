@@ -114,3 +114,12 @@ test('index.ts delegates to plan-db.mjs, whose statements are the guarded ones (
   assert.match(db, /\.in\('status', \['pending', 'paid'\]\)\.eq\('cents', amt \?\? -1\)\.eq\('stripe_session_id', sid\)/);
   assert.match(db, /\.eq\('status', 'pending'\)\.is\('stripe_session_id', null\)[\s\S]*\.eq\('profile_slug', slug\)\.eq\('item', item\)/); assert.match(db, /plan_paid_until\.is\.null,plan_paid_until\.lt\.\$\{until\}/);
 });
+
+test('subscription-id draft: logical rollback is primary, the destructive SQL rollback is last resort with caveats, prod had 0 rows (no backfill today)', () => {
+  const sql = R('db/drafts/2026-12-25-plan-orders-subscription-id.sql'), head = sql.slice(0, sql.indexOf('-- DRAFT, NOT APPLIED.'));
+  const at = (re) => { const m = re.exec(head); assert.ok(m, String(re)); return m.index; };
+  const order = [at(/ROLLBACK RUNBOOK/), at(/PRIMARY ROLLBACK IS LOGICAL/), at(/redeploy the PREVIOUS stripe-webhook/), at(/LAST RESORT ONLY[^\n]*rollback\.sql[^\n]*DESTRUCTIVE/)];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b)); assert.match(head, /plan_orders had 0 rows when read \(KODE, 12-25 14:50 PT\)[^\n]*nothing to backfill/);
+  assert.match(head, /keep the column and its unique index/); assert.match(head, /export them first/); assert.match(head, /deploy the PREVIOUS webhook first/); assert.match(head, /re-linked by hand from Stripe/);
+  assert.ok(sql.indexOf('-- DRAFT, NOT APPLIED.') > 0 && /add column if not exists stripe_subscription_id/.test(sql));
+});

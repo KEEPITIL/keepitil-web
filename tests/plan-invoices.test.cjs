@@ -34,7 +34,7 @@ test('index.ts routes invoice.paid before tickets, treats a unique violation as 
   const idx = R('supabase/functions/stripe-webhook/index.ts');
   assert.match(idx, /invoiceOrderId\(event\) != null/); assert.ok(idx.indexOf('invoiceOrderId(event)') < idx.indexOf('if (kind === "remove_ads")'));
   assert.match(idx, /error\.code === "23505"\) return 0/); assert.match(idx, /stripe\.subscriptions\.retrieve\(session\.subscription\)\)\.current_period_end/);
-  assert.match(idx, /update\(\{ plan_tier: "general", plan_paid_until: until \}\)\.eq\("slug", s\)/); assert.match(idx, /plan_paid_until\.is\.null,plan_paid_until\.lt\.\$\{until\}/);
+  const pdb = R('supabase/functions/stripe-webhook/plan-db.mjs'); assert.match(pdb, /update\(\{ plan_tier: 'general', plan_paid_until: until \}\)\.eq\('slug', s\)/); assert.match(pdb, /plan_paid_until\.is\.null,plan_paid_until\.lt\.\$\{until\}/);
 });
 test('SQL draft: invoice id unique index, plan_tier free/general default free, plan_paid_until, owner-proof guard, rollback', () => {
   const s = R('db/drafts/2026-12-14-plan-invoices.sql'), rb = R('db/drafts/2026-12-14-plan-invoices.rollback.sql');

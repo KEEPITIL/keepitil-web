@@ -41,7 +41,7 @@ test('webhook: a paid session with plan_order_id marks the row paid once; unpaid
   assert.equal((await handlePlanOrder(ev({}), { markPaid: async () => 0 })).outcome, 'needs_review');
   const tiers = []; await handlePlanOrder(ev({}), { markPaid: async () => 1, periodEnd: async () => 2000000000, setTier: async (slug, until) => { tiers.push([slug, until]); } }); assert.deepEqual(tiers, [['a', '2033-05-18T03:33:20.000Z']]);
   await handlePlanOrder(ev({ metadata: { plan_order_id: '7', item: 'logo-design', profile_slug: 'a' } }), { markPaid: async () => 1, setTier: async (s, u) => { tiers.push([s, u]); } }); assert.equal(tiers.length, 1, 'a service never sets a tier');
-  const idx = R('supabase/functions/stripe-webhook/index.ts'); assert.match(idx, /planOrderId\(event\) != null/); assert.match(idx, /\.in\("status", \["pending", "paid"\]\)\.eq\("cents"/);
+  const idx = R('supabase/functions/stripe-webhook/index.ts'); assert.match(idx, /planOrderId\(event\) != null/); assert.match(R('supabase/functions/stripe-webhook/plan-db.mjs'), /\.in\('status', \['pending', 'paid'\]\)\.eq\('cents'/);
   assert.ok(idx.indexOf('planOrderId(event)') < idx.indexOf('if (kind === "remove_ads")'));
 });
 test('front end: flag payments defaults ON; an explicit false touches nothing; it posts only {profile_slug,item}; buttons keep their email fallback', () => {

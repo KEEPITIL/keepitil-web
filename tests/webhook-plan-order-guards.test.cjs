@@ -74,11 +74,10 @@ test('checkout.session.completed for General also only extends (a late checkout 
   await m.handlePlanOrder(ses({ amount_total: 1000, metadata: { plan_order_id: '7', item: 'general_monthly', profile_slug: 'a' } }), w);   // periodEnd fake = 2000000000
   assert.equal(w.profiles[0].plan_paid_until, iso(2100000000));
 });
-test('index.ts wires the guards: linked-session update, unlinked-only orphan update (is null), forward-only period via or(null, lt) and no unconditional paid_until write', () => {
-  const idx = R('supabase/functions/stripe-webhook/index.ts');
-  assert.match(idx, /\.in\("status", \["pending", "paid"\]\)\.eq\("cents", amt \?\? -1\)\.eq\("stripe_session_id", sid\)/);
-  assert.match(idx, /update\(\{ status: "paid", stripe_session_id: sid \}\)[\s\S]*\.eq\("status", "pending"\)\.is\("stripe_session_id", null\)[\s\S]*\.eq\("profile_slug", slug\)\.eq\("item", item\)/);
-  assert.ok(!/update\(\{ status: "paid", stripe_session_id: sessionId \}\)/.test(idx), 'the old overwrite is gone');
-  assert.match(idx, /plan_paid_until\.is\.null,plan_paid_until\.lt\.\$\{until\}/); assert.ok(!/update\(\{ plan_tier: "general", plan_paid_until: untilIso \}\)/.test(idx));
-  assert.match(idx, /guardedMarkPaid\(\{/); assert.match(idx, /await applyTier\(\{/);
+test('index.ts delegates to plan-db.mjs, whose statements are the guarded ones (linked-session update, unlinked-only orphan update, forward-only period) and no unconditional write remains', () => {
+  const idx = R('supabase/functions/stripe-webhook/index.ts'), db = R('supabase/functions/stripe-webhook/plan-db.mjs');
+  assert.match(idx, /import \{ makePlanDb \} from "\.\/plan-db\.mjs"/); assert.match(idx, /planDb\(\)\.markPaid\(id, amount, sessionId, meta\)/); assert.match(idx, /planDb\(\)\.setTier\(slug, untilIso\)/);
+  assert.ok(!/update\(\{ plan_tier: "general", plan_paid_until/.test(idx) && !/stripe_session_id: sessionId/.test(idx), 'the old unconditional writes are gone');
+  assert.match(db, /\.in\('status', \['pending', 'paid'\]\)\.eq\('cents', amt \?\? -1\)\.eq\('stripe_session_id', sid\)/);
+  assert.match(db, /\.eq\('status', 'pending'\)\.is\('stripe_session_id', null\)[\s\S]*\.eq\('profile_slug', slug\)\.eq\('item', item\)/); assert.match(db, /plan_paid_until\.is\.null,plan_paid_until\.lt\.\$\{until\}/);
 });

@@ -9,7 +9,9 @@ var BASE='https://ovmqtzjfpzrbzrlkxwgw.supabase.co', REF='ovmqtzjfpzrbzrlkxwgw';
 function token(){ try{ var r=JSON.parse(localStorage.getItem('sb-'+REF+'-auth-token')||'null'); return r&&r.access_token||''; }catch(e){ return ''; } }
 function slugFromUrl(){ var m=/[?&]slug=([a-z0-9-]{1,80})(?:&|$)/.exec(location.search); return m?m[1]:''; }
 /* Every profile the signed-in user owns. A failed lookup is an error (never "no profile"), so a network blip cannot send an owner to the wrong place. */
-function ownSlugs(t){ return fetch(BASE+'/rest/v1/profile_owners?select=profile_slug&order=profile_slug',{headers:{Authorization:'Bearer '+t,apikey:t}}).then(function(r){ if(!r.ok) throw new Error('lookup'); return r.json(); }).then(function(rows){ var out=[]; (Array.isArray(rows)?rows:[]).forEach(function(x){ if(x&&typeof x.profile_slug==='string'&&out.indexOf(x.profile_slug)<0) out.push(x.profile_slug); }); return out; }); }
+/* The signed-in user's id, from the session token. RLS on profile_owners lets everyone read every row, so the lookup MUST filter by owner_id. */
+function uid(t){ try{ var p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); var s=JSON.parse(atob(p+'==='.slice((p.length+3)%4))).sub; return /^[0-9a-f-]{36}$/i.test(s||'')?s:''; }catch(e){ return ''; } }
+function ownSlugs(t){ var id=uid(t); if(!id) return Promise.reject(new Error('no user')); return fetch(BASE+'/rest/v1/profile_owners?select=profile_slug&owner_id=eq.'+id+'&order=profile_slug',{headers:{Authorization:'Bearer '+t,apikey:t}}).then(function(r){ if(!r.ok) throw new Error('lookup'); return r.json(); }).then(function(rows){ var out=[]; (Array.isArray(rows)?rows:[]).forEach(function(x){ if(x&&typeof x.profile_slug==='string'&&out.indexOf(x.profile_slug)<0) out.push(x.profile_slug); }); return out; }); }
 /* One profile: the explicit ?slug=, else the only one the user owns, else ask. Resolves '' when the user has none; rejects with 'cancel' when they dismiss the picker. Never silently picks the first. */
 function chooseSlug(t){
   if(slugFromUrl()) return Promise.resolve(slugFromUrl());
@@ -21,14 +23,19 @@ function pick(list){
     wrap.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)';
     var box=document.createElement('div'); box.style.cssText='background:#161616;color:#fff;border:1px solid #333;border-radius:12px;padding:18px;max-width:340px;width:90%';
     var h=document.createElement('p'); h.textContent='Which profile is this for?'; h.style.cssText='margin:0 0 10px;font-weight:700'; box.appendChild(h);
-    function done(fn,v){ if(wrap.parentNode) wrap.parentNode.removeChild(wrap); fn(v); }
+    var prev=document.activeElement;
+    function done(fn,v){ document.removeEventListener('keydown',key,true); if(wrap.parentNode) wrap.parentNode.removeChild(wrap); try{ if(prev&&prev.focus) prev.focus(); }catch(e){} fn(v); }
+    function key(e){ if(e.key==='Escape'){ e.preventDefault(); done(reject,new Error('cancel')); } }
+    document.addEventListener('keydown',key,true);
     list.forEach(function(sl){ var b=document.createElement('button'); b.type='button'; b.setAttribute('data-pick-slug',sl); b.textContent=sl; b.style.cssText='display:block;width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid #444;background:#222;color:#fff;cursor:pointer'; b.addEventListener('click',function(){ done(resolve,sl); }); box.appendChild(b); });
     var c=document.createElement('button'); c.type='button'; c.setAttribute('data-pick-cancel','1'); c.textContent='Cancel'; c.style.cssText='display:block;width:100%;margin-top:10px;padding:8px;border:0;background:none;color:#aaa;cursor:pointer'; c.addEventListener('click',function(){ done(reject,new Error('cancel')); }); box.appendChild(c);
-    wrap.appendChild(box); document.body.appendChild(wrap);
+    wrap.appendChild(box); document.body.appendChild(wrap); var f=box.querySelector('[data-pick-slug]'); if(f) f.focus();
   });
 }
 /* One checkout at a time. The lock is taken synchronously, before any await, so a double-click cannot start two; every failure and cancel releases it. After a successful hand-off to Stripe it stays held until the page is shown again (back button). */
 var busy=false, handedOff=false;
+/* Back from a paid checkout: forget this tab's request ids for the profile so buying the same item again starts a new order (not a 409). */
+(function(){ try{ if(/[?&]plan=paid(?:&|$)/.test(location.search)){ var sl=slugFromUrl(), pre='kilpay:'+(sl?sl+'|':''), del=[]; for(var i=0;i<sessionStorage.length;i++){ var k=sessionStorage.key(i); if(k&&k.indexOf(pre)===0) del.push(k); } del.forEach(function(k){ sessionStorage.removeItem(k); }); } }catch(e){} })();
 function release(btn){ busy=false; if(btn) btn.removeAttribute('aria-busy'); }
 /* A client request id per (profile, item), kept for the tab: a repeat click or a retry after a lost reply carries the same id, so the server returns the same pending order and the same Stripe session. */
 function newId(){ try{ var a=new Uint8Array(16); (window.crypto||{}).getRandomValues(a); var s=''; for(var i=0;i<a.length;i++) s+=(a[i]<16?'0':'')+a[i].toString(16); return s; }catch(e){ return String(Date.now())+Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2); } }

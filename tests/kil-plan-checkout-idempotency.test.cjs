@@ -13,7 +13,7 @@ function client(opts) {
   opts = opts || {};
   const dom = new JSDOM('<!doctype html><body><a id="b" data-pay-item="logo-design" href="mailto:x@y.z">Buy</a></body>', { url: 'https://keepitil.com/services' + (opts.search || ''), runScripts: 'outside-only' });
   const w = dom.window, calls = [], nav = [];
-  w.localStorage.setItem('sb-ovmqtzjfpzrbzrlkxwgw-auth-token', JSON.stringify({ access_token: 'tok' }));
+  w.localStorage.setItem('sb-ovmqtzjfpzrbzrlkxwgw-auth-token', JSON.stringify({ access_token: jwt(opts.sub || ME) }));
   w.fetch = (url, init) => {
     calls.push({ url, body: init && init.body ? JSON.parse(init.body) : null });
     return opts.fetch(url, init, calls);
@@ -25,7 +25,11 @@ function client(opts) {
   return { w, calls, nav, btn, click, checkout: () => calls.filter((c) => /kil-plan-checkout/.test(c.url)) };
 }
 const ok = (j, st) => Promise.resolve({ ok: st ? st < 400 : true, json: () => Promise.resolve(j) });
-const owners = (rows) => (url) => /profile_owners/.test(url) ? ok(rows.map((s) => ({ profile_slug: s }))) : null;
+// Like prod RLS (SELECT true): returns EVERYONE's rows unless the request filters owner_id=eq.<me>. Mine are the slugs passed in; others' are noise.
+const ME = '11111111-2222-3333-4444-555555555555';
+const owners = (rows) => (url) => { if (!/profile_owners/.test(url)) return null; const mine = new RegExp('[?&]owner_id=eq\\.' + ME + '(&|$)').test(url);
+  return ok(rows.map((s) => ({ profile_slug: s })).concat(mine ? [] : [{ profile_slug: 'someone-elses-1' }, { profile_slug: 'someone-elses-2' }])); };
+const jwt = (sub) => 'h.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.s';
 
 test('double click: one checkout request, the second click is ignored while the first is in flight', async () => {
   let release; const gate = new Promise((r) => { release = r; });
@@ -79,6 +83,33 @@ test('two owned profiles: Cancel shows no success, makes no request, no redirect
   c.w.document.querySelector('[data-pick-cancel]').click(); await tick(20);
   assert.equal(c.checkout().length, 0); assert.deepEqual(c.nav, []); assert.equal(c.btn.getAttribute('aria-busy'), null);
   c.click(); await tick(20); assert.ok(c.w.document.getElementById('kil-pay-pick'), 'can start again');
+});
+test('RLS-open profile_owners: the lookup filters owner_id, so one owned profile is used and other people\'s are never shown', async () => {
+  const one = client({ fetch: (u) => owners(['mine-only'])(u) || ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_7' }) });
+  one.click(); await tick(20);
+  assert.match(one.calls[0].url, new RegExp('owner_id=eq\\.' + ME)); assert.equal(one.checkout()[0].body.profile_slug, 'mine-only'); assert.equal(one.w.document.getElementById('kil-pay-pick'), null);
+  const two = client({ fetch: (u) => owners(['alpha', 'bravo'])(u) || ok({ url: 'https://x' }) });
+  two.click(); await tick(20);
+  assert.deepEqual([...two.w.document.querySelectorAll('[data-pick-slug]')].map((x) => x.getAttribute('data-pick-slug')), ['alpha', 'bravo']);
+  const bad = client({ sub: 'not-a-uuid', fetch: (u) => owners(['alpha'])(u) || ok({ url: 'https://x' }) }); bad.click(); await tick(20);
+  assert.equal(bad.calls.length, 0, 'no usable user id: no lookup, falls back'); assert.deepEqual(bad.nav, ['mailto:x@y.z']);
+});
+test('picker: Escape cancels, focus goes to the first choice and back to the button', async () => {
+  const c = client({ fetch: (u) => owners(['alpha', 'bravo'])(u) || ok({ url: 'https://x' }) });
+  c.btn.focus(); c.click(); await tick(20);
+  const d = c.w.document; assert.equal(d.activeElement.getAttribute('data-pick-slug'), 'alpha');
+  d.dispatchEvent(new c.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(20);
+  assert.equal(d.getElementById('kil-pay-pick'), null); assert.equal(d.activeElement, c.btn); assert.equal(c.checkout().length, 0); assert.equal(c.btn.getAttribute('aria-busy'), null);
+});
+test('plan=paid return clears the stored request ids for that profile, so a re-buy starts a new order', async () => {
+  const dom = client({ search: '?slug=a-band&plan=paid', fetch: () => ok({}) });
+  assert.equal(dom.w.sessionStorage.length, 0);
+  const c = client({ search: '?slug=a-band', fetch: () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_8' }) });
+  c.click(); await tick(20); assert.equal(c.w.sessionStorage.length, 1);
+  const k = c.w.sessionStorage.key(0), v = c.w.sessionStorage.getItem(k);
+  c.w.sessionStorage.setItem('kilpay:other|x', 'keep');
+  const w2 = c.w; w2.eval('(function(location){' + js + '\n})').call(w2, { search: '?slug=a-band&plan=paid', set href(x) {}, get href() { return ''; } });
+  assert.equal(w2.sessionStorage.getItem(k), null, 'ids for a-band cleared'); assert.equal(w2.sessionStorage.getItem('kilpay:other|x'), 'keep'); assert.ok(v);
 });
 test('explicit ?slug= wins: no lookup, no picker; a failed lookup is a failure (never "no profile")', async () => {
   const a = client({ search: '?slug=chosen', fetch: () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_6' }) });

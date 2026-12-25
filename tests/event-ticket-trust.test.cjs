@@ -158,3 +158,34 @@ test('an own event with no tiers, only closed tiers, a cancelled or an ended eve
     assert.equal(r.q('#ev-ctas a.cta-tix'), null, label); r.done();
   }
 });
+
+// ONE RULE: cancelled or ended = no purchase link and no Offer anywhere (hero, About, JSON-LD tier Offers and the source-link Offer).
+test('a cancelled event that has NOT ended: no source link anywhere (About included) and no Offer, external or own', async () => {
+  for (const [label, row, tiers] of [['external', ROW({ status: 'cancelled' }), []], ['own with tiers', OWN({ status: 'cancelled' }), [TIER()]]]) {
+    const r = await run({ row, tiers });
+    const html = r.w.document.documentElement.innerHTML;
+    assert.equal(r.q('#ev-about a.seller'), null, label + ': no seller link in About');
+    assert.doesNotMatch(html, /href="https:\/\/seatgeek\.com/, label + ': no purchase address on the page');
+    assert.equal(r.q('#ev-ctas a'), null, label + ': no hero link');
+    assert.equal(r.q('.cta-tix'), null, label);
+    assert.ok(r.ld(), label + ': the Event node is still written'); assert.equal(r.ld().offers, undefined, label + ': no Offer');
+    assert.match(r.ld().eventStatus, /EventCancelled/, label);
+    r.done();
+  }
+});
+
+test('an ended event: no source link anywhere and no Offer, external or own with tiers', async () => {
+  for (const [label, row, tiers] of [['external', ROW({ starts_at: PAST }), []], ['own with tiers', OWN({ starts_at: PAST }), [TIER()]]]) {
+    const r = await run({ row, tiers });
+    assert.equal(r.q('#ev-about a.seller'), null, label);
+    assert.doesNotMatch(r.w.document.documentElement.innerHTML, /href="https:\/\/seatgeek\.com/, label);
+    assert.equal(r.q('.cta-tix'), null, label); assert.equal(r.q('.cta-vip'), null, label);
+    assert.equal(r.ld().offers, undefined, label + ': no Offer');
+    r.done();
+  }
+});
+
+test('control: the same events, upcoming and not cancelled, DO keep the link and the Offer', async () => {
+  const ext = await run({ row: ROW() }); assert.ok(ext.q('.cta-tix')); assert.ok(ext.ld().offers); ext.done();
+  const own = await run({ row: OWN(), tiers: [TIER()] }); assert.ok(own.ld().offers && own.ld().offers.length === 1); own.done();
+});

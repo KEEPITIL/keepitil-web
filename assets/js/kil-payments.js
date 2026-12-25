@@ -54,11 +54,11 @@ function release(btn){ busy=false; if(btn) btn.removeAttribute('aria-busy'); }
 /* A client request id per (profile, item), kept for the tab: a repeat click or a retry after a lost reply carries the same id, so the server returns the same pending order and the same Stripe session. */
 function newId(){ try{ var a=new Uint8Array(16); (window.crypto||{}).getRandomValues(a); var s=''; for(var i=0;i<a.length;i++) s+=(a[i]<16?'0':'')+a[i].toString(16); return s; }catch(e){ return String(Date.now())+Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2); } }
 function reqId(slug,item,fresh){ var k='kilpay:'+slug+'|'+item, v=''; try{ v=fresh?'':sessionStorage.getItem(k)||''; if(!v){ v=newId(); sessionStorage.setItem(k,v); } }catch(e){ v=v||newId(); } return v; }
-var lastBtn=null, lastItem='', confirming=false;
+var confirming=false;
 function showNote(btn,text){ clearErr(btn); if(!text||!btn||!btn.parentNode) return; var s=document.createElement('span'); s.setAttribute('data-pay-err','1'); s.setAttribute('role','status'); s.style.cssText='display:block;margin-top:6px;font-size:.85em'; s.textContent=text; btn.parentNode.insertBefore(s,btn.nextSibling); }
 /* The Stripe session is complete but the webhook has not marked the order paid yet: keep the id, say so, and poll this order until it reads paid or cancelled. No email fallback and no new checkout meanwhile. */
 function confirmOrder(btn,slug,item,rid,t){
-  var id=uid(t), n=0, gap=window.KIL_PAY_POLL_MS||3000; confirming=true; showNote(btn,'Payment received, confirming\u2026');
+  var id=uid(t), n=0, gap=window.KIL_PAY_POLL_MS||3000; confirming=true; showNote(btn,'Checking payment status\u2026');
   (function look(){
     var again=function(){ if(++n<20) setTimeout(look,gap); else { confirming=false; showNote(btn,'Still confirming your payment. It will show on your profile shortly.'); } };
     fetch(BASE+'/rest/v1/plan_orders?select=status&owner_id=eq.'+id+'&client_request_id=eq.'+encodeURIComponent(rid),{headers:{Authorization:'Bearer '+t,apikey:t}})
@@ -69,13 +69,16 @@ function confirmOrder(btn,slug,item,rid,t){
       }).catch(again);
   })();
 }
-function clearErr(btn){ var e=btn&&btn.parentNode&&btn.parentNode.querySelector('[data-pay-err]'); if(e) e.parentNode.removeChild(e); }
+/* One status/retry message on the page at a time: starting or reporting anything removes every older one, so a stale Try again can never sit next to another card's. */
+function clearErr(){ var l=document.querySelectorAll('[data-pay-err]'); for(var i=0;i<l.length;i++) if(l[i].parentNode) l[i].parentNode.removeChild(l[i]); }
+function itemLabel(btn,item){ try{ var a=btn.closest&&btn.closest('article'), h=a&&a.querySelector('h2,h3'); if(h&&h.textContent.trim()) return h.textContent.trim(); }catch(e){} return String(item).replace(/[-_]+/g,' '); }
 /* Explicit Try again for anything that may have reached the server (timeout, network error, 5xx incl. 502, 429): the request id is KEPT, so the retry returns the same order and session. No silent switch to the email. */
-function showRetry(btn){
-  clearErr(btn); if(!btn||!btn.parentNode) return;
-  var s=document.createElement('span'); s.setAttribute('data-pay-err','1'); s.setAttribute('role','alert'); s.style.cssText='display:block;margin-top:6px;font-size:.85em';
-  s.appendChild(document.createTextNode("We couldn't start checkout. ")); var r=document.createElement('button'); r.type='button'; r.setAttribute('data-pay-retry','1'); r.textContent='Try again'; r.style.cssText='margin-left:4px;cursor:pointer'; s.appendChild(r);
-  btn.parentNode.insertBefore(s,btn.nextSibling); try{ r.focus(); }catch(e){}
+function showRetry(btn,item,slug,rid){
+  clearErr(); if(!btn||!btn.parentNode) return;
+  var name=itemLabel(btn,item), s=document.createElement('span'); s.setAttribute('data-pay-err','1'); s.setAttribute('data-pay-for',item); s.setAttribute('role','alert'); s.style.cssText='display:block;margin-top:6px;font-size:.85em';
+  s.appendChild(document.createTextNode("We couldn't start checkout for "+name+". ")); var r=document.createElement('button'); r.type='button'; r.setAttribute('data-pay-retry','1'); r.setAttribute('aria-label','Try again: '+name); r.textContent='Try again'; r.style.cssText='margin-left:4px;cursor:pointer';
+  r.addEventListener('click',function(e){ e.preventDefault(); go(btn,item,slug,rid); });   // closes over THIS card's item, profile and request id
+  s.appendChild(r); btn.parentNode.insertBefore(s,btn.nextSibling); try{ r.focus(); }catch(e){}
 }
 function post(t,body){
   var ctl=typeof AbortController==='function'?new AbortController():null, tm=ctl&&setTimeout(function(){ ctl.abort(); },window.KIL_PAY_TIMEOUT_MS||30000);
@@ -83,14 +86,15 @@ function post(t,body){
     .then(function(r){ clearTimeout(tm); return r; },function(e){ clearTimeout(tm); throw e; });
 }
 function TERMINAL(m){ var e=new Error(m||'terminal'); e.terminal=true; return e; }
-function go(btn,item){
+function go(btn,item,slug0,rid0){
   if(busy||confirming) return;
-  busy=true; lastBtn=btn; lastItem=item; clearErr(btn);
+  busy=true; clearErr();
+  var cur={slug:slug0||'',rid:rid0||''};   // a retry reuses the profile and request id of the failed attempt: never asks again
   var t=token(); if(!t){ release(btn); location.href='/signup'; return; }
   btn.setAttribute('aria-busy','true');
-  chooseSlug(t).then(function(slug){
+  (slug0?Promise.resolve(slug0):chooseSlug(t)).then(function(slug){
     if(!slug){ release(btn); location.href='/profile'; return; }
-    var rid=reqId(slug,item);
+    cur.slug=slug; var rid=cur.rid||reqId(slug,item); cur.rid=rid;
     return post(t,{profile_slug:slug,item:item,client_request_id:rid}).then(function(r){
       return r.json().catch(function(){ return null; }).then(function(j){
         if(r.ok&&j&&j.state==='payment_processing'){ release(btn); confirmOrder(btn,slug,item,rid,t); return; }
@@ -104,12 +108,11 @@ function go(btn,item){
     if(e&&e.message==='cancel') return release(btn);
     release(btn);
     if(e&&e.terminal){ location.href=btn.getAttribute('href')||'/pricing'; return; }   // confirmed refusal: fall back to the email request
-    showRetry(btn);
+    showRetry(btn,item,cur.slug,cur.rid);
   });
 }
 if(window.addEventListener) window.addEventListener('pageshow',function(e){ if(handedOff&&e&&e.persisted){ handedOff=false; busy=false; var b=document.querySelector('[data-pay-item][aria-busy]'); if(b) b.removeAttribute('aria-busy'); } });
 document.addEventListener('click',function(e){
-  var rt=e.target.closest&&e.target.closest('[data-pay-retry]'); if(rt&&lastBtn){ e.preventDefault(); go(lastBtn,lastItem); return; }
   var b=e.target.closest&&e.target.closest('[data-pay-item]'); if(!b||e.metaKey||e.ctrlKey||e.shiftKey) return;
   e.preventDefault(); go(b,b.getAttribute('data-pay-item'));
 });

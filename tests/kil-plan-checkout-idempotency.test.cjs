@@ -11,7 +11,7 @@ const tick = (n) => new Promise((r) => setTimeout(r, n || 5));
 // ── client ────────────────────────────────────────────────────────────────
 function client(opts) {
   opts = opts || {};
-  const dom = new JSDOM('<!doctype html><body><a id="b" data-pay-item="logo-design" href="mailto:x@y.z">Buy</a></body>', { url: 'https://keepitil.com/services' + (opts.search || ''), runScripts: 'outside-only' });
+  const dom = new JSDOM(opts.html || '<!doctype html><body><a id="b" data-pay-item="logo-design" href="mailto:x@y.z">Buy</a></body>', { url: 'https://keepitil.com/services' + (opts.search || ''), runScripts: 'outside-only' });
   const w = dom.window, calls = [], nav = [];
   w.localStorage.setItem('sb-ovmqtzjfpzrbzrlkxwgw-auth-token', JSON.stringify({ access_token: jwt(opts.sub || ME) }));
   w.fetch = (url, init) => {
@@ -20,8 +20,8 @@ function client(opts) {
   };
   const loc = { search: opts.search || '', set href(v) { nav.push(v); }, get href() { return nav[nav.length - 1] || ''; } };
   w.eval('(function(location){' + js + '\n})').call(w, loc);   // hand the script a recording location
-  const btn = w.document.getElementById('b');
-  const click = () => btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const btn = w.document.getElementById('b') || null;
+  const click = () => btn && btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   return { w, calls, nav, btn, click, checkout: () => calls.filter((c) => /kil-plan-checkout/.test(c.url)) };
 }
 const ok = (j, st) => Promise.resolve({ ok: st ? st < 400 : true, status: st || 200, json: () => Promise.resolve(j) });
@@ -85,6 +85,33 @@ test('two owned profiles: Cancel shows no success, makes no request, no redirect
   c.w.document.querySelector('[data-pick-cancel]').click(); await tick(20);
   assert.equal(c.checkout().length, 0); assert.deepEqual(c.nav, []); assert.equal(c.btn.getAttribute('aria-busy'), null);
   c.click(); await tick(20); assert.ok(c.w.document.getElementById('kil-pay-pick'), 'can start again');
+});
+const press = (c, el) => el.dispatchEvent(new c.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+test('two cards: A fails, then B fails; tapping A\'s (older) Try again sends A\'s item and id, and only one labeled retry is ever on the page', async () => {
+  const html = '<!doctype html><body><article><h3>Logo design</h3><a id="a" data-pay-item="logo-design" href="mailto:a@y.z">Buy</a></article><article><h3>Event flyer</h3><a id="f" data-pay-item="event-flyer" href="mailto:f@y.z">Buy</a></article></body>';
+  const c = client({ html, search: '?slug=a-band', fetch: () => Promise.reject(new Error('network')) });
+  const d = c.w.document, A = d.getElementById('a'), B = d.getElementById('f');
+  press(c, A); await tick(20);
+  assert.match(d.querySelector('[data-pay-err]').textContent, /Logo design/); const retryA = d.querySelector('[data-pay-retry]');
+  press(c, B); await tick(20);
+  const errs = d.querySelectorAll('[data-pay-err]'); assert.equal(errs.length, 1, 'only one retry control is active'); assert.match(errs[0].textContent, /Event flyer/); assert.equal(errs[0].querySelector('[data-pay-retry]').getAttribute('aria-label'), 'Try again: Event flyer');
+  assert.equal(retryA.isConnected, false, 'A\'s stale retry was removed');
+  const before = c.checkout().length; retryA.click(); await tick(20);       // a stale handle must still carry A, never B
+  const last = c.checkout()[before]; assert.equal(last.body.item, 'logo-design'); assert.equal(last.body.client_request_id, c.checkout()[0].body.client_request_id);
+  assert.match(d.querySelector('[data-pay-err]').textContent, /Logo design/, 'the visible label follows the card that is retrying');
+  press(c, d.querySelector('[data-pay-retry]')); await tick(20); assert.equal(c.checkout().at(-1).body.item, 'logo-design', 'the visible retry sends the item it names');
+  press(c, B); await tick(20); press(c, d.querySelector('[data-pay-retry]')); await tick(20);
+  assert.equal(c.checkout().at(-1).body.item, 'event-flyer'); assert.equal(c.checkout().at(-1).body.client_request_id, c.checkout().filter((x) => x.body.item === 'event-flyer')[0].body.client_request_id);
+});
+test('two profiles: a failure then Try again reuses the chosen profile and never shows the picker again', async () => {
+  let post = 0;
+  const c = client({ fetch: (u) => owners(['alpha', 'bravo'])(u) || (++post === 1 ? Promise.reject(new Error('network')) : ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_9' })) });
+  c.click(); await tick(20);
+  c.w.document.querySelector('[data-pick-slug="bravo"]').click(); await tick(20);
+  assert.ok(c.w.document.querySelector('[data-pay-retry]')); const lookups = c.calls.filter((x) => /profile_owners/.test(x.url)).length;
+  c.w.document.querySelector('[data-pay-retry]').click(); await tick(20);
+  assert.equal(c.w.document.getElementById('kil-pay-pick'), null, 'no picker on retry'); assert.equal(c.calls.filter((x) => /profile_owners/.test(x.url)).length, lookups, 'no second profile lookup');
+  const [a, b] = c.checkout(); assert.equal(a.body.profile_slug, 'bravo'); assert.equal(b.body.profile_slug, 'bravo'); assert.equal(a.body.client_request_id, b.body.client_request_id);
 });
 test('RLS-open profile_owners: the lookup filters owner_id, so one owned profile is used and other people\'s are never shown', async () => {
   const one = client({ fetch: (u) => owners(['mine-only'])(u) || ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_7' }) });
@@ -276,7 +303,7 @@ test('e2e: Stripe session complete but the webhook has not marked the order paid
   [...s.state.sessions.values()][0].status = 'complete';          // customer paid; webhook is late
   c.click(); await tick(40);
   assert.equal(s.state.orders.length, 1); assert.equal(s.state.creates, 1); assert.equal(c.nav.length, 1, 'no mailto and no second Stripe redirect');
-  assert.match(c.w.document.querySelector('[data-pay-err]').textContent, /Payment received, confirming/);
+  assert.match(c.w.document.querySelector('[data-pay-err]').textContent, /Checking payment status/);
   c.click(); await tick(20); assert.equal(c.checkout().length, 2, 'while confirming, clicks do not start anything');
   assert.equal(c.checkout()[1].body.client_request_id, first, 'id kept');
   s.state.orders[0].status = 'paid'; await tick(60);

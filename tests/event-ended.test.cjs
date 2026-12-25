@@ -25,9 +25,9 @@ test('evEnded: over at ends_at; 2 h after the start with no usable end; unknown 
 });
 
 test('the CTA row and the About block use it', () => {
-  assert.match(JS, /var _ended = evEnded\(ev\.startsAt, ev\.endsAt\);\n\s*if\(_ended\) c\+='<span class="ev-ended" role="status">This event has ended<\/span>';\n\s*else if\(!ev\.cancelled && ev\.ticket && ev\.ticket!=='#'\)\{/);
+  assert.match(JS, /var _ended = evEnded\(ev\.startsAt, ev\.endsAt\);\n\s*if\(_ended\) c\+='<span class="ev-ended" role="status">This event has ended<\/span>';\n\s*else if\(!purchaseClosed\(ev\.startsAt, ev\.endsAt\) && ev\.ticket && ev\.ticket!=='#'\)\{/);
   assert.match(JS, /if\(!_ended && !ev\.cancelled && ev\.vip && ev\.ticket\)/);
-  assert.match(JS, /\(evEnded\(row\.starts_at, row\.ends_at\) \? '' : sellerLinkHtml\(row\.source_url, ev\.ticket\)\)/);
+  assert.match(JS, /\(purchaseClosed\(row\.starts_at, row\.ends_at, row\.status\) \? '' : sellerLinkHtml\(row\.source_url, ev\.ticket\)\)/);
   assert.match(fs.readFileSync(path.join(root, 'event.html'), 'utf8'), /\.ev-ended\{/);
 });
 

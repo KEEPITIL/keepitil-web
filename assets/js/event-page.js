@@ -49,6 +49,8 @@
     var e = endsAt ? new Date(endsAt) : null; if(!e || isNaN(e) || e <= s) e = new Date(s.getTime() + 2*3600*1000);
     return e <= (now || new Date());
   }
+  /* ONE RULE (2026-12-25): a cancelled or an ended event offers no purchase link and no Offer anywhere: hero, About link, tiers' hero Buy, JSON-LD (tier Offers and the source-link Offer). tests/event-ticket-trust.test.cjs pins it. */
+  function purchaseClosed(startsAt, endsAt, status){ return ev.cancelled===true || status==='cancelled' || evEnded(startsAt, endsAt); }
   function sellerLinkHtml(sourceUrl, ticketUrl){
     try{
       var u = new window.URL(sourceUrl); if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';
@@ -95,7 +97,7 @@
         if(when)      bits.push('on '+esc2(when));
         body = '<p>'+bits.join(' ')+'.</p>';
       }
-      var src = host ? '<div class="src">Tickets via <b>'+esc2(sourceName(row.source, host))+'</b>. KEEPITIL does not sell or resell these tickets.</div>'+(evEnded(row.starts_at, row.ends_at) ? '' : sellerLinkHtml(row.source_url, ev.ticket)) : '';
+      var src = host ? '<div class="src">Tickets via <b>'+esc2(sourceName(row.source, host))+'</b>. KEEPITIL does not sell or resell these tickets.</div>'+(purchaseClosed(row.starts_at, row.ends_at, row.status) ? '' : sellerLinkHtml(row.source_url, ev.ticket)) : '';
       var sg = /(^|\.)seatgeek\.com$/i.test(host) || /^seatgeek$/i.test(String(row.source||''));
       if(sg){   /* SeatGeek-sourced page: no search indexing. The SeatGeek logo/attribution was removed 2026-12-18 (their affiliate application was declined Sep 22; owner decision pending on the data itself). */
         var rb = document.querySelector('meta[name="robots"]'); if(rb) rb.setAttribute('content','noindex,follow');
@@ -243,7 +245,7 @@
     var c='';
     var _ended = evEnded(ev.startsAt, ev.endsAt);
     if(_ended) c+='<span class="ev-ended" role="status">This event has ended</span>';
-    else if(!ev.cancelled && ev.ticket && ev.ticket!=='#'){   /* a cancelled event offers no ticket action (the banner says so) */
+    else if(!purchaseClosed(ev.startsAt, ev.endsAt) && ev.ticket && ev.ticket!=='#'){   /* a cancelled event offers no ticket action (the banner says so) */
       /* ONE clear tickets action. A 3rd-party listing's action is the organizer's own outside link (Ticketmaster / Eventbrite / DICE / Posh ...), named for where it goes,
          with the leaving notice under it. Our own events keep "Buy Tickets" (their tiers / free RSVP sit in the card). */
       var _eh=''; if(ev.is_external===true){ try{ _eh=new window.URL(ev.ticket).hostname.replace(/^www\./,''); }catch(_x){} }
@@ -303,13 +305,13 @@
     if(ev.venue) ld.location={"@type":"Place","name":ev.venue,"address":{"@type":"PostalAddress","addressLocality":ev.city||"Los Angeles","addressRegion":ev.state||"CA","addressCountry":"US"}};
       if(ev.street) ld.location.address.streetAddress=ev.street;
 
-    var offers=tierOffers(tiers);
+    var offers=purchaseClosed(ev.startsAt, ev.endsAt) ? [] : tierOffers(tiers);
     if(offers.length){
       /* One Offer per real tier. An array even for a single tier: schema.org accepts it, and a
          shape that changes with the row count is the kind of thing that breaks a consumer the
          first time a second tier is added. */
       ld.offers=offers;
-    } else if(!ev.cancelled && ev.ticket && ev.ticket!=='#'){
+    } else if(!purchaseClosed(ev.startsAt, ev.endsAt) && ev.ticket && ev.ticket!=='#'){
       /* No tiers of our own, but a real link to buy. NOTE: no `availability`. This line used
          to assert "https://schema.org/InStock" for every external ticket link, which is a
          claim about someone else's inventory that this page has never checked -- exactly the
@@ -525,6 +527,7 @@
               if(ss&&now<ss){ dis=true; status='Starts '+fmtDT(ss,ev.tz); }
               else if(se&&now>se){ dis=true; status='Sales ended'; }
               else if(remaining!=null&&remaining<=0){ dis=true; status='Sold out'; }
+              if(purchaseClosed(ev.startsAt, ev.endsAt)){ dis=true; status=ev.cancelled?'Cancelled':'Event ended'; }   /* the one rule: a cancelled or ended event sells nothing, whatever the tier says (create-checkout refuses it too) */
               /* hidden until hover: available count (only if the organizer made it public) + description */
               var avTxt=''; if(t.show_qty && remaining!=null){ avTxt=(remaining<=10?('Only '+remaining+' left'):(remaining+' available')); }
               var avLow=(remaining!=null&&remaining<=10);
@@ -569,7 +572,8 @@
               if(minus) minus.addEventListener('click',function(){ var n=parseInt(numEl.textContent,10)||0; if(n<=0) return; numEl.textContent=(n-1); sync(); });
             });
             recalc();
-            try{ if(window.KilEventExtras) KilEventExtras.tiers(ev,{sec:sec,foot:$('ev-tixfoot'),buy:$('tf-buy'),anyPaid:anyPaid}); }catch(_kx){}   /* event-extras: RSVP-only events show no fee and no Buy */
+            try{ if(window.KilEventExtras) KilEventExtras.tiers(ev,{sec:sec,foot:$('ev-tixfoot'),buy:$('tf-buy'),anyPaid:anyPaid}); }catch(_kx){}
+            if(!box.querySelector('.tixrow:not(.closed)')){ var _tf=$('ev-tixfoot'); if(_tf) _tf.style.display='none'; }   /* every row closed: no Buy bar either */   /* event-extras: RSVP-only events show no fee and no Buy */
             /* SINGLE Buy button — bundles every selected tier into ONE order */
             $('tf-buy').addEventListener('click', async function(){
               var buy=this, paid=[], free=[], count=0;

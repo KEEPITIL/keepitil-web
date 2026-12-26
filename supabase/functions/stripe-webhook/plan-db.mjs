@@ -50,11 +50,13 @@ export function makePlanDb(sb) {
     },
     // no paid General order is left: back to free with no period (only a General profile is touched)
     endTier: async (slug) => n(await sb.from('profile_meta').update({ plan_tier: 'free', plan_paid_until: null }).eq('slug', slug).eq('plan_tier', 'general').select('slug')),
-    // the refunded period was the latest one (the paid period ends inside it): cut back to its start, and lapse the tier if that is already past
+    // the refunded period was the latest one (the paid period ends inside it): cut back to its start. Then lapse the tier if the profile sits AT that cut-back point and it is already past.
+    // The lapse runs on EVERY call (also when the cut-back changed 0 rows because an earlier attempt already did it) and its error is checked, so a failure between the two statements throws
+    // (the webhook answers 500) and the retry finishes the job.
     shortenTo: async (slug, startIso, endIso, nowIso) => {
       const c = n(await sb.from('profile_meta').update({ plan_paid_until: startIso }).eq('slug', slug).eq('plan_tier', 'general').lte('plan_paid_until', endIso).gt('plan_paid_until', startIso).select('slug'));
-      if (c > 0) await sb.from('profile_meta').update({ plan_tier: 'free' }).eq('slug', slug).eq('plan_tier', 'general').lte('plan_paid_until', nowIso).select('slug');
-      return c;
+      const lapsed = startIso <= nowIso ? n(await sb.from('profile_meta').update({ plan_tier: 'free' }).eq('slug', slug).eq('plan_tier', 'general').eq('plan_paid_until', startIso).select('slug')) : 0;
+      return c + lapsed;
     },
   };
 }

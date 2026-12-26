@@ -62,6 +62,12 @@ Deno.serve(async (req) => {
     return new Response("Webhook signature verification failed", { status: 400 });
   }
 
+  // Live only (Joe: no test mode): an event that is not livemode:true is recorded and ignored, with no effect at all.
+  if (event.livemode !== true) {
+    await ledger(event, "ignored_non_live", { type: event.type, livemode: event.livemode ?? null });
+    return new Response("ok", { status: 200 });
+  }
+
   const kind = classify(event);
   // ── (G) subscription renewals: invoice.paid with the plan metadata records a new paid plan_orders row (idempotent on stripe_invoice_id) and extends plan_paid_until.
   if (invoiceOrderId(event) != null) {

@@ -16,6 +16,8 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  // Live only (Joe: no test mode): refuse to run unless the Stripe key is a LIVE secret or restricted key. Nothing is read or written.
+  if (!/^(sk|rk)_live_/.test(Deno.env.get("STRIPE_SECRET_KEY") || "")) return json({ error: "config_not_live" }, 503);
   // Kill switch for the rollback runbook (db/drafts/2026-12-25-plan-orders-request-id.sql): with KIL_CHECKOUT_PAUSED=1 nothing is read or written. 503 = the page keeps its request id and offers Try again.
   if (Deno.env.get("KIL_CHECKOUT_PAUSED") === "1") return json({ error: "checkout is paused; please try again shortly" }, 503);
   try {

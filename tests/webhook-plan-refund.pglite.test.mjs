@@ -77,8 +77,8 @@ const wh = (d, stripe = {}) => {
   const insertInvoiceOrder = async (row) => { const { error } = await sb.from('plan_orders').insert(row); if (error) { if (error.code === '23505') return 0; throw new Error(error.message); } return 1; };
   return {
     pd,
-    pay: (event, periodEnds = {}) => handleInvoicePaid(event, { findOrder: (id) => pd.findOrder(id), heldPayment: heldHook, reconcileRefund: (e) => handlePlanRefund(e, rd), insertInvoiceOrder: async (row) => { const x = await insertInvoiceOrder(row); if (stripe.afterInsert) await stripe.afterInsert(); return x; }, setTier: (s, u) => pd.setTier(s, u) })
-      .then((r) => r || handlePlanOrder(event, { heldPayment: heldHook, reconcileRefund: (e) => handlePlanRefund(e, rd), markPaid: async (...a) => { const x = await pd.markPaid(...a); if (stripe.afterMark) await stripe.afterMark(); return x; }, linkSubscription: (id, sub) => pd.linkSubscription(id, sub), periodEnd: async (s) => periodEnds[s.subscription] || null, setTier: (s, u) => pd.setTier(s, u) })),
+    pay: (event, periodEnds = {}) => handleInvoicePaid(event, { findOrder: (id) => pd.findOrder(id), heldPayment: heldHook, reconcileRefund: (e) => handlePlanRefund(e, rd), insertInvoiceOrder: async (row) => { const x = await insertInvoiceOrder(row); if (stripe.afterInsert) await stripe.afterInsert(); return x; }, findByInvoice: (i) => pd.findByInvoice(i), getOrder: (i) => pd.getOrder(i), otherPaidGeneral: (s, x) => pd.otherPaidGeneral(s, x), endTier: (s) => pd.endTier(s), shortenTo: (s, a, b, n) => pd.shortenTo(s, a, b, n), now: () => NOW * 1000, setTier: async (s, u) => { if (stripe.beforeTier) await stripe.beforeTier(); const x = await pd.setTier(s, u); if (stripe.afterTier) await stripe.afterTier(); return x; } })
+      .then((r) => r || handlePlanOrder(event, { heldPayment: heldHook, reconcileRefund: (e) => handlePlanRefund(e, rd), markPaid: async (...a) => { const x = await pd.markPaid(...a); if (stripe.afterMark) await stripe.afterMark(); return x; }, linkSubscription: (id, sub) => pd.linkSubscription(id, sub), periodEnd: async (s) => periodEnds[s.subscription] || null, findByInvoice: (i) => pd.findByInvoice(i), getOrder: (i) => pd.getOrder(i), otherPaidGeneral: (s, x) => pd.otherPaidGeneral(s, x), endTier: (s) => pd.endTier(s), shortenTo: (s, a, b, n) => pd.shortenTo(s, a, b, n), now: () => NOW * 1000, setTier: async (s, u) => { if (stripe.beforeTier) await stripe.beforeTier(); const x = await pd.setTier(s, u); if (stripe.afterTier) await stripe.afterTier(); return x; } })),
     cancels: stripe.cancels = stripe.cancels || [],
     refund: (event) => handlePlanRefund(event, rd),
   };
@@ -290,7 +290,7 @@ test('item 2: shortenTo is idempotent: a failure of either statement throws (500
 });
 
 const holds = async (d) => (await d.query('select ref from public.plan_payment_holds order by ref')).rows.map((r) => r.ref);
-const renewalPaid = (orderId, inv = 'in_9', pi = 'pi_9', end = NOW + 2 * MONTH) => ({ type: 'invoice.paid', data: { object: { id: inv, payment_intent: pi, subscription: 'sub_1', amount_paid: 1000, billing_reason: 'subscription_cycle', subscription_details: { metadata: { plan_order_id: String(orderId), item: 'general_monthly', profile_slug: 'a', owner_id: U1 } }, lines: { data: [{ period: { end } }] } } } });
+const renewalPaid = (orderId, inv = 'in_9', pi = 'pi_9', end = NOW + 2 * MONTH) => ({ type: 'invoice.paid', data: { object: { id: inv, payment_intent: pi, subscription: 'sub_1', amount_paid: 1000, billing_reason: 'subscription_cycle', subscription_details: { metadata: { plan_order_id: String(orderId), item: 'general_monthly', profile_slug: 'a', owner_id: U1 } }, lines: { data: [{ period: { start: end - MONTH, end } }] } } } });
 const sessionDone = (id, orderId, extra = {}) => ({ type: 'checkout.session.completed', data: { object: { id, payment_status: 'paid', amount_total: 1000, subscription: 'sub_1', payment_intent: null, metadata: { plan_order_id: String(orderId), item: 'general_monthly', profile_slug: 'a', owner_id: U1 }, ...extra } } });
 
 test('Echo (a): a renewal refunded before its invoice.paid is held; the SAME invoice.paid then grants nothing (no row, no extension, still 200 needs_review refunded_before_paid); a DIFFERENT invoice still renews', { skip }, async () => {
@@ -330,13 +330,23 @@ test('hold is durable and idempotent: a failed hold write throws (500, nothing a
   assert.equal((await w.refund(ev)).outcome, 'needs_review', 'replay: the duplicate key is fine'); assert.deepEqual(await holds(d), ['ch_9', 'in_9']);
 });
 
-test('holds are only written for payments not yet recorded: a refund of a PAID order or a one-time order writes none; the ticket path is untouched', { skip }, async () => {
+test('every VERIFIED full refund holds its payment ids (paid, one-time, pending); a PARTIAL refund and a ticket refund hold nothing; the stored event is the minimal replay JSON, never the full Stripe event', { skip }, async () => {
   const d = await fresh(), w = wh(d), id = await add(d, { item: 'logo-design', cents: 4900, sid: 'cs_1' });
-  assert.equal((await w.refund(refunded({ amount: 4900, metadata: { plan_order_id: String(id), profile_slug: 'a' } }))).outcome, 'plan_refunded'); assert.deepEqual(await holds(d), []);
+  const full = refunded({ id: 'ch_1', amount: 4900, payment_intent: 'pi_1', livemode: true, secret_extra: 'x', metadata: { plan_order_id: String(id), profile_slug: 'a', owner_id: U1, note: 'drop me' } });
+  assert.equal((await w.refund(full)).outcome, 'plan_refunded'); assert.deepEqual(await holds(d), ['ch_1', 'cs_1', 'pi_1']);
+  const ev = (await d.query(`select event from public.plan_payment_holds where ref='ch_1'`)).rows[0].event;
+  assert.deepEqual(ev, { id: 'evt_r', type: 'charge.refunded', data: { object: { id: 'ch_1', object: 'charge', refunded: true, amount: 4900, amount_refunded: 4900, payment_intent: 'pi_1', metadata: { plan_order_id: String(id), profile_slug: 'a', owner_id: U1 } } } });
+  assert.ok(!JSON.stringify(ev).includes('secret_extra') && !JSON.stringify(ev).includes('drop me'));
   const p = await add(d, { item: 'logo-design', cents: 4900, status: 'pending', sid: 'cs_2' });
-  assert.equal((await w.refund(refunded({ id: 'ch_2', amount: 4900, metadata: { plan_order_id: String(p), profile_slug: 'a' } }))).outcome, 'plan_refunded'); assert.deepEqual(await holds(d), [], 'one-time pending is cancelled, not held');
-  assert.equal(await w.refund(refunded({ id: 'ch_t', amount: 2000, invoice: null, metadata: { event_id: '5' } })), null, 'a ticket refund is not a plan payment: falls through untouched');
-  assert.deepEqual(await holds(d), []);
+  assert.equal((await w.refund(refunded({ id: 'ch_2', amount: 4900, metadata: { plan_order_id: String(p), profile_slug: 'a' } }))).outcome, 'plan_refunded'); assert.deepEqual(await holds(d), ['ch_1', 'ch_2', 'cs_1', 'cs_2', 'pi_1']);
+  const q = await add(d, { item: 'logo-design', cents: 4900, sid: 'cs_3' });
+  assert.equal((await w.refund({ ...refunded({ id: 'ch_3', amount: 4900, metadata: { plan_order_id: String(q), profile_slug: 'a' } }), data: { object: { id: 'ch_3', object: 'charge', refunded: false, amount: 4900, amount_refunded: 1000, metadata: { plan_order_id: String(q), profile_slug: 'a' } } } })).outcome, 'needs_review');
+  assert.ok(!(await holds(d)).includes('ch_3') && !(await holds(d)).includes('cs_3'), 'a partial refund holds nothing');
+  assert.equal(await w.refund(refunded({ id: 'ch_t', amount: 2000, invoice: null, metadata: { event_id: '5' } })), null); assert.ok(!(await holds(d)).includes('ch_t'));
+  // a lost dispute stores only the dispute ids
+  const dd = await add(d, { item: 'logo-design', cents: 4900, sid: 'cs_4' }), wd = wh(d, { charges: { ch_4: { id: 'ch_4', amount: 4900, payment_intent: 'pi_4', metadata: { plan_order_id: String(dd), profile_slug: 'a' } } } });
+  assert.equal((await wd.refund({ id: 'evt_d', type: 'charge.dispute.closed', data: { object: { id: 'dp_1', status: 'lost', charge: 'ch_4', amount: 4900, evidence: { x: 'big' } } } })).outcome, 'plan_refunded');
+  assert.deepEqual((await d.query(`select event from public.plan_payment_holds where ref='ch_4'`)).rows[0].event, { id: 'evt_d', type: 'charge.dispute.closed', data: { object: { id: 'dp_1', status: 'lost', amount: 4900, charge: 'ch_4' } } });
 });
 
 test('a hold write error that is NOT a duplicate (e.g. the table is missing) throws, so nothing is acknowledged; the draft is additive, service-role only, and its rollback drops it cleanly', { skip }, async () => {
@@ -414,4 +424,65 @@ test('the holds table is service-role only: anon and authenticated can neither r
   await d.exec('reset role');
   const e = await fresh(DRAFTS.filter((f) => !/holds-event/.test(f))); await e.exec(R('db/drafts/2026-12-28-plan-payment-holds-event.sql')); await e.exec(R('db/drafts/2026-12-28-plan-payment-holds-event.rollback.sql'));
   assert.equal((await e.query(`select count(*)::int c from information_schema.columns where table_name='plan_payment_holds' and column_name='event'`)).rows[0].c, 0, 'rollback drops only the column');
+});
+
+// ── Echo's third interleave, paused after EACH committed step of the paid handler with the competing refund injected (real DB statements, forced order).
+const entitlement = async (d, slug = 'a') => { const m = await meta(d, slug); return m.tier + '@' + (m.until || '-'); };
+const STEPS = [['afterInsert', 'after the renewal row insert'], ['beforeTier', 'right before setTier'], ['afterTier', 'right after setTier']];
+
+for (const [hook, label] of STEPS) {
+  test(`renewal: refund injected ${label}: final rows AND entitlement are right, Stripe retries of both events change nothing, an unrelated paid profile is untouched`, { skip }, async () => {
+    const { d, id, invs, evt } = await renewalSetup(), b = await add(d, { slug: 'b', owner: U2, item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_b', sub: 'sub_b' }); await setMeta(d, 'b', 'general', NOW + 9 * MONTH);
+    const other = await add(d, { item: 'general_monthly', cents: 1000, mode: 'payment', status: 'paid', sid: 'cs_o' });   // a second paid General order on profile a (one-time, so it does not supersede the subscription): the tier must NOT end
+    let injected = 0; const stP = { invoices: invs, [hook]: async () => { if (!injected++) { stP[hook] = null; const r = await wR.refund(evt); assert.ok(['plan_refunded', 'needs_review'].includes(r.outcome)); } } }, stR = stP, wR = wh(d, stR), wP = wh(d, stP);
+    const res = await wP.pay(renewalPaid(id));
+    assert.equal(res.outcome, 'needs_review', 'the paid handler reports that the payment was refunded');
+    assert.match(await orderRows(d), new RegExp(`${id}:paid:-,${b}:paid:-,${other}:paid:-,\\d+:cancelled:in_9`), 'the renewal row ends cancelled; the other orders stay paid');
+    assert.equal(await entitlement(d), 'general@' + iso(NOW + MONTH), 'the plan is back to the start of the refunded period (other paid General orders remain), never the refunded extension');
+    assert.equal(await entitlement(d, 'b'), 'general@' + iso(NOW + 9 * MONTH), 'an unrelated paid entitlement is untouched');
+    assert.equal(stP.cancels.length, 1, 'the subscription is cancelled exactly once');
+    assert.ok((await holds(d)).includes('in_9'), 'the durable hold exists');
+    // Stripe retries each event: nothing moves
+    const before = await snap(d), c0 = stP.cancels.length;
+    assert.equal((await wh(d, stP).pay(renewalPaid(id))).detail.reason, 'refunded_before_paid'); assert.equal(await snap(d), before, 'invoice.paid retried');
+    assert.equal((await wh(d, stR).refund(evt)).outcome, 'plan_refund_duplicate'); assert.equal(await snap(d), before, 'charge.refunded retried');
+    assert.equal(stP.cancels.length, c0);
+  });
+}
+
+test('renewal with NO other paid General order: the refund injected between insert and setTier ends the plan to the base period or free, never leaves the refunded extension', { skip }, async () => {
+  const { d, id, invs, evt } = await renewalSetup(), wR = wh(d, { invoices: invs });
+  const stP = { invoices: invs, beforeTier: async () => { stP.beforeTier = null; await wR.refund(evt); } }, wP = wh(d, stP);
+  await wP.pay(renewalPaid(id));
+  assert.equal(await entitlement(d), 'general@' + iso(NOW + MONTH), 'the base order is still paid, so only the refunded period is cut');
+});
+
+for (const [hook, label] of [['afterMark', 'after the order is marked paid'], ['beforeTier', 'right before setTier'], ['afterTier', 'right after setTier']]) {
+  test(`checkout (first payment of a subscription): refund injected ${label}: the order ends cancelled, the plan ends, the subscription is cancelled once, retries change nothing`, { skip }, async () => {
+    const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'pending', sid: 'cs_1' }), b = await add(d, { slug: 'b', owner: U2, item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_b', sub: 'sub_b' }); await setMeta(d, 'b', 'general', NOW + 9 * MONTH);
+    const invs = { in_0: invoiceDoc('in_0', id, NOW, NOW + MONTH) }, evt = refunded({ id: 'ch_0', amount: 1000, invoice: 'in_0', payment_intent: 'pi_0', metadata: {} });
+    let injected = 0; const stP = { invoices: invs, [hook]: async () => { if (!injected++) { stP[hook] = null; await wR.refund(evt); } } }, stR = stP, wR = wh(d, stR), wP = wh(d, stP);
+    const res = await wP.pay(sessionDone('cs_1', id, { invoice: 'in_0' }), { sub_1: NOW + MONTH });
+    assert.equal(res.outcome, 'needs_review');
+    assert.equal(await status(d, id), 'cancelled'); assert.equal((await meta(d)).tier, 'free', 'the only General order of profile a is refunded: no plan');
+    assert.equal(await entitlement(d, 'b'), 'general@' + iso(NOW + 9 * MONTH), 'an unrelated paid entitlement is untouched');
+    assert.equal(stP.cancels.length, 1, 'the subscription is cancelled once');
+    const before = await snap(d);
+    assert.equal((await wh(d, stP).pay(sessionDone('cs_1', id, { invoice: 'in_0' }), { sub_1: NOW + MONTH })).detail.reason, 'refunded_before_paid'); assert.equal(await snap(d), before, 'checkout.session.completed retried');
+    await wh(d, stR).refund(evt); assert.equal(await snap(d), before, 'charge.refunded retried');
+  });
+}
+
+test('the paid handlers re-read their OWN order row even with NO hold (e.g. an admin cancelled it): a cancelled row is never left with the extension', { skip }, async () => {
+  const { d, id, invs } = await renewalSetup(), st = { invoices: invs, beforeTier: async () => { st.beforeTier = null; await d.query(`update public.plan_orders set status='cancelled' where stripe_invoice_id='in_9'`); } };
+  const res = await wh(d, st).pay(renewalPaid(id));
+  assert.equal(res.detail.reason, 'refunded_during_grant'); assert.equal(await entitlement(d), 'general@' + iso(NOW + MONTH), 'cut back to the start of the cancelled period');
+  assert.deepEqual(await holds(d), []);
+});
+
+test('checkout re-reads its OWN order with NO hold (cancelled by hand between markPaid and setTier): the plan is ended again, never left on the extension', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'pending', sid: 'cs_1' });
+  const st = { beforeTier: async () => { st.beforeTier = null; await d.query(`update public.plan_orders set status='cancelled' where id=$1`, [id]); } };
+  const res = await wh(d, st).pay(sessionDone('cs_1', id, { invoice: 'in_0' }), { sub_1: NOW + MONTH });
+  assert.equal(res.detail.reason, 'refunded_during_grant'); assert.equal(res.detail.tier, 'ended'); assert.equal((await meta(d)).tier, 'free'); assert.deepEqual(await holds(d), []);
 });

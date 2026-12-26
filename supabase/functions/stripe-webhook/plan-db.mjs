@@ -50,7 +50,7 @@ export function makePlanDb(sb) {
       if (error) throw new Error(error.message); return data || [];
     },
     findByInvoice: async (invoiceId) => {
-      const { data, error } = await sb.from('plan_orders').select('id').eq('stripe_invoice_id', invoiceId).maybeSingle();
+      const { data, error } = await sb.from('plan_orders').select('id,status').eq('stripe_invoice_id', invoiceId).maybeSingle();
       if (error) throw new Error(error.message); return data || null;
     },
     // pending or paid -> cancelled (a cancelled row is left alone, so a repeated event changes nothing); a cancelled row can no longer be marked paid

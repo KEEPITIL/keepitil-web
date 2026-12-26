@@ -13,6 +13,28 @@ const refsOf = (...ids) => [...new Set(ids.filter((x) => typeof x === 'string' &
 export function heldReview(refs, after) { return { status: 200, outcome: 'needs_review', detail: { reason: 'refunded_before_paid', refs, ...(after ? { after_grant: true } : {}) } }; }
 // db.heldPayment(refs) -> [{ref, event}] (the holds on those ids, with the refund event that wrote them). A held payment re-runs its stored refund event (db.reconcileRefund): if the grant
 // already happened (the paid handler granted between the refund's two reads) that is the full refund path (idempotent); if nothing was granted it is a no-op needs_review.
+// The hold stores only what a replay needs (event id + type, the payment ids, amounts, the plan metadata), never the whole Stripe event.
+const idOf = (x) => (typeof x === 'string' ? x : (x && typeof x.id === 'string' ? x.id : undefined));
+export function minimalEvent(event) {
+  const o = (event && event.data && event.data.object) || {}, m = o.metadata || {};
+  const keep = (src, keys) => Object.fromEntries(keys.filter((k) => src[k] !== undefined && src[k] !== null).map((k) => [k, src[k]]));
+  const obj = event.type === 'charge.dispute.closed'
+    ? { ...keep(o, ['id', 'status', 'amount']), charge: idOf(o.charge) }
+    : { ...keep(o, ['id', 'object', 'refunded', 'amount', 'amount_refunded']), invoice: idOf(o.invoice), payment_intent: idOf(o.payment_intent), metadata: keep(m, ['plan_order_id', 'profile_slug', 'owner_id']) };
+  return { id: event.id, type: event.type, data: { object: obj } };
+}
+// After a grant: re-read the payment's OWN order row. If it is no longer paid (a refund cancelled it between our write and our extension) the extension we just applied is wrong: recompute the
+// entitlement from the REMAINING paid General orders (end it when none, else cut back to the start of this payment's period; no period -> a human looks). Returns null when the row is still paid.
+async function settleIfRefunded(db, own, slug, period) {
+  if (!db.otherPaidGeneral || !db.endTier || !own || own.id == null) return null;
+  const st = own.read ? await own.read() : null;
+  if (!st || st.status === 'paid') return null;
+  const detail = { reason: 'refunded_during_grant', order: st.id, tier: 'unchanged' };
+  if ((await db.otherPaidGeneral(slug, st.id)) === 0) { if ((await db.endTier(slug)) > 0) detail.tier = 'ended'; }
+  else if (period && db.shortenTo && db.now) { if ((await db.shortenTo(slug, new Date(period.start * 1000).toISOString(), new Date(period.end * 1000).toISOString(), new Date(db.now()).toISOString())) > 0) detail.tier = 'shortened'; }   // the clock is injected (db.now), never read here
+  else detail.tier = 'needs_human';
+  return { status: 200, outcome: 'needs_review', detail };
+}
 async function reconcileHeld(db, refs) {
   const rows = await db.heldPayment(refs);
   if (!rows || !rows.length) return false;
@@ -38,12 +60,14 @@ export async function applyTier(db, slug, untilIso) { return db.extendUntil(slug
 export async function handlePlanOrder(event, db) {
   const id = planOrderId(event); if (id == null) return null;
   const res = await grantPlanOrder(event, db, id);
-  // re-check AFTER the grant (see handlePlanRefund): a refund that wrote its hold while we were granting is honoured now
-  if (db.heldPayment && res && res.outcome !== 'plan_order_awaiting_payment' && !(res.detail && res.detail.reason === 'refunded_before_paid')) {
-    const s = event.data.object, refs = refsOf(s.id, s.payment_intent, s.invoice);
-    if (refs.length && await reconcileHeld(db, refs)) return heldReview(refs, true);
-  }
-  return res;
+  if (!res || res.outcome === 'plan_order_awaiting_payment' || (res.detail && res.detail.reason === 'refunded_before_paid')) return res;
+  // re-check AFTER the grant (see handlePlanRefund): (1) our own order row: cancelled meanwhile -> recompute the entitlement; (2) a hold written while we were granting is honoured now (replays the refund)
+  const s = event.data.object, slug = s.metadata && s.metadata.profile_slug, general = s.metadata && typeof s.metadata.item === 'string' && s.metadata.item.indexOf('general_') === 0;
+  let settled = null;
+  if (general && typeof slug === 'string' && db.getOrder) settled = await settleIfRefunded(db, { id, read: () => db.getOrder(id) }, slug, null);
+  const refs = refsOf(s.id, s.payment_intent, s.invoice);
+  if (db.heldPayment && refs.length && await reconcileHeld(db, refs)) return heldReview(refs, true);
+  return settled || res;
 }
 async function grantPlanOrder(event, db, id) {
   const s = event.data.object;
@@ -81,11 +105,20 @@ export function invoiceOrderId(event) {
 // db: { findOrder(id) -> {owner_id, profile_slug, item, mode, status, stripe_subscription_id, superseded}|null, insertInvoiceOrder(row) -> 1 inserted | 0 already seen, setTier(slug, untilIso) }
 export async function handleInvoicePaid(event, db) {
   const res = await grantInvoicePaid(event, db);
-  if (db.heldPayment && res && !(res.detail && res.detail.reason === 'refunded_before_paid') && res.outcome !== 'needs_review') {
-    const inv = event.data.object, refs = refsOf(inv.id, inv.payment_intent, inv.charge);
-    if (refs.length && await reconcileHeld(db, refs)) return heldReview(refs, true);
+  if (!res || res.outcome === 'needs_review') return res;           // nothing was granted (or a hold already blocked it)
+  const inv = event.data.object, m = invoicePlanMeta(inv), id = invoiceOrderId(event), lines = ((inv.lines && inv.lines.data) || []).map((l) => l && l.period).filter((p) => p && typeof p.start === 'number' && typeof p.end === 'number');
+  const period = lines.length ? { start: Math.min(...lines.map((p) => p.start)), end: Math.max(...lines.map((p) => p.end)) } : null;
+  // re-check AFTER the grant: (1) our own order row (the renewal row, or the base order for a subscription's first invoice): no longer paid -> recompute the entitlement from the remaining paid General orders;
+  // (2) a hold written while we were granting (replays the stored refund)
+  let settled = null;
+  const first = inv.billing_reason === 'subscription_create';
+  if (first ? db.findOrder : db.findByInvoice) {
+    const row = first ? { id } : await db.findByInvoice(inv.id);
+    if (row && row.id != null) settled = await settleIfRefunded(db, { id: row.id, read: () => (first ? db.findOrder(id) : db.findByInvoice(inv.id)) }, m.profile_slug, period);
   }
-  return res;
+  const refs = refsOf(inv.id, inv.payment_intent, inv.charge);
+  if (db.heldPayment && refs.length && await reconcileHeld(db, refs)) return heldReview(refs, true);
+  return settled || res;
 }
 async function grantInvoicePaid(event, db) {
   const id = invoiceOrderId(event); if (id == null) return null;
@@ -153,7 +186,7 @@ async function refundPass(event, d, second) {
   // Not yet paid on our side: remember THIS payment's identity (durable; a failure throws -> 500, Stripe retries) before answering needs_review, so its later paid event grants nothing.
   const held = async (reason, extra) => {
     const refs = refsOf(charge.invoice, charge.payment_intent, charge.id, order && order.stripe_session_id);
-    if (d.holdPayment && refs.length) await d.holdPayment(refs, order ? order.id : null, reason, event);
+    if (d.holdPayment && refs.length) await d.holdPayment(refs, order ? order.id : null, reason, minimalEvent(event));
     if (!second && d.holdPayment && refs.length) return RETRY;          // the hold is committed: look at the payment again before answering
     return review(reason, { ...(extra || {}), held: refs });
   };
@@ -183,6 +216,9 @@ async function refundPass(event, d, second) {
   if (!order) return review('plan_order_not_found', { charge: charge.id });
   if ((typeof m.profile_slug === 'string' && m.profile_slug !== order.profile_slug) || (typeof m.owner_id === 'string' && m.owner_id !== order.owner_id) || (typeof charge.amount === 'number' && charge.amount !== order.cents)) return review('charge_does_not_match_order', { charge: charge.id, order: order.id });
   if (!dispute && charge.refunded !== true) return review('partial_refund', { charge: charge.id, order: order.id, amount_refunded: charge.amount_refunded });
+  // A verified FULL refund / lost dispute of this payment: write the durable hold for its ids BEFORE anything else changes (paid or not), so a paid handler that is mid-grant or retried later sees it and
+  // can never leave the payment granted (see settleIfRefunded / reconcileHeld). Idempotent; a failed write throws -> 500, nothing acknowledged.
+  { const refs = refsOf(charge.invoice, charge.payment_intent, charge.id, order.stripe_session_id); if (d.holdPayment && refs.length) await d.holdPayment(refs, order.id, dispute ? 'dispute_lost' : 'refund', minimalEvent(event)); }
   // The row is cancelled FIRST and the follow-ups (end the tier, cancel the subscription) run after it, each one idempotent. So a replay of the same refund or dispute (a 500 after the row was
   // cancelled, or a manual replay after a failed subscription cancel) cancels nothing new but RE-RUNS the follow-ups. "Was paid" = paid now, or cancelled with a payment trace (a renewal row, or a base
   // order that recorded its subscription id), so a never-paid or manually cancelled pending row never touches the tier.

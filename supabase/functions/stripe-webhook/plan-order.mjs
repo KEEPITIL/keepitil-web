@@ -25,10 +25,13 @@ export function minimalEvent(event) {
 }
 // After a grant: re-read the payment's OWN order row. If it is no longer paid (a refund cancelled it between our write and our extension) the extension we just applied is wrong: recompute the
 // entitlement from the REMAINING paid General orders (end it when none, else cut back to the start of this payment's period; no period -> a human looks). Returns null when the row is still paid.
-async function settleIfRefunded(db, own, slug, period) {
+// Only ever called after THIS handler verified and wrote a grant for that order. The profile is the PERSISTED row's (own.slug from a verified order read, or the row read here), never the event's metadata.
+async function settleIfRefunded(db, own, period) {
   if (!db.otherPaidGeneral || !db.endTier || !own || own.id == null) return null;
   const st = own.read ? await own.read() : null;
   if (!st || st.status === 'paid') return null;
+  const slug = own.slug !== undefined ? own.slug : st.profile_slug;
+  if (typeof slug !== 'string' || !slug) return null;
   const detail = { reason: 'refunded_during_grant', order: st.id, tier: 'unchanged' };
   if ((await db.otherPaidGeneral(slug, st.id)) === 0) { if ((await db.endTier(slug)) > 0) detail.tier = 'ended'; }
   else if (period && db.shortenTo && db.now) { if ((await db.shortenTo(slug, new Date(period.start * 1000).toISOString(), new Date(period.end * 1000).toISOString(), new Date(db.now()).toISOString())) > 0) detail.tier = 'shortened'; }   // the clock is injected (db.now), never read here
@@ -60,11 +63,11 @@ export async function applyTier(db, slug, untilIso) { return db.extendUntil(slug
 export async function handlePlanOrder(event, db) {
   const id = planOrderId(event); if (id == null) return null;
   const res = await grantPlanOrder(event, db, id);
-  if (!res || res.outcome === 'plan_order_awaiting_payment' || (res.detail && res.detail.reason === 'refunded_before_paid')) return res;
-  // re-check AFTER the grant (see handlePlanRefund): (1) our own order row: cancelled meanwhile -> recompute the entitlement; (2) a hold written while we were granting is honoured now (replays the refund)
-  const s = event.data.object, slug = s.metadata && s.metadata.profile_slug, general = s.metadata && typeof s.metadata.item === 'string' && s.metadata.item.indexOf('general_') === 0;
+  if (!res || res.outcome !== 'plan_order_paid') return res;   // awaiting payment, held, or REJECTED (markPaid 0 / no period): nothing was written, so nothing is re-checked or settled
+  // re-check AFTER the verified grant (see handlePlanRefund): (1) our own order row: cancelled meanwhile -> recompute the entitlement of THAT row's profile; (2) a hold written while we were granting is honoured now (replays the refund)
+  const s = event.data.object;
   let settled = null;
-  if (general && typeof slug === 'string' && db.getOrder) settled = await settleIfRefunded(db, { id, read: () => db.getOrder(id) }, slug, null);
+  if (db.getOrder) settled = await settleIfRefunded(db, { id, read: async () => { const r = await db.getOrder(id); return r && GENERAL(r.item) && r.stripe_session_id === s.id ? r : null; } }, null);
   const refs = refsOf(s.id, s.payment_intent, s.invoice);
   if (db.heldPayment && refs.length && await reconcileHeld(db, refs)) return heldReview(refs, true);
   return settled || res;
@@ -113,8 +116,8 @@ export async function handleInvoicePaid(event, db) {
   let settled = null;
   const first = inv.billing_reason === 'subscription_create';
   if (first ? db.findOrder : db.findByInvoice) {
-    const row = first ? { id } : await db.findByInvoice(inv.id);
-    if (row && row.id != null) settled = await settleIfRefunded(db, { id: row.id, read: () => (first ? db.findOrder(id) : db.findByInvoice(inv.id)) }, m.profile_slug, period);
+    const row = first ? { id } : await db.findByInvoice(inv.id), base = await db.findOrder(id);   // the profile comes from the persisted base order the grant verified, not from the invoice metadata
+    if (row && row.id != null && base && typeof base.profile_slug === 'string') settled = await settleIfRefunded(db, { id: row.id, slug: base.profile_slug, read: () => (first ? db.findOrder(id) : db.findByInvoice(inv.id)) }, period);
   }
   const refs = refsOf(inv.id, inv.payment_intent, inv.charge);
   if (db.heldPayment && refs.length && await reconcileHeld(db, refs)) return heldReview(refs, true);

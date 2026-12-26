@@ -6,7 +6,7 @@
 // Also SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, injected by Supabase.
 // Listens for account.updated (payouts_enabled = charges + payouts + details all true) and account.application.deauthorized (payouts_enabled = false).
 // A failed database write answers 500 so Stripe retries; it never answers 200 for a write that did not happen.
-// Test mode first: create the endpoint in Stripe TEST mode with the test whsec_; nothing here moves money.
+// Live: the endpoint uses the live whsec_; nothing here moves money. Verify on live by watching the first real event (stripe_webhook_events / the function logs).
 // Point the Stripe endpoint at https://ovmqtzjfpzrbzrlkxwgw.supabase.co/functions/v1/connect-webhook
 
 function json(body, status) {

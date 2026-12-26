@@ -1,5 +1,6 @@
 // organizer-refund: gates, ownership, state checks and the exact Stripe call, all against a fake fetch. No network, no Stripe, no database.
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { handleRefund } from '../supabase/functions/organizer-refund/refund.mjs';
 const UID = '11111111-1111-1111-1111-111111111111', OTHER = '22222222-2222-2222-2222-222222222222';
@@ -23,9 +24,11 @@ const stripeCalls = (w) => w.calls.filter((c) => c.url.includes('api.stripe.com'
 test('OFF by default: without ORGANIZER_REFUNDS_ENABLED=true nothing is read and nothing is sent to Stripe', async () => {
   for (const v of [undefined, '', 'false', 'TRUE', '1']) { const w = world(); const [s, j] = await run(w, { order_id: 5, confirm: true }, Object.assign({}, ENV, { ORGANIZER_REFUNDS_ENABLED: v })); assert.equal(s, 503, String(v)); assert.equal(j.error, 'refunds_disabled'); assert.equal(w.calls.length, 0); }
 });
-test('a live Stripe key is refused unless ORGANIZER_REFUNDS_LIVE_OK=true; a test key runs', async () => {
-  let w = world(); let [s, j] = await run(w, { order_id: 5, confirm: true }, Object.assign({}, ENV, { STRIPE_SECRET_KEY: 'sk_live_x' })); assert.equal(s, 503); assert.equal(j.error, 'live_key_not_allowed'); assert.equal(w.calls.length, 0);
-  w = world(); [s] = await run(w, { order_id: 5, confirm: true }, Object.assign({}, ENV, { STRIPE_SECRET_KEY: 'sk_live_x', ORGANIZER_REFUNDS_LIVE_OK: 'true' })); assert.equal(s, 200);
+test('no key-shape gate (live Stripe): a live key runs when ORGANIZER_REFUNDS_ENABLED=true; the OFF switch is the only gate, and the old LIVE_OK secret is gone', async () => {
+  let w = world(); let [s] = await run(w, { order_id: 5, confirm: true }, Object.assign({}, ENV, { STRIPE_SECRET_KEY: 'sk_live_x' })); assert.equal(s, 200); assert.equal(stripeCalls(w).length, 1);
+  w = world(); [s] = await run(w, { order_id: 5, confirm: true }, Object.assign({}, ENV, { STRIPE_SECRET_KEY: 'rk_live_x', ORGANIZER_REFUNDS_ENABLED: 'false' })); assert.equal(s, 503, 'still OFF unless switched on');
+  const src = fs.readFileSync(new URL('../supabase/functions/organizer-refund/refund.mjs', import.meta.url), 'utf8') + fs.readFileSync(new URL('../supabase/functions/organizer-refund/index.ts', import.meta.url), 'utf8');
+  assert.ok(!/LIVE_OK|live_key_not_allowed|sk_test_|Test mode/.test(src), 'no test-mode gate left in the function');
 });
 test('happy path: owner + paid + not checked in -> ONE Stripe refund of the ticket amount with reverse_transfer, no fee refund and a per-order idempotency key; no database write', async () => {
   const w = world(); const [s, j] = await run(w, { order_id: 5, confirm: true }); assert.equal(s, 200); assert.equal(j.refund_id, 're_1');

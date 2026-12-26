@@ -2,7 +2,6 @@
 // so it ships OFF (ORGANIZER_REFUNDS_ENABLED must be exactly "true") and Joe decides when it is switched on and deployed.
 // Flow: user JWT -> who they are -> the order and its event (service role, read only) -> owner check -> Stripe refund of the TICKET amount only (reverse_transfer; the buyer's service fee is non-refundable, as the published fee copy says)
 //       -> the existing stripe-webhook charge.refunded handler calls refund_ticket_order, which flips the order to 'refunded' and releases the seats. This function never writes the database.
-// Test mode: run it with an sk_test_ key and a test-mode order; the function refuses any other key shape unless ORGANIZER_REFUNDS_LIVE_OK is "true".
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
 function json(body, status) { return new Response(JSON.stringify(body), { status: status, headers: Object.assign({ 'content-type': 'application/json' }, CORS) }); }
 const sb = (env, path, token) => fetch0(env.SUPABASE_URL + '/rest/v1/' + path, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: 'Bearer ' + (token || env.SUPABASE_SERVICE_ROLE_KEY) } });
@@ -15,7 +14,6 @@ export async function handleRefund(req, env, fetchImpl) {
   if (env.ORGANIZER_REFUNDS_ENABLED !== 'true') return json({ error: 'refunds_disabled', message: 'Refunds from the dashboard are not switched on yet. Email info@keepitil.com.' }, 503);
   if (!env.STRIPE_SECRET_KEY || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'not_configured' }, 503);
   const key = String(env.STRIPE_SECRET_KEY);
-  if (!/^sk_test_/.test(key) && env.ORGANIZER_REFUNDS_LIVE_OK !== 'true') return json({ error: 'live_key_not_allowed', message: 'This function only runs with a Stripe test key until live refunds are approved.' }, 503);
   const auth = req.headers.get('authorization') || '';
   const jwt = /^Bearer\s+(.+)$/i.exec(auth);
   if (!jwt) return json({ error: 'not_authenticated' }, 401);

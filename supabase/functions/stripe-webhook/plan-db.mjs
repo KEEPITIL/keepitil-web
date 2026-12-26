@@ -34,7 +34,7 @@ export function makePlanDb(sb) {
     }, slug, untilIso),
     // ── refunds (see handlePlanRefund in plan-order.mjs) ──
     getOrder: async (id) => {
-      const { data, error } = await sb.from('plan_orders').select('id,owner_id,profile_slug,item,cents,status').eq('id', id).maybeSingle();
+      const { data, error } = await sb.from('plan_orders').select('id,owner_id,profile_slug,item,cents,status,mode,stripe_subscription_id').eq('id', id).maybeSingle();
       if (error) throw new Error(error.message); return data || null;
     },
     findByInvoice: async (invoiceId) => {

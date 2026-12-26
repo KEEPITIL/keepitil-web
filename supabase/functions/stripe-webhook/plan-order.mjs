@@ -87,7 +87,10 @@ export async function handleInvoicePaid(event, db) {
 // A PARTIAL refund changes nothing (needs_review). A repeated or out-of-order event is a no-op (the row is already cancelled; a refund that beats the payment event cancels the pending row,
 // so the late payment event then finds nothing to mark paid). A payment that is not a plan payment returns null so the ticket / VS handlers keep their current behaviour.
 // d: { getCharge(id), getInvoice(id) (Stripe, null on failure), findByInvoice(invoiceId), getOrder(id), cancelOrder(id) -> n (pending|paid -> cancelled),
-//      otherPaidGeneral(slug, excludeId) -> n, endTier(slug) -> n, shortenTo(slug, startIso, endIso, nowIso) -> n, now() -> ms }
+//      otherPaidGeneral(slug, excludeId) -> n, endTier(slug) -> n, shortenTo(slug, startIso, endIso, nowIso) -> n, now() -> ms,
+//      getSubscription(id) -> {status}|null, cancelSubscription(id, idempotencyKey) (no proration, no refund: the refund already happened) }
+// A full refund / lost dispute of a General SUBSCRIPTION payment also cancels that order's own Stripe subscription, once, so the customer is not billed again for a plan we just ended
+// (partial refunds never cancel). A failed cancel is needs_review (the order stays cancelled; the event is still answered 200 so Stripe does not retry-storm).
 const GENERAL = (item) => typeof item === 'string' && item.indexOf('general_') === 0;
 const review = (reason, extra) => ({ status: 200, outcome: 'needs_review', detail: { reason, ...(extra || {}) } });
 function invoicePeriod(inv) {
@@ -106,10 +109,12 @@ export async function handlePlanRefund(event, d) {
   if (dispute) { const cid = typeof o.charge === 'string' ? o.charge : (o.charge && o.charge.id); if (!cid) return null; charge = await d.getCharge(cid); if (!charge) return null; }
   const m = charge.metadata || {};
   // which plan_orders row does this payment belong to? one-time payments carry plan_order_id on the charge (copied from the PaymentIntent metadata); a subscription payment is found through its invoice
-  let order = null, period = null, isPlan = false;
+  let order = null, period = null, isPlan = false, baseId = null, invSub = null;
   if (typeof m.plan_order_id === 'string' && /^\d{1,15}$/.test(m.plan_order_id)) { isPlan = true; order = await d.getOrder(Number(m.plan_order_id)); }
   else if (typeof charge.invoice === 'string' && charge.invoice) {
     const inv = await d.getInvoice(charge.invoice); period = invoicePeriod(inv);
+    const imeta = inv && invoicePlanMeta(inv); if (imeta && /^\d{1,15}$/.test(String(imeta.plan_order_id))) baseId = Number(imeta.plan_order_id);
+    invSub = inv && (typeof inv.subscription === 'string' ? inv.subscription : (inv.subscription && inv.subscription.id)) || null;
     const row = await d.findByInvoice(charge.invoice);                       // a renewal: its own paid row
     if (row) { isPlan = true; order = await d.getOrder(row.id); }
     else { const im = inv && invoicePlanMeta(inv); if (im && typeof im.plan_order_id === 'string' && /^\d{1,15}$/.test(im.plan_order_id)) { isPlan = true; order = await d.getOrder(Number(im.plan_order_id)); } }
@@ -126,6 +131,18 @@ export async function handlePlanRefund(event, d) {
   if (wasPaid && GENERAL(order.item)) {
     if ((await d.otherPaidGeneral(order.profile_slug, order.id)) === 0) { await d.endTier(order.profile_slug); detail.tier = 'ended'; }
     else if (period && (await d.shortenTo(order.profile_slug, new Date(period.start * 1000).toISOString(), new Date(period.end * 1000).toISOString(), new Date(d.now()).toISOString())) > 0) detail.tier = 'shortened';
+  }
+  // stop the billing too: the subscription this payment belongs to (a renewal row belongs to its base order's subscription), only if it is the order's own and not already cancelled
+  if (wasPaid && GENERAL(order.item) && (order.mode === 'subscription' || baseId !== null)) {
+    const base = baseId !== null && baseId !== order.id ? await d.getOrder(baseId) : order;
+    const sub = base && base.mode === 'subscription' ? base.stripe_subscription_id : null;
+    if (!sub || !invSub || sub !== invSub || base.profile_slug !== order.profile_slug) return { status: 200, outcome: 'needs_review', detail: { ...detail, reason: 'subscription_not_cancelled_unverified', subscription_on_order: sub || null } };
+    try {
+      const cur = await d.getSubscription(sub);
+      if (!cur) throw new Error('subscription not readable');
+      if (cur.status === 'canceled') detail.subscription = 'already_canceled';
+      else { await d.cancelSubscription(sub, 'kilrefundcancel:' + base.id); detail.subscription = 'canceled'; }
+    } catch (_e) { return { status: 200, outcome: 'needs_review', detail: { ...detail, reason: 'subscription_cancel_failed', subscription: sub } }; }
   }
   return { status: 200, outcome: 'plan_refunded', detail };
 }

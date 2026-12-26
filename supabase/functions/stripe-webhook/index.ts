@@ -110,6 +110,9 @@ Deno.serve(async (req) => {
       const res = await handlePlanRefund(event, {
         getCharge: async (id: string) => { try { return await stripe.charges.retrieve(id); } catch (_e) { return null; } },
         getInvoice: async (id: string) => { try { return await stripe.invoices.retrieve(id); } catch (_e) { return null; } },
+        getSubscription: async (id: string) => { try { return await stripe.subscriptions.retrieve(id); } catch (_e) { return null; } },
+        // no proration, no final invoice, no refund: the money was already returned; the key makes a retried event cancel at most once
+        cancelSubscription: (id: string, key: string) => stripe.subscriptions.cancel(id, { prorate: false, invoice_now: false }, { idempotencyKey: key }),
         findByInvoice: (id: string) => pd.findByInvoice(id), getOrder: (id: number) => pd.getOrder(id), cancelOrder: (id: number) => pd.cancelOrder(id),
         otherPaidGeneral: (slug: string, ex: number) => pd.otherPaidGeneral(slug, ex), endTier: (slug: string) => pd.endTier(slug),
         shortenTo: (slug: string, a: string, b: string, now: string) => pd.shortenTo(slug, a, b, now), now: () => Date.now(),

@@ -20,7 +20,7 @@ const U1 = '00000000-0000-0000-0000-000000000001', U2 = '00000000-0000-0000-0000
 const iso = (s) => new Date(s * 1000).toISOString();
 const NOW = 1800000000;                         // fixed "now" (seconds); every period below is relative to it
 // ── PostgREST-style shim: compiles the exact supabase-js chains both functions send to SQL ────────────────────────────────────────────────────────────
-const lit = (v) => (v === null || v === undefined ? 'null' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+const lit = (v) => (v === null || v === undefined ? 'null' : typeof v === 'number' ? String(v) : typeof v === 'object' ? `'${JSON.stringify(v).replace(/'/g, "''")}'` : `'${String(v).replace(/'/g, "''")}'`);
 const ident = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error('bad column ' + c); return c; };
 function orExpr(str) { return '(' + str.split(',').map((p) => { const [c, op, ...v] = p.split('.'), val = v.join('.'); if (op === 'is') return `${ident(c)} is ${val}`; if (op === 'lt') return `${ident(c)} < ${lit(val)}`; throw new Error('op ' + op); }).join(' or ') + ')'; }
 function shim(db) {
@@ -51,10 +51,10 @@ function shim(db) {
 }
 
 
-const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql', '2026-12-27-plan-payment-holds.sql'];
+const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql', '2026-12-27-plan-payment-holds.sql', '2026-12-28-plan-payment-holds-event.sql'];
 async function fresh(drafts = DRAFTS) {
   const d = new PGlite();
-  await d.exec(`create role anon; create role authenticated; create schema auth;
+  await d.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
     create table public.app_admins(user_id uuid);
     create function public.is_admin() returns boolean language sql stable security definer as $$ select exists(select 1 from public.app_admins a where a.user_id = auth.uid()) $$;
@@ -69,15 +69,18 @@ async function fresh(drafts = DRAFTS) {
 
 const wh = (d, stripe = {}) => {
   const sb = shim(d), pd = makePlanDb(sb);
+  // heldPayment with a forced-interleave hook: stripe.onHeldCheck(n) runs on the n-th call (1 = the check BEFORE the grant, 2 = the re-check AFTER it) and may return {absent:true} to report a stale read
+  let heldCalls = 0; const heldHook = async (r) => { const n = ++heldCalls; const h = stripe.onHeldCheck ? await stripe.onHeldCheck(n) : undefined; if (h && h.absent) return []; return pd.heldPayment(r); };
+  const rd = { getSubscription: async (id) => (stripe.subs && id in stripe.subs ? stripe.subs[id] : { id, status: 'active' }), cancelSubscription: async (id, key) => { if (stripe.cancelFails === true || stripe.cancelFails > 0) { if (typeof stripe.cancelFails === 'number') stripe.cancelFails--; throw new Error('stripe down'); } stripe.cancels.push([id, key]); stripe.subs = { ...(stripe.subs || {}), [id]: { status: 'canceled' } }; },
+      getCharge: async (id) => (stripe.charges || {})[id] || null, getInvoice: async (id) => (stripe.invoices || {})[id] || null, findByInvoice: (i) => pd.findByInvoice(i), getOrder: (i) => pd.getOrder(i), holdPayment: async (r, o, why, ev) => { if (stripe.holdFails) throw new Error('hold blip'); if (stripe.beforeHold) await stripe.beforeHold(); const x = await pd.holdPayment(r, o, why, ev); if (stripe.afterHold) await stripe.afterHold(); return x; },
+      cancelOrder: (i) => pd.cancelOrder(i), otherPaidGeneral: (s, x) => pd.otherPaidGeneral(s, x), endTier: async (s) => { if (stripe.endTierFails > 0) { stripe.endTierFails--; throw new Error('db blip'); } return pd.endTier(s); }, shortenTo: (s, a, b, n) => pd.shortenTo(s, a, b, n), now: () => NOW * 1000 };
   const insertInvoiceOrder = async (row) => { const { error } = await sb.from('plan_orders').insert(row); if (error) { if (error.code === '23505') return 0; throw new Error(error.message); } return 1; };
   return {
     pd,
-    pay: (event, periodEnds = {}) => handleInvoicePaid(event, { findOrder: (id) => pd.findOrder(id), heldPayment: (r) => pd.heldPayment(r), insertInvoiceOrder, setTier: (s, u) => pd.setTier(s, u) })
-      .then((r) => r || handlePlanOrder(event, { heldPayment: (r) => pd.heldPayment(r), markPaid: (...a) => pd.markPaid(...a), linkSubscription: (id, sub) => pd.linkSubscription(id, sub), periodEnd: async (s) => periodEnds[s.subscription] || null, setTier: (s, u) => pd.setTier(s, u) })),
+    pay: (event, periodEnds = {}) => handleInvoicePaid(event, { findOrder: (id) => pd.findOrder(id), heldPayment: heldHook, reconcileRefund: (e) => handlePlanRefund(e, rd), insertInvoiceOrder: async (row) => { const x = await insertInvoiceOrder(row); if (stripe.afterInsert) await stripe.afterInsert(); return x; }, setTier: (s, u) => pd.setTier(s, u) })
+      .then((r) => r || handlePlanOrder(event, { heldPayment: heldHook, reconcileRefund: (e) => handlePlanRefund(e, rd), markPaid: async (...a) => { const x = await pd.markPaid(...a); if (stripe.afterMark) await stripe.afterMark(); return x; }, linkSubscription: (id, sub) => pd.linkSubscription(id, sub), periodEnd: async (s) => periodEnds[s.subscription] || null, setTier: (s, u) => pd.setTier(s, u) })),
     cancels: stripe.cancels = stripe.cancels || [],
-    refund: (event) => handlePlanRefund(event, { getSubscription: async (id) => (stripe.subs && id in stripe.subs ? stripe.subs[id] : { id, status: 'active' }), cancelSubscription: async (id, key) => { if (stripe.cancelFails === true || stripe.cancelFails > 0) { if (typeof stripe.cancelFails === 'number') stripe.cancelFails--; throw new Error('stripe down'); } stripe.cancels.push([id, key]); stripe.subs = { ...(stripe.subs || {}), [id]: { status: 'canceled' } }; },
-      getCharge: async (id) => (stripe.charges || {})[id] || null, getInvoice: async (id) => (stripe.invoices || {})[id] || null, findByInvoice: (i) => pd.findByInvoice(i), getOrder: (i) => pd.getOrder(i), holdPayment: (r, o, why) => { if (stripe.holdFails) throw new Error('hold blip'); return pd.holdPayment(r, o, why); },
-      cancelOrder: (i) => pd.cancelOrder(i), otherPaidGeneral: (s, x) => pd.otherPaidGeneral(s, x), endTier: async (s) => { if (stripe.endTierFails > 0) { stripe.endTierFails--; throw new Error('db blip'); } return pd.endTier(s); }, shortenTo: (s, a, b, n) => pd.shortenTo(s, a, b, n), now: () => NOW * 1000 }),
+    refund: (event) => handlePlanRefund(event, rd),
   };
 };
 const add = (d, o) => d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id, stripe_subscription_id, stripe_invoice_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
@@ -287,7 +290,7 @@ test('item 2: shortenTo is idempotent: a failure of either statement throws (500
 });
 
 const holds = async (d) => (await d.query('select ref from public.plan_payment_holds order by ref')).rows.map((r) => r.ref);
-const renewalPaid = (orderId, inv = 'in_9', pi = 'pi_9', end = NOW + 3 * MONTH) => ({ type: 'invoice.paid', data: { object: { id: inv, payment_intent: pi, subscription: 'sub_1', amount_paid: 1000, billing_reason: 'subscription_cycle', subscription_details: { metadata: { plan_order_id: String(orderId), item: 'general_monthly', profile_slug: 'a', owner_id: U1 } }, lines: { data: [{ period: { end } }] } } } });
+const renewalPaid = (orderId, inv = 'in_9', pi = 'pi_9', end = NOW + 2 * MONTH) => ({ type: 'invoice.paid', data: { object: { id: inv, payment_intent: pi, subscription: 'sub_1', amount_paid: 1000, billing_reason: 'subscription_cycle', subscription_details: { metadata: { plan_order_id: String(orderId), item: 'general_monthly', profile_slug: 'a', owner_id: U1 } }, lines: { data: [{ period: { end } }] } } } });
 const sessionDone = (id, orderId, extra = {}) => ({ type: 'checkout.session.completed', data: { object: { id, payment_status: 'paid', amount_total: 1000, subscription: 'sub_1', payment_intent: null, metadata: { plan_order_id: String(orderId), item: 'general_monthly', profile_slug: 'a', owner_id: U1 }, ...extra } } });
 
 test('Echo (a): a renewal refunded before its invoice.paid is held; the SAME invoice.paid then grants nothing (no row, no extension, still 200 needs_review refunded_before_paid); a DIFFERENT invoice still renews', { skip }, async () => {
@@ -342,4 +345,73 @@ test('a hold write error that is NOT a duplicate (e.g. the table is missing) thr
   await assert.rejects(() => wh(d, st).refund(refunded({ id: 'ch_9', amount: 1000, invoice: 'in_9', metadata: {} })), /plan_payment_holds|relation/);
   const sql = R('db/drafts/2026-12-27-plan-payment-holds.sql'); assert.match(sql, /enable row level security/); assert.match(sql, /revoke all on public\.plan_payment_holds from anon, authenticated/); assert.ok(!/create policy|grant /i.test(sql.replace(/--.*$/gm, '')));
   const e = await fresh(); await e.exec(R('db/drafts/2026-12-27-plan-payment-holds.rollback.sql')); assert.equal((await e.query(`select to_regclass('public.plan_payment_holds') as t`)).rows[0].t, null);
+});
+
+// ── Echo's interleaving: check absent / refund writes the hold / grant still commits. Forced with hooks (the DB statements are the real ones).
+const orderRows = async (d) => (await d.query('select id, status, stripe_invoice_id from public.plan_orders order by id')).rows.map((r) => r.id + ':' + r.status + ':' + (r.stripe_invoice_id || '-')).join(',');
+const renewalSetup = async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d, 'a', 'general', NOW + MONTH);
+  const invs = { in_9: invoiceDoc('in_9', id, NOW + MONTH, NOW + 2 * MONTH, 'general_monthly', 'sub_1', 'subscription_cycle') };
+  const evt = refunded({ id: 'ch_9', amount: 1000, invoice: 'in_9', payment_intent: 'pi_9', metadata: {} });
+  return { d, id, invs, evt };
+};
+
+test('interleave 1 (Echo): the paid handler read the hold as ABSENT, the refund wrote the hold and returned review, then the paid handler grants: its re-check finds the hold and takes the full refund path', { skip }, async () => {
+  const { d, id, invs, evt } = await renewalSetup(), stR = { invoices: invs }, wR = wh(d, stR);
+  const stP = { invoices: invs, onHeldCheck: async (n) => { if (n === 1) { const r = await wR.refund(evt); assert.equal(r.outcome, 'needs_review'); return { absent: true }; } } }, wP = wh(d, stP);
+  const res = await wP.pay(renewalPaid(id));
+  assert.equal(res.outcome, 'needs_review'); assert.equal(res.detail.reason, 'refunded_before_paid'); assert.equal(res.detail.after_grant, true);
+  assert.equal(await orderRows(d), `${id}:paid:-,${id + 1}:cancelled:in_9`, 'the renewal row was inserted by the grant and then cancelled by the full refund path; the base order stays paid');
+  assert.equal((await meta(d)).until, iso(NOW + MONTH), 'the extension is cut back to the start of the refunded period (another paid General order remains)');
+  assert.equal(stR.cancels.length + (stP.cancels || []).length, 1, 'the order\'s own subscription is cancelled once');
+  assert.deepEqual(await holds(d), ['ch_9', 'in_9', 'pi_9']);
+});
+
+test('interleave 2: the grant commits AFTER the refund\'s first look but BEFORE its hold: the refund\'s second look sees it and takes the full refund path (cancel only that order, tier handled); the paid handler\'s re-check is then an idempotent no-op', { skip }, async () => {
+  const { d, id, invs, evt } = await renewalSetup(), stP = { invoices: invs }, wP = wh(d, stP);
+  let paid; const stR = { invoices: invs, beforeHold: async () => { stR.beforeHold = null; paid = await wP.pay(renewalPaid(id)); } }, wR = wh(d, stR);
+  const r = await wR.refund(evt);
+  assert.equal(paid.outcome, 'plan_invoice_paid', 'the grant ran in full before the hold existed');
+  assert.equal(r.outcome, 'plan_refunded', 'the second look found the granted renewal row');
+  assert.equal(await orderRows(d), `${id}:paid:-,${id + 1}:cancelled:in_9`); assert.equal((await meta(d)).until, iso(NOW + MONTH));
+  // the paid event is retried by Stripe: held now, replays the stored refund, nothing changes
+  const before = await snap(d), again = await wP.pay(renewalPaid(id)); assert.equal(again.detail.reason, 'refunded_before_paid'); assert.equal(await snap(d), before);
+});
+
+test('interleave 3 (checkout): the pending initial order is refunded (hold written) while checkout.session.completed already passed its check: the grant marks it paid, and the re-check cancels it, ends the tier and cancels the subscription', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'pending', sid: 'cs_1' });
+  const invs = { in_0: invoiceDoc('in_0', id, NOW, NOW + MONTH) }, evt = refunded({ id: 'ch_0', amount: 1000, invoice: 'in_0', payment_intent: 'pi_0', metadata: {} });
+  const stR = { invoices: invs }, wR = wh(d, stR);
+  const stP = { invoices: invs, onHeldCheck: async (n) => { if (n === 1) { assert.equal((await wR.refund(evt)).outcome, 'needs_review'); return { absent: true }; } } }, wP = wh(d, stP);
+  const res = await wP.pay(sessionDone('cs_1', id, { invoice: 'in_0' }), { sub_1: NOW + MONTH });
+  assert.equal(res.detail.reason, 'refunded_before_paid'); assert.equal(res.detail.after_grant, true);
+  assert.equal(await status(d, id), 'cancelled'); assert.equal((await meta(d)).tier, 'free', 'the only General order is refunded: the tier ends');
+  assert.equal(stR.cancels.length + stP.cancels.length, 1, 'the subscription is cancelled');
+});
+
+test('interleave 4: a SEPARATE payment is unaffected in every interleaving (another invoice of the same subscription, another checkout), and an unrelated refund never touches it', { skip }, async () => {
+  const { d, id, invs, evt } = await renewalSetup(), stR = { invoices: invs }, wR = wh(d, stR);
+  const stP = { invoices: invs, onHeldCheck: async (n) => { if (n === 1) { await wR.refund(evt); return { absent: true }; } } }, wP = wh(d, stP);
+  await wP.pay(renewalPaid(id));                                                     // in_9: refunded interleave (as test 1)
+  const other = await wh(d, { invoices: invs }).pay(renewalPaid(id, 'in_10', 'pi_10', NOW + 4 * MONTH));
+  assert.equal(other.outcome, 'plan_invoice_paid'); assert.equal((await meta(d)).until, iso(NOW + 4 * MONTH));
+  assert.match(await orderRows(d), /:paid:in_10/);
+});
+
+test('the holds table is service-role only: anon and authenticated can neither read nor write it, the service role can', { skip }, async () => {
+  const d = await fresh();
+  for (const role of ['anon', 'authenticated']) {
+    await d.exec(`set role ${role}`);
+    await assert.rejects(() => d.query(`select * from public.plan_payment_holds`), /permission denied/, role + ' select');
+    await assert.rejects(() => d.query(`insert into public.plan_payment_holds(ref, reason) values ('in_x','x')`), /permission denied/, role + ' insert');
+    await assert.rejects(() => d.query(`update public.plan_payment_holds set reason='y'`), /permission denied/, role + ' update');
+    await assert.rejects(() => d.query(`delete from public.plan_payment_holds`), /permission denied/, role + ' delete');
+    await d.exec('reset role');
+  }
+  await d.exec('set role service_role');
+  await d.query(`insert into public.plan_payment_holds(ref, reason, event) values ('in_s','x','{"a":1}')`);
+  assert.deepEqual((await d.query(`select ref, event from public.plan_payment_holds`)).rows, [{ ref: 'in_s', event: { a: 1 } }]);
+  await d.exec('reset role');
+  const e = await fresh(DRAFTS.filter((f) => !/holds-event/.test(f))); await e.exec(R('db/drafts/2026-12-28-plan-payment-holds-event.sql')); await e.exec(R('db/drafts/2026-12-28-plan-payment-holds-event.rollback.sql'));
+  assert.equal((await e.query(`select count(*)::int c from information_schema.columns where table_name='plan_payment_holds' and column_name='event'`)).rows[0].c, 0, 'rollback drops only the column');
 });

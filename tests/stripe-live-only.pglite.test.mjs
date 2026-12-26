@@ -18,7 +18,7 @@ const strip = mod.stripTypeScriptTypes;
 const skip = PGlite ? (strip ? false : 'node lacks stripTypeScriptTypes') : 'set KIL_PGLITE to the @electric-sql/pglite package directory';
 const U1 = '00000000-0000-0000-0000-000000000001', U2 = '00000000-0000-0000-0000-000000000002', TOK = { t1: U1, t2: U2 };
 // ── PostgREST-style shim: compiles the exact supabase-js chains both functions send to SQL ────────────────────────────────────────────────────────────
-const lit = (v) => (v === null || v === undefined ? 'null' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+const lit = (v) => (v === null || v === undefined ? 'null' : typeof v === 'number' ? String(v) : typeof v === 'object' ? `'${JSON.stringify(v).replace(/'/g, "''")}'` : `'${String(v).replace(/'/g, "''")}'`);
 const ident = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error('bad column ' + c); return c; };
 function orExpr(str) { return '(' + str.split(',').map((p) => { const [c, op, ...v] = p.split('.'), val = v.join('.'); if (op === 'is') return `${ident(c)} is ${val}`; if (op === 'lt') return `${ident(c)} < ${lit(val)}`; throw new Error('op ' + op); }).join(' or ') + ')'; }
 function shim(db) {
@@ -52,7 +52,7 @@ function shim(db) {
 
 async function fresh(drafts = DRAFTS) {
   const d = new PGlite();
-  await d.exec(`create role anon; create role authenticated; create schema auth;
+  await d.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
     create table public.app_admins(user_id uuid);
     create function public.is_admin() returns boolean language sql stable security definer as $$ select exists(select 1 from public.app_admins a where a.user_id = auth.uid()) $$;
@@ -66,7 +66,7 @@ async function fresh(drafts = DRAFTS) {
 
 
 
-const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql', '2026-12-27-plan-payment-holds.sql'];
+const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql', '2026-12-27-plan-payment-holds.sql', '2026-12-28-plan-payment-holds-event.sql'];
 const FN = path.join(root, 'supabase/functions/stripe-webhook');
 const tmps = [];
 after(() => { for (const t of tmps) fs.rmSync(t, { recursive: true, force: true }); });
@@ -143,5 +143,23 @@ test('through the real index.ts: refund of a renewal, then the SAME invoice.paid
   assert.equal(w.ledger.at(-1).p_outcome, 'needs_review'); assert.match(JSON.stringify(w.ledger.at(-1)), /refunded_before_paid/); assert.equal(await state(), before, 'no renewal row, no extension');
   const good = await w.post(ev('invoice.paid', inv('in_10', NOW + 90 * 86400, 'subscription_cycle'))); assert.equal(good.status, 200);
   assert.equal(w.ledger.at(-1).p_outcome, 'plan_invoice_paid'); assert.notEqual(await state(), before);
+  fs.rmSync(w.tmp, { recursive: true, force: true });
+});
+
+test('through the real index.ts: a held renewal whose grant already committed is reconciled by the replayed invoice.paid (stored refund event -> full refund path), HTTP 200', async () => {
+  const d = await fresh(), w = await loadWebhook(d), NOW = 1800000000, iso = (t) => new Date(t * 1000).toISOString();
+  const base = (await d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id, stripe_subscription_id) values ('a',$1,'general_monthly',1000,'subscription','paid','cs_1','sub_1') returning id`, [U1])).rows[0].id;
+  await d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_invoice_id) values ('a',$1,'general_monthly',1000,'subscription','paid','in_9')`, [U1]);
+  await d.query(`update public.profile_meta set plan_tier='general', plan_paid_until=$1 where slug='a'`, [iso(NOW + 60 * 86400)]);
+  const meta = { plan_order_id: String(base), item: 'general_monthly', profile_slug: 'a', owner_id: U1 };
+  const invDoc = { id: 'in_9', payment_intent: 'pi_9', subscription: 'sub_1', amount_paid: 1000, billing_reason: 'subscription_cycle', subscription_details: { metadata: meta }, lines: { data: [{ period: { start: NOW + 30 * 86400, end: NOW + 60 * 86400 } }] } };
+  globalThis.__invoices = { in_9: invDoc };
+  const refundEvt = { id: 'evt_r', type: 'charge.refunded', livemode: true, created: NOW, data: { object: { id: 'ch_9', object: 'charge', refunded: true, amount: 1000, amount_refunded: 1000, invoice: 'in_9', payment_intent: 'pi_9', metadata: {} } } };
+  await d.query(`insert into public.plan_payment_holds(ref, reason, event) values ('in_9','x',$1), ('pi_9','x',$1)`, [JSON.stringify(refundEvt)]);
+  w.ledger.length = 0;
+  const r = await w.post({ id: 'evt_i', type: 'invoice.paid', livemode: true, created: NOW, data: { object: invDoc } }); assert.equal(r.status, 200);
+  assert.match(JSON.stringify(w.ledger.at(-1)), /refunded_before_paid/);
+  assert.deepEqual((await d.query(`select status from public.plan_orders order by id`)).rows.map((x) => x.status), ['paid', 'cancelled'], 'the granted renewal was cancelled by the replayed refund');
+  assert.equal((await d.query(`select plan_paid_until p from public.profile_meta where slug='a'`)).rows[0].p.toISOString(), iso(NOW + 30 * 86400));
   fs.rmSync(w.tmp, { recursive: true, force: true });
 });

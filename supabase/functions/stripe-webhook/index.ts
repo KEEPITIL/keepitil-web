@@ -44,6 +44,21 @@ async function ledger(event: Stripe.Event, outcome: string, detail: Record<strin
 }
 
 const planDb = () => makePlanDb(admin());   // the real UPDATE statements live in plan-db.mjs (proved against Postgres in tests/webhook-plan-sql.pglite.test.mjs)
+// Everything handlePlanRefund needs; also used by the paid handlers to replay a stored refund event when they find a hold on the payment they just granted.
+function refundDeps(stripe: Stripe) {
+  const pd = planDb();
+  return {
+    getCharge: async (id: string) => { try { return await stripe.charges.retrieve(id); } catch (_e) { return null; } },
+    getInvoice: async (id: string) => { try { return await stripe.invoices.retrieve(id); } catch (_e) { return null; } },
+    getSubscription: async (id: string) => { try { return await stripe.subscriptions.retrieve(id); } catch (_e) { return null; } },
+    // no proration, no final invoice, no refund: the money was already returned; the key makes a retried event cancel at most once
+    cancelSubscription: (id: string, key: string) => stripe.subscriptions.cancel(id, { prorate: false, invoice_now: false }, { idempotencyKey: key }),
+    holdPayment: (refs: string[], orderId: number | null, reason: string, ev: unknown) => pd.holdPayment(refs, orderId, reason, ev),
+    findByInvoice: (id: string) => pd.findByInvoice(id), getOrder: (id: number) => pd.getOrder(id), cancelOrder: (id: number) => pd.cancelOrder(id),
+    otherPaidGeneral: (slug: string, ex: number) => pd.otherPaidGeneral(slug, ex), endTier: (slug: string) => pd.endTier(slug),
+    shortenTo: (slug: string, a: string, b: string, now: string) => pd.shortenTo(slug, a, b, now), now: () => Date.now(),
+  };
+}
 async function setPlanTier(slug: string, untilIso: string) { await planDb().setTier(slug, untilIso); }
 
 Deno.serve(async (req) => {
@@ -76,6 +91,7 @@ Deno.serve(async (req) => {
       const res = await handleInvoicePaid(event, {
         findOrder: (id: number) => planDb().findOrder(id),
         heldPayment: (refs: string[]) => planDb().heldPayment(refs),
+        reconcileRefund: (ev: unknown) => handlePlanRefund(ev, refundDeps(stripe)),
         insertInvoiceOrder: async (row: Record<string, unknown>) => {
           const { error } = await supabase.from("plan_orders").insert(row);
           if (error) { if (error.code === "23505") return 0; throw new Error(error.message); }   // unique stripe_invoice_id: this invoice was already recorded
@@ -98,6 +114,7 @@ Deno.serve(async (req) => {
         markPaid: (id: number, amount: number | null, sessionId: string, meta: Record<string, string> | null) => planDb().markPaid(id, amount, sessionId, meta),
         linkSubscription: (id: number, sub: string) => planDb().linkSubscription(id, sub),
         heldPayment: (refs: string[]) => planDb().heldPayment(refs),
+        reconcileRefund: (ev: unknown) => handlePlanRefund(ev, refundDeps(stripe)),
         periodEnd: async (session: Stripe.Checkout.Session) => {
           if (typeof session.subscription !== "string") return null;
           try { return (await stripe.subscriptions.retrieve(session.subscription)).current_period_end; } catch (_e) { return null; }
@@ -114,18 +131,7 @@ Deno.serve(async (req) => {
   // ── (H) a FULL refund or LOST dispute of a plan payment cancels that order and ends / trims the General entitlement; partial = needs_review; anything that is not a plan payment returns null and falls through to (C)-(E) unchanged.
   if (planRefundCandidate(event)) {
     try {
-      const pd = planDb();
-      const res = await handlePlanRefund(event, {
-        getCharge: async (id: string) => { try { return await stripe.charges.retrieve(id); } catch (_e) { return null; } },
-        getInvoice: async (id: string) => { try { return await stripe.invoices.retrieve(id); } catch (_e) { return null; } },
-        getSubscription: async (id: string) => { try { return await stripe.subscriptions.retrieve(id); } catch (_e) { return null; } },
-        // no proration, no final invoice, no refund: the money was already returned; the key makes a retried event cancel at most once
-        cancelSubscription: (id: string, key: string) => stripe.subscriptions.cancel(id, { prorate: false, invoice_now: false }, { idempotencyKey: key }),
-        holdPayment: (refs: string[], orderId: number | null, reason: string) => pd.holdPayment(refs, orderId, reason),
-        findByInvoice: (id: string) => pd.findByInvoice(id), getOrder: (id: number) => pd.getOrder(id), cancelOrder: (id: number) => pd.cancelOrder(id),
-        otherPaidGeneral: (slug: string, ex: number) => pd.otherPaidGeneral(slug, ex), endTier: (slug: string) => pd.endTier(slug),
-        shortenTo: (slug: string, a: string, b: string, now: string) => pd.shortenTo(slug, a, b, now), now: () => Date.now(),
-      });
+      const res = await handlePlanRefund(event, refundDeps(stripe));
       if (res) { await ledger(event, res.outcome, res.detail ?? {}); return new Response("ok", { status: 200 }); }
     } catch (e) {
       console.error("plan refund handler error", String(e));

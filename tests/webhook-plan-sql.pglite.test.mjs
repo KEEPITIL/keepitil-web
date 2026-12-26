@@ -54,7 +54,7 @@ async function fresh() {
     create function public.is_admin() returns boolean language sql stable security definer as $$ select exists(select 1 from public.app_admins a where a.user_id = auth.uid()) $$;
     create table public.profile_meta(slug text primary key, display_name text);
     insert into public.profile_meta(slug) values ('a'), ('b');`);
-  await d.exec(drafts('2026-12-14-plan-orders.sql')); await d.exec(drafts('2026-12-14-plan-invoices.sql')); await d.exec(drafts('2026-12-25-plan-orders-subscription-id.sql')); await d.exec(drafts('2026-12-27-plan-payment-holds.sql'));
+  await d.exec(drafts('2026-12-14-plan-orders.sql')); await d.exec(drafts('2026-12-14-plan-invoices.sql')); await d.exec(drafts('2026-12-25-plan-orders-subscription-id.sql')); await d.exec(drafts('2026-12-27-plan-payment-holds.sql')); await d.exec(drafts('2026-12-28-plan-payment-holds-event.sql'));
   return d;
 }
 const addOrder = (d, o) => d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id, stripe_subscription_id) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,

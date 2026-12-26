@@ -38,16 +38,16 @@ export function makePlanDb(sb) {
       if (error) throw new Error(error.message); return data || null;
     },
     // Refund-before-paid holds (needs 2026-12-27-plan-payment-holds.sql). holdPayment is idempotent (a repeated ref is fine) and throws on any other error.
-    holdPayment: async (refs, orderId, reason) => {
+    holdPayment: async (refs, orderId, reason, event) => {
       for (const ref of refs) {
-        const { error } = await sb.from('plan_payment_holds').insert({ ref, order_id: orderId, reason }).select('ref');
+        const { error } = await sb.from('plan_payment_holds').insert({ ref, order_id: orderId, reason, event: event || null }).select('ref');
         if (error && error.code !== '23505') throw new Error(error.message);
       }
     },
     heldPayment: async (refs) => {
-      if (!refs.length) return false;
-      const { data, error } = await sb.from('plan_payment_holds').select('ref').in('ref', refs);
-      if (error) throw new Error(error.message); return (data || []).length > 0;
+      if (!refs.length) return [];
+      const { data, error } = await sb.from('plan_payment_holds').select('ref,event').in('ref', refs);
+      if (error) throw new Error(error.message); return data || [];
     },
     findByInvoice: async (invoiceId) => {
       const { data, error } = await sb.from('plan_orders').select('id').eq('stripe_invoice_id', invoiceId).maybeSingle();

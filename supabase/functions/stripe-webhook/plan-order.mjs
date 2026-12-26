@@ -10,7 +10,15 @@ export function planOrderId(event) {
 // Payment identities (invoice / payment_intent / charge / checkout session ids, whichever exist). A refund that reaches a payment not yet recorded as paid HOLDS these ids
 // (db.holdPayment, durable, before the event is acknowledged); the paid events look them up (db.heldPayment) and then grant nothing.
 const refsOf = (...ids) => [...new Set(ids.filter((x) => typeof x === 'string' && x).concat(ids.filter((x) => x && typeof x === 'object' && typeof x.id === 'string').map((x) => x.id)))];
-export function heldReview(refs) { return { status: 200, outcome: 'needs_review', detail: { reason: 'refunded_before_paid', refs } }; }
+export function heldReview(refs, after) { return { status: 200, outcome: 'needs_review', detail: { reason: 'refunded_before_paid', refs, ...(after ? { after_grant: true } : {}) } }; }
+// db.heldPayment(refs) -> [{ref, event}] (the holds on those ids, with the refund event that wrote them). A held payment re-runs its stored refund event (db.reconcileRefund): if the grant
+// already happened (the paid handler granted between the refund's two reads) that is the full refund path (idempotent); if nothing was granted it is a no-op needs_review.
+async function reconcileHeld(db, refs) {
+  const rows = await db.heldPayment(refs);
+  if (!rows || !rows.length) return false;
+  if (db.reconcileRefund) { const seen = new Set(); for (const r of rows) { if (!r.event) continue; const k = JSON.stringify(r.event); if (seen.has(k)) continue; seen.add(k); await db.reconcileRefund(r.event); } }
+  return true;
+}
 export function sessionPaid(s) { return !!s && (s.payment_status === 'paid' || s.payment_status === 'no_payment_required'); }
 // Mark an order paid ONLY for the session it is linked to. A row with NO linked session (the link save failed after Stripe made the session) is recovered when the
 // metadata matches it exactly: order id, profile, item, amount (and owner when the session carries one). A row linked to a DIFFERENT session is never overwritten: 0 rows -> needs_review.
@@ -29,9 +37,18 @@ export async function applyTier(db, slug, untilIso) { return db.extendUntil(slug
 // db: { markPaid(id, amountCents, sessionId, metadata) -> rows changed (idempotent: pending or paid; see guardedMarkPaid), periodEnd(session) -> unix seconds|null, setTier(slug, untilIso) }
 export async function handlePlanOrder(event, db) {
   const id = planOrderId(event); if (id == null) return null;
+  const res = await grantPlanOrder(event, db, id);
+  // re-check AFTER the grant (see handlePlanRefund): a refund that wrote its hold while we were granting is honoured now
+  if (db.heldPayment && res && res.outcome !== 'plan_order_awaiting_payment' && !(res.detail && res.detail.reason === 'refunded_before_paid')) {
+    const s = event.data.object, refs = refsOf(s.id, s.payment_intent, s.invoice);
+    if (refs.length && await reconcileHeld(db, refs)) return heldReview(refs, true);
+  }
+  return res;
+}
+async function grantPlanOrder(event, db, id) {
   const s = event.data.object;
   if (!sessionPaid(s)) return { status: 200, outcome: 'plan_order_awaiting_payment' };
-  if (db.heldPayment) { const refs = refsOf(s.id, s.payment_intent, s.invoice); if (refs.length && await db.heldPayment(refs)) return heldReview(refs); }   // refunded before this payment was recorded: grant nothing
+  if (db.heldPayment) { const refs = refsOf(s.id, s.payment_intent, s.invoice); if (refs.length && await reconcileHeld(db, refs)) return heldReview(refs); }   // refunded before this payment was recorded: grant nothing
   const changed = await db.markPaid(id, s.amount_total, s.id, s.metadata);
   if (changed === 0) return { status: 200, outcome: 'needs_review' };   // cancelled row, or amount/session mismatch
   const item = s.metadata && s.metadata.item, slug = s.metadata && s.metadata.profile_slug;
@@ -63,11 +80,19 @@ export function invoiceOrderId(event) {
 // The renewal grants General only for a PAID, subscription-mode General order of this owner and profile whose Stripe subscription is the invoice's, and only with a period end Stripe supplied.
 // db: { findOrder(id) -> {owner_id, profile_slug, item, mode, status, stripe_subscription_id, superseded}|null, insertInvoiceOrder(row) -> 1 inserted | 0 already seen, setTier(slug, untilIso) }
 export async function handleInvoicePaid(event, db) {
+  const res = await grantInvoicePaid(event, db);
+  if (db.heldPayment && res && !(res.detail && res.detail.reason === 'refunded_before_paid') && res.outcome !== 'needs_review') {
+    const inv = event.data.object, refs = refsOf(inv.id, inv.payment_intent, inv.charge);
+    if (refs.length && await reconcileHeld(db, refs)) return heldReview(refs, true);
+  }
+  return res;
+}
+async function grantInvoicePaid(event, db) {
   const id = invoiceOrderId(event); if (id == null) return null;
   const inv = event.data.object, m = invoicePlanMeta(inv);
   const review = { status: 200, outcome: 'needs_review' };
   if (!(inv.amount_paid > 0) || typeof inv.id !== 'string') return review;
-  if (db.heldPayment) { const refs = refsOf(inv.id, inv.payment_intent, inv.charge); if (await db.heldPayment(refs)) return heldReview(refs); }   // refunded before this invoice was recorded: no row, no extension
+  if (db.heldPayment) { const refs = refsOf(inv.id, inv.payment_intent, inv.charge); if (await reconcileHeld(db, refs)) return heldReview(refs); }   // refunded before this invoice was recorded: no row, no extension
   const order = await db.findOrder(id);
   if (!order || typeof m.item !== 'string' || m.item.indexOf('general_') !== 0 || order.profile_slug !== m.profile_slug) return review;
   if (order.mode !== 'subscription' || order.status !== 'paid' || order.item !== m.item || order.superseded === true) return review;   // one-time item, cancelled/refunded/pending, other plan, or replaced by a newer subscription
@@ -108,7 +133,16 @@ export function planRefundCandidate(event) {
   const t = event && event.type, o = (event && event.data && event.data.object) || {};
   return t === 'charge.refunded' || (t === 'charge.dispute.closed' && o.status === 'lost');
 }
+// Two passes (a Dekker-style fence, no lock needed): a refund that finds the payment NOT yet paid writes the hold (committed) and then evaluates the whole payment AGAIN from scratch.
+// - If the paid handler's grant committed before that second read, the second pass sees it and takes the full refund path (cancel only that order, end General only when no other paid General remains).
+// - Otherwise the grant commits after the hold, and the paid handler's own re-check after granting (reconcileHeld) sees the hold and replays the stored refund event through this same function.
+// Either way a payment that is refunded and granted ends refunded, whichever of the two steps lands first.
+const RETRY = Symbol('retry-after-hold');
 export async function handlePlanRefund(event, d) {
+  const first = await refundPass(event, d, false);
+  return first === RETRY ? refundPass(event, d, true) : first;
+}
+async function refundPass(event, d, second) {
   if (!planRefundCandidate(event)) return null;
   const o = event.data.object, dispute = event.type === 'charge.dispute.closed';
   let charge = o;
@@ -119,7 +153,8 @@ export async function handlePlanRefund(event, d) {
   // Not yet paid on our side: remember THIS payment's identity (durable; a failure throws -> 500, Stripe retries) before answering needs_review, so its later paid event grants nothing.
   const held = async (reason, extra) => {
     const refs = refsOf(charge.invoice, charge.payment_intent, charge.id, order && order.stripe_session_id);
-    if (d.holdPayment && refs.length) await d.holdPayment(refs, order ? order.id : null, reason);
+    if (d.holdPayment && refs.length) await d.holdPayment(refs, order ? order.id : null, reason, event);
+    if (!second && d.holdPayment && refs.length) return RETRY;          // the hold is committed: look at the payment again before answering
     return review(reason, { ...(extra || {}), held: refs });
   };
   if (typeof m.plan_order_id === 'string' && /^\d{1,15}$/.test(m.plan_order_id)) { isPlan = true; order = await d.getOrder(Number(m.plan_order_id)); }

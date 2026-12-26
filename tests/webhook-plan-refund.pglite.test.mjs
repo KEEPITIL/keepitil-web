@@ -1,0 +1,173 @@
+// Refunds and lost disputes of a plan payment: the REAL handlePlanRefund + makePlanDb statements run against Postgres (PGlite) with the Dec-14 drafts and both Dec-25 drafts applied. Synthetic: no Stripe, no network.
+// KIL_PGLITE=/path/node_modules/@electric-sql/pglite node --test tests/webhook-plan-refund.pglite.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..');
+const R = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const dir = process.env.KIL_PGLITE;
+let PGlite = null;
+if (dir) { PGlite = (await import(pathToFileURL(path.join(dir, 'dist', 'index.js')).href)).PGlite; }
+const skip = PGlite ? false : 'set KIL_PGLITE to the @electric-sql/pglite package directory';
+const imp = (f) => import(pathToFileURL(path.join(root, f)).href);
+const { makePlanDb } = await imp('supabase/functions/stripe-webhook/plan-db.mjs');
+const { handlePlanOrder, handleInvoicePaid, handlePlanRefund } = await imp('supabase/functions/stripe-webhook/plan-order.mjs');
+const { handle: handleTicketsEtc } = await imp('supabase/functions/stripe-webhook/webhook.mjs');
+const U1 = '00000000-0000-0000-0000-000000000001', U2 = '00000000-0000-0000-0000-000000000002', TOK = { t1: U1, t2: U2 };
+const iso = (s) => new Date(s * 1000).toISOString();
+const NOW = 1800000000;                         // fixed "now" (seconds); every period below is relative to it
+// ── PostgREST-style shim: compiles the exact supabase-js chains both functions send to SQL ────────────────────────────────────────────────────────────
+const lit = (v) => (v === null || v === undefined ? 'null' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+const ident = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error('bad column ' + c); return c; };
+function orExpr(str) { return '(' + str.split(',').map((p) => { const [c, op, ...v] = p.split('.'), val = v.join('.'); if (op === 'is') return `${ident(c)} is ${val}`; if (op === 'lt') return `${ident(c)} < ${lit(val)}`; throw new Error('op ' + op); }).join(' or ') + ')'; }
+function shim(db) {
+  return { from(table) {
+    ident(table); const q = { op: 'select', patch: null, row: null, where: [], returning: null, single: false };
+    const run = async () => {
+      try {
+        const w = q.where.length ? ' where ' + q.where.join(' and ') : '';
+        let r;
+        if (q.op === 'insert') {
+          const cols = Object.keys(q.row).map(ident); r = await db.query(`insert into public.${table} (${cols.join(',')}) values (${cols.map((c) => lit(q.row[c])).join(',')}) returning ${q.returning || 'id'}`);
+        } else if (q.op === 'update') {
+          r = await db.query(`update public.${table} set ${Object.entries(q.patch).map(([c, v]) => `${ident(c)} = ${lit(v)}`).join(', ')}${w}${q.returning ? ' returning ' + q.returning : ''}`);
+        } else r = await db.query(`select ${q.returning.split(',').map(ident).join(', ')} from public.${table}${w}`);
+        return { data: q.single ? (r.rows[0] || null) : r.rows, error: null };
+      } catch (e) { return { data: null, error: { message: e.message, code: e.code } }; }
+    };
+    const b = {
+      insert(row) { q.op = 'insert'; q.row = row; return b; }, update(p) { q.op = 'update'; q.patch = p; return b; }, select(c) { q.returning = c; return b; },
+      eq(c, v) { q.where.push(`${ident(c)} = ${lit(v)}`); return b; }, in(c, a) { q.where.push(`${ident(c)} in (${a.map(lit).join(',')})`); return b; },
+      lte(c, v) { q.where.push(`${ident(c)} <= ${lit(v)}`); return b; }, gt(c, v) { q.where.push(`${ident(c)} > ${lit(v)}`); return b; }, neq(c, v) { q.where.push(`${ident(c)} <> ${lit(v)}`); return b; },
+      not(c, op, v) { q.where.push(`${ident(c)} is not ${v === null ? 'null' : lit(v)}`); return b; }, is(c, v) { q.where.push(`${ident(c)} is ${v === null ? 'null' : lit(v)}`); return b; },
+      or(s) { q.where.push(orExpr(s)); return b; }, maybeSingle() { q.single = true; return b; }, single() { q.single = true; return b; },
+      then(res, rej) { return run().then(res, rej); },
+    };
+    return b;
+  }, auth: { getUser: async (t) => ({ data: { user: TOK[t] ? { id: TOK[t] } : null } }) } };
+}
+
+
+const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql'];
+async function fresh(drafts = DRAFTS) {
+  const d = new PGlite();
+  await d.exec(`create role anon; create role authenticated; create schema auth;
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
+    create table public.app_admins(user_id uuid);
+    create function public.is_admin() returns boolean language sql stable security definer as $$ select exists(select 1 from public.app_admins a where a.user_id = auth.uid()) $$;
+    create table public.profile_meta(slug text primary key, display_name text);
+    create table public.profile_owners(profile_slug text, owner_id uuid);
+    insert into public.profile_meta(slug) values ('a'), ('b');
+    insert into public.profile_owners values ('a','${U1}'), ('b','${U2}');`);
+  for (const f of drafts) await d.exec(R('db/drafts/' + f));
+  return d;
+}
+
+
+const wh = (d, stripe = {}) => {
+  const sb = shim(d), pd = makePlanDb(sb);
+  const insertInvoiceOrder = async (row) => { const { error } = await sb.from('plan_orders').insert(row); if (error) { if (error.code === '23505') return 0; throw new Error(error.message); } return 1; };
+  return {
+    pd,
+    pay: (event, periodEnds = {}) => handleInvoicePaid(event, { findOrder: (id) => pd.findOrder(id), insertInvoiceOrder, setTier: (s, u) => pd.setTier(s, u) })
+      .then((r) => r || handlePlanOrder(event, { markPaid: (...a) => pd.markPaid(...a), linkSubscription: (id, sub) => pd.linkSubscription(id, sub), periodEnd: async (s) => periodEnds[s.subscription] || null, setTier: (s, u) => pd.setTier(s, u) })),
+    refund: (event) => handlePlanRefund(event, { getCharge: async (id) => (stripe.charges || {})[id] || null, getInvoice: async (id) => (stripe.invoices || {})[id] || null, findByInvoice: (i) => pd.findByInvoice(i), getOrder: (i) => pd.getOrder(i),
+      cancelOrder: (i) => pd.cancelOrder(i), otherPaidGeneral: (s, x) => pd.otherPaidGeneral(s, x), endTier: (s) => pd.endTier(s), shortenTo: (s, a, b, n) => pd.shortenTo(s, a, b, n), now: () => NOW * 1000 }),
+  };
+};
+const add = (d, o) => d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id, stripe_subscription_id, stripe_invoice_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+  [o.slug || 'a', o.owner || U1, o.item, o.cents, o.mode || 'payment', o.status || 'paid', o.sid || null, o.sub || null, o.inv || null]).then((r) => r.rows[0].id);
+const setMeta = (d, slug, tier, until) => d.query(`update public.profile_meta set plan_tier=$2, plan_paid_until=$3 where slug=$1`, [slug, tier, until ? iso(until) : null]);
+const status = async (d, id) => (await d.query('select status from public.plan_orders where id=$1', [id])).rows[0].status;
+const meta = async (d, slug = 'a') => { const r = (await d.query('select plan_tier, plan_paid_until from public.profile_meta where slug=$1', [slug])).rows[0]; return { tier: r.plan_tier, until: r.plan_paid_until ? r.plan_paid_until.toISOString() : null }; };
+const snap = async (d) => JSON.stringify([(await d.query('select * from public.plan_orders order by id')).rows, (await d.query('select slug, plan_tier, plan_paid_until from public.profile_meta order by slug')).rows]);
+const refunded = (o) => ({ id: 'evt_r', type: 'charge.refunded', data: { object: { id: 'ch_1', object: 'charge', refunded: true, amount_refunded: o.amount, ...o } } });
+const invoiceDoc = (id, orderId, start, end, item = 'general_monthly') => ({ id, subscription_details: { metadata: { plan_order_id: String(orderId), item, profile_slug: 'a', owner_id: U1 } }, lines: { data: [{ period: { start, end } }] } });
+const MONTH = 30 * 86400;
+
+test('a FULL refund of a one-time plan payment cancels that order; nothing else changes', { skip }, async () => {
+  const d = await fresh(), w = wh(d), id = await add(d, { item: 'logo-design', cents: 4900, sid: 'cs_1' }); await setMeta(d, 'a', 'general', NOW + MONTH);
+  const other = await add(d, { item: 'event-flyer', cents: 1500, sid: 'cs_2' });
+  const r = await w.refund(refunded({ amount: 4900, metadata: { plan_order_id: String(id), item: 'logo-design', profile_slug: 'a', owner_id: U1 } }));
+  assert.equal(r.outcome, 'plan_refunded'); assert.equal(await status(d, id), 'cancelled'); assert.equal(await status(d, other), 'paid');
+  assert.deepEqual(await meta(d), { tier: 'general', until: iso(NOW + MONTH) }, 'a fixed-price service has no tier to end');
+});
+
+test('a FULL refund of the only General payment ends the plan (tier free, no period)', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d, 'a', 'general', NOW + MONTH);
+  const w = wh(d, { invoices: { in_0: invoiceDoc('in_0', id, NOW, NOW + MONTH) } });
+  const r = await w.refund(refunded({ amount: 1000, invoice: 'in_0', metadata: {} }));
+  assert.equal(r.outcome, 'plan_refunded'); assert.equal(r.detail.tier, 'ended'); assert.equal(await status(d, id), 'cancelled'); assert.deepEqual(await meta(d), { tier: 'free', until: null });
+  assert.deepEqual(await meta(d, 'b'), { tier: 'free', until: null }, 'other profiles untouched');
+});
+
+test('a full refund with another paid General order keeps the plan: an older period changes nothing, the LATEST period is cut back to its start; the last one ends it', { skip }, async () => {
+  const d = await fresh(), base = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' });
+  const ren = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'paid', inv: 'in_1' }); await setMeta(d, 'a', 'general', NOW + 2 * MONTH);
+  const w = wh(d, { invoices: { in_0: invoiceDoc('in_0', base, NOW, NOW + MONTH), in_1: invoiceDoc('in_1', base, NOW + MONTH, NOW + 2 * MONTH) } });
+  let r = await w.refund(refunded({ id: 'ch_a', amount: 1000, invoice: 'in_0', metadata: {} }));                         // the OLD period: the renewal still covers the profile
+  assert.equal(r.outcome, 'plan_refunded'); assert.equal(r.detail.tier, 'unchanged'); assert.equal(await status(d, base), 'cancelled'); assert.equal(await status(d, ren), 'paid');
+  assert.deepEqual(await meta(d), { tier: 'general', until: iso(NOW + 2 * MONTH) });
+  const d2 = await fresh(), b2 = await add(d2, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }), r2 = await add(d2, { item: 'general_monthly', cents: 1000, mode: 'subscription', inv: 'in_1' });
+  await setMeta(d2, 'a', 'general', NOW + 2 * MONTH); const w2 = wh(d2, { invoices: { in_1: invoiceDoc('in_1', b2, NOW + MONTH, NOW + 2 * MONTH) } });
+  r = await w2.refund(refunded({ id: 'ch_b', amount: 1000, invoice: 'in_1', metadata: {} }));                              // the LATEST period: cut back to where it started, base order still covers it
+  assert.equal(r.detail.tier, 'shortened'); assert.equal(await status(d2, r2), 'cancelled'); assert.deepEqual(await meta(d2), { tier: 'general', until: iso(NOW + MONTH) });
+  r = await wh(d2, { invoices: { in_0: invoiceDoc('in_0', b2, NOW, NOW + MONTH) } }).refund(refunded({ id: 'ch_c', amount: 1000, invoice: 'in_0', metadata: {} }));      // now the base one: nothing left
+  assert.equal(r.detail.tier, 'ended'); assert.deepEqual(await meta(d2), { tier: 'free', until: null });
+  // a cut-back period that is already in the past lapses the tier
+  const d3 = await fresh(), b3 = await add(d3, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await add(d3, { item: 'general_monthly', cents: 1000, mode: 'subscription', inv: 'in_1' });
+  await setMeta(d3, 'a', 'general', NOW + 10 * 86400); await wh(d3, { invoices: { in_1: invoiceDoc('in_1', b3, NOW - 20 * 86400, NOW + 10 * 86400) } }).refund(refunded({ id: 'ch_d', amount: 1000, invoice: 'in_1', metadata: {} }));
+  assert.equal((await meta(d3)).tier, 'free', 'the remaining coverage ended before now');
+});
+
+test('a PARTIAL refund changes nothing and is needs_review; a charge that does not match its order is needs_review too', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d, 'a', 'general', NOW + MONTH);
+  const w = wh(d, { invoices: { in_0: invoiceDoc('in_0', id, NOW, NOW + MONTH) } }), before = await snap(d);
+  const r = await w.refund({ ...refunded({ amount: 400, invoice: 'in_0', metadata: {} }), data: { object: { id: 'ch_p', refunded: false, amount_refunded: 400, amount: 1000, invoice: 'in_0', metadata: {} } } });
+  assert.equal(r.outcome, 'needs_review'); assert.equal(r.detail.reason, 'partial_refund'); assert.equal(await snap(d), before);
+  for (const [name, o] of [['amount', { amount: 999, invoice: 'in_0', metadata: {} }], ['slug', { metadata: { plan_order_id: String(id), profile_slug: 'b' } }], ['owner', { metadata: { plan_order_id: String(id), owner_id: U2 } }], ['order missing', { metadata: { plan_order_id: '99999' } }]]) {
+    const x = await w.refund(refunded({ amount: 1000, ...o })); assert.equal(x.outcome, 'needs_review', name); assert.equal(await snap(d), before, name);
+  }
+});
+
+test('a repeated or out-of-order refund event is a no-op; a refund that beats the payment event cancels the pending order so the late payment grants nothing', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d, 'a', 'general', NOW + MONTH);
+  const w = wh(d, { invoices: { in_0: invoiceDoc('in_0', id, NOW, NOW + MONTH) } }), ev = refunded({ amount: 1000, invoice: 'in_0', metadata: {} });
+  assert.equal((await w.refund(ev)).outcome, 'plan_refunded'); const after = await snap(d);
+  assert.equal((await w.refund(ev)).outcome, 'plan_refund_duplicate'); assert.equal(await snap(d), after, 'duplicate: nothing changes');
+  // a renewal invoice for the cancelled base order is refused afterwards (needs_review), the tier stays free
+  const late = await w.pay({ type: 'invoice.paid', data: { object: { id: 'in_9', subscription: 'sub_1', amount_paid: 1000, billing_reason: 'subscription_cycle', subscription_details: { metadata: { plan_order_id: String(id), item: 'general_monthly', profile_slug: 'a', owner_id: U1 } }, lines: { data: [{ period: { end: NOW + 3 * MONTH } }] } } } });
+  assert.equal(late.outcome, 'needs_review'); assert.equal((await meta(d)).tier, 'free');
+  // refund first, payment later
+  const p = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'pending', sid: 'cs_2' }), before = await snap(d);
+  const early = await w.refund(refunded({ id: 'ch_e', amount: 1000, metadata: { plan_order_id: String(p), profile_slug: 'a', owner_id: U1 } }));
+  assert.equal(early.outcome, 'plan_refunded'); assert.equal(early.detail.tier, 'unchanged'); assert.equal(await status(d, p), 'cancelled'); assert.deepEqual(await meta(d), { tier: 'free', until: null });
+  assert.notEqual(await snap(d), before);
+  const paid = await w.pay({ type: 'checkout.session.completed', data: { object: { id: 'cs_2', payment_status: 'paid', amount_total: 1000, subscription: 'sub_2', metadata: { plan_order_id: String(p), item: 'general_monthly', profile_slug: 'a' } } } }, { sub_2: NOW + MONTH });
+  assert.equal(paid.outcome, 'needs_review'); assert.equal(await status(d, p), 'cancelled'); assert.equal((await meta(d)).tier, 'free', 'the late payment event grants nothing');
+});
+
+test('a LOST dispute ends the plan like a full refund; a won or open dispute does nothing here', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d, 'a', 'general', NOW + MONTH);
+  const w = wh(d, { charges: { ch_9: { id: 'ch_9', amount: 1000, refunded: false, invoice: 'in_0', metadata: {} } }, invoices: { in_0: invoiceDoc('in_0', id, NOW, NOW + MONTH) } });
+  const dsp = (status, type = 'charge.dispute.closed') => ({ id: 'evt_d', type, data: { object: { id: 'dp_1', charge: 'ch_9', status } } });
+  assert.equal(await w.refund(dsp('won')), null); assert.equal(await w.refund(dsp('needs_response', 'charge.dispute.created')), null); assert.equal((await meta(d)).tier, 'general');
+  const r = await w.refund(dsp('lost')); assert.equal(r.outcome, 'plan_refunded'); assert.equal(r.detail.via, 'dispute_lost'); assert.equal(await status(d, id), 'cancelled'); assert.deepEqual(await meta(d), { tier: 'free', until: null });
+  assert.equal((await w.refund(dsp('lost'))).outcome, 'plan_refund_duplicate');
+});
+
+test('ticket and unknown payments are not touched: handlePlanRefund returns null, so the ticket / VS handlers run exactly as before', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'logo-design', cents: 4900, sid: 'cs_1' }), w = wh(d, { charges: { ch_t: { id: 'ch_t', amount: 2000, metadata: { event_id: '5' } } } }), before = await snap(d);
+  const tix = refunded({ amount: 2000, payment_intent: 'pi_t', metadata: { event_id: '5' } });
+  assert.equal(await w.refund(tix), null); assert.equal(await w.refund(refunded({ amount: 2000, payment_intent: 'pi_u', metadata: {} })), null, 'unknown payment ignored here'); assert.equal(await w.refund({ ...tix, type: 'charge.dispute.closed', data: { object: { id: 'dp', charge: 'ch_t', status: 'lost' } } }), null);
+  assert.equal(await snap(d), before); assert.equal(await status(d, id), 'paid');
+  const calls = []; const res = await handleTicketsEtc(tix, { rpc: async (n) => { calls.push(n); return { data: { refunded_rows: 1 }, error: null }; }, ledger: async () => {}, log: () => {}, listRefunds: async () => [] });
+  assert.equal(res.status, 200); assert.ok(calls.includes('refund_ticket_order'), 'the ticket refund still runs its RPC');
+  // wiring: the plan path runs first and only returns when it handled the event; everything else falls through to the unchanged ticket code
+  const idx = R('supabase/functions/stripe-webhook/index.ts'), h = idx.indexOf('(H) a FULL refund'), a = idx.indexOf('(A) wifi-remote licence'), c = idx.indexOf('(C) tickets');
+  assert.ok(h > 0 && h < a && a < c); assert.match(idx.slice(h, a), /if \(res\) \{ await ledger\(event, res\.outcome[^]*?return new Response\("ok", \{ status: 200 \}\); \}/);
+  assert.match(R('supabase/functions/stripe-webhook/DEPLOY.md'), /plan_refund_duplicate[^]*charge\.refunded[^]*charge\.dispute\.closed/);
+});

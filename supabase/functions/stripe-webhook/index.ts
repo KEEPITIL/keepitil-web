@@ -8,7 +8,7 @@
 import Stripe from "npm:stripe@16";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { classify, handle } from "./webhook.mjs";
-import { planOrderId, handlePlanOrder, invoiceOrderId, handleInvoicePaid } from "./plan-order.mjs";
+import { planOrderId, handlePlanOrder, invoiceOrderId, handleInvoicePaid, planRefundCandidate, handlePlanRefund } from "./plan-order.mjs";
 import { makePlanDb } from "./plan-db.mjs";
 import { makeTicketEmailSender } from "./ticket-email.mjs";
 
@@ -101,6 +101,23 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.error("plan order handler error", String(e));
       return new Response("handler error", { status: 500 });   // Stripe retries; the update is idempotent
+    }
+  }
+  // ── (H) a FULL refund or LOST dispute of a plan payment cancels that order and ends / trims the General entitlement; partial = needs_review; anything that is not a plan payment returns null and falls through to (C)-(E) unchanged.
+  if (planRefundCandidate(event)) {
+    try {
+      const pd = planDb();
+      const res = await handlePlanRefund(event, {
+        getCharge: async (id: string) => { try { return await stripe.charges.retrieve(id); } catch (_e) { return null; } },
+        getInvoice: async (id: string) => { try { return await stripe.invoices.retrieve(id); } catch (_e) { return null; } },
+        findByInvoice: (id: string) => pd.findByInvoice(id), getOrder: (id: number) => pd.getOrder(id), cancelOrder: (id: number) => pd.cancelOrder(id),
+        otherPaidGeneral: (slug: string, ex: number) => pd.otherPaidGeneral(slug, ex), endTier: (slug: string) => pd.endTier(slug),
+        shortenTo: (slug: string, a: string, b: string, now: string) => pd.shortenTo(slug, a, b, now), now: () => Date.now(),
+      });
+      if (res) { await ledger(event, res.outcome, res.detail ?? {}); return new Response("ok", { status: 200 }); }
+    } catch (e) {
+      console.error("plan refund handler error", String(e));
+      return new Response("handler error", { status: 500 });   // Stripe retries; every statement is idempotent
     }
   }
   try {

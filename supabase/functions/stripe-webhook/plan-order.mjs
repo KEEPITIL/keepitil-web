@@ -80,3 +80,52 @@ export async function handleInvoicePaid(event, db) {
   // A repeated invoice event records nothing new and cannot move the period backwards (setTier only extends); it still re-applies the extension so a crash between the two writes heals on Stripe's retry.
   return { status: 200, outcome: duplicate ? 'plan_invoice_duplicate' : 'plan_invoice_paid' };
 }
+
+// ── Refunds and lost disputes of a plan payment ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A FULL refund (charge.refunded with refunded:true) or a LOST dispute (charge.dispute.closed, status lost) of a payment that belongs to a plan_orders row sets that row 'cancelled'
+// and, for General, ends the entitlement ONLY when no other paid, non-cancelled General order of the profile remains; otherwise a refunded LATEST period is cut back to its start.
+// A PARTIAL refund changes nothing (needs_review). A repeated or out-of-order event is a no-op (the row is already cancelled; a refund that beats the payment event cancels the pending row,
+// so the late payment event then finds nothing to mark paid). A payment that is not a plan payment returns null so the ticket / VS handlers keep their current behaviour.
+// d: { getCharge(id), getInvoice(id) (Stripe, null on failure), findByInvoice(invoiceId), getOrder(id), cancelOrder(id) -> n (pending|paid -> cancelled),
+//      otherPaidGeneral(slug, excludeId) -> n, endTier(slug) -> n, shortenTo(slug, startIso, endIso, nowIso) -> n, now() -> ms }
+const GENERAL = (item) => typeof item === 'string' && item.indexOf('general_') === 0;
+const review = (reason, extra) => ({ status: 200, outcome: 'needs_review', detail: { reason, ...(extra || {}) } });
+function invoicePeriod(inv) {
+  const lines = (inv && inv.lines && inv.lines.data) || []; let start = null, end = null;
+  for (const l of lines) { const p = l && l.period; if (!p) continue; if (typeof p.end === 'number' && (end === null || p.end > end)) end = p.end; if (typeof p.start === 'number' && (start === null || p.start < start)) start = p.start; }
+  return start !== null && end !== null ? { start, end } : null;
+}
+export function planRefundCandidate(event) {
+  const t = event && event.type, o = (event && event.data && event.data.object) || {};
+  return t === 'charge.refunded' || (t === 'charge.dispute.closed' && o.status === 'lost');
+}
+export async function handlePlanRefund(event, d) {
+  if (!planRefundCandidate(event)) return null;
+  const o = event.data.object, dispute = event.type === 'charge.dispute.closed';
+  let charge = o;
+  if (dispute) { const cid = typeof o.charge === 'string' ? o.charge : (o.charge && o.charge.id); if (!cid) return null; charge = await d.getCharge(cid); if (!charge) return null; }
+  const m = charge.metadata || {};
+  // which plan_orders row does this payment belong to? one-time payments carry plan_order_id on the charge (copied from the PaymentIntent metadata); a subscription payment is found through its invoice
+  let order = null, period = null, isPlan = false;
+  if (typeof m.plan_order_id === 'string' && /^\d{1,15}$/.test(m.plan_order_id)) { isPlan = true; order = await d.getOrder(Number(m.plan_order_id)); }
+  else if (typeof charge.invoice === 'string' && charge.invoice) {
+    const inv = await d.getInvoice(charge.invoice); period = invoicePeriod(inv);
+    const row = await d.findByInvoice(charge.invoice);                       // a renewal: its own paid row
+    if (row) { isPlan = true; order = await d.getOrder(row.id); }
+    else { const im = inv && invoicePlanMeta(inv); if (im && typeof im.plan_order_id === 'string' && /^\d{1,15}$/.test(im.plan_order_id)) { isPlan = true; order = await d.getOrder(Number(im.plan_order_id)); } }
+  }
+  if (!isPlan) return null;                                                  // not a plan payment: tickets / VS / unknown keep their current handling
+  if (!order) return review('plan_order_not_found', { charge: charge.id });
+  if ((typeof m.profile_slug === 'string' && m.profile_slug !== order.profile_slug) || (typeof m.owner_id === 'string' && m.owner_id !== order.owner_id) || (typeof charge.amount === 'number' && charge.amount !== order.cents)) return review('charge_does_not_match_order', { charge: charge.id, order: order.id });
+  if (!dispute && charge.refunded !== true) return review('partial_refund', { charge: charge.id, order: order.id, amount_refunded: charge.amount_refunded });
+  if (order.status === 'cancelled') return { status: 200, outcome: 'plan_refund_duplicate', detail: { order: order.id } };
+  const wasPaid = order.status === 'paid';
+  if ((await d.cancelOrder(order.id)) === 0) return { status: 200, outcome: 'plan_refund_duplicate', detail: { order: order.id } };
+  const detail = { order: order.id, via: dispute ? 'dispute_lost' : 'refund', tier: 'unchanged' };
+  // a pending row never granted anything; only a PAID General order can hold an entitlement
+  if (wasPaid && GENERAL(order.item)) {
+    if ((await d.otherPaidGeneral(order.profile_slug, order.id)) === 0) { await d.endTier(order.profile_slug); detail.tier = 'ended'; }
+    else if (period && (await d.shortenTo(order.profile_slug, new Date(period.start * 1000).toISOString(), new Date(period.end * 1000).toISOString(), new Date(d.now()).toISOString())) > 0) detail.tier = 'shortened';
+  }
+  return { status: 200, outcome: 'plan_refunded', detail };
+}

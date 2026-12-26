@@ -32,5 +32,29 @@ export function makePlanDb(sb) {
       extendUntil: async (s, until) => n(await sb.from('profile_meta').update({ plan_tier: 'general', plan_paid_until: until }).eq('slug', s)
         .or(`plan_paid_until.is.null,plan_paid_until.lt.${until}`).select('slug')),
     }, slug, untilIso),
+    // ── refunds (see handlePlanRefund in plan-order.mjs) ──
+    getOrder: async (id) => {
+      const { data, error } = await sb.from('plan_orders').select('id,owner_id,profile_slug,item,cents,status,mode,stripe_subscription_id,stripe_invoice_id').eq('id', id).maybeSingle();
+      if (error) throw new Error(error.message); return data || null;
+    },
+    findByInvoice: async (invoiceId) => {
+      const { data, error } = await sb.from('plan_orders').select('id').eq('stripe_invoice_id', invoiceId).maybeSingle();
+      if (error) throw new Error(error.message); return data || null;
+    },
+    // pending or paid -> cancelled (a cancelled row is left alone, so a repeated event changes nothing); a cancelled row can no longer be marked paid
+    cancelOrder: async (id) => n(await sb.from('plan_orders').update({ status: 'cancelled' }).eq('id', id).in('status', ['pending', 'paid']).select('id')),
+    // other paid, non-cancelled General orders of the profile (the base order and every renewal row count)
+    otherPaidGeneral: async (slug, excludeId) => {
+      const r = await sb.from('plan_orders').select('id').eq('profile_slug', slug).eq('status', 'paid').in('item', ['general_monthly', 'general_yearly']).neq('id', excludeId);
+      if (r.error) throw new Error(r.error.message); return (r.data || []).length;
+    },
+    // no paid General order is left: back to free with no period (only a General profile is touched)
+    endTier: async (slug) => n(await sb.from('profile_meta').update({ plan_tier: 'free', plan_paid_until: null }).eq('slug', slug).eq('plan_tier', 'general').select('slug')),
+    // the refunded period was the latest one (the paid period ends inside it): cut back to its start, and lapse the tier if that is already past
+    shortenTo: async (slug, startIso, endIso, nowIso) => {
+      const c = n(await sb.from('profile_meta').update({ plan_paid_until: startIso }).eq('slug', slug).eq('plan_tier', 'general').lte('plan_paid_until', endIso).gt('plan_paid_until', startIso).select('slug'));
+      if (c > 0) await sb.from('profile_meta').update({ plan_tier: 'free' }).eq('slug', slug).eq('plan_tier', 'general').lte('plan_paid_until', nowIso).select('slug');
+      return c;
+    },
   };
 }

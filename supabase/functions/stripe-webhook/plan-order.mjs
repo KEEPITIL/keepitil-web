@@ -7,6 +7,10 @@ export function planOrderId(event) {
   const raw = m.plan_order_id;
   return typeof raw === 'string' && /^\d{1,15}$/.test(raw) ? Number(raw) : null;
 }
+// Payment identities (invoice / payment_intent / charge / checkout session ids, whichever exist). A refund that reaches a payment not yet recorded as paid HOLDS these ids
+// (db.holdPayment, durable, before the event is acknowledged); the paid events look them up (db.heldPayment) and then grant nothing.
+const refsOf = (...ids) => [...new Set(ids.filter((x) => typeof x === 'string' && x).concat(ids.filter((x) => x && typeof x === 'object' && typeof x.id === 'string').map((x) => x.id)))];
+export function heldReview(refs) { return { status: 200, outcome: 'needs_review', detail: { reason: 'refunded_before_paid', refs } }; }
 export function sessionPaid(s) { return !!s && (s.payment_status === 'paid' || s.payment_status === 'no_payment_required'); }
 // Mark an order paid ONLY for the session it is linked to. A row with NO linked session (the link save failed after Stripe made the session) is recovered when the
 // metadata matches it exactly: order id, profile, item, amount (and owner when the session carries one). A row linked to a DIFFERENT session is never overwritten: 0 rows -> needs_review.
@@ -27,6 +31,7 @@ export async function handlePlanOrder(event, db) {
   const id = planOrderId(event); if (id == null) return null;
   const s = event.data.object;
   if (!sessionPaid(s)) return { status: 200, outcome: 'plan_order_awaiting_payment' };
+  if (db.heldPayment) { const refs = refsOf(s.id, s.payment_intent, s.invoice); if (refs.length && await db.heldPayment(refs)) return heldReview(refs); }   // refunded before this payment was recorded: grant nothing
   const changed = await db.markPaid(id, s.amount_total, s.id, s.metadata);
   if (changed === 0) return { status: 200, outcome: 'needs_review' };   // cancelled row, or amount/session mismatch
   const item = s.metadata && s.metadata.item, slug = s.metadata && s.metadata.profile_slug;
@@ -62,6 +67,7 @@ export async function handleInvoicePaid(event, db) {
   const inv = event.data.object, m = invoicePlanMeta(inv);
   const review = { status: 200, outcome: 'needs_review' };
   if (!(inv.amount_paid > 0) || typeof inv.id !== 'string') return review;
+  if (db.heldPayment) { const refs = refsOf(inv.id, inv.payment_intent, inv.charge); if (await db.heldPayment(refs)) return heldReview(refs); }   // refunded before this invoice was recorded: no row, no extension
   const order = await db.findOrder(id);
   if (!order || typeof m.item !== 'string' || m.item.indexOf('general_') !== 0 || order.profile_slug !== m.profile_slug) return review;
   if (order.mode !== 'subscription' || order.status !== 'paid' || order.item !== m.item || order.superseded === true) return review;   // one-time item, cancelled/refunded/pending, other plan, or replaced by a newer subscription
@@ -110,6 +116,12 @@ export async function handlePlanRefund(event, d) {
   const m = charge.metadata || {};
   // which plan_orders row does this payment belong to? one-time payments carry plan_order_id on the charge (copied from the PaymentIntent metadata); a subscription payment is found through its invoice
   let order = null, period = null, isPlan = false, baseId = null, invSub = null;
+  // Not yet paid on our side: remember THIS payment's identity (durable; a failure throws -> 500, Stripe retries) before answering needs_review, so its later paid event grants nothing.
+  const held = async (reason, extra) => {
+    const refs = refsOf(charge.invoice, charge.payment_intent, charge.id, order && order.stripe_session_id);
+    if (d.holdPayment && refs.length) await d.holdPayment(refs, order ? order.id : null, reason);
+    return review(reason, { ...(extra || {}), held: refs });
+  };
   if (typeof m.plan_order_id === 'string' && /^\d{1,15}$/.test(m.plan_order_id)) { isPlan = true; order = await d.getOrder(Number(m.plan_order_id)); }
   else if (typeof charge.invoice === 'string' && charge.invoice) {
     const inv = await d.getInvoice(charge.invoice); period = invoicePeriod(inv);
@@ -128,7 +140,7 @@ export async function handlePlanRefund(event, d) {
         if (inv.billing_reason === 'subscription_create' && cand && cand.mode === 'subscription' && typeof cand.stripe_subscription_id === 'string' && cand.stripe_subscription_id === invSub
           && (typeof im.profile_slug !== 'string' || im.profile_slug === cand.profile_slug) && (typeof im.owner_id !== 'string' || im.owner_id === cand.owner_id)) order = cand;
         else if (inv.billing_reason === 'subscription_create' && cand && cand.mode === 'subscription' && cand.status === 'pending') order = cand;   // the first payment was never confirmed: handled below as billing_not_confirmed
-        else return review('renewal_refund_not_matched_to_a_paid_invoice', { charge: charge.id, invoice: charge.invoice, billing_reason: inv.billing_reason || null });
+        else return await held('renewal_refund_not_matched_to_a_paid_invoice', { charge: charge.id, invoice: charge.invoice, billing_reason: inv.billing_reason || null });
       }
     }
   }
@@ -141,7 +153,7 @@ export async function handlePlanRefund(event, d) {
   // order that recorded its subscription id), so a never-paid or manually cancelled pending row never touches the tier.
   const wasPaid = order.status === 'paid' || (order.status === 'cancelled' && !!(order.stripe_invoice_id || order.stripe_subscription_id));
   // A subscription order whose payment was never confirmed (still pending): do not report the refund as completed and do not touch the row or the subscription blindly; a person decides.
-  if (order.status !== 'cancelled' && !wasPaid && (order.mode === 'subscription' || GENERAL(order.item))) return review('billing_not_confirmed', { charge: charge.id, order: order.id, status: order.status });
+  if (order.status !== 'cancelled' && !wasPaid && (order.mode === 'subscription' || GENERAL(order.item))) return await held('billing_not_confirmed', { charge: charge.id, order: order.id, status: order.status });
   let fresh = false;
   if (order.status !== 'cancelled') { fresh = (await d.cancelOrder(order.id)) > 0; }
   if (!fresh && order.status !== 'cancelled' && (await d.getOrder(order.id)).status !== 'cancelled') return review('could_not_cancel', { order: order.id });

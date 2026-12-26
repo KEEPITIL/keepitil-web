@@ -66,7 +66,7 @@ async function fresh(drafts = DRAFTS) {
 
 
 
-const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql'];
+const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql', '2026-12-27-plan-payment-holds.sql'];
 const FN = path.join(root, 'supabase/functions/stripe-webhook');
 const tmps = [];
 after(() => { for (const t of tmps) fs.rmSync(t, { recursive: true, force: true }); });
@@ -75,7 +75,7 @@ async function loadWebhook(d) {
   globalThis.__sb = sb;
   globalThis.Deno = { env: { get: () => 'x' }, serve: (h) => { globalThis.__handler = h; } };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'whlive-')); tmps.push(tmp);
-  fs.writeFileSync(path.join(tmp, 'stripe.mjs'), 'export default class Stripe { constructor() { this.webhooks = { constructEventAsync: async (body) => JSON.parse(body) }; this.subscriptions = { retrieve: async () => null, cancel: async () => ({}) }; this.charges = { retrieve: async () => null }; this.invoices = { retrieve: async () => null }; this.paymentIntents = { retrieve: async () => null }; this.refunds = { list: async () => ({ data: [] }) }; } }');
+  fs.writeFileSync(path.join(tmp, 'stripe.mjs'), 'export default class Stripe { constructor() { this.webhooks = { constructEventAsync: async (body) => JSON.parse(body) }; this.subscriptions = { retrieve: async () => null, cancel: async () => ({}) }; this.charges = { retrieve: async () => null }; this.invoices = { retrieve: async (id) => (globalThis.__invoices || {})[id] || null }; this.paymentIntents = { retrieve: async () => null }; this.refunds = { list: async () => ({ data: [] }) }; } }');
   fs.writeFileSync(path.join(tmp, 'supabase.mjs'), 'export const createClient = () => globalThis.__sb;');
   let src = strip(R('supabase/functions/stripe-webhook/index.ts'))
     .replace('"npm:stripe@16"', JSON.stringify(pathToFileURL(path.join(tmp, 'stripe.mjs')).href)).replace('"npm:@supabase/supabase-js@2"', JSON.stringify(pathToFileURL(path.join(tmp, 'supabase.mjs')).href))
@@ -123,4 +123,25 @@ test('every function that uses the Stripe key refuses a non-live one (503 config
     const r2 = await h(req(), { ...base, STRIPE_SECRET_KEY: 'sk_live_x' }, async () => { throw new Error('no fetch'); }); assert.notEqual((await r2.clone().json().catch(() => ({}))).error, 'config_not_live', name + ': a live key passes this gate');
   }
   assert.match(R('supabase/functions/connect-onboard/connect.mjs') + R('supabase/functions/connect-status/status.mjs'), /(\^\(sk\|rk\)_live_[^]*){2}/);
+});
+
+test('through the real index.ts: refund of a renewal, then the SAME invoice.paid (and checkout) are held; ledger says needs_review; HTTP 200; a different invoice still renews', async () => {
+  const d = await fresh(), w = await loadWebhook(d), NOW = 1800000000;
+  const id = (await d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id, stripe_subscription_id) values ('a',$1,'general_monthly',1000,'subscription','paid','cs_1','sub_1') returning id`, [U1])).rows[0].id;
+  await d.query(`update public.profile_meta set plan_tier='general', plan_paid_until=$1 where slug='a'`, [new Date((NOW + 30 * 86400) * 1000).toISOString()]);
+  const meta = { plan_order_id: String(id), item: 'general_monthly', profile_slug: 'a', owner_id: U1 };
+  const inv = (iid, end, reason) => ({ id: iid, payment_intent: 'pi_' + iid, subscription: 'sub_1', amount_paid: 1000, billing_reason: reason, subscription_details: { metadata: meta }, lines: { data: [{ period: { start: end - 30 * 86400, end } }] } });
+  globalThis.__invoices = { in_9: inv('in_9', NOW + 60 * 86400, 'subscription_cycle') };
+  const ev = (type, o) => ({ id: 'evt_' + type + (o.id || ''), type, livemode: true, created: NOW, data: { object: o } });
+  const state = async () => JSON.stringify([(await d.query('select id,status,stripe_invoice_id from public.plan_orders order by id')).rows, (await d.query(`select plan_tier, plan_paid_until from public.profile_meta where slug='a'`)).rows]);
+  w.ledger.length = 0; w.rpcs.length = 0;
+  assert.equal((await w.post(ev('charge.refunded', { id: 'ch_9', object: 'charge', refunded: true, amount: 1000, amount_refunded: 1000, invoice: 'in_9', payment_intent: 'pi_in_9', metadata: {} }))).status, 200);
+  assert.equal(w.ledger.at(-1).p_outcome, 'needs_review');
+  assert.deepEqual((await d.query('select ref from public.plan_payment_holds order by ref')).rows.map((r) => r.ref), ['ch_9', 'in_9', 'pi_in_9']);
+  const before = await state();
+  const late = await w.post(ev('invoice.paid', inv('in_9', NOW + 60 * 86400, 'subscription_cycle'))); assert.equal(late.status, 200);
+  assert.equal(w.ledger.at(-1).p_outcome, 'needs_review'); assert.match(JSON.stringify(w.ledger.at(-1)), /refunded_before_paid/); assert.equal(await state(), before, 'no renewal row, no extension');
+  const good = await w.post(ev('invoice.paid', inv('in_10', NOW + 90 * 86400, 'subscription_cycle'))); assert.equal(good.status, 200);
+  assert.equal(w.ledger.at(-1).p_outcome, 'plan_invoice_paid'); assert.notEqual(await state(), before);
+  fs.rmSync(w.tmp, { recursive: true, force: true });
 });

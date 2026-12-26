@@ -60,7 +60,7 @@ function shim(db) {
   }, auth: { getUser: async (t) => ({ data: { user: TOK[t] ? { id: TOK[t] } : null } }) } };
 }
 
-const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql'];
+const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql', '2026-12-27-plan-payment-holds.sql'];
 async function fresh(drafts = DRAFTS) {
   const d = new PGlite();
   await d.exec(`create role anon; create role authenticated; create schema auth;
@@ -218,7 +218,7 @@ test('logical rollback rehearsal: both drafts stay applied, queued events are ke
   assert.equal((await rows(d)).length, before); assert.equal((await rows(d)).find((r) => r.item === 'general_monthly').stripe_subscription_id, 'sub_cs_syn_2');
   assert.equal((await meta(d)).plan_paid_until.toISOString(), iso(1900000000));
   // last resort only: the destructive rollbacks leave every order row, the previous code still works, and nothing else is lost
-  await d.exec(R('db/drafts/2026-12-25-plan-orders-subscription-id.rollback.sql')); await d.exec(R('db/drafts/2026-12-25-plan-orders-request-id.rollback.sql'));
+  await d.exec(R('db/drafts/2026-12-27-plan-payment-holds.rollback.sql')); await d.exec(R('db/drafts/2026-12-25-plan-orders-subscription-id.rollback.sql')); await d.exec(R('db/drafts/2026-12-25-plan-orders-request-id.rollback.sql'));
   const cols = (await d.query(`select column_name from information_schema.columns where table_name='plan_orders'`)).rows.map((r) => r.column_name);
   assert.ok(!cols.includes('client_request_id') && !cols.includes('stripe_subscription_id')); assert.equal((await rows0(d)).length, before);
   const late = (await d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id) values ('a',$1,'logo-design',4900,'payment','pending','cs_late') returning id`, [U1])).rows[0].id;

@@ -118,7 +118,19 @@ export async function handlePlanRefund(event, d) {
     const row = await d.findByInvoice(charge.invoice);                       // a renewal: its own paid row
     if (!inv && !row) throw new Error('invoice ' + charge.invoice + ' unavailable');   // cannot tell a plan payment from anything else: 500, Stripe retries, never a silent fall-through to the ticket path
     if (row) { isPlan = true; order = await d.getOrder(row.id); }
-    else { const im = inv && invoicePlanMeta(inv); if (im && typeof im.plan_order_id === 'string' && /^\d{1,15}$/.test(im.plan_order_id)) { isPlan = true; order = await d.getOrder(Number(im.plan_order_id)); } }
+    else {
+      const im = inv && invoicePlanMeta(inv);
+      if (im && typeof im.plan_order_id === 'string' && /^\d{1,15}$/.test(im.plan_order_id)) {
+        isPlan = true;
+        // No renewal row for this invoice. It maps to the BASE order only when it is that order's FIRST invoice (billing_reason subscription_create) of the order's OWN subscription (handleInvoicePaid's boundary).
+        // A renewal refunded before its invoice.paid was recorded is anything else: needs_review, nothing cancelled, no tier change (the later invoice.paid would otherwise grant it).
+        const cand = await d.getOrder(Number(im.plan_order_id));
+        if (inv.billing_reason === 'subscription_create' && cand && cand.mode === 'subscription' && typeof cand.stripe_subscription_id === 'string' && cand.stripe_subscription_id === invSub
+          && (typeof im.profile_slug !== 'string' || im.profile_slug === cand.profile_slug) && (typeof im.owner_id !== 'string' || im.owner_id === cand.owner_id)) order = cand;
+        else if (inv.billing_reason === 'subscription_create' && cand && cand.mode === 'subscription' && cand.status === 'pending') order = cand;   // the first payment was never confirmed: handled below as billing_not_confirmed
+        else return review('renewal_refund_not_matched_to_a_paid_invoice', { charge: charge.id, invoice: charge.invoice, billing_reason: inv.billing_reason || null });
+      }
+    }
   }
   if (!isPlan) return null;                                                  // not a plan payment: tickets / VS / unknown keep their current handling
   if (!order) return review('plan_order_not_found', { charge: charge.id });
@@ -128,6 +140,8 @@ export async function handlePlanRefund(event, d) {
   // cancelled, or a manual replay after a failed subscription cancel) cancels nothing new but RE-RUNS the follow-ups. "Was paid" = paid now, or cancelled with a payment trace (a renewal row, or a base
   // order that recorded its subscription id), so a never-paid or manually cancelled pending row never touches the tier.
   const wasPaid = order.status === 'paid' || (order.status === 'cancelled' && !!(order.stripe_invoice_id || order.stripe_subscription_id));
+  // A subscription order whose payment was never confirmed (still pending): do not report the refund as completed and do not touch the row or the subscription blindly; a person decides.
+  if (order.status !== 'cancelled' && !wasPaid && (order.mode === 'subscription' || GENERAL(order.item))) return review('billing_not_confirmed', { charge: charge.id, order: order.id, status: order.status });
   let fresh = false;
   if (order.status !== 'cancelled') { fresh = (await d.cancelOrder(order.id)) > 0; }
   if (!fresh && order.status !== 'cancelled' && (await d.getOrder(order.id)).status !== 'cancelled') return review('could_not_cancel', { order: order.id });

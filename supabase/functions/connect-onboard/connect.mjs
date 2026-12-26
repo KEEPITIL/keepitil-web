@@ -79,6 +79,7 @@ export async function handleOnboard(req, env, fetchImpl) {
     const jwt = String(req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
     if (!jwt) return json({ error: 'not_authenticated' }, 401);
     if (!env || !env.STRIPE_SECRET_KEY) return json({ error: 'stripe_not_configured' }, 503);
+    if (!/^(sk|rk)_live_/.test(String(env.STRIPE_SECRET_KEY))) return json({ error: 'config_not_live' }, 503);   // live only: no test mode anywhere
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'supabase_not_configured' }, 503);
     const fetchFn = fetchImpl || fetch;
 

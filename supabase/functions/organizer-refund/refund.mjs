@@ -14,6 +14,7 @@ export async function handleRefund(req, env, fetchImpl) {
   if (env.ORGANIZER_REFUNDS_ENABLED !== 'true') return json({ error: 'refunds_disabled', message: 'Refunds from the dashboard are not switched on yet. Email info@keepitil.com.' }, 503);
   if (!env.STRIPE_SECRET_KEY || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'not_configured' }, 503);
   const key = String(env.STRIPE_SECRET_KEY);
+  if (!/^(sk|rk)_live_/.test(key)) return json({ error: 'config_not_live', message: 'Stripe is live only: this function needs a live key.' }, 503);   // live only: no test mode anywhere
   const auth = req.headers.get('authorization') || '';
   const jwt = /^Bearer\s+(.+)$/i.exec(auth);
   if (!jwt) return json({ error: 'not_authenticated' }, 401);

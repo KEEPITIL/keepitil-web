@@ -187,7 +187,7 @@ async function server() {
   } }; } }
   const src = strip(R('supabase/functions/kil-plan-checkout/index.ts'))
     .replace(/^import Stripe .*$/m, '').replace(/^import \{ createClient \}.*$/m, '').replace(/^import \{ pick \}.*$/m, '');
-  let handler; const Deno = { env: { get: (k) => (k === 'KIL_CHECKOUT_PAUSED' ? (globalThis.__paused ? '1' : undefined) : 'x') }, serve: (h) => { handler = h; } };
+  let handler; const Deno = { env: { get: (k) => (k === 'KIL_CHECKOUT_PAUSED' ? (globalThis.__paused ? '1' : undefined) : k === 'STRIPE_SECRET_KEY' ? (globalThis.__key || 'sk_live_unittest') : 'x') }, serve: (h) => { handler = h; } };
   new Function('Deno', 'Stripe', 'createClient', 'pick', src)(Deno, Stripe, () => admin, pick);
   const post = async (body, tok) => { const r = await handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) })); return { status: r.status, j: await r.json() }; };
   const raw = (body, tok) => handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) }));
@@ -362,4 +362,14 @@ test('draft SQL + rollback exist, are unapplied drafts, and match the function',
   assert.match(up, /DRAFT, NOT APPLIED/); assert.match(up, /add column if not exists client_request_id text/); assert.match(up, /unique index if not exists plan_orders_owner_request_uq on public\.plan_orders \(owner_id, client_request_id\)/);
   assert.match(down, /drop index if exists public\.plan_orders_owner_request_uq/); assert.match(down, /drop column if exists client_request_id/);
   assert.match(fn, /idempotencyKey: `kilplan:\$\{u\.user\.id\}:\$\{rid\}`/); assert.match(fn, /client_request_id: rid/);
+});
+
+test('live only: kil-plan-checkout refuses (503 config_not_live) unless STRIPE_SECRET_KEY is sk_live_ or rk_live_; nothing is read, written or created; the prod check is not loosened by the tests (they inject a live-shaped key)', async (t) => {
+  if (!strip) return t.skip('node lacks stripTypeScriptTypes');
+  const s = await server(); const b = { profile_slug: 'a-band', item: 'logo-design', client_request_id: RID };
+  try {
+    for (const k of ['sk_test_x', 'rk_test_x', 'pk_live_x', 'whsec_x', ' ', 'x_sk_live_x']) { globalThis.__key = k; const r = await s.post(b); assert.equal(r.status, 503, k); assert.equal(r.j.error, 'config_not_live'); assert.equal(s.state.orders.length, 0, k); assert.equal(s.state.creates, 0, k); }
+    for (const k of ['rk_live_x', 'sk_live_x']) { globalThis.__key = k; assert.equal((await s.post({ ...b, client_request_id: 'req_live_' + k })).status, 200, k); }
+  } finally { delete globalThis.__key; }
+  assert.match(R('supabase/functions/kil-plan-checkout/index.ts'), /\^\(sk\|rk\)_live_\/\.test\(Deno\.env\.get\("STRIPE_SECRET_KEY"\) \|\| ""\)\) return json\(\{ error: "config_not_live" \}, 503\)/);
 });

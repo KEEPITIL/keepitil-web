@@ -87,7 +87,7 @@ async function checkoutFn(d) {
     retrieve: async (id) => state.sessions.get(id),
   } }; } }
   const src = strip(R('supabase/functions/kil-plan-checkout/index.ts')).replace(/^import Stripe .*$/m, '').replace(/^import \{ createClient \}.*$/m, '').replace(/^import \{ pick \}.*$/m, '');
-  let handler; const Deno = { env: { get: (k) => (k === 'KIL_CHECKOUT_PAUSED' ? (state.paused ? '1' : undefined) : 'x') }, serve: (h) => { handler = h; } };
+  let handler; const Deno = { env: { get: (k) => (k === 'KIL_CHECKOUT_PAUSED' ? (state.paused ? '1' : undefined) : k === 'STRIPE_SECRET_KEY' ? 'sk_live_unittest' : 'x') }, serve: (h) => { handler = h; } };
   new Function('Deno', 'Stripe', 'createClient', 'pick', src)(Deno, Stripe, () => shim(d), pick);
   const post = async (body, tok = 't1') => { const r = await handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + tok }, body: JSON.stringify(body) })); return { status: r.status, j: await r.json() }; };
   return { state, post };

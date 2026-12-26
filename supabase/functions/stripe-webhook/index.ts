@@ -9,6 +9,7 @@ import Stripe from "npm:stripe@16";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { classify, handle } from "./webhook.mjs";
 import { planOrderId, handlePlanOrder, invoiceOrderId, handleInvoicePaid } from "./plan-order.mjs";
+import { makePlanDb } from "./plan-db.mjs";
 import { makeTicketEmailSender } from "./ticket-email.mjs";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -42,10 +43,8 @@ async function ledger(event: Stripe.Event, outcome: string, detail: Record<strin
   }
 }
 
-async function setPlanTier(slug: string, untilIso: string) {
-  const { error } = await admin().from("profile_meta").update({ plan_tier: "general", plan_paid_until: untilIso }).eq("slug", slug);
-  if (error) throw new Error(error.message);
-}
+const planDb = () => makePlanDb(admin());   // the real UPDATE statements live in plan-db.mjs (proved against Postgres in tests/webhook-plan-sql.pglite.test.mjs)
+async function setPlanTier(slug: string, untilIso: string) { await planDb().setTier(slug, untilIso); }
 
 Deno.serve(async (req) => {
   const sig = req.headers.get("stripe-signature");
@@ -69,7 +68,7 @@ Deno.serve(async (req) => {
     try {
       const supabase = admin();
       const res = await handleInvoicePaid(event, {
-        findOrder: async (id: number) => (await supabase.from("plan_orders").select("owner_id,profile_slug,item").eq("id", id).maybeSingle()).data,
+        findOrder: (id: number) => planDb().findOrder(id),
         insertInvoiceOrder: async (row: Record<string, unknown>) => {
           const { error } = await supabase.from("plan_orders").insert(row);
           if (error) { if (error.code === "23505") return 0; throw new Error(error.message); }   // unique stripe_invoice_id: this invoice was already recorded
@@ -89,12 +88,8 @@ Deno.serve(async (req) => {
     try {
       const supabase = admin();
       const res = await handlePlanOrder(event, {
-        markPaid: async (id: number, amount: number | null, sessionId: string) => {
-          const { data, error } = await supabase.from("plan_orders").update({ status: "paid", stripe_session_id: sessionId })
-            .eq("id", id).in("status", ["pending", "paid"]).eq("cents", amount ?? -1).select("id");   // idempotent: a retry re-matches the paid row
-          if (error) throw new Error(error.message);
-          return (data || []).length;
-        },
+        markPaid: (id: number, amount: number | null, sessionId: string, meta: Record<string, string> | null) => planDb().markPaid(id, amount, sessionId, meta),
+        linkSubscription: (id: number, sub: string) => planDb().linkSubscription(id, sub),
         periodEnd: async (session: Stripe.Checkout.Session) => {
           if (typeof session.subscription !== "string") return null;
           try { return (await stripe.subscriptions.retrieve(session.subscription)).current_period_end; } catch (_e) { return null; }

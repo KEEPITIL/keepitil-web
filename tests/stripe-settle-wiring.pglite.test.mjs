@@ -109,3 +109,25 @@ test('WIRING renewal: the renewal row is cancelled before setTier while the base
   assert.equal(m.t, 'general', 'the base order is still paid'); assert.equal(m.u.toISOString(), iso(NOW + 30 * 86400), 'cut back to the start of the cancelled period');
   assert.deepEqual((await d.query('select status from public.plan_orders order by id')).rows.map((x) => x.status), ['paid', 'cancelled']);
 });
+
+// ── A REJECTED checkout event (wrong session / amount / owner: markPaid writes 0 rows) must never run the settle: it did not grant, so it must not end ANOTHER profile's plan named in its metadata.
+async function rejected(label, mkRow, mkEvent) {
+  test(`REJECTED checkout (${label}): nothing is written; the unrelated profile named in the event metadata keeps its paid plan; the real order row is untouched`, { skip }, async () => {
+    const d = await fresh(), w = await loadWebhook(d);
+    const id = (await d.query(...mkRow())).rows[0].id;
+    const other = (await d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id) values ('b',$1,'general_monthly',1000,'subscription','paid','cs_b') returning id`, [U2])).rows[0].id;
+    await d.query(`update public.profile_meta set plan_tier='general', plan_paid_until=$1 where slug='b'`, [iso(NOW + 90 * 86400)]);
+    const before = JSON.stringify([(await d.query('select id,status,stripe_session_id from public.plan_orders order by id')).rows, (await d.query(`select slug,plan_tier,plan_paid_until from public.profile_meta order by slug`)).rows]);
+    const r = await w.post(mkEvent(id));
+    assert.equal(r.status, 200);
+    assert.ok(!/refunded_during_grant|refunded_after_grant|ended/.test(JSON.stringify(w.ledger)), 'a rejected event reports no settle: ' + JSON.stringify(w.ledger));
+    assert.equal(JSON.stringify([(await d.query('select id,status,stripe_session_id from public.plan_orders order by id')).rows, (await d.query(`select slug,plan_tier,plan_paid_until from public.profile_meta order by slug`)).rows]), before, 'no row and no entitlement moved');
+    assert.ok(other > 0);
+  });
+}
+const ins = (status, sid) => () => [`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id) values ('a',$1,'general_monthly',1000,'subscription',$2,$3) returning id`, [U1, status, sid]];
+const evt = (sid, amount, slug, owner) => (id) => ({ id: 'evt_x', type: 'checkout.session.completed', livemode: true, created: NOW, data: { object: { id: sid, payment_status: 'paid', amount_total: amount, subscription: 'sub_x', metadata: { plan_order_id: String(id), item: 'general_monthly', profile_slug: slug, owner_id: owner } } } });
+await rejected('wrong session on a cancelled row', ins('cancelled', 'cs_1'), evt('cs_wrong', 999, 'b', U2));
+await rejected('wrong amount on a cancelled row', ins('cancelled', 'cs_1'), evt('cs_1', 999, 'b', U2));
+await rejected('wrong owner/profile on an unlinked pending row (orphan recovery refuses)', ins('pending', null), evt('cs_new', 1000, 'b', U2));
+await rejected('right session but the row is cancelled: nothing granted, nothing settled', ins('cancelled', 'cs_1'), evt('cs_1', 1000, 'b', U2));

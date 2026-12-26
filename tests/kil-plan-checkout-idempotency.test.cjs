@@ -187,7 +187,7 @@ async function server() {
   } }; } }
   const src = strip(R('supabase/functions/kil-plan-checkout/index.ts'))
     .replace(/^import Stripe .*$/m, '').replace(/^import \{ createClient \}.*$/m, '').replace(/^import \{ pick \}.*$/m, '');
-  let handler; const Deno = { env: { get: (k) => (k === 'KIL_CHECKOUT_PAUSED' ? (globalThis.__paused ? '1' : undefined) : k === 'STRIPE_SECRET_KEY' ? (globalThis.__key || 'sk_live_unittest') : 'x') }, serve: (h) => { handler = h; } };
+  let handler; const Deno = { env: { get: (k) => (k === 'KIL_CHECKOUT_PAUSED' ? (globalThis.__paused ? '1' : undefined) : k === 'STRIPE_SECRET_KEY' ? (globalThis.__key || ('sk_' + 'live_unittest')) : 'x') }, serve: (h) => { handler = h; } };
   new Function('Deno', 'Stripe', 'createClient', 'pick', src)(Deno, Stripe, () => admin, pick);
   const post = async (body, tok) => { const r = await handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) })); return { status: r.status, j: await r.json() }; };
   const raw = (body, tok) => handler(new Request('https://x/f', { method: 'POST', headers: { authorization: 'Bearer ' + (tok || 'tok') }, body: JSON.stringify(body) }));

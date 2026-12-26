@@ -1,7 +1,7 @@
 // Live only (Joe: no test mode): the REAL stripe-webhook index.ts (type-stripped, fake Stripe + PostgREST shim on PGlite) ignores every event that is not livemode:true:
 // one ledger row 'ignored_non_live', answered 200, no other effect. Live events still work. No network, no real Stripe.
 // KIL_PGLITE=/path/node_modules/@electric-sql/pglite node --test tests/stripe-live-only.pglite.test.mjs
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -68,11 +68,13 @@ async function fresh(drafts = DRAFTS) {
 
 const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql'];
 const FN = path.join(root, 'supabase/functions/stripe-webhook');
+const tmps = [];
+after(() => { for (const t of tmps) fs.rmSync(t, { recursive: true, force: true }); });
 async function loadWebhook(d) {
   const ledger = [], rpcs = [], sb = shim(d); sb.rpc = async (name, args) => { rpcs.push(name); if (name === 'kil_stripe_ledger') ledger.push(args); return { data: { ok: true }, error: null }; };
   globalThis.__sb = sb;
   globalThis.Deno = { env: { get: () => 'x' }, serve: (h) => { globalThis.__handler = h; } };
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'whlive-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'whlive-')); tmps.push(tmp);
   fs.writeFileSync(path.join(tmp, 'stripe.mjs'), 'export default class Stripe { constructor() { this.webhooks = { constructEventAsync: async (body) => JSON.parse(body) }; this.subscriptions = { retrieve: async () => null, cancel: async () => ({}) }; this.charges = { retrieve: async () => null }; this.invoices = { retrieve: async () => null }; this.paymentIntents = { retrieve: async () => null }; this.refunds = { list: async () => ({ data: [] }) }; } }');
   fs.writeFileSync(path.join(tmp, 'supabase.mjs'), 'export const createClient = () => globalThis.__sb;');
   let src = strip(R('supabase/functions/stripe-webhook/index.ts'))

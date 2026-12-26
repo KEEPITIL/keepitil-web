@@ -92,6 +92,9 @@ Deno.serve(async (req) => {
         findOrder: (id: number) => planDb().findOrder(id),
         heldPayment: (refs: string[]) => planDb().heldPayment(refs),
         reconcileRefund: (ev: unknown) => handlePlanRefund(ev, refundDeps(stripe)),
+        findByInvoice: (id: string) => planDb().findByInvoice(id),
+        otherPaidGeneral: (slug: string, ex: number) => planDb().otherPaidGeneral(slug, ex), endTier: (slug: string) => planDb().endTier(slug),
+        shortenTo: (slug: string, a: string, b: string, now: string) => planDb().shortenTo(slug, a, b, now), now: () => Date.now(),
         insertInvoiceOrder: async (row: Record<string, unknown>) => {
           const { error } = await supabase.from("plan_orders").insert(row);
           if (error) { if (error.code === "23505") return 0; throw new Error(error.message); }   // unique stripe_invoice_id: this invoice was already recorded
@@ -115,6 +118,8 @@ Deno.serve(async (req) => {
         linkSubscription: (id: number, sub: string) => planDb().linkSubscription(id, sub),
         heldPayment: (refs: string[]) => planDb().heldPayment(refs),
         reconcileRefund: (ev: unknown) => handlePlanRefund(ev, refundDeps(stripe)),
+        getOrder: (id: number) => planDb().getOrder(id),
+        otherPaidGeneral: (slug: string, ex: number) => planDb().otherPaidGeneral(slug, ex), endTier: (slug: string) => planDb().endTier(slug),
         periodEnd: async (session: Stripe.Checkout.Session) => {
           if (typeof session.subscription !== "string") return null;
           try { return (await stripe.subscriptions.retrieve(session.subscription)).current_period_end; } catch (_e) { return null; }

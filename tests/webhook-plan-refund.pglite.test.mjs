@@ -51,7 +51,7 @@ function shim(db) {
 }
 
 
-const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql'];
+const DRAFTS = ['2026-12-14-plan-orders.sql', '2026-12-14-plan-invoices.sql', '2026-12-25-plan-orders-request-id.sql', '2026-12-25-plan-orders-subscription-id.sql', '2026-12-27-plan-payment-holds.sql'];
 async function fresh(drafts = DRAFTS) {
   const d = new PGlite();
   await d.exec(`create role anon; create role authenticated; create schema auth;
@@ -72,11 +72,11 @@ const wh = (d, stripe = {}) => {
   const insertInvoiceOrder = async (row) => { const { error } = await sb.from('plan_orders').insert(row); if (error) { if (error.code === '23505') return 0; throw new Error(error.message); } return 1; };
   return {
     pd,
-    pay: (event, periodEnds = {}) => handleInvoicePaid(event, { findOrder: (id) => pd.findOrder(id), insertInvoiceOrder, setTier: (s, u) => pd.setTier(s, u) })
-      .then((r) => r || handlePlanOrder(event, { markPaid: (...a) => pd.markPaid(...a), linkSubscription: (id, sub) => pd.linkSubscription(id, sub), periodEnd: async (s) => periodEnds[s.subscription] || null, setTier: (s, u) => pd.setTier(s, u) })),
+    pay: (event, periodEnds = {}) => handleInvoicePaid(event, { findOrder: (id) => pd.findOrder(id), heldPayment: (r) => pd.heldPayment(r), insertInvoiceOrder, setTier: (s, u) => pd.setTier(s, u) })
+      .then((r) => r || handlePlanOrder(event, { heldPayment: (r) => pd.heldPayment(r), markPaid: (...a) => pd.markPaid(...a), linkSubscription: (id, sub) => pd.linkSubscription(id, sub), periodEnd: async (s) => periodEnds[s.subscription] || null, setTier: (s, u) => pd.setTier(s, u) })),
     cancels: stripe.cancels = stripe.cancels || [],
     refund: (event) => handlePlanRefund(event, { getSubscription: async (id) => (stripe.subs && id in stripe.subs ? stripe.subs[id] : { id, status: 'active' }), cancelSubscription: async (id, key) => { if (stripe.cancelFails === true || stripe.cancelFails > 0) { if (typeof stripe.cancelFails === 'number') stripe.cancelFails--; throw new Error('stripe down'); } stripe.cancels.push([id, key]); stripe.subs = { ...(stripe.subs || {}), [id]: { status: 'canceled' } }; },
-      getCharge: async (id) => (stripe.charges || {})[id] || null, getInvoice: async (id) => (stripe.invoices || {})[id] || null, findByInvoice: (i) => pd.findByInvoice(i), getOrder: (i) => pd.getOrder(i),
+      getCharge: async (id) => (stripe.charges || {})[id] || null, getInvoice: async (id) => (stripe.invoices || {})[id] || null, findByInvoice: (i) => pd.findByInvoice(i), getOrder: (i) => pd.getOrder(i), holdPayment: (r, o, why) => { if (stripe.holdFails) throw new Error('hold blip'); return pd.holdPayment(r, o, why); },
       cancelOrder: (i) => pd.cancelOrder(i), otherPaidGeneral: (s, x) => pd.otherPaidGeneral(s, x), endTier: async (s) => { if (stripe.endTierFails > 0) { stripe.endTierFails--; throw new Error('db blip'); } return pd.endTier(s); }, shortenTo: (s, a, b, n) => pd.shortenTo(s, a, b, n), now: () => NOW * 1000 }),
   };
 };
@@ -284,4 +284,62 @@ test('item 2: shortenTo is idempotent: a failure of either statement throws (500
   // scoped: a General profile NOT sitting at the cut-back point is left alone
   const d = await fresh(), pd = makePlanDb(shim(d)); await setMeta(d, 'a', 'general', NOW - 5 * 86400);
   assert.equal(await pd.shortenTo('a', iso(NOW - 20 * 86400), iso(NOW - 10 * 86400), iso(NOW)), 0); assert.deepEqual(await meta(d), { tier: 'general', until: iso(NOW - 5 * 86400) });
+});
+
+const holds = async (d) => (await d.query('select ref from public.plan_payment_holds order by ref')).rows.map((r) => r.ref);
+const renewalPaid = (orderId, inv = 'in_9', pi = 'pi_9', end = NOW + 3 * MONTH) => ({ type: 'invoice.paid', data: { object: { id: inv, payment_intent: pi, subscription: 'sub_1', amount_paid: 1000, billing_reason: 'subscription_cycle', subscription_details: { metadata: { plan_order_id: String(orderId), item: 'general_monthly', profile_slug: 'a', owner_id: U1 } }, lines: { data: [{ period: { end } }] } } } });
+const sessionDone = (id, orderId, extra = {}) => ({ type: 'checkout.session.completed', data: { object: { id, payment_status: 'paid', amount_total: 1000, subscription: 'sub_1', payment_intent: null, metadata: { plan_order_id: String(orderId), item: 'general_monthly', profile_slug: 'a', owner_id: U1 }, ...extra } } });
+
+test('Echo (a): a renewal refunded before its invoice.paid is held; the SAME invoice.paid then grants nothing (no row, no extension, still 200 needs_review refunded_before_paid); a DIFFERENT invoice still renews', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d, 'a', 'general', NOW + MONTH);
+  const st = { invoices: { in_9: invoiceDoc('in_9', id, NOW + MONTH, NOW + 2 * MONTH, 'general_monthly', 'sub_1', 'subscription_cycle') } }, w = wh(d, st);
+  const r = await w.refund(refunded({ id: 'ch_9', amount: 1000, invoice: 'in_9', payment_intent: 'pi_9', metadata: {} })); assert.equal(r.outcome, 'needs_review');
+  assert.deepEqual(await holds(d), ['ch_9', 'in_9', 'pi_9'], 'the exact payment is recorded before the event is acknowledged');
+  const before = await snap(d), late = await w.pay(renewalPaid(id));
+  assert.equal(late.outcome, 'needs_review'); assert.equal(late.detail.reason, 'refunded_before_paid'); assert.equal(await snap(d), before, 'no renewal row, tier and period untouched');
+  assert.equal((await w.pay(renewalPaid(id))).outcome, 'needs_review', 'every replay stays held');
+  // the same pi under a different invoice id is the same payment; an unrelated invoice of the same subscription renews normally
+  const other = await w.pay(renewalPaid(id, 'in_10', 'pi_10', NOW + 4 * MONTH)); assert.equal(other.outcome, 'plan_invoice_paid'); assert.equal((await meta(d)).until, iso(NOW + 4 * MONTH));
+});
+
+test('Echo (b): a refund of a PENDING initial subscription order is held; the SAME checkout.session.completed then marks nothing paid, links nothing, extends nothing; another session still pays', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'pending', sid: 'cs_1' });
+  const st = { invoices: { in_0: invoiceDoc('in_0', id, NOW, NOW + MONTH) } }, w = wh(d, st);
+  const r = await w.refund(refunded({ id: 'ch_0', amount: 1000, invoice: 'in_0', payment_intent: 'pi_0', metadata: {} })); assert.equal(r.outcome, 'needs_review'); assert.equal(r.detail.reason, 'billing_not_confirmed');
+  assert.deepEqual(await holds(d), ['ch_0', 'cs_1', 'in_0', 'pi_0'], 'invoice, payment intent, charge and the order\'s checkout session');
+  const before = await snap(d), late = await w.pay(sessionDone('cs_1', id, { invoice: 'in_0' }), { sub_1: NOW + MONTH });
+  assert.equal(late.outcome, 'needs_review'); assert.equal(late.detail.reason, 'refunded_before_paid'); assert.equal(await snap(d), before, 'still pending, no subscription link, no tier'); assert.equal(await status(d, id), 'pending');
+  // held by session id alone, and by invoice id alone (a session object that carries only one of them)
+  assert.equal((await w.pay(sessionDone('cs_1', id), { sub_1: NOW + MONTH })).outcome, 'needs_review');
+  assert.equal((await w.pay(sessionDone('cs_x', id, { invoice: 'in_0' }), { sub_1: NOW + MONTH })).outcome, 'needs_review');
+  assert.equal(await snap(d), before);
+  // an unrelated good checkout (another order, another session) still pays and extends
+  const good = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'pending', sid: 'cs_good', slug: 'b', owner: U2 });
+  const ok = await w.pay({ type: 'checkout.session.completed', data: { object: { id: 'cs_good', payment_status: 'paid', amount_total: 1000, subscription: 'sub_g', invoice: 'in_g', payment_intent: null, metadata: { plan_order_id: String(good), item: 'general_monthly', profile_slug: 'b', owner_id: U2 } } } }, { sub_g: NOW + MONTH });
+  assert.equal(ok.outcome, 'plan_order_paid'); assert.equal(await status(d, good), 'paid'); assert.equal((await meta(d, 'b')).tier, 'general');
+});
+
+test('hold is durable and idempotent: a failed hold write throws (500, nothing acknowledged) and the retry holds; a replayed refund does not fail on the existing hold', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' });
+  const st = { holdFails: true, invoices: { in_9: invoiceDoc('in_9', id, NOW + MONTH, NOW + 2 * MONTH, 'general_monthly', 'sub_1', 'subscription_cycle') } }, w = wh(d, st), ev = refunded({ id: 'ch_9', amount: 1000, invoice: 'in_9', metadata: {} });
+  await assert.rejects(() => w.refund(ev), /hold blip/); assert.deepEqual(await holds(d), []);
+  st.holdFails = false; assert.equal((await w.refund(ev)).outcome, 'needs_review'); assert.deepEqual(await holds(d), ['ch_9', 'in_9']);
+  assert.equal((await w.refund(ev)).outcome, 'needs_review', 'replay: the duplicate key is fine'); assert.deepEqual(await holds(d), ['ch_9', 'in_9']);
+});
+
+test('holds are only written for payments not yet recorded: a refund of a PAID order or a one-time order writes none; the ticket path is untouched', { skip }, async () => {
+  const d = await fresh(), w = wh(d), id = await add(d, { item: 'logo-design', cents: 4900, sid: 'cs_1' });
+  assert.equal((await w.refund(refunded({ amount: 4900, metadata: { plan_order_id: String(id), profile_slug: 'a' } }))).outcome, 'plan_refunded'); assert.deepEqual(await holds(d), []);
+  const p = await add(d, { item: 'logo-design', cents: 4900, status: 'pending', sid: 'cs_2' });
+  assert.equal((await w.refund(refunded({ id: 'ch_2', amount: 4900, metadata: { plan_order_id: String(p), profile_slug: 'a' } }))).outcome, 'plan_refunded'); assert.deepEqual(await holds(d), [], 'one-time pending is cancelled, not held');
+  assert.equal(await w.refund(refunded({ id: 'ch_t', amount: 2000, invoice: null, metadata: { event_id: '5' } })), null, 'a ticket refund is not a plan payment: falls through untouched');
+  assert.deepEqual(await holds(d), []);
+});
+
+test('a hold write error that is NOT a duplicate (e.g. the table is missing) throws, so nothing is acknowledged; the draft is additive, service-role only, and its rollback drops it cleanly', { skip }, async () => {
+  const d = await fresh(DRAFTS.filter((f) => !/payment-holds/.test(f))), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' });
+  const st = { invoices: { in_9: invoiceDoc('in_9', id, NOW + MONTH, NOW + 2 * MONTH, 'general_monthly', 'sub_1', 'subscription_cycle') } };
+  await assert.rejects(() => wh(d, st).refund(refunded({ id: 'ch_9', amount: 1000, invoice: 'in_9', metadata: {} })), /plan_payment_holds|relation/);
+  const sql = R('db/drafts/2026-12-27-plan-payment-holds.sql'); assert.match(sql, /enable row level security/); assert.match(sql, /revoke all on public\.plan_payment_holds from anon, authenticated/); assert.ok(!/create policy|grant /i.test(sql.replace(/--.*$/gm, '')));
+  const e = await fresh(); await e.exec(R('db/drafts/2026-12-27-plan-payment-holds.rollback.sql')); assert.equal((await e.query(`select to_regclass('public.plan_payment_holds') as t`)).rows[0].t, null);
 });

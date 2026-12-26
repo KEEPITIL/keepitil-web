@@ -75,6 +75,7 @@ Deno.serve(async (req) => {
       const supabase = admin();
       const res = await handleInvoicePaid(event, {
         findOrder: (id: number) => planDb().findOrder(id),
+        heldPayment: (refs: string[]) => planDb().heldPayment(refs),
         insertInvoiceOrder: async (row: Record<string, unknown>) => {
           const { error } = await supabase.from("plan_orders").insert(row);
           if (error) { if (error.code === "23505") return 0; throw new Error(error.message); }   // unique stripe_invoice_id: this invoice was already recorded
@@ -82,7 +83,7 @@ Deno.serve(async (req) => {
         },
         setTier: setPlanTier,
       });
-      await ledger(event, res!.outcome, { invoice: (event.data.object as Stripe.Invoice).id });
+      await ledger(event, res!.outcome, { invoice: (event.data.object as Stripe.Invoice).id, ...(res!.detail ?? {}) });
       return new Response("ok", { status: 200 });
     } catch (e) {
       console.error("plan invoice handler error", String(e));
@@ -96,13 +97,14 @@ Deno.serve(async (req) => {
       const res = await handlePlanOrder(event, {
         markPaid: (id: number, amount: number | null, sessionId: string, meta: Record<string, string> | null) => planDb().markPaid(id, amount, sessionId, meta),
         linkSubscription: (id: number, sub: string) => planDb().linkSubscription(id, sub),
+        heldPayment: (refs: string[]) => planDb().heldPayment(refs),
         periodEnd: async (session: Stripe.Checkout.Session) => {
           if (typeof session.subscription !== "string") return null;
           try { return (await stripe.subscriptions.retrieve(session.subscription)).current_period_end; } catch (_e) { return null; }
         },
         setTier: setPlanTier,
       });
-      await ledger(event, res!.outcome, { session: (event.data.object as Stripe.Checkout.Session).id });
+      await ledger(event, res!.outcome, { session: (event.data.object as Stripe.Checkout.Session).id, ...(res!.detail ?? {}) });
       return new Response("ok", { status: 200 });
     } catch (e) {
       console.error("plan order handler error", String(e));
@@ -119,6 +121,7 @@ Deno.serve(async (req) => {
         getSubscription: async (id: string) => { try { return await stripe.subscriptions.retrieve(id); } catch (_e) { return null; } },
         // no proration, no final invoice, no refund: the money was already returned; the key makes a retried event cancel at most once
         cancelSubscription: (id: string, key: string) => stripe.subscriptions.cancel(id, { prorate: false, invoice_now: false }, { idempotencyKey: key }),
+        holdPayment: (refs: string[], orderId: number | null, reason: string) => pd.holdPayment(refs, orderId, reason),
         findByInvoice: (id: string) => pd.findByInvoice(id), getOrder: (id: number) => pd.getOrder(id), cancelOrder: (id: number) => pd.cancelOrder(id),
         otherPaidGeneral: (slug: string, ex: number) => pd.otherPaidGeneral(slug, ex), endTier: (slug: string) => pd.endTier(slug),
         shortenTo: (slug: string, a: string, b: string, now: string) => pd.shortenTo(slug, a, b, now), now: () => Date.now(),

@@ -50,3 +50,7 @@ Nothing emailed a buyer before this (checked on keepitil-prod 2026-12-07: v56 se
 - No migration needed: `fulfill_ticket_order` already returns `qr_tokens` for the inserted rows.
 - Deploy is KODE's, after Muse PASS. Turning the secret on is Joe's call.
 - Tests: `tests/ticket-email.test.mjs`. `qrcode.mjs` is a byte-for-byte copy of `assets/js/vendor/qrcode.js` plus one export line, because the edge function cannot import from `assets/`.
+
+## Refund-before-paid hold (db/drafts/2026-12-27-plan-payment-holds.sql)
+A refund or lost dispute that reaches a payment not yet recorded as paid (a renewal refunded before its `invoice.paid`, or a pending initial subscription order refunded before `checkout.session.completed`) answers needs_review AND first writes that payment's ids (invoice, payment_intent, charge, the order's checkout session) to `plan_payment_holds`. `invoice.paid` / `checkout.session.completed` for a held payment grant nothing (ledger needs_review, reason `refunded_before_paid`, HTTP 200). Other invoices and sessions are unaffected; the ticket path is untouched.
+**Order matters: apply the SQL BEFORE deploying this webhook.** Without the table every plan `invoice.paid` / checkout answers 500 (fail closed; Stripe retries until the table exists). Rollback: deploy the previous webhook first, then run the `.rollback.sql` (dump first: any held payment is un-held by the drop).

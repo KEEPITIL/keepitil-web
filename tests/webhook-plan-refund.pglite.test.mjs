@@ -75,9 +75,9 @@ const wh = (d, stripe = {}) => {
     pay: (event, periodEnds = {}) => handleInvoicePaid(event, { findOrder: (id) => pd.findOrder(id), insertInvoiceOrder, setTier: (s, u) => pd.setTier(s, u) })
       .then((r) => r || handlePlanOrder(event, { markPaid: (...a) => pd.markPaid(...a), linkSubscription: (id, sub) => pd.linkSubscription(id, sub), periodEnd: async (s) => periodEnds[s.subscription] || null, setTier: (s, u) => pd.setTier(s, u) })),
     cancels: stripe.cancels = stripe.cancels || [],
-    refund: (event) => handlePlanRefund(event, { getSubscription: async (id) => (stripe.subs && id in stripe.subs ? stripe.subs[id] : { id, status: 'active' }), cancelSubscription: async (id, key) => { if (stripe.cancelFails) throw new Error('stripe down'); stripe.cancels.push([id, key]); },
+    refund: (event) => handlePlanRefund(event, { getSubscription: async (id) => (stripe.subs && id in stripe.subs ? stripe.subs[id] : { id, status: 'active' }), cancelSubscription: async (id, key) => { if (stripe.cancelFails === true || stripe.cancelFails > 0) { if (typeof stripe.cancelFails === 'number') stripe.cancelFails--; throw new Error('stripe down'); } stripe.cancels.push([id, key]); stripe.subs = { ...(stripe.subs || {}), [id]: { status: 'canceled' } }; },
       getCharge: async (id) => (stripe.charges || {})[id] || null, getInvoice: async (id) => (stripe.invoices || {})[id] || null, findByInvoice: (i) => pd.findByInvoice(i), getOrder: (i) => pd.getOrder(i),
-      cancelOrder: (i) => pd.cancelOrder(i), otherPaidGeneral: (s, x) => pd.otherPaidGeneral(s, x), endTier: (s) => pd.endTier(s), shortenTo: (s, a, b, n) => pd.shortenTo(s, a, b, n), now: () => NOW * 1000 }),
+      cancelOrder: (i) => pd.cancelOrder(i), otherPaidGeneral: (s, x) => pd.otherPaidGeneral(s, x), endTier: async (s) => { if (stripe.endTierFails > 0) { stripe.endTierFails--; throw new Error('db blip'); } return pd.endTier(s); }, shortenTo: (s, a, b, n) => pd.shortenTo(s, a, b, n), now: () => NOW * 1000 }),
   };
 };
 const add = (d, o) => d.query(`insert into public.plan_orders (profile_slug, owner_id, item, cents, mode, status, stripe_session_id, stripe_subscription_id, stripe_invoice_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
@@ -210,4 +210,34 @@ test('subscription: a failed cancel, or a subscription that is not the order\'s 
   const d3 = await fresh(), i3 = await add(d3, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1' }), st3 = { invoices: { in_0: invoiceDoc('in_0', i3, NOW, NOW + MONTH) } };       // no subscription id recorded on the order
   assert.equal((await wh(d3, st3).refund(refunded({ amount: 1000, invoice: 'in_0', metadata: {} }))).outcome, 'needs_review'); assert.equal(st3.cancels.length, 0);
   assert.match(R('supabase/functions/stripe-webhook/index.ts'), /subscriptions\.cancel\(id, \{ prorate: false, invoice_now: false \}, \{ idempotencyKey: key \}\)/);
+});
+
+test('retry: endTier throws once (500, Stripe retries) -> the retry finishes the job; the subscription cancel fails once (needs_review) -> a replay cancels exactly once; later replays are duplicates', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d, 'a', 'general', NOW + MONTH);
+  const st = { endTierFails: 1, invoices: { in_0: invoiceDoc('in_0', id, NOW, NOW + MONTH) } }, w = wh(d, st), ev = refunded({ amount: 1000, invoice: 'in_0', metadata: {} });
+  await assert.rejects(() => w.refund(ev), /db blip/);                                             // index.ts answers 500 for a throw, so Stripe redelivers
+  assert.equal(await status(d, id), 'cancelled'); assert.equal((await meta(d)).tier, 'general', 'the tier step did not run yet'); assert.equal(st.cancels.length, 0);
+  const r = await w.refund(ev); assert.equal(r.outcome, 'plan_refunded', 'the retry sees the cancelled row and still finishes'); assert.equal(r.detail.tier, 'ended'); assert.deepEqual(await meta(d), { tier: 'free', until: null }); assert.deepEqual(st.cancels, [['sub_1', 'kilrefundcancel:' + id]]);
+  assert.equal((await w.refund(ev)).outcome, 'plan_refund_duplicate'); assert.equal(st.cancels.length, 1);
+  const d2 = await fresh(), i2 = await add(d2, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d2, 'a', 'general', NOW + MONTH);
+  const st2 = { cancelFails: 1, invoices: { in_0: invoiceDoc('in_0', i2, NOW, NOW + MONTH) } }, w2 = wh(d2, st2);
+  const f = await w2.refund(ev); assert.equal(f.outcome, 'needs_review'); assert.equal(st2.cancels.length, 0); assert.equal((await meta(d2)).tier, 'free', 'the tier already ended');
+  const ok = await w2.refund(ev); assert.equal(ok.outcome, 'plan_refunded'); assert.equal(ok.detail.subscription, 'canceled'); assert.deepEqual(st2.cancels, [['sub_1', 'kilrefundcancel:' + i2]]);
+  assert.equal((await w2.refund(ev)).outcome, 'plan_refund_duplicate'); assert.equal(st2.cancels.length, 1, 'exactly once overall');
+  // a never-paid cancelled row (a refund that beat the payment) is a duplicate and never touches a tier
+  const d3 = await fresh(), p3 = await add(d3, { item: 'general_monthly', cents: 1000, mode: 'subscription', status: 'cancelled', sid: 'cs_9' }); await setMeta(d3, 'a', 'general', NOW + MONTH);
+  const r3 = await wh(d3, {}).refund(refunded({ amount: 1000, metadata: { plan_order_id: String(p3), profile_slug: 'a' } })); assert.equal(r3.outcome, 'plan_refund_duplicate'); assert.equal((await meta(d3)).tier, 'general');
+});
+
+test('unreadable Stripe data never looks like "not a plan payment": a failed invoice read (no renewal row) or charge read throws so index.ts answers 500 and Stripe retries; a known renewal row still resolves', { skip }, async () => {
+  const d = await fresh(), id = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', sid: 'cs_1', sub: 'sub_1' }); await setMeta(d, 'a', 'general', NOW + MONTH); const before = await snap(d);
+  const w = wh(d, { invoices: {}, charges: {} });                                                   // invoices.retrieve / charges.retrieve fail
+  await assert.rejects(() => w.refund(refunded({ amount: 1000, invoice: 'in_0', metadata: {} })), /invoice in_0 unavailable/);
+  await assert.rejects(() => w.refund({ id: 'e', type: 'charge.dispute.closed', data: { object: { id: 'dp', charge: 'ch_gone', status: 'lost' } } }), /unavailable/);
+  assert.equal(await snap(d), before, 'nothing changed');
+  // a renewal row we already hold identifies the payment even if Stripe cannot be read (no period, so no trim; the order is cancelled)
+  const ren = await add(d, { item: 'general_monthly', cents: 1000, mode: 'subscription', inv: 'in_7' });
+  const r = await w.refund(refunded({ id: 'ch_7', amount: 1000, invoice: 'in_7', metadata: {} })); assert.equal(await status(d, ren), 'cancelled'); assert.ok(r);
+  const idx = R('supabase/functions/stripe-webhook/index.ts'), h = idx.indexOf('(H) a FULL refund'), a = idx.indexOf('(A) wifi-remote licence');
+  assert.match(idx.slice(h, a), /catch \(e\) \{[^]*?return new Response\("handler error", \{ status: 500 \}\)/);
 });

@@ -2,12 +2,13 @@
 // App radio sheet follow-ups (12-29): PLAY must reach the radio's own widget once the sheet has mounted, and station art must resolve inside the packaged app.
 // Root cause of "Play never starts in the app": radio-page.js built a SECOND SC.Widget on #kil-sc. When the bar had already mounted the frame (any touch does, the sheet's handle included) and its
 // widget was READY, the second widget never received READY, so its isPaused/play commands were queued forever: button stuck on "Tuning in..." and taps ignored (busy).
-const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), test = require('node:test'), cp = require('node:child_process');
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), test = require('node:test');
 const { JSDOM } = require('jsdom');
 const ROOT = path.join(__dirname, '..');
 const R = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const RADIO = fs.readFileSync(path.join(ROOT, 'assets/js/keepitil-radio.js'), 'latin1'), PAGE = R('assets/js/pages/radio-page.js'), SHEET = R('assets/js/pages/radio-sheet.js'), CREATE = R('create/index.html');
-const OLD_PAGE = cp.execSync('git show origin/main:assets/js/pages/radio-page.js', { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+// the pre-fix page script, frozen as a fixture (CI checkouts have no origin/main to `git show` from)
+const OLD_PAGE = R('tests/fixtures/radio-page.before-one-widget.js');
 
 // A fake SoundCloud API that models the real rule: a widget object only receives READY if it was created BEFORE the iframe's READY fired; commands on a widget that never got READY are queued forever.
 function world(pageSrc, { barWidgetReady = true } = {}) {

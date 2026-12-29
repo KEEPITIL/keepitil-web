@@ -81,7 +81,8 @@
   var live = false, cur = '';
   document.addEventListener('kil-radio-play', function (e) {
     live = !!(e.detail && e.detail.playing); busy = false; paint(live);
-    if (live && now && cur) now.textContent = 'Now playing: ' + cur;
+    if (live && now) now.textContent = cur ? 'Now playing: ' + cur : 'Now playing';
+    else if (!live && now && /^Tuning in/.test(now.textContent)) now.textContent = 'Press play to listen';
   });
   document.addEventListener('kil-radio-state', function (e) {
     cur = (e.detail && e.detail.current) || cur;
@@ -89,7 +90,8 @@
   });
   function viaRadio(force) { return typeof window.__kilRadioToggle === 'function' && window.__kilRadioToggle(force) === true; }
   play.addEventListener('click', function () {
-    if (viaRadio()) return;
+    var wasOn = play.getAttribute('aria-pressed') === 'true';
+    if (viaRadio()) { if (!wasOn && now) now.textContent = 'Tuning in…'; return; }   /* the radio answers with kil-radio-play; show that it is working until it does */
     if (busy) return;
     if (widget) {
       busy = true;

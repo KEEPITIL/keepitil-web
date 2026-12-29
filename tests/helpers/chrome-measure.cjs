@@ -21,7 +21,7 @@ function serve(overlays = {}) {
 }
 
 // Opens url at width x height (mobile metrics under 768) and returns the value of expr (evaluated after settleMs).
-async function measure(urlPath, width, expr, { overlays = {}, height = 900, settleMs = 1200 } = {}) {
+async function measure(urlPath, width, expr, { overlays = {}, height = 900, settleMs = 1200, touch = false } = {}) {
   const srv = await serve(overlays), base = 'http://127.0.0.1:' + srv.address().port;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kil-chrome-'));
   const ch = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -36,6 +36,7 @@ async function measure(urlPath, width, expr, { overlays = {}, height = 900, sett
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 }, sessionId);
     await send('Page.enable', {}, sessionId);
+    if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
     await send('Page.navigate', { url: base + urlPath }, sessionId);
     for (let i = 0; i < 100 && !events.some((e) => e.method === 'Page.loadEventFired'); i++) await new Promise((r) => setTimeout(r, 100));
     await new Promise((r) => setTimeout(r, settleMs));
@@ -43,7 +44,7 @@ async function measure(urlPath, width, expr, { overlays = {}, height = 900, sett
       if (out.exceptionDetails) throw new Error('page expression failed: ' + JSON.stringify(out.exceptionDetails).slice(0, 300)); return out.result.value; };
     // expr may be a function: it gets { evaluate, screenshot } and drives several steps (screenshot(clip) returns a PNG data: URL).
     const screenshot = async (clip) => 'data:image/png;base64,' + (await send('Page.captureScreenshot', { format: 'png', clip: Object.assign({ scale: 1 }, clip) }, sessionId)).data;
-    const value = typeof expr === 'function' ? await expr({ evaluate, screenshot }) : await evaluate(expr);
+    const value = typeof expr === 'function' ? await expr({ evaluate, screenshot, send: (m, p) => send(m, p, sessionId) }) : await evaluate(expr);
     ws.close(); return value;
   } finally { ch.kill('SIGKILL'); srv.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* Chrome may still hold files */ } }
 }

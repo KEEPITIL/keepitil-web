@@ -1,10 +1,9 @@
 /* KEEPITIL APP ONLY: the /create (radio) page gets a SLIDE-UP RADIO SHEET, like the FMW app's bottom sheet (Joe 12-29).
    It is a HOST for the radio that already exists: keepitil-radio.js builds the bar, the station tiles and the track queue, radio-page.js owns the play button. This file only moves
-   those SAME elements into a draggable sheet. No second player, no second set of controls. The sheet adds exactly one thing that has no existing control: station prev/next (the
-   website bar has no station stepper, only tiles).
+   those SAME elements into a draggable sheet. No second player, no second set of controls: the sheet adds no control of its own.
    Gate: the native wrapper (kil-native.js) puts class "kil-native" on <html> before any page script runs. On the website that class is never present, this file returns on its first
    line and the page is byte-for-byte what it was. Works at any width in the app (phone and iPad).
-   States: closed (only the handle shows) < peek (handle + play + now playing + song prev/next + mute) < full (also the station tiles, the track queue and the station stepper).
+   States: closed (only the handle shows) < peek (handle + play + now playing + song prev/next + mute) < full (also the station tiles and the track queue).
    Drag the handle (or the peek row) up/down and release: it snaps to the nearest state, or the next one in the direction of a flick. Swipe down from full goes to peek, from peek to closed.
    The handle is also a button (tap / Enter / Space / arrow keys), Escape steps down. Targets are >= 44px; the sheet sits above the bottom nav and the home indicator (safe-area aware). */
 (function () {
@@ -16,7 +15,7 @@
   var STATES = ['closed', 'peek', 'full'];
   var HANDLE = 44;                       /* the handle strip: a 44pt target and the whole of the "closed" sheet */
   var state = 'peek', fullH = 0, peekH = 0, lift = 0, drag = null, mounted = false;
-  var clip, sheet, grab, handleBtn, peekHost, body, stationName;
+  var clip, sheet, grab, handleBtn, peekHost, body;
 
   function css() {
     var st = document.createElement('style'); st.id = 'kil-rsheet-css';
@@ -43,15 +42,14 @@
       + S + ' #kil-radio #kr-tk-cur .kr-tkmeta{min-width:0;text-align:left;}'
       + S + ' #kil-radio #kr-tk-cur .kr-tkt{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.8rem;}'
       + S + ' #kil-radio #kr-tk-cur .kr-tkp{font-size:.62rem;opacity:.8;}'
-      + S + ' #kil-radio .kr-nav,' + S + ' #kil-radio .kr-util,' + S + ' .rs-st-nav{flex:0 0 44px;width:44px!important;height:44px!important;min-width:44px;min-height:44px;padding:0!important;border-radius:50%;font-size:1.3rem;}'
+      + S + ' #kil-radio .kr-nav,' + S + ' #kil-radio .kr-util{flex:0 0 44px;width:44px!important;height:44px!important;min-width:44px;min-height:44px;padding:0!important;border-radius:50%;font-size:1.3rem;}'
       + S + ' #kil-radio .kr-nav{background:rgba(255,255,255,.08)!important;color:#fff!important;border:1px solid rgba(0,255,136,.34)!important;box-shadow:none!important;}'
+      /* ONE prev/next-track pair: the bar's. The drawer's NOW PLAYING copy (#kr-np-prev/#kr-np-next) would be a second pair for the same two actions. */
+      + S + ' #kr-drawer .kr-npnav{display:none!important;}'
       + S + ' #kil-radio .kr-ctrls{flex:0 0 auto;display:flex;align-items:center;gap:2px;}'
       + S + ' #radioPlay{flex:0 0 52px;width:52px!important;height:52px!important;min-width:52px;min-height:52px;margin:0!important;}'
       + S + ' #radioPlay svg{width:26px;height:26px;}'
       + S + ' .rs-body{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 12px calc(12px + env(safe-area-inset-bottom,0px));}'
-      + S + ' .rs-stepper{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px;}'
-      + S + ' .rs-st-name{flex:1 1 auto;text-align:center;font:700 .85rem/1.2 system-ui,sans-serif;letter-spacing:.08em;color:#8fe9bd;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
-      + S + ' .rs-st-nav{border:1px solid rgba(0,255,136,.34);background:transparent;color:#fff;cursor:pointer;}'
       /* the drawer's own tiles and queue, in flow; its desktop-only chrome (header, chat column) stays out of the sheet */
       + S + ' #kr-drawer{position:static!important;display:flex!important;flex-direction:column;transform:none!important;max-height:none!important;width:100%!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;}'
       + S + ' #kr-drawer .kr-hdr,' + S + ' #kr-drawer .kr-chatcol,' + S + ' #kr-drawer .kr-createtile,' + S + ' #kr-drawer #kr-createhost{display:none!important;}'
@@ -69,9 +67,9 @@
     sheet.innerHTML =
       '<div class="rs-grab" id="rs-grab"><button type="button" class="rs-handle" id="rs-handle" aria-expanded="true" aria-label="KEEPITIL Radio. Drag or press to slide the radio up or down"><span class="rs-pill" aria-hidden="true"></span></button></div>'
       + '<div class="rs-peek" id="rs-peek"></div>'
-      + '<div class="rs-body" id="rs-body"><div class="rs-stepper" id="rs-stepper"><button type="button" class="rs-st-nav" id="rs-st-prev" aria-label="Previous station">\u2039</button><span class="rs-st-name" id="rs-st-name" aria-live="polite"></span><button type="button" class="rs-st-nav" id="rs-st-next" aria-label="Next station">\u203a</button></div></div>';
+      + '<div class="rs-body" id="rs-body"></div>';
     clip = document.createElement('div'); clip.id = 'kil-rsheet-clip'; clip.appendChild(sheet); document.body.appendChild(clip);
-    grab = sheet.querySelector('#rs-grab'); handleBtn = sheet.querySelector('#rs-handle'); peekHost = sheet.querySelector('#rs-peek'); body = sheet.querySelector('#rs-body'); stationName = sheet.querySelector('#rs-st-name');
+    grab = sheet.querySelector('#rs-grab'); handleBtn = sheet.querySelector('#rs-handle'); peekHost = sheet.querySelector('#rs-peek'); body = sheet.querySelector('#rs-body');
   }
 
   /* ── geometry: the sheet sits on the bottom nav (measured, like the radio bar did) and never taller than the screen ── */
@@ -159,15 +157,6 @@
     body.appendChild(d); drawerDone = true;
     if (typeof window.__kilRadioState === 'function') try { window.__kilRadioState(); } catch (e) {}
   }
-  function paintStation(ev) {
-    var dt = ev && ev.detail; if (!dt) return;
-    stationName.textContent = dt.playlist || '';
-  }
-  function stepStation(dir) {
-    if (typeof window.__kilRadioPlaylists !== 'function' || typeof window.__kilRadioSelect !== 'function') return;
-    var p = window.__kilRadioPlaylists(); if (!p || !p.list || p.list.length < 2) return;
-    window.__kilRadioSelect(p.index + dir);
-  }
 
   function mount() {
     if (mounted) return; mounted = true;
@@ -175,9 +164,6 @@
     root.classList.add('kil-rsheet');
     adopt();
     wire();
-    sheet.querySelector('#rs-st-prev').addEventListener('click', function () { stepStation(-1); });
-    sheet.querySelector('#rs-st-next').addEventListener('click', function () { stepStation(1); });
-    document.addEventListener('kil-radio-state', paintStation);
     if (typeof window.__kilRadioState === 'function') try { window.__kilRadioState(); } catch (e) {}
     measure(); apply('peek', false); sheet.classList.remove('rs-dragging');
     /* the radio bar re-asserts its own visibility on timers and resize: keep re-adopting until it settles */

@@ -79,19 +79,21 @@ test('APP: dragging the handle snaps to the nearest state; a flick goes one stat
   drag(30, 20); assert.equal(st(), 'peek', 'a quick short flick down steps one state');
   const before = st(); g.dispatchEvent(ptr(w, 'pointerdown', 500)); g.dispatchEvent(ptr(w, 'pointerup', 502)); assert.equal(st(), before, 'a 2px wobble is a tap, not a drag');
 });
-test('APP: the station stepper (the one control the website bar lacks) drives the engine\'s own select and shows the name; buttons inside the peek row do not start a drag', () => {
-  const { w, d, calls } = page({ app: true }), p = d.getElementById('rs-peek');
-  assert.equal(d.getElementById('rs-st-name').textContent, 'A'); d.getElementById('rs-st-next').click(); d.getElementById('rs-st-next').click(); d.getElementById('rs-st-prev').click();
-  assert.deepEqual(calls.sel, [1, 2, 1]); assert.equal(d.getElementById('rs-st-name').textContent, 'B');
-  const mute = d.getElementById('kr-mute'), s = d.getElementById('kil-rsheet'); const down = ptr(w, 'pointerdown', 500); mute.dispatchEvent(down); mute.dispatchEvent(ptr(w, 'pointermove', 200)); mute.dispatchEvent(ptr(w, 'pointerup', 200));
+test('APP: no control of the sheet\'s own (no station stepper); buttons inside the peek row do not start a drag', () => {
+  const { w, d } = page({ app: true }), s = d.getElementById('kil-rsheet');
+  assert.equal(d.querySelectorAll('#kil-rsheet .rs-st-nav, #rs-stepper, #rs-st-name').length, 0, 'the sheet adds no station stepper (tiles are the one station control)');
+  const mute = d.getElementById('kr-mute'); mute.dispatchEvent(ptr(w, 'pointerdown', 500)); mute.dispatchEvent(ptr(w, 'pointermove', 200)); mute.dispatchEvent(ptr(w, 'pointerup', 200));
   assert.equal(s.dataset.state, 'peek', 'dragging from a button does not move the sheet');
+});
+test('CONTRACT: the sheet hides the drawer\'s NOW PLAYING prev/next copy so the bar pair is the only one', () => {
+  assert.match(SHEET, /#kr-drawer \.kr-npnav\{display:none!important;\}/);
 });
 
 // ── real Chrome, app mode, 390 + 1280
 const ONE = '(' + (() => {
   const q = (x) => document.querySelector(x), b = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
   const s = q('#kil-rsheet'), nav = q('#kil-bnav');
-  return { has: !!s, state: s && s.dataset.state, clip: b(q('#kil-rsheet-clip')), sheet: b(s), handle: b(q('#rs-handle')), play: b(q('#radioPlay')), prev: b(q('#kr-prev')), next: b(q('#kr-next')), mute: b(q('#kr-mute')), stPrev: b(q('#rs-st-prev')), stNext: b(q('#rs-st-next')),
+  return { has: !!s, state: s && s.dataset.state, clip: b(q('#kil-rsheet-clip')), sheet: b(s), handle: b(q('#rs-handle')), play: b(q('#radioPlay')), prev: b(q('#kr-prev')), next: b(q('#kr-next')), mute: b(q('#kr-mute')), vis: !s ? null : (() => { const c = q('#kil-rsheet-clip').getBoundingClientRect(), seen = (id) => { const e = document.getElementById(id); if (!e) return 0; const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && r.width > 0 && r.height > 0 && r.top < c.bottom - 1 && r.bottom > c.top + 1 && r.bottom <= c.bottom + 1 && r.top >= 0 ? 1 : 0; }; return { prev: seen('kr-prev') + seen('kr-np-prev'), next: seen('kr-next') + seen('kr-np-next') }; })(),
     tiles: [...document.querySelectorAll('#kr-drawer .kr-st')].map(b), nav: b(nav), navShown: !!nav && getComputedStyle(nav).display !== 'none', vh: innerHeight, vw: innerWidth, scrollW: document.documentElement.scrollWidth,
     bar: b(q('#kil-radio')), barDisp: q('#kil-radio') && getComputedStyle(q('#kil-radio')).display, barParent: q('#kil-radio') && q('#kil-radio').parentNode.id, playParent: q('#radioPlay') && q('#radioPlay').parentNode.id,
     plays: document.querySelectorAll('#radioPlay').length, bars: document.querySelectorAll('#kil-radio').length, frames: document.querySelectorAll('#kil-sc').length, sec: b(q('#radioListen')), chats: b(q('#chats')), btn: b(q('#radioPlay')) };
@@ -120,9 +122,10 @@ for (const [W, H] of [[390, 844], [1280, 800]]) {
     assert.ok(peek.sheet.y > peek.vh * 0.4, 'peek is a low bar, not the whole screen'); { const vis = peek.clip.b - peek.sheet.y; assert.ok(vis >= 100 && vis <= 140, 'peek shows handle + one control row, got ' + Math.round(vis)); }
     assert.equal(snaps[0], 'full'); assert.equal(full.state, 'full'); assert.ok(full.sheet.y < peek.sheet.y - 100);
     assert.ok(full.tiles.length >= 1, 'station tiles are drawn in full'); for (const t of full.tiles) assert.ok(t.h >= 44 - 0.5 && t.w >= 44 - 0.5, 'tile target');
-    for (const k of ['stPrev', 'stNext']) assert.ok(full[k].w >= 43.5 && full[k].h >= 43.5, k);
+    assert.deepEqual(peek.vis, { prev: 1, next: 1 }, 'peek: exactly one visible prev-track and one next-track'); assert.deepEqual(full.vis, { prev: 1, next: 1 }, 'full: exactly one visible prev-track and one next-track (the drawer\'s NOW PLAYING pair is hidden)');
     assert.ok(full.sheet.y >= 0 && Math.round(full.sheet.b) === Math.round(full.clip.b), 'full is fully on screen, resting on the nav');
     assert.equal(snaps[1], 'peek'); assert.equal(snaps[2], 'closed'); assert.equal(closed.state, 'closed'); assert.ok(Math.round(closed.sheet.y + 44) >= Math.round(closed.clip.b) - 1, 'closed leaves only the 44px handle');
+    assert.deepEqual(closed.vis, { prev: 0, next: 0 }, 'closed: only the handle shows, so none (never more than one)');
     assert.equal(out.reopened, 'peek', 'tapping the handle reopens');
   });
 }
@@ -135,4 +138,10 @@ test('CHROME NEGATIVE CONTROL: the WEBSITE page (no html.kil-native) is unchange
     assert.equal(now.barDisp, main.barDisp, W + ': the bar shows/hides exactly as on main');
     for (const k of ['sec', 'chats', 'btn', 'bar']) assert.deepEqual(now[k], main[k], `${W}px ${k} geometry is identical to main`);
   }
+});
+test('CHROME NEGATIVE CONTROL: without the hide rule the full sheet shows TWO prev and TWO next track buttons (so the count test can fail)', { skip: SKIP }, async () => {
+  const broken = SHEET.replace('#kr-drawer .kr-npnav{display:none!important;}', '#kr-drawer .kr-npnav{}');
+  assert.notEqual(broken, SHEET);
+  const out = await measure('/create/', 390, async ({ evaluate }) => { await evaluate(`document.getElementById('rs-handle').click()`); await wait(500); return evaluate(ONE); }, { overlays: { '/create/index.html': appHtml, '/assets/js/pages/radio-sheet.js': broken }, height: 844, settleMs: 1800 });
+  assert.deepEqual(out.vis, { prev: 2, next: 2 });
 });

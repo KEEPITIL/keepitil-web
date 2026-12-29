@@ -87,7 +87,7 @@
     sheet.style.setProperty('--rs-ty', tyFor(s) + 'px');
     root.style.setProperty('--rs-visible', (fullH - tyFor(s)) + 'px');
     handleBtn.setAttribute('aria-expanded', s === 'closed' ? 'false' : 'true');
-    if (s === 'full') ensureDrawer();
+    syncRadioState();
   }
   function step(dir) { var i = STATES.indexOf(state) + dir; if (i >= 0 && i < STATES.length) apply(STATES[i]); }
 
@@ -127,6 +127,7 @@
       if (lastDrag && lastDrag.suppressClick) return;
       if (state === 'closed') apply('peek'); else if (state === 'peek') apply('full'); else apply('peek');
     });
+    sheet.addEventListener('click', function () { setTimeout(function () { if (state === 'full') ensureDrawer(); }, 0); });   /* after the radio's own outside-click handler ran */
     sheet.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { step(-1); }
       else if (e.target === handleBtn && e.key === 'ArrowUp') { e.preventDefault(); step(1); }
@@ -149,13 +150,20 @@
   }
   var drawerDone = false;
   function ensureDrawer() {
-    if (drawerDone) return;
     if (typeof window.KIL_SET_RADIO_UI !== 'function') return;
-    window.KIL_SET_RADIO_UI('drawer');                  /* builds the station tiles + track queue once, from the engine's own data */
+    window.KIL_SET_RADIO_UI('drawer');                  /* builds the station tiles + track queue once, and (re)asserts the radio's "drawer" state so its carousel keeps repainting */
+    if (drawerDone) return;
     var d = document.getElementById('kr-drawer');
     if (!d) return;
     body.appendChild(d); drawerDone = true;
     if (typeof window.__kilRadioState === 'function') try { window.__kilRadioState(); } catch (e) {}
+  }
+  /* The radio closes its drawer on ANY click outside the drawer and the bar (a document handler written for the desktop panel). Our handle and sheet body are outside both, so a tap there set the
+     radio's state to "compact" while this sheet still showed the drawer: the NOW PLAYING queue then stopped repainting and sat on "The station is still connecting..." forever. While the sheet
+     is full, the radio is told to stay in "drawer"; when the sheet leaves full it is told to go compact (which also hands the chat back). */
+  function syncRadioState() {
+    if (state === 'full') ensureDrawer();
+    else if (drawerDone && typeof window.KIL_SET_RADIO_UI === 'function') window.KIL_SET_RADIO_UI('compact');
   }
 
   function mount() {

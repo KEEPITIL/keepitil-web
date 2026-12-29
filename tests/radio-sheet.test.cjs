@@ -28,7 +28,7 @@ test('CONTRACT: the sheet gates on html.kil-native FIRST and builds no player an
 });
 
 // ── jsdom
-function page({ app, width = 390 } = {}) {
+function page({ app, width = 390, src = SHEET } = {}) {
   const html = CREATE.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<html /, app ? '<html class="kil-native" ' : '<html ');
   const dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://keepitil.com/create/' });
   const w = dom.window; Object.defineProperty(w, 'innerHeight', { value: 800, configurable: true }); Object.defineProperty(w, 'innerWidth', { value: width, configurable: true });
@@ -40,7 +40,7 @@ function page({ app, width = 390 } = {}) {
   w.KIL_SET_RADIO_UI = (s) => { calls.ui.push(s); if (!w.document.getElementById('kr-drawer')) { const d = w.document.createElement('div'); d.id = 'kr-drawer'; d.innerHTML = '<button class="kr-st"></button>'; w.document.body.appendChild(d); } };
   w.__kilRadioPlaylists = () => ({ list, index: idx }); w.__kilRadioSelect = (i) => { idx = ((i % 3) + 3) % 3; calls.sel.push(idx); w.document.dispatchEvent(new w.CustomEvent('kil-radio-state', { detail: { playlist: list[idx].name } })); };
   w.__kilRadioState = () => w.document.dispatchEvent(new w.CustomEvent('kil-radio-state', { detail: { playlist: list[idx].name } }));
-  w.eval(SHEET);
+  w.eval(src);
   if (!w.document.getElementById('kil-rsheet')) w.document.dispatchEvent(new w.Event('DOMContentLoaded'));   // jsdom may still report 'loading'
   return { w, d: w.document, calls };
 }
@@ -62,7 +62,7 @@ test('APP: the sheet mounts, ADOPTS the one existing bar + play button (same nod
 test('APP: handle tap steps peek -> full -> peek; full builds the drawer ONCE (tiles + queue) and moves it into the sheet; keyboard + Escape', () => {
   const { w, d, calls } = page({ app: true }), s = d.getElementById('kil-rsheet'), h = d.getElementById('rs-handle');
   h.click(); assert.equal(s.dataset.state, 'full'); assert.deepEqual(calls.ui, ['drawer']); assert.equal(d.getElementById('kr-drawer').parentNode.id, 'rs-body');
-  h.click(); assert.equal(s.dataset.state, 'peek'); h.click(); assert.equal(calls.ui.length, 1, 'built once');
+  h.click(); assert.equal(s.dataset.state, 'peek'); assert.equal(calls.ui[calls.ui.length - 1], 'compact', 'leaving full hands the radio back to compact'); h.click(); assert.equal(d.querySelectorAll('#kr-drawer').length, 1, 'drawer built once, never copied');
   s.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); assert.equal(s.dataset.state, 'peek'); s.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); assert.equal(s.dataset.state, 'closed');
   h.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); assert.equal(s.dataset.state, 'peek'); h.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); assert.equal(s.dataset.state, 'full');
   h.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); assert.equal(s.dataset.state, 'peek');
@@ -84,6 +84,16 @@ test('APP: no control of the sheet\'s own (no station stepper); buttons inside t
   assert.equal(d.querySelectorAll('#kil-rsheet .rs-st-nav, #rs-stepper, #rs-st-name').length, 0, 'the sheet adds no station stepper (tiles are the one station control)');
   const mute = d.getElementById('kr-mute'); mute.dispatchEvent(ptr(w, 'pointerdown', 500)); mute.dispatchEvent(ptr(w, 'pointermove', 200)); mute.dispatchEvent(ptr(w, 'pointerup', 200));
   assert.equal(s.dataset.state, 'peek', 'dragging from a button does not move the sheet');
+});
+test('FIX: the radio\'s outside-click close cannot leave the full sheet in "compact" (the NOW PLAYING queue sat on "still connecting" forever); negative control without the re-assert', async () => {
+  const run = async (src) => {
+    const { w, d, calls } = page({ app: true, src }); d.addEventListener('click', (e) => { if (!e.target.closest('#kr-drawer, #kil-radio')) calls.ui.push('compact'); });   // the radio's own document handler
+    d.getElementById('rs-handle').click(); await new Promise((r) => setTimeout(r, 5));
+    d.getElementById('rs-body').click(); await new Promise((r) => setTimeout(r, 5));
+    return calls.ui[calls.ui.length - 1];
+  };
+  assert.equal(await run(SHEET), 'drawer');
+  assert.equal(await run(SHEET.replace("sheet.addEventListener('click', function () {", "sheet.addEventListener('xclick', function () {")), 'compact', 'without the fix the state is stuck on compact');
 });
 test('CONTRACT: the sheet hides the drawer\'s NOW PLAYING prev/next copy so the bar pair is the only one', () => {
   assert.match(SHEET, /#kr-drawer \.kr-npnav\{display:none!important;\}/);

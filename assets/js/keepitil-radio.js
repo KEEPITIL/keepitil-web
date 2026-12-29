@@ -1054,6 +1054,23 @@
   }
   window.__kilRadioState = kilBroadcast;
 
+  /* PLAY BUTTON ON /create (app slide-up sheet fix, 12-29). radio-page.js used to build its OWN SC.Widget on #kil-sc. When the bar had already mounted the frame (any earlier touch does it)
+     and its widget was READY, that second widget never got a READY of its own, so its isPaused/play commands were queued forever: the button sat on "Tuning in..." and ignored taps.
+     The page now drives THIS widget instead (one widget per frame, as everywhere else in this file). force='play' never pauses (first press); otherwise it toggles.
+     Returns false when there is no widget yet, so the caller can mount the frame first. State comes back as a 'kil-radio-play' event from the PLAY/PAUSE handlers below. */
+  window.__kilRadioToggle = function(force){
+    if(!widget) return false;
+    interacted = true;
+    try{
+      widget.isPaused(function(paused){
+        try{
+          if(paused || force === 'play'){ widget.setVolume(getVol()); widget.play(); }
+          else widget.pause();
+        }catch(e){}
+      });
+    }catch(e){ return false; }
+    return true;
+  };
   /* Absolute playlist selection. The arrows are relative (dir -1/+1) because that is all a
      two-arrow bar needs; tapping a specific tile in the EARN carousel is not expressible that
      way without the caller doing modulo arithmetic against internal state it cannot see. */
@@ -1588,7 +1605,7 @@
       syncAndPlay();
       try{ if(muted){ widget.setVolume(0); if(muteBtn){paintMuteIcon();muteBtn.setAttribute('aria-pressed','true');} } }catch(e){}
     });
-    widget.bind(SC.Widget.Events.PLAY,function(){playing=true;try{paintPlay();}catch(e){}goLive();reListenGesture();kilSkipDenied();widget.getCurrentSoundIndex(function(i){currentTrackIdx=i;});kilPaintTitles();});
+    widget.bind(SC.Widget.Events.PLAY,function(){playing=true;try{document.dispatchEvent(new CustomEvent('kil-radio-play',{detail:{playing:true}}));}catch(e){}try{paintPlay();}catch(e){}goLive();reListenGesture();kilSkipDenied();widget.getCurrentSoundIndex(function(i){currentTrackIdx=i;});kilPaintTitles();});
     widget.bind(SC.Widget.Events.PLAY_PROGRESS,function(e){
       if(e&&e.currentPosition)currentPosition=e.currentPosition;
       if(interacted&&widget)widget.setVolume(getVol());
@@ -1600,7 +1617,7 @@
         krsWrite({trackIdx:currentTrackIdx,currentTime:currentPosition,volume:savedVol/100,muted:muted,playing:true});
       }
     });
-    widget.bind(SC.Widget.Events.PAUSE,function(){playing=false;try{paintPlay();}catch(e){}goOff();});
+    widget.bind(SC.Widget.Events.PAUSE,function(){playing=false;try{document.dispatchEvent(new CustomEvent('kil-radio-play',{detail:{playing:false}}));}catch(e){}try{paintPlay();}catch(e){}goOff();});
     /* ── PLAY A PLAYLIST THROUGH, THEN ROLL TO THE NEXT ONE (Founder 2026-08-22) ──────────
        Was `skip((i+1) % length)` — the modulo wrapped back to track 0 of the SAME playlist and
        looped it forever, so the other stations never got reached. On the LAST track it now
@@ -1753,8 +1770,12 @@
 
   /* ── STATION NAME + ARTWORK IN THE COMPACT BAR ───────────────────────────────────────── */
   /* PERF: the compact bar and the track cards draw station artwork at 38-40px, but the station images are 800x1200 JPEGs (200-260 KB; station-hiphop.jpg alone was fetched on every page at 390px, competing with the page's own LCP image). The drawer and the station list keep the full image; the small slots use the 80x120 WebP twin when art is one of our /assets/images/station-*.jpg files, and fall back to the original if the twin is missing. */
-  function krThumb(u){ var m=/^((?:https:\/\/keepitil\.com)?\/assets\/images\/station-[a-z0-9-]+)\.jpg(?:\?[^#]*)?$/i.exec(String(u||'')); return m ? m[1]+'-80.webp' : u; }
-  function krSetThumb(img,u){ var t=krThumb(u); img.loading='lazy'; img.decoding='async'; img.onerror = (t!==u) ? function(){ img.onerror=null; img.src=u; } : null; img.src=t; }   /* lazy: on a phone the compact bar draws no art (0x0), so a hidden slot fetches nothing */
+  /* Station art is stored as a site path (/assets/images/station-*.jpg). The website resolves that against keepitil.com; the packaged app (capacitor://localhost) does not ship those images, so the
+     path 404ed there and the station tiles drew as empty dark cards. In the app (html.kil-native) a site path is made absolute. The website is untouched (no class, same value back). */
+  function krAbs(u){ u=String(u||''); return (/^\/assets\//.test(u) && document.documentElement.classList.contains('kil-native')) ? 'https://keepitil.com'+u : u; }
+  window.__kilArtUrl = krAbs;
+  function krThumb(u){ u=krAbs(u); var m=/^((?:https:\/\/keepitil\.com)?\/assets\/images\/station-[a-z0-9-]+)\.jpg(?:\?[^#]*)?$/i.exec(String(u||'')); return m ? m[1]+'-80.webp' : u; }
+  function krSetThumb(img,u){ u=krAbs(u); var t=krThumb(u); img.loading='lazy'; img.decoding='async'; img.onerror = (t!==u) ? function(){ img.onerror=null; img.src=u; } : null; img.src=t; }   /* lazy: on a phone the compact bar draws no art (0x0), so a hidden slot fetches nothing */
   function paintStationCompact(){
     var pl=KIL_PL[KIL_PL_I]||KIL_PL[0]||{};
     var art=document.getElementById('kr-art');
@@ -2063,7 +2084,7 @@
         if(KIL_PL.length>1){
           var nx=KIL_PL[(KIL_PL_I+1)%KIL_PL.length];
           html += '<div class="kr-tc">'
-            + (nx.art ? '<img class="kr-tcart" src="'+nx.art+'" alt=""/>' : '<span class="kr-tcart"></span>')
+            + (nx.art ? '<img class="kr-tcart" src="'+krAbs(nx.art)+'" alt=""/>' : '<span class="kr-tcart"></span>')
             + '<span class="kr-tct">'+String(nx.name||'Next station')+'</span>'
             + '<span class="kr-tcp">Next station</span></div>';
         }
@@ -2115,7 +2136,7 @@
       host.innerHTML=pls.map(function(pl,i){
         return '<button type="button" class="kr-st'+(i===KIL_PL_I?' on':'')+'" data-i="'+i+'"'
           +(i===KIL_PL_I?' aria-current="true"':'')+'>'
-          +(pl.art?'<img src="'+String(pl.art).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'" alt=""/>':'<span class="kr-st-noart"></span>')
+          +(pl.art?'<img src="'+String(krAbs(pl.art)).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'" alt=""/>':'<span class="kr-st-noart"></span>')
           +'<span>'+String(pl.name||'Station').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</span></button>';
       }).join('');
       /* after the cards exist, and again once their artwork has changed the widths */

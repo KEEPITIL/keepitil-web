@@ -89,21 +89,19 @@ test('VERIFY: each failure mode is caught (private, not embeddable, oEmbed down,
   assert.equal(evaluatePlaylist(null).ok, false); assert.equal(extractPlaylist('<html>nope</html>'), null); assert.equal(extractPlaylist('window.__sc_hydration = [oops];</script>'), null);
 });
 
-// AASA + Listen link
-test('AASA: /radio/* and /listen/* open the app; the existing entries are untouched; paths are valid', () => {
+// AASA + Listen: NOT shipped until the iOS handler is (same release)
+test('AASA: no /radio or /listen path (an installed app would open links it has no handler for); the existing entries are untouched', () => {
   const d = JSON.parse(R('.well-known/apple-app-site-association')).applinks.details;
+  for (const x of d) for (const p of x.paths) assert.ok(!/^\/(radio|listen)(\/|$)/.test(p), 'must not claim ' + p);
   const app = d.find((x) => x.appID === 'Q63XK428P5.com.keepitil.app');
-  for (const p of ['/radio', '/radio/*', '/listen', '/listen/*', '/event/*', '/events/*', '/tickets/*']) assert.ok(app.paths.includes(p), p);
+  for (const p of ['/event/*', '/events/*', '/tickets/*']) assert.ok(app.paths.includes(p), p);
   assert.ok(d.some((x) => x.appID === 'Q63XK428P5.com.keepitil.thrive' && x.paths.includes('/join/*')));
 });
-test('LISTEN: /listen/ is a web fallback that lands on /radio/; the page has a hidden-by-default iOS-only "Listen in the app" link; no royalty text yet', () => {
+test('LISTEN: no "Listen in the app" element is drawn on /radio or /create (markup, CSS or script); /listen/ stays a harmless web fallback to /radio/; no royalty text yet', () => {
   assert.match(R('listen/index.html'), /http-equiv="refresh" content="0;url=\/radio\/"/);
-  for (const f of ['create/index.html', 'radio/index.html']) {
-    assert.match(R(f), /<a class="rp-btn rp-app" id="radioApp" href="\/listen\/" data-kt="radio_listen_app" hidden>Listen in the app<\/a>/, f);
-    assert.doesNotMatch(R(f).replace(/<!--[\s\S]*?-->/g, ''), /royalt|10%/i, 'the royalty sentence is Muse\'s: not here yet');
-  }
+  for (const f of ['create/index.html', 'radio/index.html', 'assets/js/pages/radio-page.js']) assert.doesNotMatch(R(f), /Listen in the app|radioApp|rp-app|radio_listen_app|href="\/listen\/"/i, f);
+  for (const f of ['create/index.html', 'radio/index.html']) assert.doesNotMatch(R(f).replace(/<!--[\s\S]*?-->/g, ''), /royalt|10%/i, 'the royalty sentence is Muse\'s: not here yet');
   assert.equal(R('radio/index.html'), R('create/index.html'));
-  assert.match(R('assets/js/pages/radio-page.js'), /\/iPhone\|iPad\|iPod\/\.test\(navigator\.userAgent \|\| ''\)\) appLink\.hidden = false/);
 });
 
 // platform_config draft

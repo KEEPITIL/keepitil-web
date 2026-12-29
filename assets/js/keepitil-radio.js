@@ -825,6 +825,9 @@
       var bar = document.getElementById('kil-radio');
       if(!bar) return;
       var root = document.documentElement;
+      /* KEEPITIL APP: /create hosts this bar inside its slide-up radio sheet (assets/js/pages/radio-sheet.js sets html.kil-rsheet). The sheet owns where the bar sits and whether it shows;
+         hiding it here on phones would empty the sheet. The website never has that class, so its behaviour is exactly as before. */
+      if(root.classList.contains('kil-rsheet')){ bar.style.removeProperty('display'); return; }
       if(!isMobileRadio()){
         bar.style.removeProperty('bottom'); bar.style.display = '';
         root.classList.remove('kil-mbar'); root.style.removeProperty('--kil-bar-bottom');

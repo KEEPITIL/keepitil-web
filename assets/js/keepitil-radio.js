@@ -1772,7 +1772,7 @@
   /* PERF: the compact bar and the track cards draw station artwork at 38-40px, but the station images are 800x1200 JPEGs (200-260 KB; station-hiphop.jpg alone was fetched on every page at 390px, competing with the page's own LCP image). The drawer and the station list keep the full image; the small slots use the 80x120 WebP twin when art is one of our /assets/images/station-*.jpg files, and fall back to the original if the twin is missing. */
   /* Station art is stored as a site path (/assets/images/station-*.jpg). The website resolves that against keepitil.com; the packaged app (capacitor://localhost) does not ship those images, so the
      path 404ed there and the station tiles drew as empty dark cards. In the app (html.kil-native) a site path is made absolute. The website is untouched (no class, same value back). */
-  function krAbs(u){ u=String(u||''); return (/^\/assets\//.test(u) && document.documentElement.classList.contains('kil-native')) ? 'https://keepitil.com'+u : u; }
+  function krAbs(u){ if(typeof u!=='string') return u; return (/^\/assets\//.test(u) && document.documentElement.classList.contains('kil-native')) ? 'https://keepitil.com'+u : u; }
   window.__kilArtUrl = krAbs;
   function krThumb(u){ u=krAbs(u); var m=/^((?:https:\/\/keepitil\.com)?\/assets\/images\/station-[a-z0-9-]+)\.jpg(?:\?[^#]*)?$/i.exec(String(u||'')); return m ? m[1]+'-80.webp' : u; }
   function krSetThumb(img,u){ u=krAbs(u); var t=krThumb(u); img.loading='lazy'; img.decoding='async'; img.onerror = (t!==u) ? function(){ img.onerror=null; img.src=u; } : null; img.src=t; }   /* lazy: on a phone the compact bar draws no art (0x0), so a hidden slot fetches nothing */

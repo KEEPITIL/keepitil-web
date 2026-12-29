@@ -65,7 +65,7 @@ test('SKIP: bounded (a playlist that is all covers cannot spin forever); not-rea
   const none = bar([], () => ({ id: 7 })); none.run(); assert.deepEqual(none.calls, []);
 });
 test('WIRING: the PLAY handler calls the skip; the config load uses the cleaner + denylist; stations come from platform_config only', () => {
-  assert.match(BAR, /widget\.bind\(SC\.Widget\.Events\.PLAY,function\(\)\{playing=true;try\{paintPlay\(\);\}catch\(e\)\{\}goLive\(\);reListenGesture\(\);kilSkipDenied\(\);/);
+  assert.match(BAR, /widget\.bind\(SC\.Widget\.Events\.PLAY,function\(\)\{playing=true;(?:try\{document\.dispatchEvent[^\n]*?catch\(e\)\{\})?try\{paintPlay\(\);\}catch\(e\)\{\}goLive\(\);reListenGesture\(\);kilSkipDenied\(\);/);
   assert.match(BAR, /var list = kilCleanStations\(v && v\.playlists\);\s*KIL_DENY = kilDenyMap\(v\);/);
   assert.doesNotMatch(BAR, /KIL_PL = list\.filter\(function\(p\)\{ return p && p\.url; \}\)/, 'the old unfiltered assignment is gone');
 });

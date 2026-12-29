@@ -58,6 +58,7 @@
     var tries = 0;
     (function wait() {
       var f = ensureFrame();
+      if (viaRadio('play')) { busy = false; return; }
       if (f && window.SC && f.contentWindow) {
         try { widget = window.SC.Widget(f); } catch (e) { widget = null; }
       }
@@ -75,7 +76,20 @@
       if (now) now.textContent = 'The radio could not start. Check your connection and press play again.';
     })();
   }
+  /* The radio's own widget is THE widget (keepitil-radio.js __kilRadioToggle). A second SC.Widget on a frame the bar already made ready never receives READY, so it would never run a
+     command (button stuck on "Tuning in..."). Its PLAY/PAUSE and now-playing come back as events. The code below only runs on a page where the radio script is absent. */
+  var live = false, cur = '';
+  document.addEventListener('kil-radio-play', function (e) {
+    live = !!(e.detail && e.detail.playing); busy = false; paint(live);
+    if (live && now && cur) now.textContent = 'Now playing: ' + cur;
+  });
+  document.addEventListener('kil-radio-state', function (e) {
+    cur = (e.detail && e.detail.current) || cur;
+    if (live && now && cur) now.textContent = 'Now playing: ' + cur;
+  });
+  function viaRadio(force) { return typeof window.__kilRadioToggle === 'function' && window.__kilRadioToggle(force) === true; }
   play.addEventListener('click', function () {
+    if (viaRadio()) return;
     if (busy) return;
     if (widget) {
       busy = true;

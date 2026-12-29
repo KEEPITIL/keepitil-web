@@ -123,7 +123,7 @@ test('(d) radio paintStations: hostile station name/art are escaped', () => {
   const host = fakeEl('div'); host.querySelectorAll = () => [];
   const ctx = vm.createContext({
     document: { getElementById: () => host }, KIL_PL: [{ name: HOSTILE_TAG + '<img src=x onerror=alert(1)>', art: HOSTILE }], KIL_PL_I: 0,
-    syncStationArrows() {}, kilLoadPlaylist() {}, String, RegExp
+    syncStationArrows() {}, kilLoadPlaylist() {}, krAbs: (u) => u, String, RegExp
   });
   vm.runInContext(code + '\nthis.paintStations=paintStations;', ctx);
   ctx.paintStations();

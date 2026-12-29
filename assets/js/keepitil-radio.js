@@ -1228,6 +1228,50 @@
        kind of dead code that makes the next reader think the feature is still there. */
   })();
 
+  /* @kil-radio-config
+     KEEPITIL Radio Phase 1 (Joe 12-29): SoundCloud Widget, Joe's own playlists only, at most five stations, covers OUT.
+     Everything comes from platform_config.radio_playlists, so adding, hiding or reordering a station and flagging a cover is a row edit, not a code push:
+       { "playlists": [ {name, url, api, art}, ... up to 5 ], "cover_denylist": [ <SoundCloud track id>, ... ] }
+     A station without a usable name or SoundCloud address, a duplicate, an entry marked hidden/enabled:false, and anything past the fifth is DROPPED, so a missing playlist hides its
+     tile instead of drawing a broken one. The denylist is empty by default; a denied track is skipped the moment the widget reports it playing. */
+  var KIL_MAX_STATIONS = 5;
+  function kilCleanStations(list){
+    var out = [], seen = {};
+    if(!list || !list.length) return out;
+    for(var i=0;i<list.length && out.length<KIL_MAX_STATIONS;i++){
+      var p = list[i];
+      if(!p || typeof p !== 'object' || p.hidden === true || p.enabled === false) continue;
+      var name = typeof p.name === 'string' ? p.name.replace(/^\s+|\s+$/g,'') : '';
+      var api = typeof p.api === 'string' && /^https:\/\/api\.soundcloud\.com\/playlists\/[^\s]+$/.test(p.api) ? p.api : '';
+      var url = typeof p.url === 'string' && /^https:\/\/soundcloud\.com\/[^\s]+$/.test(p.url) ? p.url : '';
+      if(!name || (!api && !url)) continue;
+      var key = api || url;
+      if(seen[key]) continue;
+      seen[key] = 1;
+      out.push({ name:name, url:url || api, api:api, art: typeof p.art === 'string' ? p.art : '' });
+    }
+    return out;
+  }
+  function kilDenyMap(v){
+    var m = {}, a = v && v.cover_denylist;
+    if(a && a.length) for(var i=0;i<a.length;i++){ var id = String(a[i]).replace(/^\s+|\s+$/g,''); if(/^[0-9]{1,20}$/.test(id)) m[id] = 1; }
+    return m;
+  }
+  function kilIsDenied(map, sound){ return !!(sound && sound.id != null && map && map[String(sound.id)] === 1); }
+  /* @end-kil-radio-config */
+  var KIL_DENY = {}, kilDenySkips = 0;
+  function kilSkipDenied(){
+    if(!widget || !widgetReady) return;
+    try{
+      widget.getCurrentSound(function(snd){
+        if(kilIsDenied(KIL_DENY, snd)){
+          /* bounded: a playlist that is ALL covers must not spin forever */
+          if(++kilDenySkips <= 50){ try{ widget.next(); widget.play(); }catch(e){} }
+        } else kilDenySkips = 0;
+      });
+    }catch(e){}
+  }
+
   /* Config load. Failure is silent by design — the seed playlist keeps playing. */
   fetch(SUPA_URL+'/rest/v1/platform_config?select=value&key=eq.radio_playlists',
         {headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
@@ -1238,9 +1282,10 @@
          object. Parsing only when it is a string keeps this working if the column is ever
          migrated to jsonb. */
       if(typeof v === 'string'){ try{ v = JSON.parse(v); }catch(e){ v = null; } }
-      var list = v && v.playlists;
-      if(list && list.length){
-        KIL_PL = list.filter(function(p){ return p && p.url; });
+      var list = kilCleanStations(v && v.playlists);
+      KIL_DENY = kilDenyMap(v);
+      if(list.length){
+        KIL_PL = list;
         if(KIL_PL_I >= KIL_PL.length) KIL_PL_I = 0;
       }
       kilPaintPlaylistNames();
@@ -1540,7 +1585,7 @@
       syncAndPlay();
       try{ if(muted){ widget.setVolume(0); if(muteBtn){paintMuteIcon();muteBtn.setAttribute('aria-pressed','true');} } }catch(e){}
     });
-    widget.bind(SC.Widget.Events.PLAY,function(){playing=true;try{paintPlay();}catch(e){}goLive();reListenGesture();widget.getCurrentSoundIndex(function(i){currentTrackIdx=i;});kilPaintTitles();});
+    widget.bind(SC.Widget.Events.PLAY,function(){playing=true;try{paintPlay();}catch(e){}goLive();reListenGesture();kilSkipDenied();widget.getCurrentSoundIndex(function(i){currentTrackIdx=i;});kilPaintTitles();});
     widget.bind(SC.Widget.Events.PLAY_PROGRESS,function(e){
       if(e&&e.currentPosition)currentPosition=e.currentPosition;
       if(interacted&&widget)widget.setVolume(getVol());

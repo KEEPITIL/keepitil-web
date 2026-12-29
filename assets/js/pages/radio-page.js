@@ -25,6 +25,10 @@
     if (ev) ev.setAttribute('href', '/create-event');
   }
 
+  /* Listen in the app: the link is a universal link (AASA /listen/*). Only iPhone/iPad can use it, so only they see it; everyone else keeps the web player. */
+  var appLink = document.getElementById('radioApp');
+  if (appLink && /iPhone|iPad|iPod/.test(navigator.userAgent || '')) appLink.hidden = false;
+
   var play = document.getElementById('radioPlay');
   var now = document.getElementById('radioNow');
   if (!play) return;

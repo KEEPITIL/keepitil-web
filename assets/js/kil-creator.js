@@ -22,12 +22,13 @@
   }
   /* A one-tap RSVP from a visitor who was not signed in has no name and no email: say so instead of printing blanks. */
   var NO_NAME = 'Guest (RSVP, not signed in)';
-  function whoName(r) { return r.name || (r.email ? '' : NO_NAME); }
+  function whoName(r) { return r.name || (r.email || r.phone ? '' : NO_NAME); }
   function toCsv(rows, tz) {
-    var head = ['name', 'email', 'tier', 'quantity', 'checked_in', 'at'];
+    var withPhone = (rows || []).some(function (r) { return r.phone; });   /* the phone column appears only once someone left one, so lists without phones export exactly as before */
+    var head = withPhone ? ['name', 'email', 'phone', 'tier', 'quantity', 'checked_in', 'at'] : ['name', 'email', 'tier', 'quantity', 'checked_in', 'at'];
     var lines = [head.join(',')];
     (rows || []).forEach(function (r) {
-      lines.push([whoName(r), r.email, r.tier, r.quantity == null ? 1 : r.quantity, r.checked_in ? 'yes' : 'no', tz ? atLabel(r.at, tz) : r.at].map(csvCell).join(','));
+      lines.push((withPhone ? [whoName(r), r.email, r.phone] : [whoName(r), r.email]).concat([r.tier, r.quantity == null ? 1 : r.quantity, r.checked_in ? 'yes' : 'no', tz ? atLabel(r.at, tz) : r.at]).map(csvCell).join(','));
     });
     return lines.join('\n');
   }
@@ -43,7 +44,7 @@
   function attendeesBlock(doc, slug, hnd, tz) {
     var box = el(doc, 'div', 'cr-people');
     box.appendChild(el(doc, 'p', 'cr-k', 'Attendees'));
-    var search = el(doc, 'input'); search.type = 'search'; search.className = 'cr-find'; search.placeholder = 'Search name or email'; search.setAttribute('aria-label', 'Search attendees');
+    var search = el(doc, 'input'); search.type = 'search'; search.className = 'cr-find'; search.placeholder = 'Search name, email or phone'; search.setAttribute('aria-label', 'Search attendees');
     var filter = el(doc, 'select'); filter.className = 'cr-filter'; filter.setAttribute('aria-label', 'Filter check-in');
     [['all', 'All'], ['in', 'Checked in'], ['out', 'Not checked in']].forEach(function (o) { var opt = el(doc, 'option', '', o[1]); opt.value = o[0]; filter.appendChild(opt); });
     var exp = el(doc, 'button', 'cr-btn', 'Export CSV'); exp.type = 'button';
@@ -53,7 +54,7 @@
       var q = search.value.trim().toLowerCase();
       var mode = filter.value;
       var shown = all.filter(function (r) {
-        var hay = (String(r.name || '') + ' ' + String(r.email || '') + ' ' + String(r.tier || '')).toLowerCase();
+        var hay = (String(r.name || '') + ' ' + String(r.email || '') + ' ' + String(r.phone || '') + ' ' + String(r.tier || '')).toLowerCase();
         if (q && hay.indexOf(q) < 0) return false;
         if (mode === 'in' && !r.checked_in) return false;
         if (mode === 'out' && r.checked_in) return false;
@@ -62,7 +63,7 @@
       table.textContent = '';
       if (!shown.length) { table.appendChild(el(doc, 'p', 'cr-note', all.length ? 'No matches.' : 'No attendees yet.')); return; }
       shown.forEach(function (r) {
-        table.appendChild(el(doc, 'p', 'cr-att-row', [whoName(r) || '—', r.email || '—', r.tier || '—', String(r.quantity == null ? 1 : r.quantity), r.checked_in ? 'Checked in' : 'Not checked in', (tz ? atLabel(r.at, tz) : r.at) || ''].join(' · ')));
+        table.appendChild(el(doc, 'p', 'cr-att-row', [whoName(r) || '—', r.email || '—'].concat(r.phone ? [r.phone] : [], [r.tier || '—', String(r.quantity == null ? 1 : r.quantity), r.checked_in ? 'Checked in' : 'Not checked in', (tz ? atLabel(r.at, tz) : r.at) || '']).join(' · ')));
       });
     }
     search.addEventListener('input', draw);

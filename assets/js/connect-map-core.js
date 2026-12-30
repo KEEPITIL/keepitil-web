@@ -1,0 +1,112 @@
+/* KEEPITIL Connect "Maps": the pure part (no DOM, no network, no Leaflet), so it is unit-tested in node.
+   Positions come from a bundled table of city centres: a listing's saved city / location text is looked up here, so nothing is geocoded
+   over the network and the visitor's own location is never involved. Listings whose text matches no city simply have no pin
+   (the map says how many). Many listings share a city centre, so each gets a small deterministic offset (spread) to stay tappable. */
+(function (root) {
+  'use strict';
+  /* [name, state, lat, lng, ...aliases] */
+  var CITIES = [
+    ['Anaheim', 'CA', 33.8366, -117.9143], ['Atlanta', 'GA', 33.749, -84.388], ['Austin', 'TX', 30.2672, -97.7431],
+    ['Baltimore', 'MD', 39.2904, -76.6122], ['Boston', 'MA', 42.3601, -71.0589], ['Brooklyn', 'NY', 40.6782, -73.9442],
+    ['Charlotte', 'NC', 35.2271, -80.8431], ['Chicago', 'IL', 41.8781, -87.6298], ['Columbus', 'OH', 39.9612, -82.9988],
+    ['Dallas', 'TX', 32.7767, -96.797], ['Denver', 'CO', 39.7392, -104.9903], ['Detroit', 'MI', 42.3314, -83.0458],
+    ['Houston', 'TX', 29.7604, -95.3698], ['Kansas City', 'MO', 39.0997, -94.5786], ['Las Vegas', 'NV', 36.1699, -115.1398],
+    ['Long Beach', 'CA', 33.7701, -118.1937], ['Los Angeles', 'CA', 34.0522, -118.2437, 'la', 'l.a.'], ['Miami', 'FL', 25.7617, -80.1918],
+    ['Minneapolis', 'MN', 44.9778, -93.265], ['Nashville', 'TN', 36.1627, -86.7816], ['New Orleans', 'LA', 29.9511, -90.0715],
+    ['New York', 'NY', 40.7128, -74.006, 'nyc', 'new york city', 'manhattan'], ['Oakland', 'CA', 37.8044, -122.2712],
+    ['Orlando', 'FL', 28.5383, -81.3792], ['Philadelphia', 'PA', 39.9526, -75.1652, 'philly'], ['Phoenix', 'AZ', 33.4484, -112.074],
+    ['Pittsburgh', 'PA', 40.4406, -79.9959], ['Portland', 'OR', 45.5152, -122.6784], ['Raleigh', 'NC', 35.7796, -78.6382],
+    ['Sacramento', 'CA', 38.5816, -121.4944], ['San Antonio', 'TX', 29.4241, -98.4936], ['San Diego', 'CA', 32.7157, -117.1611],
+    ['San Francisco', 'CA', 37.7749, -122.4194, 'sf'], ['San Jose', 'CA', 37.3382, -121.8863], ['Santa Ana', 'CA', 33.7455, -117.8677],
+    ['Seattle', 'WA', 47.6062, -122.3321], ['St. Louis', 'MO', 38.627, -90.1994, 'st louis', 'saint louis'], ['Tampa', 'FL', 27.9506, -82.4572],
+    ['Washington', 'DC', 38.9072, -77.0369, 'washington dc', 'washington d.c.', 'dc'],
+    /* Orange County and the cities around it (where most current listings are) */
+    ['Garden Grove', 'CA', 33.7739, -117.9414], ['Irvine', 'CA', 33.6846, -117.8265], ['Fullerton', 'CA', 33.8704, -117.9243],
+    ['Huntington Beach', 'CA', 33.6603, -117.9992], ['Costa Mesa', 'CA', 33.6411, -117.9187], ['Newport Beach', 'CA', 33.6189, -117.9289],
+    ['Orange', 'CA', 33.7879, -117.8531], ['Westminster', 'CA', 33.7514, -117.9940], ['Fountain Valley', 'CA', 33.7092, -117.9537],
+    ['Buena Park', 'CA', 33.8675, -117.9981], ['Santa Monica', 'CA', 34.0195, -118.4912], ['Hollywood', 'CA', 34.0928, -118.3287],
+    ['West Hollywood', 'CA', 34.09, -118.3617], ['Pasadena', 'CA', 34.1478, -118.1445], ['Riverside', 'CA', 33.9806, -117.3755],
+    ['Palm Springs', 'CA', 33.8303, -116.5453], ['Santa Barbara', 'CA', 34.4208, -119.6982], ['San Bernardino', 'CA', 34.1083, -117.2898],
+    ['Honolulu', 'HI', 21.3069, -157.8583], ['Salt Lake City', 'UT', 40.7608, -111.891], ['Albuquerque', 'NM', 35.0844, -106.6504],
+    ['Orange County', 'CA', 33.7175, -117.8311, 'oc', 'oc ca']
+  ];
+  var STATES = { al: 1, ak: 1, az: 1, ar: 1, ca: 1, co: 1, ct: 1, de: 1, dc: 1, fl: 1, ga: 1, hi: 1, id: 1, il: 1, 'in': 1, ia: 1, ks: 1, ky: 1, la: 1, me: 1, md: 1, ma: 1, mi: 1, mn: 1, ms: 1, mo: 1, mt: 1, ne: 1, nv: 1, nh: 1, nj: 1, nm: 1, ny: 1, nc: 1, nd: 1, oh: 1, ok: 1, or: 1, pa: 1, ri: 1, sc: 1, sd: 1, tn: 1, tx: 1, ut: 1, vt: 1, va: 1, wa: 1, wv: 1, wi: 1, wy: 1 };
+
+  function fold(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  var BY_NAME = {}, BY_NAME_STATE = {};
+  CITIES.forEach(function (c) {
+    var names = [fold(c[0])].concat(c.slice(4).map(fold));
+    names.forEach(function (n) { if (!BY_NAME[n]) BY_NAME[n] = c; BY_NAME_STATE[n + '|' + c[1].toLowerCase()] = c; });
+  });
+
+  /* "Garden Grove, CA" / "Los Angeles" / "123 Main St, Santa Ana, CA 92701" -> [lat, lng] or null. Segments are tried right to left so a street address still resolves by its city. */
+  function lookup(text, state) {
+    var t = fold(text);
+    if (!/orange county/.test(t)) t = t.replace(/\bcounty\b/g, '');
+    if (!t) return null;
+    var st = state ? fold(state) : '';
+    var segs = t.split(/[,;|\/\u00b7\u2022]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var i, seg, m;
+    for (i = segs.length - 1; i >= 0; i--) {
+      m = st ? BY_NAME_STATE[segs[i] + '|' + st] : BY_NAME[segs[i]];
+      if (m) return [m[2], m[3]];
+      seg = segs[i].replace(/\b\d{5}(-\d{4})?\b/g, '').replace(/\b([a-z]{2})\b$/, function (a, b) { if (STATES[b]) { st = st || b; return ''; } return a; }).trim();
+      if (!seg) continue;
+      m = st ? BY_NAME_STATE[seg + '|' + st] : BY_NAME[seg];   /* a known state must agree: Portland, ME is not Portland, OR */
+      if (m) return [m[2], m[3]];
+    }
+    return null;
+  }
+
+  function hash(s) { var h = 2166136261, i; s = String(s); for (i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  /* Deterministic offset inside ~3.5 km of the city centre (sunflower spiral from a hash), so the same listing always lands on the same spot and neighbours separate when you zoom. */
+  function spread(latlng, id) {
+    var h = hash(id), r = 0.006 + 0.03 * (((h >>> 8) % 1000) / 1000), a = ((h & 0xff) / 256) * Math.PI * 2;
+    return [latlng[0] + r * Math.sin(a), latlng[1] + (r * Math.cos(a)) / Math.max(0.3, Math.cos(latlng[0] * Math.PI / 180))];
+  }
+
+  function initials(n) { return (String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase()) || '?'; }
+
+  function dayKey(date, tz) {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date); }
+    catch (e) { return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date); }
+  }
+  /* Real data only: Tonight = starts on today's date in the event's own time zone (and has not ended); This week = within the next 7 days; Tickets = the row carries a ticket link. */
+  function eventBadges(e, now) {
+    var out = [], start = new Date(e && e.starts_at), n = now || new Date();
+    if (!e || isNaN(start)) return out;
+    var end = e.ends_at ? new Date(e.ends_at) : null;
+    if (end && !isNaN(end) && end < n) return out;
+    var tonight = dayKey(start, e.tz) === dayKey(n, e.tz) && start.getTime() >= n.getTime() - 6 * 3600 * 1000;
+    if (tonight) out.push('Tonight');
+    else if (start.getTime() > n.getTime() && start.getTime() - n.getTime() <= 7 * 86400000) out.push('This week');
+    if (e.source_url && /^https?:\/\//i.test(String(e.source_url))) out.push('Tickets');
+    return out;
+  }
+
+  /* Greedy grid-free clustering in screen space. points: [{x, y, ...}]; two pins closer than radius px share one bubble. Order-stable. */
+  function cluster(points, radius) {
+    var out = [], r2 = radius * radius;
+    points.forEach(function (p) {
+      var hit = null, i, c, dx, dy;
+      for (i = 0; i < out.length; i++) { c = out[i]; dx = c.x - p.x; dy = c.y - p.y; if (dx * dx + dy * dy <= r2) { hit = c; break; } }
+      if (hit) { hit.items.push(p); hit.x = (hit.x * (hit.items.length - 1) + p.x) / hit.items.length; hit.y = (hit.y * (hit.items.length - 1) + p.y) / hit.items.length; }
+      else out.push({ x: p.x, y: p.y, items: [p] });
+    });
+    return out;
+  }
+
+  /* Listings -> pins. entries: [{id, name, kind, city, state, location, ...}] -> those with a known position (+ how many had none). */
+  function place(entries) {
+    var pins = [], missing = 0;
+    entries.forEach(function (e) {
+      var ll = lookup(e.location || e.city, e.state) || (e.city && e.location ? lookup(e.city, e.state) : null);
+      if (!ll) { missing++; return; }
+      pins.push(Object.assign({}, e, { pos: spread(ll, e.id || e.name) }));
+    });
+    return { pins: pins, missing: missing };
+  }
+
+  var api = { lookup: lookup, spread: spread, initials: initials, eventBadges: eventBadges, cluster: cluster, place: place, hash: hash, CITIES: CITIES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilConnectMapCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);

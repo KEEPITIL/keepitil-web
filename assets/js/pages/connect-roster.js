@@ -164,6 +164,7 @@ function render(){
   g.setAttribute('aria-busy',loading?'true':'false');
   var rb=document.getElementById('connectRetry'); if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent='Retrying\u2026'; if(window.__kilConnectRetry) window.__kilConnectRetry(); };
   document.getElementById('count').textContent=list.length+' of '+fmtN(kind,DATA.filter(x=>matchesKind(x,kind)).length);   /* the tab's own total, not every kind (an Artists view read "13 of 17" because 4 events sit in DATA) */
+  if(mapsOn&&window.KilConnectMap) KilConnectMap.update(mapEntries,q);
 }
 /* Mark the deep-linked segment active on load, or the URL and the UI disagree. */
 try{
@@ -171,6 +172,20 @@ try{
   if(_seg) [..._seg.children].forEach(c=>c.classList.toggle('on', c.dataset.k===kind));
   document.body.dataset.kind=kind;
 }catch(e){}
+/* MAPS (Joe 12-30): a toggle beside the Artists / Brands / Venues tabs, not a fourth category. On, the grid gives way to a map of the artists, venues and upcoming events that match the search. */
+let mapsOn=false;
+function mapEntries(){
+  var ql=fold(q.trim());
+  return DATA.filter(x=>(matchesKind(x,'artist')||matchesKind(x,'venue'))&&(!ql||fold((x.name||'')+' '+(x.city||'')+' '+desc(x)).includes(ql))).map(x=>({name:x.name||'',kind:matchesKind(x,'venue')?'venue':'artist',city:x.city||'',img:x.img||'',href:x.blog||''}));
+}
+function setMaps(on){
+  mapsOn=!!on&&!!window.KilConnectMap;
+  var b=document.getElementById('mapsBtn'); if(b) b.setAttribute('aria-pressed',mapsOn?'true':'false');
+  document.body.classList.toggle('maps-on',mapsOn);
+  try{ var u=new URL(location.href); if(mapsOn) u.searchParams.set('view','maps'); else u.searchParams.delete('view'); history.replaceState(null,'',u.pathname+u.search+u.hash); }catch(e){}
+  if(mapsOn) KilConnectMap.open(mapEntries,q); else if(window.KilConnectMap) KilConnectMap.close();
+}
+(function(){ var b=document.getElementById('mapsBtn'); if(b) b.addEventListener('click',function(){ setMaps(!mapsOn); }); })();
 document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;_want=kind;_picked=true;sub=null;[...e.currentTarget.children].forEach(c=>c.classList.toggle('on',c===b));renderSubs();render();});
 /* Paint the initial selection from defaultKind() rather than hard-coding class="on" in the
    markup, so the two cannot drift apart. */
@@ -181,6 +196,7 @@ document.getElementById('q').addEventListener('input',e=>{
   render();
 });
 renderSubs();render();
+try{ if(new URLSearchParams(location.search).get('view')==='maps') setMaps(true); }catch(e){}
 /* ---- LIVE DIRECTORY: pull from Google Sheet master (1UU2). OPT-IN, OFF BY DEFAULT.
    Why off: the sheet is not publicly shared (anonymous HTTP 401), so every page view made a failing
    cross-origin request (CORS block + ERR_FAILED in the console) and silently kept the built-in roster anyway.

@@ -7,6 +7,7 @@ const executableInline = (html) => [...mask(html).matchAll(/<script((?:\s[^>]*)?
 const BLOCKS = [
 {
 "page": "connect/index.html",
+// 2026-12-30 (Joe via KODE): Connect gets a Maps toggle (mapEntries / setMaps, beside the tabs; map UI in assets/js/pages/connect-map.js). Was 71933d5f…0fc5.
 "file": "assets/js/pages/connect-roster.js",
 // 2026-12-03 live sweep D10: artist cards and the Get Featured card now link the final URL with its trailing slash (artistHref(); tests/internal-links-final-url.test.cjs). Was b4e0ce3e…0879.
 // 2026-12-11 (Joe via KODE): Connect gets an Events category (member-created published events, read from the same events row); the Events fetch + kind were added. Was aa4ccdd5…47e1.
@@ -21,7 +22,7 @@ const BLOCKS = [
 // 2026-12-22 (Echo #707 review): per-source loading/ok/failed state, Try again, capped Events count; test: assets/js/connect-source-states.test.mjs. Was 55bfc7ad…a4.
 // 2026-12-22 17:40 (Joe via KODE): Connect is exactly Artists | Brands | Venues: Events loader, Events/Services tabs and stats removed; each load (retries too) has its own 10 s timeout. Was 87dbf1b4…bcb.
 // 2026-12-22 (Joe via KODE, admin PR 2): the profile_meta read also matches the real prod values editorial_brand/organizer/venue and entity_category brand/organizer, so Brands and Venues fill; test: assets/js/connect-venue-services.test.mjs. Was a9b73b42…08c0.
-"hash": "71933d5f9e50d1818967eb2e2a116c9adb1df281c0ebb0dbcf004fd78eab0fc5"
+"hash": "130e2329a2bed6c7728dd47b96bbb23b35ac589a46b0048f483ee015d5d305db"
 },
 {
 "page": "earn/index.html",

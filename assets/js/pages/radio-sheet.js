@@ -1,11 +1,13 @@
 /* KEEPITIL APP ONLY: the /create (radio) page gets a SLIDE-UP RADIO SHEET, like the FMW app's bottom sheet (Joe 12-29).
-   It is a HOST for the radio that already exists: keepitil-radio.js builds the bar, the station tiles and the track queue, radio-page.js owns the play button. This file only moves
+   It is a HOST for the radio that already exists: keepitil-radio.js builds the bar, the station tiles and the track queue. This file only moves
    those SAME elements into a draggable sheet. No second player, no second set of controls: the sheet adds no control of its own.
    Gate: the native wrapper (kil-native.js) puts class "kil-native" on <html> before any page script runs. On the website that class is never present, this file returns on its first
    line and the page is byte-for-byte what it was. Works at any width in the app (phone and iPad).
-   States: closed (only the handle shows) < peek (handle + play + now playing + song prev/next + mute) < full (also the station tiles and the track queue).
+   States: closed (only the handle shows) < peek (handle + now playing + song prev/next + speaker) < full (also the station tiles and the track queue).
    Drag the handle (or the peek row) up/down and release: it snaps to the nearest state, or the next one in the direction of a flick. Swipe down from full goes to peek, from peek to closed.
-   The handle is also a button (tap / Enter / Space / arrow keys), Escape steps down. Targets are >= 44px; the sheet sits above the bottom nav and the home indicator (safe-area aware). */
+   The handle is also a button (tap / Enter / Space / arrow keys), Escape steps down. Targets are >= 44px; the sheet sits above the bottom nav and the home indicator (safe-area aware).
+   NO PLAY BUTTON in the app (Joe 12-29): the radio is a live station. It starts on the first touch anywhere (keepitil-radio.js), and on phones the speaker button really pauses and
+   resumes it, so the page's round play button is hidden here and the page copy stops asking for it. The website keeps its play button. */
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -31,24 +33,29 @@
       + S + ' .rs-handle{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:' + HANDLE + 'px;padding:0;border:0;background:transparent;color:#8fe9bd;font:700 .7rem/1 system-ui,sans-serif;letter-spacing:.14em;cursor:grab;}'
       + S + ' .rs-handle:focus-visible{outline:3px solid #00ff88;outline-offset:-3px;border-radius:14px;}'
       + S + ' .rs-pill{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.4);}'
-      + S + ' .rs-peek{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:2px 10px 8px;min-height:64px;box-sizing:border-box;}'
+      + S + ' .rs-peek{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 14px 12px 16px;min-height:68px;box-sizing:border-box;}'
       /* the website's own bar, moved here: static, one compact row, 44px targets */
-      + S + ' #kil-radio{position:static!important;display:flex!important;flex:1 1 auto;min-width:0;align-items:center;gap:6px;height:auto!important;min-height:56px;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:hidden;}'
+      + S + ' #kil-radio{position:static!important;display:flex!important;flex:1 1 auto;min-width:0;align-items:center;gap:8px;height:auto!important;min-height:56px;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:hidden;}'
       + S + ' #kil-radio>*{align-self:center;}'
       + S + ' #kil-radio #kr-live,' + S + ' #kil-radio .kr-tk-side,' + S + ' #kil-radio #kr-wave,' + S + ' #kil-radio #kr-shuffle,' + S + ' #kil-radio #kr-repeat,' + S + ' #kil-radio #kr-chat,' + S + ' #kil-radio #kil-mini-dot{display:none!important;}'
-      + S + ' #kil-radio .krb-tracks{position:static!important;transform:none!important;flex:1 1 auto;min-width:0;display:flex!important;align-items:center;gap:4px;height:56px;}'
-      + S + ' #kil-radio #kr-tk-cur{flex:1 1 auto;min-width:0;display:flex!important;flex-direction:row;align-items:center;gap:8px;width:auto!important;}'
-      + S + ' #kil-radio #kr-tk-cur .kr-tkart{flex:0 0 40px;width:40px!important;height:40px!important;border-radius:8px;object-fit:cover;}'
+      + S + ' #kil-radio .krb-tracks{position:static!important;transform:none!important;flex:1 1 auto;min-width:0;display:flex!important;align-items:center;gap:8px;height:56px;}'
+      + S + ' #kil-radio #kr-tk-cur{flex:1 1 auto;min-width:0;display:flex!important;flex-direction:row;align-items:center;gap:12px;width:auto!important;order:-1;}'   /* what is playing first, then the three buttons together on the right */
+      + S + ' #kil-radio #kr-tk-cur .kr-tkart{flex:0 0 auto!important;width:auto!important;height:56px!important;max-width:72px;border-radius:4px!important;object-fit:contain!important;}'   /* the WHOLE cover at its own shape (station covers are 2:3), never cropped (Joe 12-29) */
+      + S + ' #kr-drawer .kr-tcart,' + S + ' #kr-drawer .kr-st img{object-fit:contain;}'
       + S + ' #kil-radio #kr-tk-cur .kr-tkmeta{min-width:0;text-align:left;}'
-      + S + ' #kil-radio #kr-tk-cur .kr-tkt{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.8rem;}'
+      + S + ' #kil-radio #kr-tk-cur .kr-tkt{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;font-weight:600;}'
       + S + ' #kil-radio #kr-tk-cur .kr-tkp{font-size:.62rem;opacity:.8;}'
-      + S + ' #kil-radio .kr-nav,' + S + ' #kil-radio .kr-util{flex:0 0 44px;width:44px!important;height:44px!important;min-width:44px;min-height:44px;padding:0!important;border-radius:50%;font-size:1.3rem;}'
-      + S + ' #kil-radio .kr-nav{background:rgba(255,255,255,.08)!important;color:#fff!important;border:1px solid rgba(0,255,136,.34)!important;box-shadow:none!important;}'
+      + S + ' #kil-radio .kr-nav,' + S + ' #kil-radio .kr-util{flex:0 0 44px;width:44px!important;height:44px!important;min-width:44px;min-height:44px;padding:0!important;border-radius:50%;display:inline-flex!important;align-items:center;justify-content:center;}'
+      /* previous, next and speaker are one matching set: same size, same quiet fill, solid icons, no outlines */
+      + S + ' #kil-radio .kr-nav,' + S + ' #kil-radio #kr-mute{background:rgba(255,255,255,.1)!important;color:#fff!important;border:0!important;box-shadow:none!important;transition:background .15s,transform .15s;}'
+      + S + ' #kil-radio .kr-nav:active,' + S + ' #kil-radio #kr-mute:active{background:rgba(255,255,255,.22)!important;transform:scale(.94);}'
+      + S + ' #kil-radio .kr-nav:focus-visible,' + S + ' #kil-radio #kr-mute:focus-visible{outline:3px solid #00ff88;outline-offset:2px;}'
+      + S + ' #kil-radio #kr-mute[aria-pressed="true"]{background:#fff!important;color:#0a0a0f!important;}'
+      + S + ' #kil-radio .kr-nav svg,' + S + ' #kil-radio #kr-mute svg{display:block;width:22px!important;height:22px!important;}'
       /* ONE prev/next-track pair: the bar's. The drawer's NOW PLAYING copy (#kr-np-prev/#kr-np-next) would be a second pair for the same two actions. */
       + S + ' #kr-drawer .kr-npnav{display:none!important;}'
       + S + ' #kil-radio .kr-ctrls{flex:0 0 auto;display:flex;align-items:center;gap:2px;}'
-      + S + ' #radioPlay{flex:0 0 52px;width:52px!important;height:52px!important;min-width:52px;min-height:52px;margin:0!important;}'
-      + S + ' #radioPlay svg{width:26px;height:26px;}'
+      + 'html.kil-rsheet #radioPlay{display:none!important;}'
       + S + ' .rs-body{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 12px calc(12px + env(safe-area-inset-bottom,0px));}'
       /* the drawer's own tiles and queue, in flow; its desktop-only chrome (header, chat column) stays out of the sheet */
       + S + ' #kr-drawer{position:static!important;display:flex!important;flex-direction:column;transform:none!important;max-height:none!important;width:100%!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;}'
@@ -57,7 +64,7 @@
       + S + ' #kr-drawer .kr-st{min-width:44px;min-height:44px;}'
       + S + ' #kr-drawer .kr-railbtn,' + S + ' #kr-drawer .kr-npnav{min-width:44px;min-height:44px;}'
       + 'html.kil-rsheet body{padding-bottom:calc(var(--rs-visible,0px) + var(--rs-lift,0px));}'
-      + '@media (prefers-reduced-motion:reduce){' + S + '{transition:none;}}';
+      + '@media (prefers-reduced-motion:reduce){' + S + ',' + S + ' #kil-radio .kr-nav,' + S + ' #kil-radio #kr-mute{transition:none!important;}}';
     document.head.appendChild(st);
   }
 
@@ -76,7 +83,7 @@
   function measure() {
     var nav = document.getElementById('kil-bnav'); lift = 0;
     if (nav && getComputedStyle(nav).display !== 'none') { var r = nav.getBoundingClientRect(); if (r.height > 0 && r.height < 200) lift = Math.max(0, Math.round(window.innerHeight - r.top)); }
-    peekH = HANDLE + Math.max(64, peekHost.offsetHeight);
+    peekH = HANDLE + Math.max(68, peekHost.offsetHeight);
     fullH = Math.max(peekH + 120, Math.min(Math.round(window.innerHeight * 0.72), 640, window.innerHeight - lift - 16));
     root.style.setProperty('--rs-lift', lift + 'px'); root.style.setProperty('--rs-full', fullH + 'px');
   }
@@ -148,6 +155,14 @@
       else if (e.target === handleBtn && e.key === 'ArrowUp') { e.preventDefault(); step(1); }
       else if (e.target === handleBtn && e.key === 'ArrowDown') { e.preventDefault(); step(-1); }
     });
+    /* The speaker is the one on/off control here. Before the radio has ever played, a tap on it means "turn it on", not "mute": run the page's own start path and keep the tap from the mute handler. */
+    var started = false;
+    document.addEventListener('kil-radio-play', function (e) { if (e.detail && e.detail.playing) started = true; });
+    sheet.addEventListener('click', function (e) {
+      var sp = e.target && e.target.closest && e.target.closest('#kr-mute'), play = document.getElementById('radioPlay');
+      if (!sp || !play || started || sp.getAttribute('aria-pressed') === 'true') return;
+      e.stopPropagation(); e.preventDefault(); play.click();
+    }, true);
     window.addEventListener('resize', relayout);
     if (typeof ResizeObserver === 'function') { try { var ro = new ResizeObserver(relayout); ro.observe(peekHost); var nav = document.getElementById('kil-bnav'); if (nav) ro.observe(nav); } catch (e) {} }
     [400, 1200, 2500].forEach(function (t) { setTimeout(relayout, t); });
@@ -155,10 +170,13 @@
   function relayout() { if (!mounted || drag) return; measure(); apply(state, false); sheet.classList.remove('rs-dragging'); }
 
   /* ── reuse: move the EXISTING controls in (never create a second one) ── */
+  /* the bar's text arrows, redrawn as solid skip icons (same buttons, same handlers, same labels) */
+  function skipIcon(btn, d) { if (btn && !btn.querySelector('svg')) btn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + d + '"/></svg>'; }
   function adopt() {
-    var bar = document.getElementById('kil-radio'), play = document.getElementById('radioPlay');
+    var bar = document.getElementById('kil-radio');
     if (!bar) return false;
-    if (play && play.parentNode !== peekHost) peekHost.appendChild(play);
+    skipIcon(document.getElementById('kr-prev'), 'M6 5h2.4v14H6zM19 5.6v12.8a.7.7 0 0 1-1.1.6L9.4 12.6a.7.7 0 0 1 0-1.2L17.9 5a.7.7 0 0 1 1.1.6z');
+    skipIcon(document.getElementById('kr-next'), 'M15.6 5H18v14h-2.4zM5 5.6v12.8a.7.7 0 0 0 1.1.6l8.5-6.4a.7.7 0 0 0 0-1.2L6.1 5A.7.7 0 0 0 5 5.6z');
     if (bar.parentNode !== peekHost) peekHost.appendChild(bar);
     bar.style.removeProperty('display'); bar.style.removeProperty('bottom');
     return true;

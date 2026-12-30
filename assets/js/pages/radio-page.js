@@ -29,11 +29,29 @@
   var now = document.getElementById('radioNow');
   if (!play) return;
   var widget = null, busy = false, bound = false;
+  /* THE APP HAS NO PLAY BUTTON (radio-sheet.js hides it): the first touch anywhere starts the radio and the speaker button pauses/resumes it, so the copy says that instead. */
+  var APP = document.documentElement.classList.contains('kil-native');
+  function idle() {
+    if (!APP) return 'Press play to listen';
+    var sp = document.getElementById('kr-mute');
+    return sp && sp.getAttribute('aria-pressed') === 'true' ? 'Tap the speaker to listen' : 'Tap anywhere to listen';
+  }
+  if (APP) {
+    var lead = document.querySelector('#radioListen .rp-lead');
+    if (lead) lead.textContent = 'Live music from the KEEPITIL community.';
+    if (now) now.textContent = idle();
+    /* the touch that starts the radio also says so; if nothing plays within 12 s the idle line comes back */
+    document.addEventListener('pointerdown', function () {
+      if (!now || live) return;
+      now.textContent = 'Tuning in…';
+      setTimeout(function () { if (!live && /^Tuning in/.test(now.textContent)) now.textContent = idle(); }, 12000);
+    }, { capture: true, passive: true, once: true });
+  }
 
   function paint(on) {
     play.setAttribute('aria-pressed', on ? 'true' : 'false');
     play.setAttribute('aria-label', on ? 'Pause KEEPITIL Radio' : 'Play KEEPITIL Radio');
-    if (now && !on && !widget) now.textContent = 'Press play to listen';
+    if (now && !on && !widget) now.textContent = idle();
   }
   function title() {
     if (!widget || !now) return;
@@ -82,7 +100,7 @@
   document.addEventListener('kil-radio-play', function (e) {
     live = !!(e.detail && e.detail.playing); busy = false; paint(live);
     if (live && now) now.textContent = cur ? 'Now playing: ' + cur : 'Now playing';
-    else if (!live && now && /^Tuning in/.test(now.textContent)) now.textContent = 'Press play to listen';
+    else if (!live && now && (APP || /^Tuning in/.test(now.textContent))) now.textContent = idle();
   });
   document.addEventListener('kil-radio-state', function (e) {
     cur = (e.detail && e.detail.current) || cur;
@@ -91,7 +109,10 @@
   function viaRadio(force) { return typeof window.__kilRadioToggle === 'function' && window.__kilRadioToggle(force) === true; }
   play.addEventListener('click', function () {
     var wasOn = play.getAttribute('aria-pressed') === 'true';
-    if (viaRadio()) { if (!wasOn && now) now.textContent = 'Tuning in…'; return; }   /* the radio answers with kil-radio-play; show that it is working until it does */
+    if (viaRadio(wasOn ? undefined : 'play')) {   /* shown as stopped = start it, never toggle a stream that is just coming up back off */
+      if (!wasOn && now) now.textContent = 'Tuning in…';
+      return;   /* the radio answers with kil-radio-play; show that it is working until it does */
+    }
     if (busy) return;
     if (widget) {
       busy = true;

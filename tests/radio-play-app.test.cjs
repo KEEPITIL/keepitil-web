@@ -29,6 +29,7 @@ function world(pageSrc, { barWidgetReady = true } = {}) {
   const bar = w.document.createElement('div'); bar.id = 'kil-radio'; w.document.body.appendChild(bar);   // the bar the sheet adopts
   return { w, d: w.document, log, barW, bound };
 }
+const w2display = (d, el) => d.defaultView.getComputedStyle(el).display;
 function boot(wd, pageSrc, withToggle) {
   const { w, barW } = wd; w.__bar = barW;
   w.eval(SHEET); if (!w.document.getElementById('kil-rsheet')) w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
@@ -38,9 +39,9 @@ function boot(wd, pageSrc, withToggle) {
   barW.bind('pause', () => w.document.dispatchEvent(new w.CustomEvent('kil-radio-play', { detail: { playing: false } })));
 }
 
-test('FIX: after the sheet mounts and the bar widget is READY, tapping the sheet\'s PLAY reaches the radio widget (play), shows pause, and a second tap pauses; no second SC.Widget is built', () => {
+test('FIX: after the sheet mounts and the bar widget is READY, the page\'s start path (radioPlay, hidden in the app, run by the speaker) reaches the radio widget (play), shows pause, and a second tap pauses; no second SC.Widget is built', () => {
   const wd = world(PAGE); boot(wd, PAGE, true); const { d, log } = wd, btn = d.getElementById('radioPlay');
-  assert.equal(btn.closest('#kil-rsheet') !== null, true, 'the play button now lives in the sheet');
+  assert.equal(w2display(d, btn), 'none', 'the play button is not shown in the app');
   btn.click(); assert.equal(log.plays, 1, 'play reached the widget'); assert.equal(log.constructed, 0, 'no second widget'); assert.equal(btn.getAttribute('aria-pressed'), 'true');
   btn.click(); assert.equal(log.pauses, 1); assert.equal(btn.getAttribute('aria-pressed'), 'false');
 });
@@ -72,10 +73,10 @@ test('ART: in the app (html.kil-native) a site-path station image is made absolu
   assert.match(RADIO, /String\(krAbs\(pl\.art\)\)/, 'station tiles'); assert.match(RADIO, /kr-tcart" src="'\+krAbs\(nx\.art\)/, 'next-station card'); assert.match(RADIO, /function krSetThumb\(img,u\)\{ u=krAbs\(u\);/, 'bar/track thumbs');
 });
 
-test('FIX: while the radio is still starting, the page status says "Tuning in…" (not "Press play to listen"), then "Now playing" when the play event arrives; a stopped start returns to the idle text', () => {
+test('FIX: while the radio is still starting, the page status says "Tuning in…" (not the idle line), then "Now playing" when the play event arrives; a stopped start returns to the idle text', () => {
   const wd = world(PAGE); boot(wd, PAGE, true); const { w, d, barW } = wd, btn = d.getElementById('radioPlay'), now = d.getElementById('radioNow');
   barW.play = () => {};                                            // the widget accepted the command but has not started yet (loading)
-  now.textContent = 'Press play to listen'; btn.click(); assert.equal(now.textContent, 'Tuning in…');
+  assert.equal(now.textContent, 'Tap anywhere to listen', 'the app never says press play'); assert.doesNotMatch(d.querySelector('#radioListen .rp-lead').textContent, /press play/i); btn.click(); assert.equal(now.textContent, 'Tuning in…');
   w.document.dispatchEvent(new w.CustomEvent('kil-radio-play', { detail: { playing: true } })); assert.match(now.textContent, /^Now playing/); assert.equal(btn.getAttribute('aria-pressed'), 'true');
-  now.textContent = 'Tuning in…'; w.document.dispatchEvent(new w.CustomEvent('kil-radio-play', { detail: { playing: false } })); assert.equal(now.textContent, 'Press play to listen');
+  now.textContent = 'Tuning in…'; w.document.dispatchEvent(new w.CustomEvent('kil-radio-play', { detail: { playing: false } })); assert.equal(now.textContent, 'Tap anywhere to listen');
 });

@@ -15,3 +15,13 @@
   ! X-Frame-Options
   ! Content-Security-Policy
   Content-Security-Policy: frame-ancestors 'self' capacitor://localhost
+
+# TUITEA web app (/app/tuitea/app/): hosts the OAuth consent screen for AI apps, so it must never be framed (clickjacking), not even by
+# keepitil.com pages. Nothing in this repo frames it (tests/tuitea-app-frame-guard.test.cjs). The live headers come from the Cloudflare
+# Transform Rule: for /app/tuitea/app/ and below it must send  Content-Security-Policy: frame-ancestors 'none'  and  X-Frame-Options: DENY
+# (docs/cloudflare/tuitea-app-frame-deny.md). Live today (curl -I, 2026-12-30): SAMEORIGIN + frame-ancestors 'self' from the site-wide rule.
+/app/tuitea/app/*
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'

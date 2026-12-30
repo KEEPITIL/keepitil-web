@@ -96,9 +96,22 @@
       }, function () { return null; });
     } catch (e) { return Promise.resolve(null); }
   }
-  function send(sb, rec) {
-    try { return Promise.resolve(sb.from('event_registrations').insert(rec)).then(function (r) { return !(r && r.error); }, function () { return false; }); }
-    catch (e) { return Promise.resolve(false); }
+  /* The write goes through the kil_rsvp RPC: the server finds the event from the slug, refuses a private, password-protected, unpublished or
+     cancelled event, checks the fields, drops a honeypot hit, and updates this person's row instead of adding a second one.
+     A client with no rpc (an old embed) falls back to the direct insert, which the server's guard trigger holds to the same rules. */
+  function rpcArgs(rec, hp) {
+    var a = rec.answers || {};
+    return { p_slug: rec.event_slug, p_device: a.device || null, p_name: rec.buyer_name || null, p_email: rec.buyer_email || null, p_phone: a.phone || null,
+             p_show_name: a.show_name === 'true' ? true : (a.show_name === 'false' ? false : null), p_source: a.source || 'one_tap', p_hp: hp || null };
+  }
+  function send(sb, rec, hp) {
+    try {
+      if (sb && typeof sb.rpc === 'function') {
+        return Promise.resolve(sb.rpc('kil_rsvp', rpcArgs(rec, hp))).then(function (r) { return !!(r && !r.error && r.data && r.data.ok === true); }, function () { return false; });
+      }
+      if (hp) return Promise.resolve(true);                                   /* no server to tell: looks done, sends nothing */
+      return Promise.resolve(sb.from('event_registrations').insert(rec)).then(function (r) { return !(r && r.error); }, function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
   }
   /* One hit for the event page, and a conversion after a saved RSVP. No-op unless the client exposes rpc (the tests' fake does not). */
   function recordTraffic(sb, slug, kind) {
@@ -174,7 +187,6 @@
         f.appendChild(lab); f.appendChild(nm); f.appendChild(inp); f.appendChild(ph); f.appendChild(showL); f.appendChild(hp); f.appendChild(go); f.appendChild(priv); f.appendChild(err);
         f.addEventListener('submit', function (e) {
           e.preventDefault(); err.textContent = '';
-          if (hp.value) { state.email = true; write(store, ev.slug, { going: 1, sent: state.sent ? 1 : 0, email: 1 }); render(); return; }   /* bot: looks done, sends nothing */
           var v = inp.value.trim(), pv = ph.value.trim(), fname = firstName(nm.value), wantShow = !!show.checked;
           if (v && !validEmail(v)) { err.textContent = copy.emailBad; return; }
           if (!v && !pv) { err.textContent = copy.contactBad; return; }
@@ -185,7 +197,8 @@
           if (v) extra.email = v;
           if (fname) { extra.name = fname; extra.answers.show_name = wantShow ? 'true' : 'false'; }
           if (pv) extra.answers.phone = pv;
-          send(sb, buildRecord(ev, extra)).then(function (okk) { if (okk) recordTraffic(sb, ev.slug, 'conversion');
+          /* honeypot: a bot that fills every input sends it with the form; the SERVER drops the row (kil_rsvp p_hp), and the page looks done either way */
+          send(sb, buildRecord(ev, extra), hp.value).then(function (okk) { if (okk && !hp.value) recordTraffic(sb, ev.slug, 'conversion');
             if (okk) { state.email = true; if (fname && wantShow) ownName = fname; write(store, ev.slug, { going: 1, sent: state.sent ? 1 : 0, email: 1 }); render(); }
             else { go.disabled = false; err.textContent = copy.emailFail; }
           });

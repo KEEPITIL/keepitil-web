@@ -412,11 +412,22 @@
     if(_de.classList.contains('kil-app') && !window.__kilAppLoad){ window.__kilAppLoad=1;
       var _ag=null; try{ _ag=localStorage.getItem('kil-age-gate-v1'); }catch(e){}
       if(_ag!=='18+'){ _de.classList.add('kil-age-pending'); var _ap=document.createElement('style'); _ap.id='kil-age-pending-style'; _ap.textContent='.kil-app.kil-age-pending body>*:not(#kil-age-gate){visibility:hidden!important}'; document.head.appendChild(_ap); }
-      /* Fallback (Duet #753): if kil-app.js cannot load (one retry), or has not started within 8 s, the page is unhidden rather than left blank */
-      var _kaOff=function(){ if(window.KilApp) return; _de.classList.remove('kil-age-pending'); };
-      var _kaLoad=function(src, retry){ var _ka=document.createElement('script'); _ka.src=src; _ka.onerror=function(){ if(retry) _kaLoad(src+'&r=1', false); else _kaOff(); }; document.head.appendChild(_ka); };
-      _kaLoad('/assets/js/kil-app.js?v=20261230c', true);
-      setTimeout(_kaOff, 8000);
+      /* Fail CLOSED (Duet #756): every in-app rule (18+ gate, no shop / AI / games) lives in kil-app.js, so the page stays hidden until it has run.
+         If it cannot load (one retry) or has not run within 8 s, a "Couldn't load" screen with Try again (a reload) is drawn and the page stays
+         hidden; kil-app.js removes that screen if it still arrives late. */
+      _de.classList.add('kil-app-loading'); var _al=document.createElement('style'); _al.id='kil-app-loading-style'; _al.textContent='.kil-app.kil-app-loading body>*:not(#kil-app-fail){visibility:hidden!important}'; document.head.appendChild(_al);
+      var _kaFail=function(){ if(window.KilApp && window.KilApp.ready) return;
+        var draw=function(){ if(document.getElementById('kil-app-fail') || !document.body || (window.KilApp && window.KilApp.ready)) return;
+          var o=document.createElement('div'); o.id='kil-app-fail'; o.setAttribute('role','alert');
+          o.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0b0f;color:#fff;font:600 17px/1.4 system-ui,-apple-system,sans-serif;text-align:center;padding:24px';
+          var t=document.createElement('p'); t.style.margin='0'; t.textContent='Couldn\u2019t load';
+          var b=document.createElement('button'); b.type='button'; b.textContent='Try again'; b.style.cssText='font:inherit;min-height:44px;padding:12px 28px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer';
+          b.addEventListener('click', function(){ location.reload(); });
+          o.appendChild(t); o.appendChild(b); document.body.appendChild(o); };
+        if(document.body) draw(); else document.addEventListener('DOMContentLoaded', draw); };
+      var _kaLoad=function(src, retry){ var _ka=document.createElement('script'); _ka.src=src; _ka.onerror=function(){ if(retry) _kaLoad(src+'&r=1', false); else _kaFail(); }; document.head.appendChild(_ka); };
+      _kaLoad('/assets/js/kil-app.js?v=20261230d', true);
+      setTimeout(_kaFail, 8000);
     }
   }catch(e){}
   /* Customer feedback widget — V3 only (floating "Feedback" pill -> Supabase feedback table). Added 2026-07-10. */

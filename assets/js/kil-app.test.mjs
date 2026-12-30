@@ -149,19 +149,48 @@ function loaderPage({ fail = 0, boots = false } = {}) {
   w.setTimeout = (fn, ms) => { timers.push([fn, ms]); return timers.length; };
   const realAppend = w.HTMLHeadElement.prototype.appendChild;
   w.HTMLHeadElement.prototype.appendChild = function (el) {
-    if (el.tagName === 'SCRIPT') { loads.push(el.src); if (loads.length <= fail) el.onerror && el.onerror(); else if (boots) w.KilApp = {}; return el; }
+    if (el.tagName === 'SCRIPT') { loads.push(el.src); if (loads.length <= fail) el.onerror && el.onerror(); else if (boots) w.KilApp = { ready: true }; return el; }
     return realAppend.call(this, el);
   };
   w.eval(sh.slice(a, b));
-  return { w, loads, timers, pending: () => w.document.documentElement.classList.contains('kil-age-pending') };
+  const de = w.document.documentElement;
+  return { w, loads, timers, pending: () => de.classList.contains('kil-age-pending'), loading: () => de.classList.contains('kil-app-loading'), fail: () => w.document.getElementById('kil-app-fail') };
 }
-test('fallback: kil-app.js that fails to load is retried once, then the page is unhidden (never a blank app); one that starts keeps the gate', () => {
-  let p = loaderPage({ fail: 1, boots: true });
-  assert.equal(p.loads.length, 2); assert.match(p.loads[1], /kil-app\.js\?v=\w+&r=1$/); assert.equal(p.pending(), true, 'the retry worked: still hidden until the 18+ answer');
-  p.timers.forEach(([fn]) => fn()); assert.equal(p.pending(), true, 'kil-app started: the 8 s timer does not unhide it');
-  p = loaderPage({ fail: 2 }); assert.equal(p.loads.length, 2); assert.equal(p.pending(), false, 'two failures: unhidden');
-  p = loaderPage({ fail: 0, boots: false }); assert.equal(p.pending(), true);
-  const t = p.timers.find(([, ms]) => ms === 8000); assert.ok(t, 'an 8 s timer'); t[0](); assert.equal(p.pending(), false, 'loaded but never started: unhidden after 8 s');
+test('fail CLOSED (Duet #756): the page is hidden until kil-app.js has run, even with the 18+ answer already on the device; one retry', () => {
+  const p = loaderPage({ fail: 1, boots: true });
+  assert.equal(p.loads.length, 2); assert.match(p.loads[1], /kil-app\.js\?v=\w+&r=1$/);
+  assert.equal(p.loading(), true, 'hidden from the first frame'); assert.equal(p.w.document.getElementById('kil-app-loading-style').textContent.includes('body>*:not(#kil-app-fail){visibility:hidden!important}'), true);
+  p.timers.forEach(([fn]) => fn()); assert.equal(p.fail(), null, 'kil-app ran: the 8 s timer draws nothing');
+});
+test('fail CLOSED: two failed loads -> "Couldn\u2019t load" + Try again, page stays hidden (no unhide, so no ungated shop / AI / games)', () => {
+  const p = loaderPage({ fail: 2 });
+  assert.equal(p.loads.length, 2); const o = p.fail(); assert.ok(o, 'the screen is drawn');
+  assert.equal(o.querySelector('p').textContent, 'Couldn\u2019t load'); const b = o.querySelector('button'); assert.equal(b.textContent, 'Try again'); assert.equal(b.type, 'button');
+  assert.equal(o.getAttribute('role'), 'alert'); assert.equal(o.parentNode, p.w.document.body);
+  assert.equal(p.loading(), true, 'still hidden'); assert.equal(p.pending(), true, '18+ gate still pending');
+  p.timers.forEach(([fn]) => fn()); assert.equal(p.w.document.querySelectorAll('#kil-app-fail').length, 1, 'never drawn twice');
+  assert.match(readFileSync(join(root, 'keepitil-shell.js'), 'utf8'), /b\.addEventListener\('click', function\(\)\{ location\.reload\(\); \}\);/, 'Try again reloads');
+  assert.doesNotMatch(readFileSync(join(root, 'keepitil-shell.js'), 'utf8'), /_kaOff|classList\.remove\('kil-age-pending'\)/, 'the shell never unhides on its own');
+});
+test('fail CLOSED: loaded but not run within 8 s -> the screen; kil-app.js arriving LATE removes it and shows the page normally', async () => {
+  const p = loaderPage({ fail: 0, boots: false });
+  assert.equal(p.fail(), null); const t = p.timers.find(([, ms]) => ms === 8000); assert.ok(t, 'an 8 s timer'); t[0]();
+  assert.ok(p.fail()); assert.equal(p.loading(), true);
+  p.w.eval(readFileSync(join(root, 'assets/js/kil-app.js'), 'utf8'));
+  await new Promise((r) => (p.w.document.readyState !== 'loading' ? r() : p.w.document.addEventListener('DOMContentLoaded', () => r())));
+  assert.equal(p.fail(), null, 'late load: screen removed'); assert.equal(p.loading(), false, 'page shown'); assert.equal(p.w.KilApp.ready, true);
+  assert.ok(p.w.document.getElementById('kil-age-gate'), 'and runs normally: the 18+ question is up');
+  t[0](); assert.equal(p.fail(), null, 'a later timer does not bring it back');
+});
+test('script form submits (form.submit / requestSubmit) follow the same route check in the app', async () => {
+  const p = await page('<form id="f1" action="/shop/cart"></form><form id="f2" action="/apply"></form><form id="f3"><button id="b3" formaction="https://buy.stripe.com/x">pay</button></form><form id="f4" action="https://www.amazon.com/dp/1"></form>', { path: '/', store: OK });
+  const F = p.w.HTMLFormElement.prototype; assert.equal(F.submit.__kilApp, true, 'wrapped at boot'); assert.equal(F.requestSubmit.__kilApp, true);
+  const sent = []; F.submit = function () { sent.push(['submit', this.id]); }; F.requestSubmit = function (s) { sent.push(['requestSubmit', this.id, s && s.id]); };
+  p.w.KilApp.guardForms(p.w); p.w.KilApp.guardForms(p.w);
+  const $ = (id) => p.d.getElementById(id);
+  $('f1').submit(); $('f4').submit(); $('f2').submit(); $('f3').requestSubmit($('b3')); $('f1').requestSubmit(); $('f2').requestSubmit();
+  assert.deepEqual(sent, [['submit', 'f2'], ['requestSubmit', 'f2', undefined]], '/shop, amazon, and a stripe formaction never go; /apply does');
+  $('f2').setAttribute('action', '/games/x'); $('f2').submit(); assert.equal(sent.length, 2, 'an action changed by script is checked at submit time');
 });
 test('window.open and form submits follow the link rules in the app: hidden pages and store / payment hosts never open; others do', async () => {
   const p = await page('<form id="f1" action="/shop/cart"><button id="b1">go</button></form><form id="f2" action="/apply"></form><form id="f3"><button id="b3" formaction="https://buy.stripe.com/x">pay</button></form>', { path: '/', store: OK });

@@ -215,6 +215,21 @@
     var wrapped = function (url) { if (url != null && hiddenHref(String(url))) return null; return orig.apply(win, arguments); };
     wrapped.__kilApp = true; win.open = wrapped;
   }
+  /* script submits (form.submit() fires no submit event; requestSubmit does, but is wrapped too) follow the same rule (Duet #756) */
+  function guardForms(win) {
+    var F = win.HTMLFormElement && win.HTMLFormElement.prototype; if (!F) return;
+    ['submit', 'requestSubmit'].forEach(function (k) {
+      var orig = F[k]; if (typeof orig !== 'function' || orig.__kilApp) return;
+      var wrapped = function (submitter) {
+        var sub = k === 'requestSubmit' && submitter && submitter.getAttribute ? submitter.getAttribute('formaction') : null;
+        var act = sub || (this && this.getAttribute ? this.getAttribute('action') : '') || '';
+        if (act && hiddenHref(act)) return undefined;
+        return orig.apply(this, arguments);
+      };
+      wrapped.__kilApp = true; F[k] = wrapped;
+    });
+  }
+  api.guardForms = guardForms;
   function onSubmit(e) {
     var f = e.target; if (!f || !f.getAttribute) return;
     var sub = e.submitter && e.submitter.getAttribute && e.submitter.getAttribute('formaction');
@@ -229,7 +244,7 @@
     if (HIDDEN_PATHS.test(p)) { location.replace('/'); return; }
     addStyle();
     if (isEventPage() && delivery() !== 'in_person') de.classList.add('kil-ev-hold');   /* no Buy flash before the server answers */
-    guardOpen(window);
+    guardOpen(window); guardForms(window);
     document.addEventListener('click', onClick, true);
     document.addEventListener('submit', onSubmit, true);
     function ready() {
@@ -238,6 +253,9 @@
       if (window.MutationObserver) new MutationObserver(function () { try { hideSocialDivider(document); hideLinks(document); fixTickets(document); } catch (_) {} })
         .observe(document.body, { childList: true, subtree: true });
       document.addEventListener('kil:event-delivery', function () { try { fixTickets(document); } catch (_) {} });
+      /* every rule is in place: show the page (the shell kept it hidden), and drop a "Couldn't load" screen if this arrived late */
+      api.ready = true; de.classList.remove('kil-app-loading');
+      var fail = document.getElementById('kil-app-fail'); if (fail && fail.parentNode) fail.parentNode.removeChild(fail);
     }
     try { if (ageState(window.localStorage) !== 'ok') de.classList.add('kil-age-pending'); } catch (_) {}
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();

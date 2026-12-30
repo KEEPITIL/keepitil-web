@@ -13,8 +13,8 @@ const SRC = readFileSync(join(root, 'assets/js/kil-app.js'), 'utf8');
 const wins = [];
 after(() => { for (const w of wins) w.close(); });
 
-async function page(body, { app = true, path = '/event?e=x', store = {} } = {}) {
-  const dom = new JSDOM(`<!doctype html><html${app ? ' class="kil-app"' : ''}><head></head><body>${body}</body></html>`, { url: 'https://keepitil.com' + path, runScripts: 'outside-only' });
+async function page(body, { app = true, path = '/event?e=x', store = {}, delivery = null } = {}) {
+  const dom = new JSDOM(`<!doctype html><html${app ? ' class="kil-app"' : ''}${delivery ? ` data-kil-event-delivery="${delivery}"` : ''}><head></head><body>${body}</body></html>`, { url: 'https://keepitil.com' + path, runScripts: 'outside-only' });
   const w = dom.window; wins.push(w);
   for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, v);
   const nav = []; w.__nav = nav;
@@ -49,27 +49,63 @@ test('18+ gate: first use shows it over a hidden page; "18 or older" is remember
   const again = await page('<main>x</main>', { path: '/', store: { 'kil-age-gate-v1': 'under' } }); assert.ok(again.d.getElementById('kil-age-gate'), 'under 18 comes back on every page');
   const done = await page('<main>x</main>', { path: '/', store: OK }); assert.equal(done.d.getElementById('kil-age-gate'), null); assert.ok(!done.d.documentElement.classList.contains('kil-age-pending'));
 });
-test('ticket links: a non-partner outside host becomes ONE "Tickets sold by the organizer" line and the leaving line goes; a partner link stays', async () => {
-  const p = await page('<div id="row"><a class="cta cta-tix" data-kt="ticket_click" href="https://seatgeek.com/e/1">Get tickets</a><a class="cta cta-vip" data-kt="vip_click" href="https://seatgeek.com/e/1">VIP</a></div><p id="ev-leaving">Opens seatgeek.com</p>', { store: OK });
+const IN = { 'kil-age-gate-v1': '18+' };
+test('ticket links (server said in-person): a non-partner outside host becomes ONE "Tickets sold by the organizer" line and the leaving line goes; a partner link stays', async () => {
+  const o = { store: IN, delivery: 'in_person' };
+  const p = await page('<div id="row"><a class="cta cta-tix" data-kt="ticket_click" href="https://seatgeek.com/e/1">Get tickets</a><a class="cta cta-vip" data-kt="vip_click" href="https://seatgeek.com/e/1">VIP</a></div><p id="ev-leaving">Opens seatgeek.com</p>', o);
   assert.equal(p.d.querySelectorAll('.kil-tix-note').length, 1); assert.equal(p.d.querySelector('.kil-tix-note').textContent, 'Tickets sold by the organizer');
   assert.equal(p.d.getElementById('ev-leaving'), null);
   for (const a of p.d.querySelectorAll('#row a')) assert.equal(shown(p, a), false);
-  const q = await page('<a class="cta-tix" id="t" href="https://posh.vip/e/abc">Tickets</a><p id="ev-leaving">x</p>', { store: OK });
+  const q = await page('<a class="cta-tix" id="t" href="https://posh.vip/e/abc">Tickets</a><p id="ev-leaving">x</p>', o);
   assert.ok(shown(q, q.d.getElementById('t'))); assert.ok(q.d.getElementById('ev-leaving')); assert.equal(q.d.querySelector('.kil-tix-note'), null);
-  const own = await page('<a class="cta-tix" id="t" href="#sec-tickets">Buy tickets</a>', { store: OK }); assert.ok(shown(own, own.d.getElementById('t')), 'the site\'s own checkout button stays');
-  const online = await page('<div id="ev-venue">Livestream</div><a class="cta-tix" id="t" href="https://seatgeek.com/e/1">x</a>', { store: OK }); assert.ok(shown(online, online.d.getElementById('t')), 'online events are left alone');
+  const own = await page('<div id="ev-tixfoot"><button id="tf-buy">Buy tickets</button></div><a class="cta-tix" id="t" href="#sec-tickets">Buy tickets</a>', o);
+  assert.ok(shown(own, own.d.getElementById('t'))); assert.ok(shown(own, own.d.getElementById('tf-buy')), 'in-person: the site\'s own Buy (Stripe, in the Safari view) stays');
 });
-test('partner interstitial: first tap asks (Cancel stays, Continue goes and is remembered per partner); look-alike hosts are not partners', async () => {
-  const p = await page('<a class="cta-tix" id="t" href="https://www.eventbrite.com/e/1">Tickets</a>', { store: OK });
-  assert.equal(click(p, p.d.getElementById('t')).defaultPrevented, true);
-  const box = p.d.getElementById('kil-leaving'); assert.ok(box); assert.match(box.textContent, /sold by Eventbrite\. KEEPITIL does not process that payment\./);
-  click(p, [...box.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')); assert.equal(p.d.getElementById('kil-leaving'), null); assert.deepEqual(p.nav, []);
-  click(p, p.d.getElementById('t')); click(p, [...p.d.querySelectorAll('#kil-leaving button')].find((b) => b.textContent === 'Continue'));
-  assert.deepEqual(p.nav, ['https://www.eventbrite.com/e/1']); assert.equal(p.w.localStorage.getItem('kil-partner-ok:Eventbrite'), '1');
-  click(p, p.d.getElementById('t')); assert.equal(p.d.getElementById('kil-leaving'), null); assert.deepEqual(p.nav, ['https://www.eventbrite.com/e/1', 'https://www.eventbrite.com/e/1'], 'second time: straight through');
-  const K = p.w.KilApp;
-  for (const h of ['https://evilposh.vip/x', 'https://posh.vip.evil.example/x', 'http://posh.vip/x', 'https://u:p@posh.vip/x', 'https://posh.vip:8443/x']) assert.equal(K.partnerFor(h), null, h);
-  for (const [h, n] of [['https://posh.vip/e', 'Posh'], ['https://ra.co/events/1', 'Resident Advisor'], ['https://dice.fm/event/x', 'DICE']]) assert.equal(K.partnerFor(h), n);
+test('3.1.3(e) in-person only (Echo): a server-ONLINE event shows no Buy and no ticket link of any kind, only "Get tickets on keepitil.com" (no link); a tap goes nowhere', async () => {
+  const body = '<section id="ev-tickets"><div class="tixrow">GA</div><div class="tixrow free">Free</div></section><div id="ev-tixfoot"><button id="tf-buy">Buy tickets</button></div>'
+    + '<a class="cta cta-tix" id="own" href="#sec-tickets">Buy</a><a class="cta-tix" id="pt" href="https://posh.vip/e/1">Tickets</a><a class="cta-tix" id="ext" href="https://seatgeek.com/e/1">Tickets</a><p id="ev-leaving">x</p>';
+  const p = await page(body, { store: IN, delivery: 'online' });
+  for (const id of ['tf-buy', 'ev-tixfoot', 'own', 'pt', 'ext']) assert.equal(shown(p, p.d.getElementById(id)), false, id);
+  assert.equal(shown(p, p.d.querySelector('.tixrow:not(.free)')), false); assert.ok(shown(p, p.d.querySelector('.tixrow.free')), 'free RSVP rows stay');
+  const n = p.d.getElementById('kil-online-tix'); assert.equal(n.textContent, 'Get tickets on keepitil.com'); assert.equal(n.querySelector('a'), null); assert.equal(n.closest('a'), null);
+  assert.equal(click(p, p.d.getElementById('pt')).defaultPrevented, true); assert.equal(p.d.getElementById('kil-leaving'), null); assert.deepEqual(p.nav, []);
+  // page text that SAYS livestream does not matter: only the server answer does
+  const t = await page('<div id="ev-venue">Livestream</div><a class="cta-tix" id="x" href="https://seatgeek.com/e/1">x</a>', { store: IN, delivery: 'in_person' });
+  assert.equal(shown(t, t.d.getElementById('x')), false); assert.equal(t.d.querySelectorAll('.kil-tix-note').length, 1, 'treated by the server answer (in-person), not the word "Livestream"');
+});
+test('no server answer yet (or none at all): Buy and outside ticket links are held (fail closed); the answer arriving later releases or blocks them', async () => {
+  const body = '<div id="ev-tixfoot"><button id="tf-buy">Buy tickets</button></div><a class="cta-tix" id="pt" href="https://posh.vip/e/1">Tickets</a>';
+  const p = await page(body, { store: IN });
+  assert.equal(shown(p, p.d.getElementById('tf-buy')), false); assert.equal(p.d.getElementById('pt').style.visibility, 'hidden');
+  assert.equal(click(p, p.d.getElementById('pt')).defaultPrevented, true); assert.equal(p.d.getElementById('kil-leaving'), null, 'no way out before the answer');
+  p.d.documentElement.setAttribute('data-kil-event-delivery', 'in_person'); p.d.dispatchEvent(new p.w.CustomEvent('kil:event-delivery'));
+  assert.ok(shown(p, p.d.getElementById('tf-buy'))); assert.equal(p.d.getElementById('pt').style.visibility, '');
+  click(p, p.d.getElementById('pt')); assert.ok(p.d.getElementById('kil-leaving'), 'in-person partner: the leaving note');
+  const q = await page(body, { store: IN });
+  q.d.documentElement.setAttribute('data-kil-event-delivery', 'online'); q.d.dispatchEvent(new q.w.CustomEvent('kil:event-delivery'));
+  assert.equal(shown(q, q.d.getElementById('tf-buy')), false); assert.ok(q.d.getElementById('kil-online-tix'));
+});
+test('off the event page (Discover cards, profiles): outside ticket buttons are hidden and a tap goes nowhere; site links stay', async () => {
+  const p = await page('<div class="evx-actions"><a class="cta-tix" id="pt" href="https://posh.vip/e/1">Tickets</a><a class="cta-tix" id="in" href="/event?e=x">Details</a></div>', { path: '/', store: IN });
+  assert.equal(shown(p, p.d.getElementById('pt')), false); assert.ok(shown(p, p.d.getElementById('in')));
+  assert.equal(click(p, p.d.getElementById('pt')).defaultPrevented, true); assert.equal(p.d.getElementById('kil-leaving'), null);
+});
+test('kil-event-policies.js sets the delivery from the SERVER answer: online_url set -> online, answered without it -> in_person, an error or no row -> unknown', async () => {
+  const P = readFileSync(join(root, 'assets/js/kil-event-policies.js'), 'utf8');
+  const dom = new JSDOM('<!doctype html><html><body><div id="pol"></div></body></html>', { url: 'https://keepitil.com/event?e=x', runScripts: 'outside-only' }); const w = dom.window; wins.push(w);
+  w.eval(P); const K = w.KilEventPolicies; const seen = []; w.document.addEventListener('kil:event-delivery', (e) => seen.push(e.detail.delivery));
+  const sb = (ans) => ({ rpc: () => Promise.resolve(ans) });
+  assert.equal(await K.check(sb({ data: { online_url: 'https://stream.example/x', age_policy: null } }), 'x'), 'online');
+  assert.equal(await K.check(sb({ data: { online_url: null, age_policy: '21_plus' } }), 'x'), 'in_person');
+  assert.equal(await K.check(sb({ error: { message: 'nope' } }), 'x'), 'unknown');
+  assert.equal(await K.check(sb({ data: null }), 'x'), 'unknown');
+  assert.equal(await K.check({ rpc: () => Promise.reject(new Error('net')) }, 'x'), 'unknown');
+  await K.load(sb({ data: { online_url: 'https://stream.example/x' } }), 'x', w.document.getElementById('pol'));
+  assert.equal(w.document.documentElement.getAttribute('data-kil-event-delivery'), 'online');
+  assert.deepEqual(seen, ['online', 'in_person', 'unknown', 'unknown', 'unknown', 'online']);
+  const ep = readFileSync(join(root, 'assets/js/event-page.js'), 'utf8');
+  assert.match(ep, /if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\); else window\.KilEventPolicies\.check\(sb, ev\.slug\);/, 'imported events get the answer too');
+  assert.doesNotMatch(readFileSync(join(root, 'assets/js/kil-app.js'), 'utf8'), /livestream|webinar|virtual/i, 'no client guess from page words');
 });
 test('shop, services, early access, games, Earn, the app catalog, store/affiliate hosts and the AI chat are hidden in the app; a tap does nothing; their pages go home', async () => {
   const links = ['/shop/', '/services', '/early-access', '/games/aow/', '/earn/', '/app/', '/apps/', 'https://keepitil.com/shop/x', 'https://www.illestratedlifestyle.com/collections/all', 'https://x.myshopify.com/', 'https://buy.stripe.com/abc', 'https://www.amazon.com/?tag=x', 'https://freecash.com/r/x'];
@@ -82,7 +118,7 @@ test('shop, services, early access, games, Earn, the app catalog, store/affiliat
   assert.deepEqual((await page('', { path: '/apply', store: OK })).nav, [], '/apply is not /app');
 });
 test('links added later (the event page renders after load) are handled too', async () => {
-  const p = await page('<div id="host"></div>', { store: OK });
+  const p = await page('<div id="host"></div>', { store: OK, delivery: 'in_person' });
   const a = p.d.createElement('a'); a.className = 'cta-tix'; a.href = 'https://ticketmaster.com/e/1'; a.textContent = 'Tickets'; p.d.getElementById('host').appendChild(a);
   const s = p.d.createElement('a'); s.href = '/shop/'; p.d.getElementById('host').appendChild(s);
   await new Promise((r) => setTimeout(r, 0));

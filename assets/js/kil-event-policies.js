@@ -51,14 +51,38 @@
       } catch (e) { resolve(false); }
     });
   }
+  /* The server's delivery answer for this event, for the in-app ticket rule (assets/js/kil-app.js, App Review 3.1.3(e): in-person events only):
+     html[data-kil-event-delivery] = "online" (events.online_url is set) | "in_person" (the server answered, no online link) | "unknown" (no answer),
+     plus a "kil:event-delivery" event. Never a guess from the page text. */
+  function delivery(slug, r) {
+    var v = 'unknown';
+    if (r && !r.error && r.data && typeof r.data === 'object') v = httpsUrl(r.data.online_url) || (typeof r.data.online_url === 'string' && r.data.online_url.trim()) ? 'online' : 'in_person';
+    try {
+      var d = typeof document !== 'undefined' ? document : null;
+      if (d && d.documentElement) {
+        d.documentElement.setAttribute('data-kil-event-delivery', v);
+        var Ev = d.defaultView && d.defaultView.CustomEvent;
+        if (Ev) d.dispatchEvent(new Ev('kil:event-delivery', { detail: { slug: slug, delivery: v } }));
+      }
+    } catch (e) { /* the page still works */ }
+    return v;
+  }
   /* the event page: ask for this slug's policies and paint them; any failure leaves el hidden */
   function load(sb, slug, el) {
     return new Promise(function (resolve) {
       try {
         Promise.resolve(sb.rpc('get_event_policies', { p_slug: slug })).then(function (r) {
+          delivery(slug, r);
           var p = r && !r.error ? parse(r.data) : null; render(el, p); resolve(p);
-        }, function () { resolve(null); });
-      } catch (e) { resolve(null); }
+        }, function () { delivery(slug, null); resolve(null); });
+      } catch (e) { delivery(slug, null); resolve(null); }
+    });
+  }
+  /* imported events (no policy line drawn): the delivery answer only */
+  function check(sb, slug) {
+    return new Promise(function (resolve) {
+      try { Promise.resolve(sb.rpc('get_event_policies', { p_slug: slug })).then(function (r) { resolve(delivery(slug, r)); }, function () { resolve(delivery(slug, null)); }); }
+      catch (e) { resolve(delivery(slug, null)); }
     });
   }
   /* the wizard: payload keys from the three controls ({} when the block is not in use) */
@@ -69,6 +93,6 @@
       online_url: onlineEl ? httpsUrl(onlineEl.value) : null
     };
   }
-  var api = { AGE: AGE, REFUND: REFUND, httpsUrl: httpsUrl, parse: parse, line: line, render: render, supported: supported, load: load, fromForm: fromForm };
+  var api = { AGE: AGE, REFUND: REFUND, httpsUrl: httpsUrl, parse: parse, line: line, render: render, supported: supported, load: load, check: check, delivery: delivery, fromForm: fromForm };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilEventPolicies = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,6 +13,7 @@
   'use strict';
   var COPY = {   /* Muse's approved strings (Grok 2026-11-25 5:08); change copy ONLY here */
     tap: "I'm going",
+    noDevice: "RSVP isn't available in this browser. Try another browser to RSVP.",   /* KODE 12-30 (Duet #755); new string, Muse to approve */
     done: "You're in - see you there.",
     doneSub: '',                      /* no upsell and no extra line under the confirmation */
     count: function (n) { return n + ' going'; },
@@ -56,13 +57,26 @@
   function write(store, slug, obj) { try { if (store) store.setItem(KEY + slug, JSON.stringify(obj)); } catch (e) { /* private mode: the page still confirms */ } }
 
   /* A random id kept on the device (never derived from the person): both rows of one person (the tap and the optional email follow-up) carry it, so get_event_social can count that person ONCE. */
-  function deviceId(store) {
+  /* Only a cryptographic source (Duet #755): the id is the only proof that an RSVP row is this browser's, so it must not be guessable.
+     randomUUID, else getRandomValues; with neither, null, and the page offers no RSVP (never a guessable id). */
+  function randomId(c) {
+    try { if (c && typeof c.randomUUID === 'function') return c.randomUUID(); } catch (e) { /* fall through */ }
+    try {
+      if (c && typeof c.getRandomValues === 'function') {
+        var b = c.getRandomValues(new Uint8Array(16)), h = '';
+        for (var i = 0; i < b.length; i++) h += ('0' + b[i].toString(16)).slice(-2);
+        return h;
+      }
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+  function deviceId(store, c) {
     var id = null;
     try { id = store && store.getItem(DEVKEY); } catch (e) { id = null; }
     if (id && /^[a-z0-9-]{8,64}$/.test(id)) return id;
     if (memDevice && !store) return memDevice;
-    try { id = (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID() : null; } catch (e) { id = null; }
-    if (!id) { id = ''; for (var i = 0; i < 4; i++) id += Math.random().toString(36).slice(2, 10); id = id.slice(0, 32); }
+    id = randomId(arguments.length > 1 ? c : root.crypto);
+    if (!id) return null;
     try { if (store) store.setItem(DEVKEY, id); } catch (e) { /* private mode: this page view keeps one id in memory */ }
     memDevice = id;
     return id;
@@ -140,7 +154,8 @@
     var going = opts.going || null;                      /* the "N going" badge element, if the page has one */
     var store = safeStore(opts.store);
     var saved = read(store, ev.slug);
-    var device = deviceId(store);
+    var device = deviceId(store, opts.crypto !== undefined ? opts.crypto : root.crypto);
+    if (!device) { host.textContent = ''; host.appendChild(el(doc, 'p', 'rsvp-ok', copy.noDevice)); host.style.display = ''; return null; }   /* no safe id: no RSVP */
     var who = identity(sb);   /* one session lookup per mount: the note under the button and the row sent on the tap use the same answer */
     var state = { going: !!(saved && saved.going), sent: !!(saved && saved.sent), email: !!(saved && saved.email), shared: !!(saved && saved.shared) };
     var names = [], ownName = '';   /* first names of guests who ticked "show my name" (public RPC), plus this visitor's own once they tick it; kept in memory only, never written to storage */

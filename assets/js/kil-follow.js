@@ -6,7 +6,11 @@
    What gets followed is a real KEEPITIL profile, never a made-up one:
      <div data-kil-follow-artist="djai">         artist page: the artist slug, only when it is a published profile
      <div data-kil-follow-venue>                  venue page: the venue's owner_handle (from ?v=<slug>), only when it is a published profile
-   With no profile to follow the mount stays empty and hidden. */
+   With no profile to follow the mount stays empty and hidden.
+   Venue pages (Echo 12-30): the venue's own events and the owner's other events are not told apart yet, so the button says who is followed:
+   "Follow <owner name>" (or "Follow organizer"), never a bare "Follow" that reads as the venue. Artist pages follow the artist's own profile.
+   Push is a SEPARATE yes: following only puts new events in the bell. A follower who wants a push alert for this profile ticks
+   "Also send me a push alert" (kil_follow_push, own row only, default off). Until that RPC exists the box is not shown. */
 (function () {
   'use strict';
   var SB_URL = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
@@ -14,18 +18,19 @@
   var SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
   function cleanSlug(s) { s = String(s == null ? '' : s).trim().toLowerCase(); return SLUG_RE.test(s) ? s : ''; }
-  function label(following, n) { return (following ? 'Following' : 'Follow') + (n > 0 ? ' \u00b7 ' + n : ''); }
+  function label(following, n, who) { return (following ? 'Following' : 'Follow') + (who ? ' ' + who : '') + (n > 0 ? ' \u00b7 ' + n : ''); }
+  function cleanName(s) { s = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim(); return s.length > 40 ? s.slice(0, 39) + '\u2026' : s; }
 
   function rest(path) {
     return fetch(SB_URL + '/rest/v1/' + path, { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } })
       .then(function (r) { if (!r || r.ok === false) throw new Error('http'); return r.json(); });
   }
-  /* a published profile with this slug, or '' */
+  /* a published profile with this slug: { slug, name }, or null */
   function profileExists(slug) {
-    if (!slug) return Promise.resolve('');
-    return rest('profile_meta?select=slug&status=eq.published&slug=eq.' + encodeURIComponent(slug) + '&limit=1')
-      .then(function (rows) { return Array.isArray(rows) && rows.length && rows[0].slug === slug ? slug : ''; })
-      .catch(function () { return ''; });
+    if (!slug) return Promise.resolve(null);
+    return rest('profile_meta?select=slug,display_name&status=eq.published&slug=eq.' + encodeURIComponent(slug) + '&limit=1')
+      .then(function (rows) { return Array.isArray(rows) && rows.length && rows[0].slug === slug ? { slug: slug, name: cleanName(rows[0].display_name) } : null; })
+      .catch(function () { return null; });
   }
   function venueOwner(vslug) {
     if (!vslug) return Promise.resolve('');
@@ -44,15 +49,37 @@
     return window.__kilFollowSB || null;
   }
 
-  function mount(host, slug, sb) {
-    var state = { following: false, n: 0, session: null, busy: false };
+  function mount(host, slug, sb, who) {
+    var state = { following: false, n: 0, session: null, busy: false, push: null };
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'kil-follow-btn';
     var note = document.createElement('p'); note.className = 'kil-follow-note'; note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite');
+    /* the separate push yes: shown only to a signed-in follower, and only when the server answers kil_follow_push */
+    var pushRow = document.createElement('label'); pushRow.className = 'kil-follow-push'; pushRow.hidden = true;
+    var box = document.createElement('input'); box.type = 'checkbox';
+    var boxText = document.createElement('span'); boxText.textContent = 'Also send me a push alert when they post an event';
+    pushRow.appendChild(box); pushRow.appendChild(boxText);
+    function readPush() {
+      if (!state.session || !state.following) { state.push = null; return Promise.resolve(); }
+      return Promise.resolve(sb.rpc('kil_follow_push', { p_slug: slug, p_on: null })).then(function (r) {
+        state.push = (r && !r.error && typeof r.data === 'boolean') ? r.data : null;
+      }).catch(function () { state.push = null; }).then(draw);
+    }
+    box.addEventListener('change', function () {
+      var want = box.checked; box.disabled = true;
+      Promise.resolve(sb.rpc('kil_follow_push', { p_slug: slug, p_on: want })).then(function (r) {
+        if (!r || r.error || typeof r.data !== 'boolean') { note.textContent = 'That did not go through. Try again.'; return; }
+        state.push = r.data;
+        note.textContent = state.push ? 'Push alerts on for this profile. Push must also be on for this device in Settings.' : 'Push alerts off for this profile. New events still show in your notifications.';
+      }).catch(function () { note.textContent = 'That did not go through. Try again.'; })
+        .then(function () { box.disabled = false; draw(); });
+    });
     function draw() {
-      btn.textContent = label(state.following, state.n);
+      btn.textContent = label(state.following, state.n, who);
       btn.setAttribute('aria-pressed', state.following ? 'true' : 'false');
       btn.classList.toggle('on', state.following);
       btn.disabled = state.busy;
+      pushRow.hidden = !(state.following && typeof state.push === 'boolean');
+      box.checked = state.push === true;
     }
     function stats() {
       return sb.rpc('get_profile_stats', { p_slug: slug }).then(function (r) {
@@ -76,15 +103,17 @@
         if (r && r.error) { note.textContent = 'That did not go through. Try again.'; return; }
         state.following = !state.following; state.n = Math.max(0, state.n + (state.following ? 1 : -1));
         note.textContent = state.following ? 'Following. New events from them show up in your notifications.' : 'Unfollowed.';
+        if (!state.following) state.push = null;
       }).catch(function () { note.textContent = 'That did not go through. Try again.'; })
-        .then(function () { state.busy = false; draw(); });
+        .then(function () { state.busy = false; draw(); return readPush(); });
     });
     draw();
-    host.textContent = ''; host.appendChild(btn); host.appendChild(note); host.hidden = false;
+    host.textContent = ''; host.appendChild(btn); host.appendChild(pushRow); host.appendChild(note); host.hidden = false;
     return Promise.resolve(sb.auth && sb.auth.getSession ? sb.auth.getSession() : null)
       .then(function (r) { state.session = (r && r.data && r.data.session) || null; })
       .catch(function () { state.session = null; })
       .then(stats)
+      .then(readPush)
       .then(function () { return { slug: slug, state: state }; });
   }
 
@@ -95,13 +124,13 @@
     var pick;
     if (host.hasAttribute('data-kil-follow-venue')) {
       var v = ''; try { v = cleanSlug(new URLSearchParams(location.search).get('v')); } catch (e) { v = ''; }
-      pick = venueOwner(v).then(profileExists);
+      pick = venueOwner(v).then(profileExists).then(function (p) { return p && { slug: p.slug, who: p.name || 'organizer' }; });
     } else {
-      pick = profileExists(cleanSlug(host.getAttribute('data-kil-follow-artist')));
+      pick = profileExists(cleanSlug(host.getAttribute('data-kil-follow-artist'))).then(function (p) { return p && { slug: p.slug, who: '' }; });
     }
-    return pick.then(function (slug) {
-      if (!slug) return null;                              /* nothing real to follow: no button */
-      return ensureSupa().then(function () { var sb = client(); return sb ? mount(host, slug, sb) : null; });
+    return pick.then(function (p) {
+      if (!p) return null;                                 /* nothing real to follow: no button */
+      return ensureSupa().then(function () { var sb = client(); return sb ? mount(host, p.slug, sb, p.who) : null; });
     });
   }
   function css() {
@@ -111,6 +140,8 @@
       + '.kil-follow-btn{font:800 .9rem/1 Inter,system-ui,sans-serif;letter-spacing:.04em;min-height:44px;padding:0 20px;border-radius:999px;cursor:pointer;'
       + 'border:1.5px solid var(--accent,#00b4ff);background:transparent;color:var(--accent,#00b4ff)}'
       + '.kil-follow-btn.on{background:var(--accent,#00b4ff);color:#0a0a12}.kil-follow-btn:disabled{opacity:.6;cursor:default}'
+      + '.kil-follow-push{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:.85rem;color:#d8d4e8;cursor:pointer}.kil-follow-push[hidden]{display:none}'
+      + '.kil-follow-push input{width:20px;height:20px;accent-color:var(--accent,#00b4ff)}'
       + '.kil-follow-note{margin:6px 0 0;font-size:.8rem;color:#b6b2c8;min-height:1em}';
     document.head.appendChild(s);
   }

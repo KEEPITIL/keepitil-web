@@ -105,6 +105,21 @@
     return out;
   }
 
+  /* "Springfield, IL" / ("Springfield", "Illinois") -> "springfield|il". The state comes from the explicit argument (an event row's state column) or a
+     state suffix on the text (a venue's "City, ST"). A blank city or an unknown state gives '' (no key), so such places never match anything. */
+  function placeKey(cityText, state) {
+    var segs = fold(cityText).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var st = state ? (STATE_CODE[fold(state)] || '') : '';
+    if (segs.length > 1 && STATE_CODE[segs[segs.length - 1].replace(/\s+\d{5}(-\d{4})?$/, '')]) { var s2 = STATE_CODE[segs.pop().replace(/\s+\d{5}(-\d{4})?$/, '')]; if (!st) st = s2; else if (s2 !== st) return ''; }
+    var city = segs[0] || '';
+    return city && st ? city + '|' + st : '';
+  }
+  /* the same venue = same name AND same city AND same state; '' when any part is missing */
+  function venueKey(name, cityText, state) {
+    var n = fold(name), pk = placeKey(cityText, state);
+    return n && pk ? n + '|' + pk : '';
+  }
+
   /* An event is on the map until it ends: ends_at when it has one, else 6 hours after it starts (a start with no end is a night, not a day). */
   function isLive(e, now) {
     var start = new Date(e && e.starts_at); if (!e || isNaN(start)) return false;
@@ -135,6 +150,6 @@
     return { pins: pins, missing: missing };
   }
 
-  var api = { lookup: lookup, spread: spread, initials: initials, eventBadges: eventBadges, isLive: isLive, isTicketLink: isTicketLink, internalPath: internalPath, cluster: cluster, place: place, hash: hash, CITIES: CITIES, fold: fold };
+  var api = { lookup: lookup, spread: spread, initials: initials, eventBadges: eventBadges, isLive: isLive, placeKey: placeKey, venueKey: venueKey, isTicketLink: isTicketLink, internalPath: internalPath, cluster: cluster, place: place, hash: hash, CITIES: CITIES, fold: fold };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilConnectMapCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

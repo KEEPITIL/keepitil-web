@@ -55,8 +55,7 @@
   var RANK = { 'Tonight': 0, 'This week': 1, 'Tickets link': 2 };
   function bestFirst(b) { return b.slice().sort(function (x, y) { return RANK[x] - RANK[y]; }); }
 
-  /* a venue is the same venue only when its name AND its city agree: two "The Club"s in different cities are different places */
-  function venueKey(name, city) { return fold(name) + '|' + fold(String(city || '').split(',')[0]); }
+  /* a venue is the same venue only when its name, city AND state agree (Core.venueKey): "The Club" in Springfield, IL is not the one in Springfield, MA; no city or no state, no match */
 
   function build() {
     var now = new Date(Date.now()), out = [], byVenue = {}, ql = fold(lastKey || '');
@@ -64,14 +63,15 @@
       if (!Core.isLive(e, now)) return;                                   /* an event that has ended is off the map */
       var slug = String(e.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
       var b = Core.eventBadges(e, now);
-      if (e.venue) { var vk = venueKey(e.venue, e.city), cur = byVenue[vk] || []; b.filter(function (x) { return x !== 'Tickets link'; }).forEach(function (x) { if (cur.indexOf(x) < 0) cur.push(x); }); byVenue[vk] = cur; }
+      var vk = e.venue ? Core.venueKey(e.venue, e.city, e.state) : '';
+      if (vk) { var cur = byVenue[vk] || []; b.filter(function (x) { return x !== 'Tickets link'; }).forEach(function (x) { if (cur.indexOf(x) < 0) cur.push(x); }); byVenue[vk] = cur; }
       if (!slug) return;
       if (ql && fold((e.title || '') + ' ' + (e.venue || '') + ' ' + (e.city || '')).indexOf(ql) < 0) return;   /* pins follow the search box: event title, venue, city */
       var when = ''; try { when = new Date(e.starts_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: e.tz || undefined }); } catch (x) { when = ''; }
       out.push({ id: 'e:' + slug, name: e.title || 'Event', kind: 'event', city: e.city || '', state: e.state || '', location: e.city || '', img: /event-placeholder/.test(e.cover_url || '') ? '' : (e.cover_url || ''), href: '/event?e=' + slug, badges: bestFirst(b), sub: [e.venue, when].filter(Boolean).join(' \u00b7 ') });
     });
     entries.forEach(function (x) {
-      var b = x.kind === 'venue' ? bestFirst(byVenue[venueKey(x.name, x.city)] || []) : [];
+      var b = x.kind === 'venue' ? bestFirst((Core.venueKey(x.name, x.city) && byVenue[Core.venueKey(x.name, x.city)]) || []) : [];
       out.push({ id: x.kind[0] + ':' + (x.href || x.name), name: x.name, kind: x.kind, city: x.city || '', state: '', location: x.city || '', img: x.img || '', href: x.href || '', badges: b, sub: x.city || '' });
     });
     var placed = Core.place(out);

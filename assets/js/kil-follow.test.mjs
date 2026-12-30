@@ -81,7 +81,7 @@ test('pages: the venue page and every artist page mount it with their own slug; 
   const venue = rd('venue.html'); assert.match(venue, /<div class="kil-follow" data-kil-follow-venue hidden><\/div>/); assert.match(venue, /src="\/assets\/js\/kil-follow\.js\?v=h[0-9a-f]+" defer/);
   const dirs = readdirSync(new URL('article/artist/', root)).filter((d) => existsSync(new URL(`article/artist/${d}/index.html`, root)));
   assert.ok(dirs.length >= 16);
-  for (const d of dirs) { const h = rd(`article/artist/${d}/index.html`); assert.ok(h.includes(`data-kil-follow-artist="${d}"`), d); assert.match(h, /src="\/assets\/js\/kil-follow\.js" defer/, d); }
+  for (const d of dirs) { const h = rd(`article/artist/${d}/index.html`); assert.ok(h.includes(`data-kil-follow-artist="${d}"`), d); assert.match(h, /src="\/assets\/js\/kil-follow\.js\?v=h[0-9a-f]{8}" defer/, d); }
 });
 test('guards: no email, no follower list read, text set with textContent only', () => {
   assert.doesNotMatch(SRC, /send-email|mailto:|resend|sendgrid|smtp|digest/i);

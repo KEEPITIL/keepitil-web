@@ -56,12 +56,31 @@ test('search: pins follow the roster search, including event title, venue and ci
   m.update('ZZZ nothing'); assert.deepEqual(m.names().filter((n) => n !== 'DJ Alpha'), [], 'no event matches');
   m.update(''); assert.equal(m.names().length, 4, 'clearing the search brings them all back');
 });
-test('venue badges need the same venue: name AND city. A same-name venue elsewhere gets none (Echo, #748)', async () => {
+test('venue badges need the same venue: name AND city AND state. A same-name venue elsewhere gets none (Echo, #748)', async () => {
   const events = [ev({ slug: 'x', title: 'Late Show', venue: 'The Club', city: 'Los Angeles', state: 'CA' })];
-  const entries = [{ name: 'The Club', kind: 'venue', city: 'Los Angeles', img: '', href: '/venue?v=club-la' }, { name: 'The Club', kind: 'venue', city: 'Austin', img: '', href: '/venue?v=club-atx' }, { name: 'Other Place', kind: 'venue', city: 'Los Angeles', img: '', href: '/venue?v=other' }];
+  const entries = [{ name: 'The Club', kind: 'venue', city: 'Los Angeles, CA', img: '', href: '/venue?v=club-la' }, { name: 'The Club', kind: 'venue', city: 'Austin, TX', img: '', href: '/venue?v=club-atx' }, { name: 'Other Place', kind: 'venue', city: 'Los Angeles, CA', img: '', href: '/venue?v=other' }];
   const m = await open({ events, entries }); await m.open('');
   const badges = (href) => m.pins().find((p) => p.href === href).badges;
   assert.deepEqual(badges('/venue?v=club-la'), ['Tonight']); assert.deepEqual(badges('/venue?v=club-atx'), []); assert.deepEqual(badges('/venue?v=other'), []);
+});
+test('venue key: a same-name venue in a same-name city in ANOTHER state gets no badge; a blank or state-less city never matches (Echo, #749 follow-up)', async () => {
+  // only Portland, OR is in the map's city list, so the Maine show has no pin of its own, but it must not light up the Oregon club either
+  const events = [ev({ slug: 'me', title: 'Maine Show', venue: 'The Club', city: 'Portland', state: 'ME' }), ev({ slug: 'nocity', title: 'No City', venue: 'Blank Bar', city: '', state: 'OR' })];
+  const entries = [{ name: 'The Club', kind: 'venue', city: 'Portland, OR', img: '', href: '/venue?v=club-or' }, { name: 'Blank Bar', kind: 'venue', city: 'Portland, OR', img: '', href: '/venue?v=blank-or' }];
+  const m = await open({ events, entries }); await m.open('');
+  const badges = (href) => m.pins().find((p) => p.href === href).badges;
+  assert.deepEqual(badges('/venue?v=club-or'), [], 'Portland, ME is not Portland, OR'); assert.deepEqual(badges('/venue?v=blank-or'), [], 'an event with no city matches no venue');
+  const same = await open({ events: [ev({ slug: 'or', title: 'Oregon Show', venue: 'The Club', city: 'Portland', state: 'OR' })], entries }); await same.open('');
+  assert.deepEqual(same.pins().find((p) => p.href === '/venue?v=club-or').badges, ['Tonight'], 'the same club in the same city and state does get it');
+});
+test('Core.venueKey / placeKey: state from the column or a "City, ST" suffix (name or code, ZIP ignored); mismatches and blanks give no key', () => {
+  const C = require('./connect-map-core.js');
+  assert.equal(C.venueKey('The Club', 'Springfield, IL'), 'the club|springfield|il');
+  assert.equal(C.venueKey('The Club', 'Springfield', 'Illinois'), 'the club|springfield|il');
+  assert.equal(C.venueKey('THE CLUB', 'springfield', 'il'), C.venueKey('The Club', 'Springfield, IL'));
+  assert.notEqual(C.venueKey('The Club', 'Springfield, MA'), C.venueKey('The Club', 'Springfield, IL'));
+  assert.equal(C.venueKey('The Club', 'Westminster, CA 92683'), 'the club|westminster|ca');
+  for (const a of [['The Club', '', ''], ['The Club', 'Springfield'], ['The Club', 'Springfield, MA', 'IL'], ['', 'Springfield', 'IL'], ['The Club', ', CA'], [null, null, null]]) assert.equal(C.venueKey(...a), '', JSON.stringify(a));
 });
 test('ended events are dropped; a night with no end stays for 6 h; a multi-day event with an end ahead stays (Echo, #748)', async () => {
   const events = [ev({ slug: 'old', title: 'Over', starts_at: new Date(Date.now() - 9 * H).toISOString() }), ev({ slug: 'ended', title: 'Ended', starts_at: new Date(Date.now() - 5 * H).toISOString(), ends_at: new Date(Date.now() - 1 * H).toISOString() }),

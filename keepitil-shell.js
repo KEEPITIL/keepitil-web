@@ -404,6 +404,17 @@
     function sweep(){ try{ [].forEach.call(document.images, function(i){ if(i.complete && i.naturalWidth === 0 && i.getAttribute('src') && !/\.svg(\?|#|$)/i.test(i.getAttribute('src'))) swap(i);   /* an SVG with no intrinsic size also reports 0 */ }); }catch(e){} }
     try{ if(document.readyState === 'complete') setTimeout(sweep, 0); else window.addEventListener('load', function(){ setTimeout(sweep, 0); }, { once:true }); }catch(e){}
   })();
+  /* KEEPITIL iOS app (1.x live shell, keepitil-app #103): the app marks the page html.kil-app (UA "KeepitilApp" as a fallback). Inside the app only,
+     load /assets/js/kil-app.js, which holds every in-app rule (email-only sign-in, 18+ gate, ticket notes, no shop/AI/games). The page is hidden
+     from the first frame until the 18+ answer is on this device. On the website none of this runs. */
+  try{ var _de=document.documentElement;
+    if(!_de.classList.contains('kil-app') && /\bKeepitilApp\//.test(navigator.userAgent||'')) _de.classList.add('kil-app');
+    if(_de.classList.contains('kil-app') && !window.__kilAppLoad){ window.__kilAppLoad=1;
+      var _ag=null; try{ _ag=localStorage.getItem('kil-age-gate-v1'); }catch(e){}
+      if(_ag!=='18+'){ _de.classList.add('kil-age-pending'); var _ap=document.createElement('style'); _ap.id='kil-age-pending-style'; _ap.textContent='.kil-app.kil-age-pending body>*:not(#kil-age-gate){visibility:hidden!important}'; document.head.appendChild(_ap); }
+      var _ka=document.createElement('script'); _ka.src='/assets/js/kil-app.js?v=20261230a'; document.head.appendChild(_ka);
+    }
+  }catch(e){}
   /* Customer feedback widget — V3 only (floating "Feedback" pill -> Supabase feedback table). Added 2026-07-10. */
   try{ if(!window.__kilFeedbackLoad){ window.__kilFeedbackLoad=1;
     var _fb=document.createElement('script'); _fb.defer=true; _fb.src='/assets/js/keepitil-feedback.js?v=20260826a'; document.head.appendChild(_fb);

@@ -81,3 +81,28 @@ for (const [W, H] of [[390, 844], [375, 667]]) {
     assert.deepEqual(out.log, ['peek', 'full', 'peek', 'closed', 'peek']); assert.equal(out.sy, 0, 'the page did not scroll under the gesture');
   });
 }
+
+// ── 12-29 nits from #743 review: (a) a jittery tap is never prevented, (b) the click after a swipe is eaten once, not on a timer tick
+const OLD_PREVENT = SHEET.replace('advance(e.touches[i].clientY, e.timeStamp, drag.id, e); return;', 'advance(e.touches[i].clientY, e.timeStamp, drag.id, e); if (drag && e.cancelable) e.preventDefault(); return;');
+test('NITS (a): a touchmove under the 6px threshold is NOT default-prevented (tap jitter), the move past it is', () => {
+  const { w, d } = page({ app: true }), h = d.getElementById('rs-handle'), s = d.getElementById('kil-rsheet');
+  T = 1000; h.dispatchEvent(tch(w, 'touchstart', 500)); const j = tch(w, 'touchmove', 503); h.dispatchEvent(j); assert.equal(j.defaultPrevented, false, '3px jitter is not prevented');
+  const m = tch(w, 'touchmove', 540); h.dispatchEvent(m); assert.equal(m.defaultPrevented, true, 'past 6px the pan is prevented'); h.dispatchEvent(tch(w, 'touchend', 540)); assert.ok(s.dataset.state);
+});
+test('NITS (a) NEGATIVE CONTROL: with the old unconditional preventDefault the same jitter IS prevented', () => {
+  assert.notEqual(OLD_PREVENT, SHEET, 'control source differs');
+  const { w, d } = page({ app: true, src: OLD_PREVENT }), h = d.getElementById('rs-handle');
+  T = 1000; h.dispatchEvent(tch(w, 'touchstart', 500)); const j = tch(w, 'touchmove', 503); h.dispatchEvent(j); assert.equal(j.defaultPrevented, true);
+});
+test('NITS (b): the click a swipe fires on the handle is eaten once even after the timer tick, and the next real tap still steps', async () => {
+  const { w, d } = page({ app: true }), s = d.getElementById('kil-rsheet'), g = d.getElementById('rs-grab'), h = d.getElementById('rs-handle');
+  swipe(w, g, -300); assert.equal(s.dataset.state, 'full');
+  await new Promise((r) => setTimeout(r, 30));            // a late click (after the old setTimeout(0)) used to slip through and step the sheet
+  h.click(); assert.equal(s.dataset.state, 'full', 'the swipe-end click is swallowed');
+  h.click(); assert.equal(s.dataset.state, 'peek', 'the next tap works');
+});
+test('NITS (b) NEGATIVE CONTROL: the old setTimeout(0) lets a late click through', async () => {
+  const OLD_B = SHEET.replace('}, 400); lastDrag = d;', '}, 0); lastDrag = d;'); assert.notEqual(OLD_B, SHEET);
+  const { w, d } = page({ app: true, src: OLD_B }), s = d.getElementById('kil-rsheet'), g = d.getElementById('rs-grab'), h = d.getElementById('rs-handle');
+  swipe(w, g, -300); await new Promise((r) => setTimeout(r, 30)); h.click(); assert.equal(s.dataset.state, 'peek', 'old: late click stepped the sheet');
+});

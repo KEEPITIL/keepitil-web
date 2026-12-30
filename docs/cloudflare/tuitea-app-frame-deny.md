@@ -7,7 +7,7 @@ Why: `/app/tuitea/app/` shows the OAuth consent screen for AI apps ("Connect an 
 ## Rule: Rules > Transform Rules > Modify Response Header
 - **When:** `(http.host eq "keepitil.com" and starts_with(http.request.uri.path, "/app/tuitea/app/"))`
 - **Set static:** `X-Frame-Options` = `DENY`; `Content-Security-Policy` = `frame-ancestors 'none'`
-- Put it **above** any rule that sets the site-wide `frame-ancestors 'self'`, or make that one skip this path.
+- Put it **below** the site-wide header rule that sets `frame-ancestors 'self'`: Cloudflare runs Transform Rules in order and a later rule overwrites an earlier one, so this path-specific rule must come last to win. (Or make the site-wide rule skip this path.)
 
 ## Does anything legitimately frame the TUITEA web app?
 Checked 2026-12-30 across this repo: every `<iframe>` / `createElement('iframe')` is a video or audio embed (YouTube, SoundCloud), the community chat, `/dashboard` staging, or `/yt-embed.html`. None points at `/app/tuitea/`. The iOS/Android TUITEA apps are native shells that load their own bundle, not an iframe of this URL. `tests/tuitea-app-frame-guard.test.cjs` fails if a page starts framing it.

@@ -115,7 +115,7 @@
     if (!drag || id !== drag.id) return;
     var d = drag; drag = null; sheet.classList.remove('rs-dragging');
     if (!d.moved) return;                               /* a tap: the click handler on the handle button decides */
-    d.suppressClick = true; setTimeout(function () { d.suppressClick = false; }, 0); lastDrag = d;
+    d.suppressClick = true; setTimeout(function () { d.suppressClick = false; }, 400); lastDrag = d;   /* the click a swipe may fire on the handle is eaten once; 400ms is only the fallback when none comes */
     var order = ['full', 'peek', 'closed'], pts = order.map(tyFor), ty = d.ty != null ? d.ty : d.ty0, best = 0;
     if (Math.abs(d.v) > 0.5) {                          /* a flick goes one state in its direction */
       var cur = order.indexOf(nearest(ty)); best = d.v > 0 ? Math.min(order.length - 1, cur + 1) : Math.max(0, cur - 1);
@@ -131,7 +131,7 @@
   function onMove(e) { if (!viaTouch(e)) advance(e.clientY, e.timeStamp, e.pointerId, e); }
   function onUp(e) { if (!viaTouch(e)) finish(e.pointerId); }
   function tStart(e) { if (drag || !e.touches || e.touches.length !== 1) return; var t = e.touches[0]; begin(e.target, t.clientY, e.timeStamp, 't' + t.identifier); }
-  function tMove(e) { if (!drag || !e.touches) return; for (var i = 0; i < e.touches.length; i++) if ('t' + e.touches[i].identifier === drag.id) { advance(e.touches[i].clientY, e.timeStamp, drag.id, e); if (drag && e.cancelable) e.preventDefault(); return; } }
+  function tMove(e) { if (!drag || !e.touches) return; for (var i = 0; i < e.touches.length; i++) if ('t' + e.touches[i].identifier === drag.id) { advance(e.touches[i].clientY, e.timeStamp, drag.id, e); return;   /* advance() prevents the pan once the move passes 6px; a jittery tap is never prevented */ } }
   function tEnd(e) { if (drag && String(drag.id).charAt(0) === 't') finish(drag.id); }
   var lastDrag = null;
   function nearest(ty) { var best = 'full', bd = 1e9; ['full', 'peek', 'closed'].forEach(function (s) { var dd = Math.abs(tyFor(s) - ty); if (dd < bd) { bd = dd; best = s; } }); return best; }
@@ -139,7 +139,7 @@
     [grab, peekHost].forEach(function (el) { el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', onUp);
       el.addEventListener('touchstart', tStart, { passive: true }); el.addEventListener('touchmove', tMove, { passive: false }); el.addEventListener('touchend', tEnd); el.addEventListener('touchcancel', tEnd); });
     handleBtn.addEventListener('click', function () {
-      if (lastDrag && lastDrag.suppressClick) return;
+      if (lastDrag && lastDrag.suppressClick) { lastDrag.suppressClick = false; return; }
       if (state === 'closed') apply('peek'); else if (state === 'peek') apply('full'); else apply('peek');
     });
     sheet.addEventListener('click', function () { setTimeout(function () { if (state === 'full') ensureDrawer(); }, 0); });   /* after the radio's own outside-click handler ran */

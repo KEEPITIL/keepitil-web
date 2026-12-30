@@ -1812,6 +1812,8 @@ function namedDestinations(){ return DESTINATIONS.filter(function(d){ return !d.
     /* W12b (same item, 2026-12-05): the footer Install control is a <button>, so none of the legal-link
        rules reached it; it measured 15-21px at 1366 AND 390. Phones get the 34px the legal links have. */
     +'@media(max-width:860px){#v3-footer .v3-foot-legal button.kil-install-link{min-height:34px;display:inline-flex;align-items:center;justify-content:center}}'
+    /* 12-30: the unconditional 24px social-icon floor above sat AFTER the phone block's 44px and won (icons measured 56x26); phones get 44px icons and a 44px-wide Install control */
+    +'@media(max-width:860px){#v3-footer .v3-foot-social a{min-height:44px}#v3-footer .v3-foot-legal button.kil-install-link{min-width:44px}}'
     +'@media(pointer:coarse){'
     +  '#v3-footer .v3-foot-legal a{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'
     +  '#v3-footer .v3-foot-legal button.kil-install-link{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}'

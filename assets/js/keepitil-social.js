@@ -122,7 +122,7 @@
     s.src = "/assets/js/vendor/supabase-js.min.js";
     s.onload = cb; s.onerror = cb; document.head.appendChild(s);
   }
-  function sbClient() { try { if (!KE.__sb && window.supabase) KE.__sb = window.supabase.createClient(SB_URL, SB_KEY); } catch (e) {} return KE.__sb || null; }
+  function sbClient() { try { if (!KE.__sb && window.supabase) KE.__sb = window.__kilShellSB || (window.__kilShellSB = window.supabase.createClient(SB_URL, SB_KEY)); } catch (e) {} return KE.__sb || null; }   /* ONE client per page: the shell's (a second one logs "Multiple GoTrueClient instances") */
 
   function socialCss() {
     if (document.getElementById("kil-social2-css")) return;

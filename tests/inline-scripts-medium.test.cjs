@@ -19,7 +19,8 @@ const BLOCKS = [
 "file": "assets/js/pages/apply-main.js",
 // 2026-12-03 live sweep D2: apply-main.js gained one IIFE that carries ?next= onto the new "Create an account" link (tests/apply-signup-link.test.cjs). Was 62e3e18e…25ee.
 // 2026-12-07 live walk KIL-W17: an empty or invalid press focuses the field to fix (tests/auth-empty-submit-focus.test.cjs). Was d96bb60e…3c99.
-"hash": "c672680eaeefd524a366a20b09053dc890cb1132a7acf135d869062d3ec9fca0"
+// 2026-12-30 radio/create audit D8: login context for "Create an event" (tests/radio-create-fixes-1230.test.cjs). Was c672680e…ca0.
+"hash": "bdec6b903939e7d8edd7ca391ba685956fd97bac7023a227ffa60d6282219367"
 },
 {
 "page": "tickets.html",

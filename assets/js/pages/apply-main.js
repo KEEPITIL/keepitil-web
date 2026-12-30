@@ -114,3 +114,16 @@ $('reset-btn').addEventListener('click',function(){
     else { msg.style.color='var(--blue)'; msg.textContent='Check your email (and spam) for the reset link.'; }
   }).catch(function(){ msg.style.color='#ff5c5c'; msg.textContent='Could not send — try again.'; });
 });
+
+/* Arriving from "Create an event" (/apply?next=/create-event...): say why the login is here, and keep the CREATE tab lit instead of Profile (12-30). */
+(function(){
+  var n = kilNext();
+  if (!/^\/create-event(\/|\.html|\?|#|$)/.test(n)) return;
+  var sub = document.querySelector('.login-sub');
+  if (sub) sub.textContent = 'Log in or create a free account to create an event';
+  var tries = 0;
+  (function lit(){
+    if (typeof window.__kilBnavActive === 'function') { window.__kilBnavActive('/create/'); return; }
+    if (++tries < 40) setTimeout(lit, 100);
+  })();
+})();

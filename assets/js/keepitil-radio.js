@@ -1135,7 +1135,7 @@
         pl=document.getElementById('kr-p-'+which),
         card=document.getElementById('kr-tk-'+which);
     if(!t||!pl) return;
-    if(!sound){
+    if(!sound || (!isStation && !sound.title)){   /* a stub the widget has not resolved yet has no title: paint nothing rather than a card named after the station */
       t.textContent=''; pl.textContent='';
       if(a){ a.removeAttribute('src'); a.style.visibility='hidden'; }
       if(card) card.style.visibility='hidden';
@@ -1155,6 +1155,16 @@
     }
   }
 
+  /* SoundCloud's widget hands back sound STUBS (id only, no title or artwork) until it has resolved them. Until then the views say "Loading…". Re-read at 1.5 s, at most 10 times,
+     until the current track and its queue have titles, then repaint from the new snapshot. */
+  var kilStubTries = 0, kilStubTimer = null;
+  function kilHasStubs(now){ if(!now||!now.list) return false; for(var i=0;i<now.list.length;i++){ if(!now.list[i] || !now.list[i].title) return true; } return false; }
+  function kilStubRetry(now){
+    if(kilStubTimer){ clearTimeout(kilStubTimer); kilStubTimer=null; }
+    if(!kilHasStubs(now)){ kilStubTries=0; return; }
+    if(++kilStubTries > 10) return;
+    kilStubTimer = setTimeout(function(){ kilStubTimer=null; try{ kilPaintTitles(); }catch(e){} }, 1500);
+  }
   function kilPaintTitles(){
     if(!widget || !widgetReady) return;
     /* Refresh the ONE snapshot, then paint every view from it in the same pass. */
@@ -1170,7 +1180,7 @@
         var nowEl=document.getElementById('kil-track');
         var plEl =document.getElementById('kr-nowpl');
         var artEl=document.getElementById('kr-art');
-        if(nowEl) nowEl.textContent = t || here;
+        if(nowEl) nowEl.textContent = t || 'Loading\u2026';   /* never the station name standing in for a song (12-30) */
         if(plEl)  plEl.textContent  = here || t;
         if(artEl){
           var ca=kilArt(cur);
@@ -1211,6 +1221,7 @@
            every track change. */
         /* The expanded view repaints from the SAME snapshot, in the same pass. */
         try{ if(RADIO_UI==='drawer') paintTrackCarousel(); }catch(e){}
+        kilStubRetry(now);
       })(now.list, now.idx);
     });
     kilPaintPlaylistNames();
@@ -1235,7 +1246,12 @@
     sc.setAttribute('scrolling','no'); sc.setAttribute('frameborder','no');
     sc.src=window.__kilPlayerSrc();
     document.body.appendChild(sc);
-    if(trackEl) trackEl.textContent = (KIL_PL[KIL_PL_I].name || 'Loading') + '\u2026';
+    /* the old player and its queue are gone: say "Loading…" (never the station name as a song), empty the carousel, tell the play button */
+    KIL_NOW = null; kilStubTries = 0;
+    if(trackEl) trackEl.textContent = 'Loading\u2026';
+    try{ var _st=document.getElementById('kr-tracks-strip'); if(_st) _st.innerHTML='<p class="kr-chatnote">Loading\u2026</p>'; }catch(e){}
+    try{ ['prev','next'].forEach(function(w){ kilPaintTrack(w,null,'',false); }); var _ca=document.getElementById('kr-art'); if(_ca){ _ca.removeAttribute('src'); _ca.style.visibility='hidden'; } }catch(e){}
+    try{ document.dispatchEvent(new CustomEvent('kil-radio-busy',{detail:{message:'Loading '+(KIL_PL[KIL_PL_I].name||'station')+'\u2026'}})); }catch(e){}
     kilPaintPlaylistNames();
     kilBroadcast();
     if(window.__kilRadioAttach) window.__kilRadioAttach(sc);
@@ -1767,6 +1783,10 @@
     if(t && !playing && !widgetReady && /^(Loading|)/.test(t.textContent||'')) t.textContent='LIVE READY';
   }
   window.__kilPaintPlay=paintPlay;
+  /* radio-page.js gave up after 15 s (no PLAY): the bar/sheet title says so instead of sitting on "Loading…". Pressing play again retries. */
+  document.addEventListener('kil-radio-fail',function(e){
+    var t=document.getElementById('kil-track'); if(t && !playing) t.textContent=(e.detail&&e.detail.message)||'Could not start. Tap play to try again.';
+  });
 
   /* ── STATION NAME + ARTWORK IN THE COMPACT BAR ───────────────────────────────────────── */
   /* PERF: the compact bar and the track cards draw station artwork at 38-40px, but the station images are 800x1200 JPEGs (200-260 KB; station-hiphop.jpg alone was fetched on every page at 390px, competing with the page's own LCP image). The drawer and the station list keep the full image; the small slots use the 80x120 WebP twin when art is one of our /assets/images/station-*.jpg files, and fall back to the original if the twin is missing. */
@@ -1775,7 +1795,7 @@
   function krAbs(u){ if(typeof u!=='string') return u; return (/^\/assets\//.test(u) && document.documentElement.classList.contains('kil-native')) ? 'https://keepitil.com'+u : u; }
   window.__kilArtUrl = krAbs;
   function krThumb(u){ u=krAbs(u); var m=/^((?:https:\/\/keepitil\.com)?\/assets\/images\/station-[a-z0-9-]+)\.jpg(?:\?[^#]*)?$/i.exec(String(u||'')); return m ? m[1]+'-80.webp' : u; }
-  function krSetThumb(img,u){ u=krAbs(u); var t=krThumb(u); img.loading='lazy'; img.decoding='async'; img.onerror = (t!==u) ? function(){ img.onerror=null; img.src=u; } : null; img.src=t; }   /* lazy: on a phone the compact bar draws no art (0x0), so a hidden slot fetches nothing */
+  function krSetThumb(img,u){ u=krAbs(u); var t=krThumb(u); img.loading='lazy'; img.decoding='async'; if(img.getAttribute('src')===t) return; img.onerror = (t!==u) ? function(){ img.onerror=null; img.src=u; } : null; img.src=t; }   /* lazy: on a phone the compact bar draws no art (0x0), so a hidden slot fetches nothing */
   function paintStationCompact(){
     var pl=KIL_PL[KIL_PL_I]||KIL_PL[0]||{};
     var art=document.getElementById('kr-art');
@@ -2069,12 +2089,13 @@
     (function(list, i){
         var here=now.playlist;
         var html=list.map(function(sn,k){
-          var art=kilArt(sn);
-          return '<div class="kr-tc'+(k===i?' on':'')+'"'+(k===i?' aria-current="true"':'')+'>'
+          var art=kilArt(sn), known=!!(sn && sn.title);
+          /* a stub has no title yet: a "Loading…" tile (no station name posing as the title, no false Live now) */
+          return '<div class="kr-tc'+(k===i?' on':'')+(known?'':' kr-tc-wait')+'"'+(k===i?' aria-current="true"':'')+'>'
             + (art ? '<img class="kr-tcart" src="'+art+'" alt=""/>' : '<span class="kr-tcart"></span>')
-            + '<span class="kr-tct">'+String(sn && sn.title || '')+'</span>'
-            + '<span class="kr-tcp">'+String(here||'')+'</span>'
-            + (k===i ? '<span class="kr-tcnow"><i class="kil-live"></i>Live now</span>' : '')
+            + '<span class="kr-tct">'+(known ? String(sn.title) : 'Loading\u2026')+'</span>'
+            + '<span class="kr-tcp">'+(known ? String(here||'') : '')+'</span>'
+            + (k===i && known && playing ? '<span class="kr-tcnow"><i class="kil-live"></i>Live now</span>' : '')
             + '</div>';
         }).join('');
         /* CONTINUITY ACROSS THE BOUNDARY (brief 29): the queue genuinely ends here, and the

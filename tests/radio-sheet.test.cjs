@@ -23,7 +23,8 @@ test('CONTRACT: the sheet gates on html.kil-native FIRST and builds no player an
   const code = SHEET.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(code.indexOf("classList.contains('kil-native')") > 0 && code.indexOf("classList.contains('kil-native')") < code.indexOf('createElement'), 'gate before any DOM work');
   assert.doesNotMatch(code, /kil-sc|iframe|new Audio|<audio|soundcloud|id="kr-|id="radioPlay|id="kil-radio/i, 'no second player, no duplicate control ids');
-  assert.match(code, /getElementById\('kil-radio'\)[\s\S]*getElementById\('radioPlay'\)|getElementById\('radioPlay'\)/, 'it adopts the existing nodes');
+  assert.match(code, /getElementById\('kil-radio'\)/, 'it adopts the existing bar');
+  assert.match(code, /html\.kil-rsheet #radioPlay\{display:none!important;\}/, 'no play button in the app');
   assert.match(R('assets/js/keepitil-radio.js'), /root\.classList\.contains\('kil-rsheet'\)\)\{ bar\.style\.removeProperty\('display'\); return; \}/, 'the bar stops hiding itself on phones only when the sheet hosts it');
 });
 
@@ -52,12 +53,25 @@ test('WEB (negative control): without html.kil-native nothing is built, moved or
   assert.equal(d.getElementById('kil-radio').parentNode, d.body, 'the bar stays where the radio script put it'); assert.equal(d.getElementById('radioPlay').closest('#radioListen') !== null, true, 'the play button stays in the RADIO section');
   assert.equal(w.__kilRadioSheet, undefined);
 });
-test('APP: the sheet mounts, ADOPTS the one existing bar + play button (same nodes, no copies), and starts at peek', () => {
+test('APP: the sheet mounts, ADOPTS the one existing bar (same node, no copy), hides the play button, and starts at peek', () => {
   const { d } = page({ app: true }), s = d.getElementById('kil-rsheet'), bar = d.getElementById('kil-radio'), play = d.getElementById('radioPlay');
   assert.ok(s && d.documentElement.classList.contains('kil-rsheet')); assert.equal(s.dataset.state, 'peek');
-  assert.equal(bar.parentNode.id, 'rs-peek'); assert.equal(play.parentNode.id, 'rs-peek');
+  assert.equal(bar.parentNode.id, 'rs-peek'); assert.equal(play.closest('#kil-rsheet'), null, 'no play button in the sheet'); assert.equal(d.defaultView.getComputedStyle(play).display, 'none', 'and none on the page');
+  for (const id of ['kr-prev', 'kr-next']) assert.ok(d.querySelector('#' + id + ' svg'), id + ' is drawn as an icon');
   assert.equal(d.querySelectorAll('#kil-radio').length, 1); assert.equal(d.querySelectorAll('#radioPlay').length, 1); assert.equal(d.querySelectorAll('#kr-mute,#kr-prev,#kr-next').length, 3);
   assert.notEqual(bar.style.display, 'none', 'the phone-hide inline style is gone');
+});
+test('APP: before the radio has played, a tap on the speaker STARTS it (the mute handler never sees it); once it has played, the speaker is a plain mute button again', () => {
+  const { w, d } = page({ app: true }), sp = d.getElementById('kr-mute'), n = { play: 0, mute: 0 };
+  d.getElementById('radioPlay').addEventListener('click', () => { n.play++; }); sp.addEventListener('click', () => { n.mute++; });
+  sp.click(); assert.deepEqual(n, { play: 1, mute: 0 });
+  d.dispatchEvent(new w.CustomEvent('kil-radio-play', { detail: { playing: true } }));
+  sp.click(); assert.deepEqual(n, { play: 1, mute: 1 });
+});
+test('APP: a speaker already muted from an earlier page goes straight to the mute handler (unmute)', () => {
+  const { d } = page({ app: true }), sp = d.getElementById('kr-mute'), n = { play: 0, mute: 0 }; sp.setAttribute('aria-pressed', 'true');
+  d.getElementById('radioPlay').addEventListener('click', () => { n.play++; }); sp.addEventListener('click', () => { n.mute++; });
+  sp.click(); assert.deepEqual(n, { play: 0, mute: 1 });
 });
 test('APP: handle tap steps peek -> full -> peek; full builds the drawer ONCE (tiles + queue) and moves it into the sheet; keyboard + Escape', () => {
   const { w, d, calls } = page({ app: true }), s = d.getElementById('kil-rsheet'), h = d.getElementById('rs-handle');
@@ -99,6 +113,16 @@ test('CONTRACT: the sheet hides the drawer\'s NOW PLAYING prev/next copy so the 
   assert.match(SHEET, /#kr-drawer \.kr-npnav\{display:none!important;\}/);
 });
 
+test('CHROME app mode: the cover in the mini player is shown whole for portrait, square and wide art (box has the image\'s own shape or letterboxes it, fully inside the row)', { skip: SKIP }, async () => {
+  for (const W of [320, 390]) {
+    const out = await measure('/create/', W, async ({ evaluate }) => { const r = [];
+      for (const [w, h] of [[80, 120], [500, 500], [320, 180]]) r.push(await evaluate(`(async()=>{const c=document.createElement('canvas');c.width=${w};c.height=${h};const i=document.getElementById('kr-art');i.style.visibility='';i.src=c.toDataURL();await i.decode();const b=i.getBoundingClientRect(),p=document.getElementById('kil-radio').getBoundingClientRect();return {fit:getComputedStyle(i).objectFit,w:b.width,h:b.height,inside:b.top>=p.top-.5&&b.bottom<=p.bottom+.5&&b.left>=p.left-.5,ratio:${w / h}}})()`));
+      return r; }, { overlays: { '/create/index.html': appHtml }, height: 700, settleMs: 1800 });
+    for (const a of out) { assert.equal(a.fit, 'contain'); assert.ok(a.inside, 'inside the row'); assert.ok(a.h >= 55, 'a readable size'); }
+    for (const a of out.slice(0, 2)) assert.ok(Math.abs(a.w / a.h - a.ratio) < 0.03, 'box matches the art, no crop and no empty bands');
+  }
+});
+
 // ── real Chrome, app mode, 390 + 1280
 const ONE = '(' + (() => {
   const q = (x) => document.querySelector(x), b = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
@@ -112,7 +136,7 @@ const appHtml = CREATE.replace(/<html /, '<html class="kil-native" ');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const DRAG = (y0, dy, ms) => `(async()=>{const g=document.getElementById('rs-grab');const ev=(t,y)=>{const e=new MouseEvent(t,{bubbles:true,cancelable:true,clientY:y,clientX:120,button:0});Object.defineProperty(e,'pointerId',{value:7});return e};g.dispatchEvent(ev('pointerdown',${y0}));await new Promise(r=>setTimeout(r,${ms}));g.dispatchEvent(ev('pointermove',${y0 + dy}));g.dispatchEvent(ev('pointerup',${y0 + dy}));await new Promise(r=>setTimeout(r,450));return document.getElementById('kil-rsheet').dataset.state})()`;
 for (const [W, H] of [[390, 844], [1280, 800]]) {
-  test(`CHROME ${W}x${H} app mode: sheet at peek above the bottom nav, 44px targets, one bar + one play button, no horizontal scroll; full shows the tiles; drag snaps`, { skip: SKIP }, async () => {
+  test(`CHROME ${W}x${H} app mode: sheet at peek above the bottom nav, 44px targets, one bar + no visible play button, no horizontal scroll; full shows the tiles; drag snaps`, { skip: SKIP }, async () => {
     const out = await measure('/create/', W, async ({ evaluate }) => {
       const peek = await evaluate(ONE);
       const snaps = [];
@@ -125,9 +149,10 @@ for (const [W, H] of [[390, 844], [1280, 800]]) {
       return { peek, full, closed, snaps, reopened: (await evaluate(ONE)).state };
     }, { overlays: { '/create/index.html': appHtml }, height: H, settleMs: 1800 });
     const { peek, full, closed, snaps } = out;
-    assert.equal(peek.has, true); assert.equal(peek.state, 'peek'); assert.equal(peek.bars, 1); assert.equal(peek.plays, 1); assert.equal(peek.barParent, 'rs-peek'); assert.equal(peek.playParent, 'rs-peek');
+    assert.equal(peek.has, true); assert.equal(peek.state, 'peek'); assert.equal(peek.bars, 1); assert.equal(peek.plays, 1); assert.equal(peek.barParent, 'rs-peek'); assert.equal(peek.play.w, 0, 'the play button is not shown in the app');
+    assert.ok(peek.prev.r <= peek.next.x && peek.next.r <= peek.mute.x, 'previous, next, speaker sit together in that order'); for (const k of ['next', 'mute']) assert.ok(Math.abs(peek[k].y - peek.prev.y) < 1 && Math.abs(peek[k].w - peek.prev.w) < 1, k + ' matches the set');
     assert.ok(peek.scrollW <= peek.vw + 1, 'no horizontal scroll');
-    for (const k of ['handle', 'play', 'prev', 'next', 'mute']) assert.ok(peek[k].w >= 44 - 0.5 && peek[k].h >= 44 - 0.5, `${k} is a >=44px target (${Math.round(peek[k].w)}x${Math.round(peek[k].h)})`);
+    for (const k of ['handle', 'prev', 'next', 'mute']) assert.ok(peek[k].w >= 44 - 0.5 && peek[k].h >= 44 - 0.5, `${k} is a >=44px target (${Math.round(peek[k].w)}x${Math.round(peek[k].h)})`);
     assert.ok(peek.clip.b <= (peek.navShown ? peek.nav.y : peek.vh) + 1, 'the sheet area ends at the bottom nav (never covers it)');
     assert.ok(peek.sheet.y > peek.vh * 0.4, 'peek is a low bar, not the whole screen'); { const vis = peek.clip.b - peek.sheet.y; assert.ok(vis >= 100 && vis <= 140, 'peek shows handle + one control row, got ' + Math.round(vis)); }
     assert.equal(snaps[0], 'full'); assert.equal(full.state, 'full'); assert.ok(full.sheet.y < peek.sheet.y - 100);

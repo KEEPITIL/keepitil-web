@@ -178,12 +178,29 @@
     if (name) leavingNote(href, name, window.localStorage); else { ticketNotice(a); dropLeavingLine(); }
   }
 
+  /* window.open and form submits follow the same rule as links (Duet #753): a hidden page or a store / payment / affiliate host is never opened */
+  function guardOpen(win) {
+    var orig = win.open;
+    if (typeof orig !== 'function' || orig.__kilApp) return;
+    var wrapped = function (url) { if (url != null && hiddenHref(String(url))) return null; return orig.apply(win, arguments); };
+    wrapped.__kilApp = true; win.open = wrapped;
+  }
+  function onSubmit(e) {
+    var f = e.target; if (!f || !f.getAttribute) return;
+    var sub = e.submitter && e.submitter.getAttribute && e.submitter.getAttribute('formaction');
+    var act = sub || f.getAttribute('action') || '';
+    if (act && hiddenHref(act)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }
+  api.guardOpen = guardOpen;
+
   function boot() {
     if (!inApp()) return;
     var p = location.pathname;
     if (HIDDEN_PATHS.test(p)) { location.replace('/'); return; }
     addStyle();
+    guardOpen(window);
     document.addEventListener('click', onClick, true);
+    document.addEventListener('submit', onSubmit, true);
     function ready() {
       try { ageGate(document, window.localStorage); } catch (_) {}
       hideSocialDivider(document); hideLinks(document); fixTickets(document);

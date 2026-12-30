@@ -412,7 +412,11 @@
     if(_de.classList.contains('kil-app') && !window.__kilAppLoad){ window.__kilAppLoad=1;
       var _ag=null; try{ _ag=localStorage.getItem('kil-age-gate-v1'); }catch(e){}
       if(_ag!=='18+'){ _de.classList.add('kil-age-pending'); var _ap=document.createElement('style'); _ap.id='kil-age-pending-style'; _ap.textContent='.kil-app.kil-age-pending body>*:not(#kil-age-gate){visibility:hidden!important}'; document.head.appendChild(_ap); }
-      var _ka=document.createElement('script'); _ka.src='/assets/js/kil-app.js?v=20261230a'; document.head.appendChild(_ka);
+      /* Fallback (Duet #753): if kil-app.js cannot load (one retry), or has not started within 8 s, the page is unhidden rather than left blank */
+      var _kaOff=function(){ if(window.KilApp) return; _de.classList.remove('kil-age-pending'); };
+      var _kaLoad=function(src, retry){ var _ka=document.createElement('script'); _ka.src=src; _ka.onerror=function(){ if(retry) _kaLoad(src+'&r=1', false); else _kaOff(); }; document.head.appendChild(_ka); };
+      _kaLoad('/assets/js/kil-app.js?v=20261230c', true);
+      setTimeout(_kaOff, 8000);
     }
   }catch(e){}
   /* Customer feedback widget — V3 only (floating "Feedback" pill -> Supabase feedback table). Added 2026-07-10. */

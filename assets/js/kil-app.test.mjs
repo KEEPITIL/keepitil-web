@@ -95,10 +95,49 @@ test('source guards: no HTML string sinks, no third-party calls, no CAPTCHA, the
 });
 test('the shared shell loads kil-app.js only inside the app (html.kil-app, or the KeepitilApp user agent) and hides the page until the 18+ answer', () => {
   const sh = readFileSync(join(root, 'keepitil-shell.js'), 'utf8');
-  const i = sh.indexOf("_ka.src='/assets/js/kil-app.js?v="); assert.ok(i > 0, 'the shell loads kil-app.js');
+  const i = sh.indexOf("_kaLoad('/assets/js/kil-app.js?v="); assert.ok(i > 0, 'the shell loads kil-app.js');
   const block = sh.slice(sh.lastIndexOf('try{ var _de=document.documentElement;', i), i);
   assert.match(block, /if\(_de\.classList\.contains\('kil-app'\) && !window\.__kilAppLoad\)/, 'only in the app');
   assert.match(block, /\/\\bKeepitilApp\\\/\/\.test\(navigator\.userAgent/, 'UA fallback matches the app (appendUserAgent KeepitilApp/1.0)');
   assert.match(block, /if\(_ag!=='18\+'\)\{ _de\.classList\.add\('kil-age-pending'\)/);
   assert.equal((sh.match(/kil-app\.js\?v=/g) || []).length, 1);
+  const kv = /kil-app\.js\?v=(\w+)/.exec(sh)[1], sv = /keepitil-shell\.js\?v=(\w+)/.exec(readFileSync(join(root, 'index.html'), 'utf8'))[1];
+  assert.equal(kv, sv, 'kil-app.js carries the same stamp as the shell (Duet #753)');
+});
+// Run the shell's own in-app loader block (copied from keepitil-shell.js, not re-typed) in jsdom with script loads that fail or never start.
+function loaderPage({ fail = 0, boots = false } = {}) {
+  const sh = readFileSync(join(root, 'keepitil-shell.js'), 'utf8');
+  const a = sh.indexOf('try{ var _de=document.documentElement;'), b = sh.indexOf('\n  }catch(e){}', a) + '\n  }catch(e){}'.length;
+  const dom = new JSDOM('<!doctype html><html class="kil-app"><head></head><body><main>x</main></body></html>', { url: 'https://keepitil.com/', runScripts: 'outside-only' });
+  const w = dom.window; wins.push(w); const loads = []; const timers = [];
+  w.setTimeout = (fn, ms) => { timers.push([fn, ms]); return timers.length; };
+  const realAppend = w.HTMLHeadElement.prototype.appendChild;
+  w.HTMLHeadElement.prototype.appendChild = function (el) {
+    if (el.tagName === 'SCRIPT') { loads.push(el.src); if (loads.length <= fail) el.onerror && el.onerror(); else if (boots) w.KilApp = {}; return el; }
+    return realAppend.call(this, el);
+  };
+  w.eval(sh.slice(a, b));
+  return { w, loads, timers, pending: () => w.document.documentElement.classList.contains('kil-age-pending') };
+}
+test('fallback: kil-app.js that fails to load is retried once, then the page is unhidden (never a blank app); one that starts keeps the gate', () => {
+  let p = loaderPage({ fail: 1, boots: true });
+  assert.equal(p.loads.length, 2); assert.match(p.loads[1], /kil-app\.js\?v=\w+&r=1$/); assert.equal(p.pending(), true, 'the retry worked: still hidden until the 18+ answer');
+  p.timers.forEach(([fn]) => fn()); assert.equal(p.pending(), true, 'kil-app started: the 8 s timer does not unhide it');
+  p = loaderPage({ fail: 2 }); assert.equal(p.loads.length, 2); assert.equal(p.pending(), false, 'two failures: unhidden');
+  p = loaderPage({ fail: 0, boots: false }); assert.equal(p.pending(), true);
+  const t = p.timers.find(([, ms]) => ms === 8000); assert.ok(t, 'an 8 s timer'); t[0](); assert.equal(p.pending(), false, 'loaded but never started: unhidden after 8 s');
+});
+test('window.open and form submits follow the link rules in the app: hidden pages and store / payment hosts never open; others do', async () => {
+  const p = await page('<form id="f1" action="/shop/cart"><button id="b1">go</button></form><form id="f2" action="/apply"></form><form id="f3"><button id="b3" formaction="https://buy.stripe.com/x">pay</button></form>', { path: '/', store: OK });
+  const opened = []; p.w.KilApp.guardOpen.call(null, p.w);
+  const sub = (f, submitter) => { const ev = new p.w.SubmitEvent('submit', { bubbles: true, cancelable: true, submitter }); f.dispatchEvent(ev); return ev.defaultPrevented; };
+  assert.equal(sub(p.d.getElementById('f1')), true, '/shop form blocked'); assert.equal(sub(p.d.getElementById('f2')), false, '/apply allowed');
+  assert.equal(sub(p.d.getElementById('f3'), p.d.getElementById('b3')), true, 'a formaction to stripe.com is blocked');
+  // window.open: re-wrap a recording open (jsdom has none) to see what goes through
+  delete p.w.open; p.w.open = function (u) { opened.push(u); return {}; }; p.w.KilApp.guardOpen(p.w);
+  assert.equal(p.w.open('https://www.illestratedlifestyle.com/x'), null); assert.equal(p.w.open('/games/x'), null);
+  assert.deepEqual(p.w.open('https://ra.co/events/1'), {}); assert.deepEqual(opened, ['https://ra.co/events/1']);
+  p.w.KilApp.guardOpen(p.w); p.w.open('/connect/'); assert.equal(opened.length, 2, 'wrapping twice does not double-wrap');
+  const web = await page('<form id="f" action="/shop/"></form>', { app: false });
+  assert.equal(sub.call(null, web.d.getElementById('f')), false, 'website: forms untouched');
 });

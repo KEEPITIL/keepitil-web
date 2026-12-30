@@ -22,6 +22,16 @@
     emailOk: 'Reminder set.',
     emailBad: 'Please enter a valid email.',
     emailFail: "Couldn't save that just now. Try again.",
+    nameLabel: 'First name',
+    namePlaceholder: 'First name',
+    phoneLabel: 'Phone (instead of email)',
+    phonePlaceholder: 'or phone number',
+    showName: 'Show my first name to other guests',
+    contactBad: 'Add an email or a phone number.',
+    phoneBad: 'Please enter a valid phone number.',
+    nameNeeded: 'Add your first name to show it.',
+    names: function (list, total) { var shown = list.slice(0, 5), more = Math.max(0, (total || 0) - shown.length); return shown.join(', ') + (more ? ' and ' + more + ' more' : '') + ' going'; },
+    hostSees: 'The host sees what you add here. Only your first name is ever shown to other guests, and only if you tick the box.',
     shared: 'The host sees your name and email.',   /* shown under the button when signed in, and kept after the tap. Plain wording on purpose: these are the account's details, never labelled "verified" */
     save: '',                         /* the account link is OFF: Muse's list has none (set a label here to bring it back) */
     saveHref: '/join'
@@ -32,6 +42,11 @@
   var memDevice = null;
 
   function validEmail(s) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s || '').trim()) && String(s).length <= 254; }
+
+  /* A phone is 7 to 15 digits with the usual separators; the database refuses anything else too (kil_rsvp_guard). */
+  function validPhone(s) { s = String(s || '').trim(); return /^[0-9+()\-. ]{7,24}$/.test(s) && (s.replace(/[^0-9]/g, '').length >= 7) && (s.replace(/[^0-9]/g, '').length <= 15); }
+  /* First name only: the first word, letters and . ' - only, 24 characters at most; '' when it is not a plausible name (so nothing odd is ever shown to other guests). */
+  function firstName(s) { var w = String(s || '').trim().split(/\s+/)[0] || ''; w = w.slice(0, 24); return /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'.\-]*$/.test(w) ? w : ''; }
 
   function safeStore(opt) {
     if (opt) return opt;
@@ -81,9 +96,22 @@
       }, function () { return null; });
     } catch (e) { return Promise.resolve(null); }
   }
-  function send(sb, rec) {
-    try { return Promise.resolve(sb.from('event_registrations').insert(rec)).then(function (r) { return !(r && r.error); }, function () { return false; }); }
-    catch (e) { return Promise.resolve(false); }
+  /* The write goes through the kil_rsvp RPC: the server finds the event from the slug, refuses a private, password-protected, unpublished or
+     cancelled event, checks the fields, drops a honeypot hit, and updates this person's row instead of adding a second one.
+     A client with no rpc (an old embed) falls back to the direct insert, which the server's guard trigger holds to the same rules. */
+  function rpcArgs(rec, hp) {
+    var a = rec.answers || {};
+    return { p_slug: rec.event_slug, p_device: a.device || null, p_name: rec.buyer_name || null, p_email: rec.buyer_email || null, p_phone: a.phone || null,
+             p_show_name: a.show_name === 'true' ? true : (a.show_name === 'false' ? false : null), p_source: a.source || 'one_tap', p_hp: hp || null };
+  }
+  function send(sb, rec, hp) {
+    try {
+      if (sb && typeof sb.rpc === 'function') {
+        return Promise.resolve(sb.rpc('kil_rsvp', rpcArgs(rec, hp))).then(function (r) { return !!(r && !r.error && r.data && r.data.ok === true); }, function () { return false; });
+      }
+      if (hp) return Promise.resolve(true);                                   /* no server to tell: looks done, sends nothing */
+      return Promise.resolve(sb.from('event_registrations').insert(rec)).then(function (r) { return !(r && r.error); }, function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
   }
   /* One hit for the event page, and a conversion after a saved RSVP. No-op unless the client exposes rpc (the tests' fake does not). */
   function recordTraffic(sb, slug, kind) {
@@ -115,6 +143,13 @@
     var device = deviceId(store);
     var who = identity(sb);   /* one session lookup per mount: the note under the button and the row sent on the tap use the same answer */
     var state = { going: !!(saved && saved.going), sent: !!(saved && saved.sent), email: !!(saved && saved.email), shared: !!(saved && saved.shared) };
+    var names = [], ownName = '';   /* first names of guests who ticked "show my name" (public RPC), plus this visitor's own once they tick it; kept in memory only, never written to storage */
+    function namesLine() {
+      if (!names.length && !ownName) return null;
+      var list = names.slice(); if (ownName && !list.some(function (n) { return n.toLowerCase() === ownName.toLowerCase(); })) list.unshift(ownName);
+      var n = going ? parseInt(going.getAttribute('data-n'), 10) : NaN;
+      return el(doc, 'p', 'rsvp-names', copy.names(list, isNaN(n) ? list.length : Math.max(n, list.length)));
+    }
 
     function render() {
       host.textContent = '';
@@ -129,6 +164,7 @@
           var pre = el(doc, 'p', 'rsvp-ok rsvp-pre', ''); host.appendChild(pre);
           who.then(function (id) { if (id && !state.going) pre.textContent = copy.shared; });
         }
+        var nl0 = namesLine(); if (nl0) host.appendChild(nl0);
         return;
       }
       var done = el(doc, 'div', 'rsvp-done'); done.setAttribute('role', 'status');
@@ -138,24 +174,39 @@
       if (state.email) { host.appendChild(el(doc, 'p', 'rsvp-ok', copy.emailOk)); }
       else {
         var f = doc.createElement('form'); f.className = 'rsvp-mail'; f.noValidate = true;
+        var nm = doc.createElement('input'); nm.type = 'text'; nm.id = 'rsvp-name'; nm.autocomplete = 'given-name'; nm.placeholder = copy.namePlaceholder; nm.maxLength = 40; nm.setAttribute('aria-label', copy.nameLabel);
         var lab = el(doc, 'label', '', copy.emailLabel); lab.setAttribute('for', 'rsvp-email');
         var inp = doc.createElement('input'); inp.type = 'email'; inp.id = 'rsvp-email'; inp.autocomplete = 'email'; inp.placeholder = copy.emailPlaceholder; inp.maxLength = 254;
+        var ph = doc.createElement('input'); ph.type = 'tel'; ph.id = 'rsvp-phone'; ph.autocomplete = 'tel'; ph.placeholder = copy.phonePlaceholder; ph.maxLength = 24; ph.setAttribute('aria-label', copy.phoneLabel);
+        var showL = el(doc, 'label', 'rsvp-show'); var show = doc.createElement('input'); show.type = 'checkbox'; show.id = 'rsvp-show'; showL.appendChild(show); showL.appendChild(doc.createTextNode(' ' + copy.showName));
+        /* honeypot: a field no person sees or tabs to; a bot that fills every input trips it, and nothing is sent */
+        var hp = doc.createElement('input'); hp.type = 'text'; hp.name = 'website'; hp.className = 'rsvp-hp'; hp.tabIndex = -1; hp.autocomplete = 'off'; hp.setAttribute('aria-hidden', 'true'); hp.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0';
         var go = el(doc, 'button', 'rsvp-go', copy.emailBtn); go.type = 'submit';
+        var priv = el(doc, 'p', 'rsvp-priv', copy.hostSees);
         var err = el(doc, 'div', 'rsvp-err'); err.setAttribute('role', 'alert');
-        f.appendChild(lab); f.appendChild(inp); f.appendChild(go); f.appendChild(err);
+        f.appendChild(lab); f.appendChild(nm); f.appendChild(inp); f.appendChild(ph); f.appendChild(showL); f.appendChild(hp); f.appendChild(go); f.appendChild(priv); f.appendChild(err);
         f.addEventListener('submit', function (e) {
           e.preventDefault(); err.textContent = '';
-          var v = inp.value.trim();
-          if (!validEmail(v)) { err.textContent = copy.emailBad; return; }
+          var v = inp.value.trim(), pv = ph.value.trim(), fname = firstName(nm.value), wantShow = !!show.checked;
+          if (v && !validEmail(v)) { err.textContent = copy.emailBad; return; }
+          if (!v && !pv) { err.textContent = copy.contactBad; return; }
+          if (pv && !validPhone(pv)) { err.textContent = copy.phoneBad; return; }
+          if (wantShow && !fname) { err.textContent = copy.nameNeeded; return; }
           go.disabled = true;
-          send(sb, buildRecord(ev, { email: v, device: device, answers: { source: 'one_tap_followup' } })).then(function (okk) { if (okk) recordTraffic(sb, ev.slug, 'conversion');
-            if (okk) { state.email = true; write(store, ev.slug, { going: 1, sent: state.sent ? 1 : 0, email: 1 }); render(); }
+          var extra = { device: device, answers: { source: (fname || pv || wantShow) ? 'link_rsvp' : 'one_tap_followup' } };
+          if (v) extra.email = v;
+          if (fname) { extra.name = fname; extra.answers.show_name = wantShow ? 'true' : 'false'; }
+          if (pv) extra.answers.phone = pv;
+          /* honeypot: a bot that fills every input sends it with the form; the SERVER drops the row (kil_rsvp p_hp), and the page looks done either way */
+          send(sb, buildRecord(ev, extra), hp.value).then(function (okk) { if (okk && !hp.value) recordTraffic(sb, ev.slug, 'conversion');
+            if (okk) { state.email = true; if (fname && wantShow) ownName = fname; write(store, ev.slug, { going: 1, sent: state.sent ? 1 : 0, email: 1 }); render(); }
             else { go.disabled = false; err.textContent = copy.emailFail; }
           });
         });
         host.appendChild(f);
       }
       if (copy.save) { var a = el(doc, 'a', 'rsvp-save', copy.save); a.href = copy.saveHref; host.appendChild(a); }
+      var nl1 = namesLine(); if (nl1) host.appendChild(nl1);
     }
 
     /* the badge: show 'N going' (copy.count) and remember N so the local bump and a late server value agree */
@@ -198,6 +249,13 @@
     if (mq && mq.addEventListener) mq.addEventListener('change', place);
 
     render();
+    try {
+      if (typeof sb.rpc === 'function') Promise.resolve(sb.rpc('get_event_going_names', { p_slug: String(ev.slug) })).then(function (r) {
+        var d = r && r.data; if (!Array.isArray(d)) return;
+        names = d.map(firstName).filter(Boolean).slice(0, 12);
+        if (names.length) { var old = host.querySelector('.rsvp-names'); if (old) old.parentNode.removeChild(old); var nl = namesLine(); if (nl) host.appendChild(nl); }   /* in place: never rebuilds a form someone is typing in */
+      }, function () {});
+    } catch (e) { /* the names line is a nicety: never blocks the button */ }
     recordTraffic(sb, ev.slug);
     if (state.going && !state.sent) { sendTap(); }       /* a tap whose insert failed last time: one quiet retry */
     return { state: state, tap: tap };
@@ -292,6 +350,6 @@
   var extras = { timeLabel: timeLabel, time: extrasTime, tiers: extrasTiers, heart: extrasHeart, checkout: extrasCheckout };
   root.KilEventExtras = extras;
 
-  var api = { extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, buildRecord: buildRecord, isPast: isPast, mount: mount };
+  var api = { extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, validPhone: validPhone, firstName: firstName, buildRecord: buildRecord, isPast: isPast, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilRsvp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

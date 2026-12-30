@@ -87,8 +87,8 @@ test('one-tap RSVP, signed in: the row carries the account email and a display n
 test('one-tap RSVP, signed in with no profile name: the name is the part of the email before the @', async () => {
   const s = rsvpSetup({ id: 'u1', email: 'jane.doe@example.com' }); s.host.querySelector('.rsvp-tap').click(); await tick(20); assert.equal(s.rows[0].buyer_name, 'jane.doe');
 });
-test('one-tap RSVP, signed OUT (or no auth client): still a bare tap with no name and no email, and no "host sees" line (negative control)', async () => {
-  for (const u of [null, undefined]) { const s = rsvpSetup(u); s.host.querySelector('.rsvp-tap').click(); await tick(20); assert.equal(s.rows.length, 1); assert.equal('buyer_email' in s.rows[0], false); assert.equal('buyer_name' in s.rows[0], false); assert.doesNotMatch(s.host.textContent, /host sees/); }
+test('one-tap RSVP, signed OUT (or no auth client): still a bare tap with no name and no email, and no "host sees your name and email" line (negative control; the optional RSVP-by-link form may say the host sees only what the guest adds)', async () => {
+  for (const u of [null, undefined]) { const s = rsvpSetup(u); s.host.querySelector('.rsvp-tap').click(); await tick(20); assert.equal(s.rows.length, 1); assert.equal('buyer_email' in s.rows[0], false); assert.equal('buyer_name' in s.rows[0], false); assert.doesNotMatch(s.host.textContent, /host sees your name/i); }
 });
 test('signed in: the host-sees note is under the button BEFORE the tap; signed out it is never shown; nothing says verified', async () => {
   const a = rsvpSetup({ id: 'u1', email: 'jane@example.com' }); await tick(20);

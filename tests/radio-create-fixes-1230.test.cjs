@@ -8,7 +8,7 @@ const R = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const PAGE = R('assets/js/pages/radio-page.js'), OLD_PAGE = R('tests/fixtures/radio-page.before-1230.js');
 const SHEET = R('assets/js/pages/radio-sheet.js'), OLD_SHEET = R('tests/fixtures/radio-sheet.before-1230.js');
 const RADIO = R('assets/js/keepitil-radio.js');
-const OLD_RADIO = cp.execSync('git show 6fbeb30f:assets/js/keepitil-radio.js', { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+const OLD_RADIO = R('tests/fixtures/keepitil-radio.before-1230.js');   // frozen copy of the 6fbeb30f radio (no git calls: CI checks out shallow)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function playPage(src) {

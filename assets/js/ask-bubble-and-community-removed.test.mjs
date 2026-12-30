@@ -75,10 +75,10 @@ function boot(url = 'https://keepitil.com/connect/') {
 }
 const visibleTabs = (w) => [...w.document.getElementById('seg').children].filter((b) => b.style.display !== 'none').map((b) => b.dataset.k);
 
-test('Joe 12-22: exactly Artists/Brands/Venues show, even with 0 entries (empty state, not a hidden tab)', () => {
+test('Joe 12-22: Artists/Brands/Venues (+ Maps, the 4th option since Joe 12-30) always show, even with 0 entries (empty state, not a hidden tab)', () => {
   const w = boot();
   const shown = [...w.document.getElementById('seg').children].filter((b) => b.style.display !== 'none').map((b) => b.dataset.k);
-  assert.deepEqual(shown, ['artist', 'brand', 'venue']);
+  assert.deepEqual(shown, ['artist', 'brand', 'venue', 'maps']);
   assert.doesNotMatch(w.document.getElementById('grid').innerHTML, /No matches/);
 });
 

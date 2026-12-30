@@ -52,6 +52,7 @@ function typeValues(kind){const items=DATA.filter(x=>matchesKind(x,kind));return
    at /brand/, a directory with no index. ?kind= gives each segment an addressable URL.
    ARTISTS REMAINS THE DEFAULT: an absent or unrecognised value falls through to 'artist',
    so the approved landing state is unchanged for every visitor who arrives without one. */
+let mapsOn=false;   /* Maps is the 4th option of the tab bar (Joe 12-30); the list tab (kind) is kept underneath so choosing another tab comes straight back to it */
 let kind='artist',q='',sub=null; // sub={facet:'genre'|'type',val}
 try{
   var _k=new URLSearchParams(location.search).get('kind');
@@ -122,10 +123,10 @@ function syncTabs(){
   /* Artists is the landing tab and always carries the pinned Get Featured card, so it is never empty. */
   var has=k=>true;   /* Joe 12-22 (replaces the 12-13 hide-when-empty order): Artists, Brands, Venues, Events always show; an empty one gets an empty state. Services still appears only once it has a listing. */
   btns.forEach(b=>{b.style.display=has(b.dataset.k)?'':'none';});
-  var open=btns.filter(b=>has(b.dataset.k)).map(b=>b.dataset.k);
+  var open=btns.filter(b=>has(b.dataset.k)&&b.dataset.k!=='maps').map(b=>b.dataset.k);
   if(open.length&&!_picked) kind=open.includes(_want)?_want:open[0];
   else if(open.length&&!open.includes(kind)) kind=open[0];
-  btns.forEach(b=>b.classList.toggle('on',b.dataset.k===kind));
+  btns.forEach(b=>b.classList.toggle('on',mapsOn?b.dataset.k==='maps':b.dataset.k===kind));
 }
 /* search folds case AND accents on both sides: "oscarin", "OSCARÍN" and "oscar" all find OSCARÍN */
 function fold(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
@@ -163,7 +164,7 @@ function render(){
   g.innerHTML=list.length?(pinned+list.map(card).join('')):(loading?(pinned+skels()):(pinned||emptyHtml));
   g.setAttribute('aria-busy',loading?'true':'false');
   var rb=document.getElementById('connectRetry'); if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent='Retrying\u2026'; if(window.__kilConnectRetry) window.__kilConnectRetry(); };
-  document.getElementById('count').textContent=list.length+' of '+fmtN(kind,DATA.filter(x=>matchesKind(x,kind)).length);   /* the tab's own total, not every kind (an Artists view read "13 of 17" because 4 events sit in DATA) */
+  document.getElementById('count').textContent=mapsOn?'':list.length+' of '+fmtN(kind,DATA.filter(x=>matchesKind(x,kind)).length);   /* the tab's own total, not every kind (an Artists view read "13 of 17" because 4 events sit in DATA) */
   if(mapsOn&&window.KilConnectMap) KilConnectMap.update(mapEntries,q);
 }
 /* Mark the deep-linked segment active on load, or the URL and the UI disagree. */
@@ -173,20 +174,18 @@ try{
   document.body.dataset.kind=kind;
 }catch(e){}
 /* MAPS (Joe 12-30): a toggle beside the Artists / Brands / Venues tabs, not a fourth category. On, the grid gives way to a map of the artists, venues and upcoming events that match the search. */
-let mapsOn=false;
 function mapEntries(){
   var ql=fold(q.trim());
   return DATA.filter(x=>(matchesKind(x,'artist')||matchesKind(x,'venue'))&&(!ql||fold((x.name||'')+' '+(x.city||'')+' '+desc(x)).includes(ql))).map(x=>({name:x.name||'',kind:matchesKind(x,'venue')?'venue':'artist',city:x.city||'',img:x.img||'',href:x.blog||''}));
 }
 function setMaps(on){
   mapsOn=!!on&&!!window.KilConnectMap;
-  var b=document.getElementById('mapsBtn'); if(b) b.setAttribute('aria-pressed',mapsOn?'true':'false');
   document.body.classList.toggle('maps-on',mapsOn);
+  var sg=document.getElementById('seg'); if(sg) [...sg.children].forEach(c=>c.classList.toggle('on',mapsOn?c.dataset.k==='maps':c.dataset.k===kind));
   try{ var u=new URL(location.href); if(mapsOn) u.searchParams.set('view','maps'); else u.searchParams.delete('view'); history.replaceState(null,'',u.pathname+u.search+u.hash); }catch(e){}
   if(mapsOn) KilConnectMap.open(mapEntries,q); else if(window.KilConnectMap) KilConnectMap.close();
 }
-(function(){ var b=document.getElementById('mapsBtn'); if(b) b.addEventListener('click',function(){ setMaps(!mapsOn); }); })();
-document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;_want=kind;_picked=true;sub=null;[...e.currentTarget.children].forEach(c=>c.classList.toggle('on',c===b));renderSubs();render();});
+document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k==='maps'){if(!mapsOn)setMaps(true);return;}if(mapsOn)setMaps(false);kind=b.dataset.k;_want=kind;_picked=true;sub=null;[...e.currentTarget.children].forEach(c=>c.classList.toggle('on',c===b));renderSubs();render();});
 /* Paint the initial selection from defaultKind() rather than hard-coding class="on" in the
    markup, so the two cannot drift apart. */
 [...document.getElementById('seg').children].forEach(c=>c.classList.toggle('on',c.dataset.k===kind));

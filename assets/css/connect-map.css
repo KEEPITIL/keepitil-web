@@ -1,13 +1,15 @@
 /* Connect "Maps" (Joe 12-30). Leaflet's own stylesheet is loaded the first time Maps opens; this file is the page's part. */
-.mapsbtn{display:inline-flex;align-items:center;gap:7px;font-family:var(--fh);font-size:.98rem;letter-spacing:.09em;color:var(--ink2);background:rgba(255,255,255,.04);border:1px solid var(--panel-brd);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;transition:all .18s;}
-.mapsbtn:hover{color:#fff;}
-.mapsbtn svg{flex:none;}
-.mapsbtn[aria-pressed=true]{background:#ff5c8a;color:#2a0714;border-color:#ff5c8a;}
 body.maps-on #grid,body.maps-on #subs{display:none;}
 .mapsec{scroll-margin-top:230px;max-width:1360px;margin:14px auto 28px;padding:0 30px;}
 .mapsec[hidden]{display:none;}
 .mapbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;}
 .mapnote{font-size:.8rem;color:var(--ink3);flex:1;min-width:160px;}
+.mapcity{font-family:var(--fb);font-size:.85rem;color:#fff;background:#14141c;border:1px solid var(--panel-brd);border-radius:999px;padding:9px 12px;min-height:40px;max-width:100%;}
+.mapnearnote{flex:1 0 100%;font-size:.8rem;color:#dfe7ee;background:#12121b;border:1px solid var(--panel-brd);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.mapnearnote[hidden]{display:none;}
+.mapnearnote p{flex:1 0 100%;margin:0;}
+.mapnearnote button{font-family:var(--fb);font-size:.82rem;min-height:40px;border-radius:999px;padding:8px 14px;border:1px solid var(--panel-brd);background:transparent;color:#fff;cursor:pointer;}
+.mapnearnote button.go{background:#2f7cff;border-color:#2f7cff;}
 .mapnear{font-family:var(--fb);font-size:.85rem;color:#fff;background:#2f7cff;border:0;border-radius:999px;padding:9px 16px;min-height:40px;cursor:pointer;}
 .mapnear[hidden]{display:none;}
 .mapnear:disabled{opacity:.6;}
@@ -26,7 +28,7 @@ body.maps-on #grid,body.maps-on #subs{display:none;}
 .mp-bd{display:inline-block;margin-top:-8px;position:relative;font-family:var(--fb);font-size:.62rem;font-weight:700;line-height:1;padding:3px 6px;border-radius:999px;background:#fff;color:#111;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.5);}
 .mp-bd.b-tonight{background:#ff5c8a;color:#2a0714;}
 .mp-bd.b-thisweek{background:#ffd23f;color:#2a2204;}
-.mp-bd.b-tickets{background:#3ddc97;color:#053a2c;}
+.mp-bd.b-ticketslink{background:#3ddc97;color:#053a2c;}
 .mp.cl{width:48px;height:48px;}
 .mp-ct{width:48px;height:48px;border-radius:50%;background:#8256ef;border:3px solid #fff;color:#fff;font-family:var(--fh);font-size:1.15rem;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.55);}
 .mapcard{position:absolute;left:10px;right:10px;bottom:10px;z-index:1000;max-width:440px;max-height:60%;overflow:auto;background:#12121b;border:1px solid var(--panel-brd);border-radius:14px;padding:12px 40px 12px 12px;box-shadow:0 10px 30px rgba(0,0,0,.6);}
@@ -44,7 +46,6 @@ body.maps-on #grid,body.maps-on #subs{display:none;}
 .mc-more{font-size:.76rem;color:var(--ink3,#a9a4c4);padding-top:6px;}
 @media (max-width:640px){
   .mapsec{padding:0 12px;}
-  .mapsbtn{padding:8px 14px;}
   .mapcanvas{height:calc(100dvh - 300px);min-height:340px;}
   .mapcard{left:6px;right:6px;bottom:6px;max-width:none;}
   .mc-row{flex-wrap:wrap;}

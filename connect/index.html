@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="/assets/images/logo-purple-nav.png"/>
 <link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
 <link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
-<link href="/assets/css/connect-map.css?v=h5c172c27" rel="stylesheet"/>
+<link href="/assets/css/connect-map.css?v=hd833f9ca" rel="stylesheet"/>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{--panel:rgba(255,255,255,.035);--panel-brd:rgba(255,255,255,.09);--ink:#f4f2fb;--ink2:#9a94b4;--ink3:#8f8aa8;--artist:var(--purple-2);--brand:#00e0a4;--organizer:#ff8a3d;--venue:var(--brand);--cyan:var(--brand);--fh:'Bebas Neue',sans-serif;--fb:'Inter',sans-serif;}
@@ -131,7 +131,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
 .seg button[data-k=brand].on{background:var(--brand);color:#053a2c;}
 .seg button[data-k=venue].on{background:var(--venue);color:#052436;}
 .seg button[data-k=services].on{background:#ffd23f;color:#2a2204;}
-.seg button[data-k=event].on{background:#ff5c8a;color:#2a0714;}
+.seg button[data-k=event].on,.seg button[data-k=maps].on{background:#ff5c8a;color:#2a0714;}
 .search{flex:1;min-width:200px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid var(--panel-brd);border-radius:12px;padding:8px 16px;}
 .search input{flex:1;background:none;border:0;color:var(--ink);font-family:var(--fb);font-size:.95rem;outline:none;min-height:24px;}  /* punch list 12-11: the field itself is at least 24px tall (was 19px); the label's vertical padding below gives that height back so the bar stays ~41px */
 .search input::placeholder{color:var(--ink3);}
@@ -313,6 +313,8 @@ body[data-kind="artist"] .subfilters{display:none!important}
   .search{min-height:44px}
   .search input{font-size:16px}
 }
+/* FOUR OPTIONS AT PHONE WIDTH (Joe 12-30: Maps is the 4th option): tighter padding and tracking so Artists | Brands | Venues | Maps sit on one row at 375px (and 320px) with no overflow. */
+@media (max-width:480px){#seg{overflow:visible;gap:2px;padding:3px;}#seg button{white-space:nowrap;flex:1 1 0;min-width:0;font-size:.95rem;letter-spacing:.05em;padding:9px 4px;text-align:center;}}
 </style>
 <link rel="canonical" href="https://keepitil.com/connect/"/>
   <!-- PWA manifest — STATIC, deliberately (Founder 2026-08-15).
@@ -374,8 +376,8 @@ body[data-kind="artist"] .subfilters{display:none!important}
       <button data-k="artist">Artists</button>
       <button data-k="brand">Brands</button>
       <button data-k="venue">Venues</button>
+      <button data-k="maps" aria-controls="mapSec">Maps</button>
     </div>
-    <button type="button" class="mapsbtn" id="mapsBtn" aria-pressed="false" aria-controls="mapSec"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Maps</button>
     <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b6588" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="q" type="text" aria-label="Search Connect" placeholder="Search by name, city, or genre…"/></label>
     <div class="count" id="count"></div>
   </div>
@@ -383,7 +385,8 @@ body[data-kind="artist"] .subfilters{display:none!important}
 </div>
 <div data-kil-ad="connect"></div>
 <section class="mapsec" id="mapSec" aria-label="Map of artists, venues and events" hidden>
-  <div class="mapbar"><div class="mapnote" id="mapNote" role="status" aria-live="polite"></div><button type="button" class="mapnear" id="mapNear" hidden>Near me</button></div>
+  <div class="mapbar"><div class="mapnote" id="mapNote" role="status" aria-live="polite"></div><select class="mapcity" id="mapCity" aria-label="Move the map to a city"><option value="">Jump to a city</option></select><button type="button" class="mapnear" id="mapNear" hidden>Near me</button>
+    <div class="mapnearnote" id="mapNearNote" hidden><p></p><button type="button" class="go">Continue</button><button type="button" class="no">Not now</button></div></div>
   <div class="mapwrap"><div class="mapcanvas" id="mapCanvas"></div><div class="mapcard" id="mapCard" hidden></div></div>
 </section>
 <main class="grid" id="grid" aria-busy="true"><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div><div class="skel" aria-hidden="true"><div class="skel-img"></div><div class="skel-line"></div></div></main>
@@ -398,9 +401,9 @@ body[data-kind="artist"] .subfilters{display:none!important}
 <script src="/assets/js/prime-flags.js?v=hab8f68e4"></script>
 <script src="/assets/js/prime-display.js?v=h6b4c834e"></script>
 <script src="/assets/js/kil-profile-kind.js?v=h12da2931"></script>
-<script src="/assets/js/connect-map-core.js?v=hf3e4fd20"></script>
-<script src="/assets/js/pages/connect-map.js?v=h8e887dd2"></script>
-<script src="/assets/js/pages/connect-roster.js?v=he60401c0"></script>
+<script src="/assets/js/connect-map-core.js?v=h45a15475"></script>
+<script src="/assets/js/pages/connect-map.js?v=ha41ba280"></script>
+<script src="/assets/js/pages/connect-roster.js?v=he5c7920d"></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
 <script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
 <script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>

@@ -65,6 +65,7 @@ test("no NEW direct read of the events table exists outside this inventory (NEGA
     "index.html": 1, "assets/js/event-page.js": 2, "assets/js/kil-discover.js": 2,   // lists, filtered
     "scripts/build-event-pages.mjs": 1,                                                // prerender slug list (listed events only; the sitemap also excludes unlisted)
     "assets/js/keepitil-ai.js": 1,                                                      // CHO "open/find <title>": REST events?... with the listed filter (tested below)
+    "assets/js/pages/connect-map.js": 1,                                               // Connect Maps: upcoming listed events (show_on_explore + password_protected=false, same as Discover)
     "assets/js/pages/profile-ig.js": 1,                                                // My tickets: events(...) embed, covered by events_ticket_holder_read
   };
   const count = found.reduce((a, f) => ((a[f] = (a[f] || 0) + 1), a), {});

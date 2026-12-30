@@ -26,6 +26,7 @@ Why: GitHub Pages cannot set response headers. Cloudflare sits in front (`server
   - `X-Content-Type-Options` = `nosniff`
   - `Referrer-Policy` = `strict-origin-when-cross-origin`
   - `Permissions-Policy` = `camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()`
+    - **Exception:** `/connect/` (Maps "Near me", assets/js/pages/connect-map.js, the second shipped file the guard test skips) needs geolocation, so serve it `geolocation=(self)` (a more specific rule for that path) or the button fails silently.
     - **Exception:** `/door` (door.html, the QR check-in scanner) needs the camera, so serve it `camera=(self)` (a more specific rule for that path) or the scanner cannot start. Its code, assets/js/kil-door-scanner.js, is the one shipped file the guard test exempts.
 
 Not proposed, on purpose:

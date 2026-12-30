@@ -71,6 +71,19 @@
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date); }
     catch (e) { return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date); }
   }
+  /* A ticket link is an http(s) URL on a known ticketing host, or one whose path is a tickets page: any other URL (a venue's home page, a social profile) is not a ticket link. */
+  var TICKET_HOSTS = ['seatgeek.com', 'ticketmaster.com', 'livenation.com', 'axs.com', 'eventbrite.com', 'dice.fm', 'etix.com', 'tixr.com', 'ticketweb.com', 'stubhub.com', 'vividseats.com', 'posh.vip', 'ra.co', 'shotgun.live', 'universe.com', 'eventim.com', 'tickettailor.com', 'ticketleap.com', 'ticketfly.com', 'seetickets.com', 'tickets.com'];
+  function isTicketLink(u) {
+    var url;
+    try { url = new URL(String(u == null ? '' : u).trim()); } catch (e) { return false; }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+    var host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (TICKET_HOSTS.some(function (h) { return host === h || host.endsWith('.' + h); })) return true;
+    return /(^|\/)tickets?(\/|$)/i.test(url.pathname);
+  }
+  /* An on-site link only: one leading slash, then not another slash or a backslash ("//host", "/\\host" and "/\/host" are all protocol-relative to a browser), no control characters. */
+  function internalPath(h) { h = String(h == null ? '' : h); return /^\/(?![\/\\])[^\\\u0000-\u001f\s]*$/.test(h) ? h : ''; }
+
   /* Real data only: Tonight = starts on today's date in the event's own time zone (and has not ended); This week = within the next 7 days; Tickets = the row carries a ticket link. */
   function eventBadges(e, now) {
     var out = [], start = new Date(e && e.starts_at), n = now || new Date();
@@ -80,7 +93,7 @@
     var tonight = dayKey(start, e.tz) === dayKey(n, e.tz) && start.getTime() >= n.getTime() - 6 * 3600 * 1000;
     if (tonight) out.push('Tonight');
     else if (start.getTime() > n.getTime() && start.getTime() - n.getTime() <= 7 * 86400000) out.push('This week');
-    if (e.source_url && /^https?:\/\//i.test(String(e.source_url))) out.push('Tickets');
+    if (isTicketLink(e.source_url)) out.push('Tickets');
     return out;
   }
 
@@ -107,6 +120,6 @@
     return { pins: pins, missing: missing };
   }
 
-  var api = { lookup: lookup, spread: spread, initials: initials, eventBadges: eventBadges, cluster: cluster, place: place, hash: hash, CITIES: CITIES };
+  var api = { lookup: lookup, spread: spread, initials: initials, eventBadges: eventBadges, isTicketLink: isTicketLink, internalPath: internalPath, cluster: cluster, place: place, hash: hash, CITIES: CITIES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilConnectMapCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

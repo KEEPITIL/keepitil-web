@@ -13,7 +13,7 @@ const STUB = `(() => {
     if (u.indexOf('/blog_articles') > 0) return J([1,2,3].map((i) => ({ artist_slug: 'gg-' + i, artist_name: 'Grove Artist ' + i, artist_city: 'Garden Grove, CA', artist_genre: 'house', artist_avatar: '' })).concat([{ artist_slug: 'nowhere', artist_name: 'No Location', artist_city: '', artist_genre: 'house' }]));
     if (u.indexOf('/venues') > 0) return J([{ slug: 'the-club', name: 'The Club', city: 'Los Angeles', cover_url: '' }]);
     if (u.indexOf('/events') > 0) return J([
-      { id: 1, slug: 'tonight-show', title: 'Tonight Show', venue: 'The Club', city: 'Los Angeles', state: 'CA', starts_at: iso(2 * 3600e3), ends_at: null, tz: 'America/Los_Angeles', cover_url: '', source_url: 'https://tickets.example/x' },
+      { id: 1, slug: 'tonight-show', title: 'Tonight Show', venue: 'The Club', city: 'Los Angeles', state: 'CA', starts_at: iso(2 * 3600e3), ends_at: null, tz: 'America/Los_Angeles', cover_url: '', source_url: 'https://seatgeek.com/tonight-show' },
       { id: 2, slug: 'week-show', title: 'Week Show', venue: 'Barn', city: 'Austin', state: 'TX', starts_at: iso(3 * 86400e3), ends_at: null, tz: 'America/Chicago', cover_url: '', source_url: null }]);
     return J([]);
   };

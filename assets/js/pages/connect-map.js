@@ -2,7 +2,8 @@
    One map of the current results: venues, artists with a home base and upcoming events. Each pin is a round photo bubble (initials when there is no picture);
    pins that sit close together merge into one bubble with a count, and tapping it zooms in. Badges are real data only: Tonight / This week (event start), Tickets (the row has a ticket link).
    POSITIONS come from the listing's saved city or location text (KilConnectMapCore, a bundled city table): no geocoding service is called.
-   THE VISITOR'S LOCATION is never collected or stored. The optional "Near me" button (phones only) asks the browser for a position once, centres the map on it and draws a dot on this screen; the value is not sent, saved or logged anywhere.
+   THE VISITOR'S LOCATION is never saved or shared with KEEPITIL. The optional "Near me" button (phones only) asks the browser for a position once, centres the map on it and draws a dot on this screen; KEEPITIL does not store, send or log it.
+   Map images load from OpenStreetMap, whose tile server sees the visitor's IP address and which tiles are requested (so roughly where the map is centred, about 20 km across at the Near me zoom). That is the same as any page that embeds an OpenStreetMap map.
    Leaflet (BSD-2, vendored) is loaded the first time Maps is opened, so the Connect page itself does not get heavier. Tiles are the free OpenStreetMap tiles. */
 (function () {
   'use strict';
@@ -109,7 +110,7 @@
       tx.appendChild(mk('div', 'mc-sub', ({ artist: 'Artist', venue: 'Venue', event: 'Event' }[p.kind] || '') + (p.sub ? ' \u00b7 ' + p.sub : '')));
       if (p.badges && p.badges.length) { var bs = mk('div', 'mc-bds'); p.badges.forEach(function (b) { bs.appendChild(mk('span', 'mp-bd b-' + b.replace(/\s+/g, '').toLowerCase(), b)); }); tx.appendChild(bs); }
       row.appendChild(th); row.appendChild(tx);
-      var href = p.href && (p.href.charAt(0) === '/' && p.href.charAt(1) !== '/' ? p.href : safeUrl(p.href));
+      var href = p.href && (Core.internalPath(p.href) || (p.href.charAt(0) === '/' ? '' : safeUrl(p.href)));
       if (href) { var a = mk('a', 'mc-go', p.kind === 'event' ? 'View event' : 'View profile'); a.href = href; row.appendChild(a); }
       c.appendChild(row);
     });
@@ -140,7 +141,7 @@
       var ll = [pos.coords.latitude, pos.coords.longitude];
       if (here) map.removeLayer(here);
       here = window.L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2f7cff', fillOpacity: 1, interactive: false }).addTo(map);
-      map.setView(ll, 11);   /* the position stays in this closure for one call: not stored, not sent */
+      map.setView(ll, 11);   /* the position stays in this closure: KEEPITIL does not save or share it (the map tiles for the new view load from OpenStreetMap) */
     }, function () { el.near.disabled = false; el.near.textContent = 'Near me'; if (el.note) el.note.textContent = 'Location is off for this page, so the map stays where it was.'; }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
   }
 
@@ -148,7 +149,7 @@
     el.sec = document.getElementById('mapSec'); el.canvas = document.getElementById('mapCanvas'); el.card = document.getElementById('mapCard'); el.note = document.getElementById('mapNote'); el.near = document.getElementById('mapNear');
     if (el.near) {
       var phone = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || document.documentElement.classList.contains('kil-native');
-      if (phone && navigator.geolocation) { el.near.hidden = false; el.near.onclick = nearMe; }
+      if (phone && navigator.geolocation) { el.near.hidden = false; el.near.onclick = nearMe; el.near.title = 'Your location stays on this phone: it is never saved or shared with KEEPITIL. Map images load from OpenStreetMap.'; }
     }
     map = window.L.map(el.canvas, { zoomControl: true, attributionControl: true, worldCopyJump: false, minZoom: 3, maxZoom: MAX_ZOOM }).setView([37.5, -96], 4);
     window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' }).addTo(map);

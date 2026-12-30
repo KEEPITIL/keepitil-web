@@ -40,13 +40,25 @@ test('place() keeps listings with a known position and counts the rest, it never
 });
 test('badges are real data only: Tonight, This week, Tickets', () => {
   const now = new Date('2026-12-30T20:00:00Z'), H = 3600e3, iso = (ms) => new Date(now.getTime() + ms).toISOString();
-  assert.deepEqual(Core.eventBadges({ starts_at: iso(2 * H), tz: 'America/Los_Angeles', source_url: 'https://tix.example/e' }, now), ['Tonight', 'Tickets']);
+  assert.deepEqual(Core.eventBadges({ starts_at: iso(2 * H), tz: 'America/Los_Angeles', source_url: 'https://seatgeek.com/e' }, now), ['Tonight', 'Tickets']);
   assert.deepEqual(Core.eventBadges({ starts_at: iso(3 * 86400e3), tz: 'America/Los_Angeles' }, now), ['This week'], 'no ticket link, so no Tickets badge');
-  assert.deepEqual(Core.eventBadges({ starts_at: iso(20 * 86400e3), source_url: 'https://t.example' }, now), ['Tickets'], 'a far-off event is neither tonight nor this week');
+  assert.deepEqual(Core.eventBadges({ starts_at: iso(20 * 86400e3), source_url: 'https://www.axs.com/events/1' }, now), ['Tickets'], 'a far-off event is neither tonight nor this week');
   assert.deepEqual(Core.eventBadges({ starts_at: iso(2 * H), source_url: 'javascript:alert(1)' }, now), ['Tonight'], 'only http(s) counts as a ticket link');
+  assert.deepEqual(Core.eventBadges({ starts_at: iso(2 * H), source_url: 'https://thevenue.example/' }, now), ['Tonight'], 'a venue home page is not a ticket link');
+  assert.deepEqual(Core.eventBadges({ starts_at: iso(2 * H), source_url: 'https://instagram.com/thevenue' }, now), ['Tonight'], 'a social profile is not a ticket link');
   assert.deepEqual(Core.eventBadges({ starts_at: iso(-12 * H), ends_at: iso(-10 * H) }, now), [], 'an ended event has no badge');
   assert.deepEqual(Core.eventBadges({}, now), []);
   assert.deepEqual(Core.eventBadges(null, now), []);
+});
+test('Tickets badge: known ticketing hosts (and their subdomains) or a /tickets path, nothing else', () => {
+  for (const u of ['https://seatgeek.com/x', 'https://www.ticketmaster.com/e/1', 'http://tickets.axs.com/a', 'https://dice.fm/event/abc', 'https://www.eventbrite.com/e/1', 'https://posh.vip/e/x', 'https://thevenue.example/tickets', 'https://thevenue.example/shows/tickets/12', 'https://thevenue.example/ticket'])
+    assert.equal(Core.isTicketLink(u), true, u);
+  for (const u of ['https://thevenue.example/', 'https://instagram.com/x', 'https://evilseatgeek.com/x', 'https://seatgeek.com.evil.example/x', 'https://x.example/?next=seatgeek.com/tickets', 'https://x.example/ticketing-info', 'ftp://seatgeek.com/x', 'javascript:alert(1)', 'seatgeek.com/x', '', null, undefined])
+    assert.equal(Core.isTicketLink(u), false, String(u));
+});
+test('internal link guard: one leading slash only; "//host", "/\\host", "/\\/host", control characters and spaces are rejected', () => {
+  for (const h of ['/event?e=a-b', '/venue?v=club-1', '/article/artist/dj-a/', '/profile?slug=x']) assert.equal(Core.internalPath(h), h, h);
+  for (const h of ['//evil.example', '/\\evil.example', '/\\/evil.example', '\\\\evil.example', '/ok\\x', '/a\u0000b', '/a\nb', '/a b', 'https://x.example', 'evil.example', '', null, undefined]) assert.equal(Core.internalPath(h), '', JSON.stringify(h));
 });
 test('cluster merges pins closer than the radius into one bubble with a count', () => {
   const g = Core.cluster([{ x: 10, y: 10 }, { x: 30, y: 12 }, { x: 400, y: 400 }, { x: 405, y: 395 }, { x: 900, y: 10 }], 54);
@@ -105,7 +117,12 @@ test('if the map code is missing the toggle does nothing instead of hiding the l
 });
 
 // ---- privacy and cost guards ----
-test('the visitor\'s location is never stored or sent: geolocation is used once, on this screen only', () => {
+test('privacy wording is honest: location never saved or shared with KEEPITIL; map images load from OpenStreetMap (which sees the IP and tiles)', () => {
+  assert.match(UI, /never saved or shared with KEEPITIL/); assert.match(UI, /Map images load from OpenStreetMap/); assert.match(UI, /sees the visitor's IP address/);
+  assert.doesNotMatch(UI, /sent anywhere|never collected|not sent, saved or logged/);
+  assert.match(UI, /el\.near\.title = '[^']*never saved or shared with KEEPITIL[^']*OpenStreetMap/);
+});
+test('the visitor\'s location is never stored or sent by KEEPITIL: geolocation is used once, on this screen only', () => {
   assert.doesNotMatch(UI + CORE, /localStorage|sessionStorage|sendBeacon|XMLHttpRequest|indexedDB|document\.cookie|watchPosition/);
   const near = UI.slice(UI.indexOf('function nearMe'), UI.indexOf('function init'));
   assert.match(near, /getCurrentPosition/); assert.doesNotMatch(near, /fetch\(|\.send\(|postMessage|\.href\s*=|\.setItem/);

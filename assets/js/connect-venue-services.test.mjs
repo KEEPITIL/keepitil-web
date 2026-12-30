@@ -12,7 +12,7 @@ const JS = readFileSync(new URL('assets/js/pages/connect-roster.js', root), 'utf
 const HTML = readFileSync(new URL('connect/index.html', root), 'utf8');
 
 test('Connect has no Services tab (Joe 12-22 17:40: exactly Artists | Brands | Venues); Venues tab is deep-linkable', () => {
-  assert.match(HTML, /<button data-k="brand">Brands<\/button>\s*<button data-k="venue">Venues<\/button>\s*<\/div>/);
+  assert.match(HTML, /<button data-k="brand">Brands<\/button>\s*<button data-k="venue">Venues<\/button>\s*<button data-k="maps" aria-controls="mapSec">Maps<\/button>\s*<\/div>/);
   assert.doesNotMatch(HTML, /data-k="services"/);
   assert.match(JS, /\['artist','brand','venue'\]\.indexOf\(_k\)/);
 });

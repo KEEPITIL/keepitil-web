@@ -10,9 +10,11 @@
   var Core = window.KilConnectMapCore;
   var U = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
   var LEAFLET_JS = '/assets/js/vendor/leaflet.js?v=1.9.4', LEAFLET_CSS = '/assets/css/leaflet.css?v=1.9.4';
+  /* The free OpenStreetMap tiles. A page may swap in a same-origin tile path (window.__KIL_MAP_TILES, a path starting with one slash) so tests never hit the live tile server. */
+  var TILES = (typeof window.__KIL_MAP_TILES === 'string' && /^\/(?!\/)[^\s\\]*$/.test(window.__KIL_MAP_TILES)) ? window.__KIL_MAP_TILES : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   var RADIUS = 54, MAX_ZOOM = 16;
   var map = null, layer = null, here = null, loading = null, ready = false;
-  var lastKey = null, entries = [], events = null, eventsState = 'idle', pins = [], missing = 0, fitted = false, curCard = null;
+  var tick = null, lastKey = null, entries = [], events = null, eventsState = 'idle', eventsAt = 0, RETRY_MS = 1500, pins = [], missing = 0, fitted = false, curCard = null;
   var el = {};
 
   function fold(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -31,34 +33,45 @@
     return loading;
   }
 
-  /* Upcoming published events, the same filter Discover uses. A failure leaves the map with listings only. */
-  function loadEvents() {
-    if (eventsState !== 'idle') return Promise.resolve();
-    eventsState = 'loading';
+  /* Upcoming published events, the same filter Discover uses. A failed read is retried once; a list older than 10 minutes is read again the next time the map opens. A failure leaves the map with listings only. */
+  var STALE_MS = 10 * 60 * 1000;
+  function fetchEvents() {
     var K = window.__KIL_ANON || '';
     var url = U + '/rest/v1/events?select=id,slug,title,venue,city,state,starts_at,ends_at,tz,cover_url,source_url&or=(show_on_explore.is.null,show_on_explore.eq.true)&status=eq.published&password_protected=eq.false'
       + '&starts_at=gte.' + encodeURIComponent(new Date(Date.now() - 6 * 3600 * 1000).toISOString()) + '&order=starts_at.asc&limit=400';
     return fetch(url, { headers: { apikey: K, Authorization: 'Bearer ' + K } })
       .then(function (r) { if (r.ok === false) throw new Error('http ' + r.status); return r.json(); })
-      .then(function (rows) { if (!Array.isArray(rows)) throw new Error('shape'); events = rows; eventsState = 'ok'; })
-      .catch(function () { events = []; eventsState = 'failed'; });
+      .then(function (rows) { if (!Array.isArray(rows)) throw new Error('shape'); return rows; });
+  }
+  function loadEvents(force) {
+    var fresh = eventsState === 'ok' && Date.now() - eventsAt < STALE_MS;
+    if (eventsState === 'loading' || (fresh && !force)) return Promise.resolve();
+    eventsState = eventsState === 'ok' ? 'ok' : 'loading';
+    return fetchEvents().catch(function () { return new Promise(function (res) { setTimeout(res, RETRY_MS); }).then(fetchEvents); })
+      .then(function (rows) { events = rows; eventsState = 'ok'; eventsAt = Date.now(); })
+      .catch(function () { if (eventsState !== 'ok') { events = []; eventsState = 'failed'; } });   /* a stale list is kept when the refresh fails */
   }
 
-  var RANK = { 'Tonight': 0, 'This week': 1, 'Tickets': 2 };
+  var RANK = { 'Tonight': 0, 'This week': 1, 'Tickets link': 2 };
   function bestFirst(b) { return b.slice().sort(function (x, y) { return RANK[x] - RANK[y]; }); }
 
+  /* a venue is the same venue only when its name AND its city agree: two "The Club"s in different cities are different places */
+  function venueKey(name, city) { return fold(name) + '|' + fold(String(city || '').split(',')[0]); }
+
   function build() {
-    var now = new Date(), out = [], byVenue = {};
+    var now = new Date(Date.now()), out = [], byVenue = {}, ql = fold(lastKey || '');
     (events || []).forEach(function (e) {
+      if (!Core.isLive(e, now)) return;                                   /* an event that has ended is off the map */
       var slug = String(e.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
       var b = Core.eventBadges(e, now);
-      if (e.venue) { var vk = fold(e.venue), cur = byVenue[vk] || []; b.filter(function (x) { return x !== 'Tickets'; }).forEach(function (x) { if (cur.indexOf(x) < 0) cur.push(x); }); byVenue[vk] = cur; }
+      if (e.venue) { var vk = venueKey(e.venue, e.city), cur = byVenue[vk] || []; b.filter(function (x) { return x !== 'Tickets link'; }).forEach(function (x) { if (cur.indexOf(x) < 0) cur.push(x); }); byVenue[vk] = cur; }
       if (!slug) return;
+      if (ql && fold((e.title || '') + ' ' + (e.venue || '') + ' ' + (e.city || '')).indexOf(ql) < 0) return;   /* pins follow the search box: event title, venue, city */
       var when = ''; try { when = new Date(e.starts_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: e.tz || undefined }); } catch (x) { when = ''; }
       out.push({ id: 'e:' + slug, name: e.title || 'Event', kind: 'event', city: e.city || '', state: e.state || '', location: e.city || '', img: /event-placeholder/.test(e.cover_url || '') ? '' : (e.cover_url || ''), href: '/event?e=' + slug, badges: bestFirst(b), sub: [e.venue, when].filter(Boolean).join(' \u00b7 ') });
     });
     entries.forEach(function (x) {
-      var b = x.kind === 'venue' ? bestFirst(byVenue[fold(x.name)] || []) : [];
+      var b = x.kind === 'venue' ? bestFirst(byVenue[venueKey(x.name, x.city)] || []) : [];
       out.push({ id: x.kind[0] + ':' + (x.href || x.name), name: x.name, kind: x.kind, city: x.city || '', state: '', location: x.city || '', img: x.img || '', href: x.href || '', badges: b, sub: x.city || '' });
     });
     var placed = Core.place(out);
@@ -133,26 +146,40 @@
 
   function refresh(refit) { build(); status(); if (map) { if (refit) fit(); draw(); } }
 
+  var NEAR_NOTE = 'Near me asks your phone for its position once and centres the map there. KEEPITIL does not save or share it. Map images load from OpenStreetMap, which sees the area you are viewing. A city from the list does the same without sharing your position.';
+  /* "Near me" first explains where the map images come from; only "Continue" reaches the browser's permission prompt. The city list beside it is the default way to move the map. */
   function nearMe() {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation || !el.nearNote) return;
+    el.nearNote.hidden = false;
+  }
+  function nearGo() {
+    el.nearNote.hidden = true;
     el.near.disabled = true; el.near.textContent = 'Finding you\u2026';
     navigator.geolocation.getCurrentPosition(function (pos) {
       el.near.disabled = false; el.near.textContent = 'Near me';
       var ll = [pos.coords.latitude, pos.coords.longitude];
       if (here) map.removeLayer(here);
       here = window.L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2f7cff', fillOpacity: 1, interactive: false }).addTo(map);
-      map.setView(ll, 11);   /* the position stays in this closure: KEEPITIL does not save or share it (the map tiles for the new view load from OpenStreetMap) */
-    }, function () { el.near.disabled = false; el.near.textContent = 'Near me'; if (el.note) el.note.textContent = 'Location is off for this page, so the map stays where it was.'; }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+      map.setView(ll, 11);   /* the position stays in this closure: KEEPITIL does not save or share it (the map images for this view load from OpenStreetMap) */
+    }, function () { el.near.disabled = false; el.near.textContent = 'Near me'; if (el.note) el.note.textContent = 'Location is off for this page, so the map stays where it was. Pick a city from the list instead.'; }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+  }
+  function fillCities() {
+    if (!el.city || el.city.options.length > 1) return;
+    Core.CITIES.map(function (c) { return c.slice(0, 4); }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).forEach(function (c) {
+      var o = document.createElement('option'); o.value = c[2] + ',' + c[3]; o.textContent = c[0] + ', ' + c[1]; el.city.appendChild(o);
+    });
+    el.city.onchange = function () { if (!el.city.value || !map) return; var ll = el.city.value.split(',').map(Number); map.setView(ll, 11); };
   }
 
   function init() {
-    el.sec = document.getElementById('mapSec'); el.canvas = document.getElementById('mapCanvas'); el.card = document.getElementById('mapCard'); el.note = document.getElementById('mapNote'); el.near = document.getElementById('mapNear');
+    el.city = document.getElementById('mapCity'); el.nearNote = document.getElementById('mapNearNote'); el.sec = document.getElementById('mapSec'); el.canvas = document.getElementById('mapCanvas'); el.card = document.getElementById('mapCard'); el.note = document.getElementById('mapNote'); el.near = document.getElementById('mapNear');
     if (el.near) {
       var phone = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || document.documentElement.classList.contains('kil-native');
-      if (phone && navigator.geolocation) { el.near.hidden = false; el.near.onclick = nearMe; el.near.title = 'Your location stays on this phone: it is never saved or shared with KEEPITIL. Map images load from OpenStreetMap.'; }
+      if (phone && navigator.geolocation) { el.near.hidden = false; el.near.onclick = nearMe; if (el.nearNote) { el.nearNote.querySelector('p').textContent = NEAR_NOTE; el.nearNote.querySelector('.go').onclick = nearGo; el.nearNote.querySelector('.no').onclick = function () { el.nearNote.hidden = true; }; } el.near.title = 'Your location stays on this phone: it is never saved or shared with KEEPITIL. Map images load from OpenStreetMap.'; }
     }
+    fillCities();
     map = window.L.map(el.canvas, { zoomControl: true, attributionControl: true, worldCopyJump: false, minZoom: 3, maxZoom: MAX_ZOOM }).setView([37.5, -96], 4);
-    window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' }).addTo(map);
+    window.L.tileLayer(TILES, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' }).addTo(map);
     layer = window.L.layerGroup().addTo(map);
     map.on('zoomend moveend', draw);
     map.on('click', hideCard);
@@ -165,13 +192,14 @@
       lastKey = key; var s = document.getElementById('mapSec'); if (!s) return Promise.resolve();
       s.hidden = false; entries = getEntries();
       return loadLeaflet().then(function () { if (!ready) init(); map.invalidateSize(); return loadEvents(); })
-        .then(function () { refresh(true); map.invalidateSize(); })
+        .then(function () { refresh(true); map.invalidateSize(); if (!tick) tick = setInterval(function () { if (ready) refresh(false); }, 5 * 60 * 1000); })   /* ended events drop off a map that stays open */
         .catch(function () { var n = document.getElementById('mapNote'); if (n) n.textContent = 'The map could not load. Check your connection and try again.'; });
     },
     /* key = the search text: the map re-frames only when it changes, never while a visitor is panning and a roster fetch lands. */
-    update: function (getEntries, key) { entries = getEntries(); var refit = key !== lastKey; lastKey = key; if (ready) refresh(refit); else status(); },
-    close: function () { var s = document.getElementById('mapSec'); if (s) s.hidden = true; hideCard(); },
+    update: function (getEntries, key) { entries = getEntries(); var refit = key !== lastKey; lastKey = key; if (ready) { refresh(refit); if (Date.now() - eventsAt > STALE_MS) loadEvents(true).then(function () { refresh(false); }); } else status(); },
+    close: function () { var s = document.getElementById('mapSec'); if (s) s.hidden = true; hideCard(); if (tick) { clearInterval(tick); tick = null; } },
     _pins: function () { return pins.slice(); },
-    _zoom: function () { return map ? map.getZoom() : null; }
+    _zoom: function () { return map ? map.getZoom() : null; },
+    _setRetryMs: function (n) { RETRY_MS = n; }
   };
 })();

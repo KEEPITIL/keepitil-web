@@ -30,7 +30,11 @@
     ['Honolulu', 'HI', 21.3069, -157.8583], ['Salt Lake City', 'UT', 40.7608, -111.891], ['Albuquerque', 'NM', 35.0844, -106.6504],
     ['Orange County', 'CA', 33.7175, -117.8311, 'oc', 'oc ca']
   ];
-  var STATES = { al: 1, ak: 1, az: 1, ar: 1, ca: 1, co: 1, ct: 1, de: 1, dc: 1, fl: 1, ga: 1, hi: 1, id: 1, il: 1, 'in': 1, ia: 1, ks: 1, ky: 1, la: 1, me: 1, md: 1, ma: 1, mi: 1, mn: 1, ms: 1, mo: 1, mt: 1, ne: 1, nv: 1, nh: 1, nj: 1, nm: 1, ny: 1, nc: 1, nd: 1, oh: 1, ok: 1, or: 1, pa: 1, ri: 1, sc: 1, sd: 1, tn: 1, tx: 1, ut: 1, vt: 1, va: 1, wa: 1, wv: 1, wi: 1, wy: 1 };
+  /* 2-letter code -> full name, for parsing an explicit state suffix ("New Orleans, LA", "Portland, Maine") BEFORE any city is looked up. */
+  var STATE_NAMES = { al: 'alabama', ak: 'alaska', az: 'arizona', ar: 'arkansas', ca: 'california', co: 'colorado', ct: 'connecticut', de: 'delaware', dc: 'district of columbia', fl: 'florida', ga: 'georgia', hi: 'hawaii', id: 'idaho', il: 'illinois', 'in': 'indiana', ia: 'iowa', ks: 'kansas', ky: 'kentucky', la: 'louisiana', me: 'maine', md: 'maryland', ma: 'massachusetts', mi: 'michigan', mn: 'minnesota', ms: 'mississippi', mo: 'missouri', mt: 'montana', ne: 'nebraska', nv: 'nevada', nh: 'new hampshire', nj: 'new jersey', nm: 'new mexico', ny: 'new york', nc: 'north carolina', nd: 'north dakota', oh: 'ohio', ok: 'oklahoma', or: 'oregon', pa: 'pennsylvania', ri: 'rhode island', sc: 'south carolina', sd: 'south dakota', tn: 'tennessee', tx: 'texas', ut: 'utah', vt: 'vermont', va: 'virginia', wa: 'washington', wv: 'west virginia', wi: 'wisconsin', wy: 'wyoming' };
+  var STATE_CODE = {};
+  Object.keys(STATE_NAMES).forEach(function (c) { STATE_CODE[c] = c; STATE_CODE[STATE_NAMES[c]] = c; });
+  STATE_CODE['washington dc'] = 'dc'; STATE_CODE['washington d.c.'] = 'dc'; STATE_CODE['d.c.'] = 'dc';
 
   function fold(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
   var BY_NAME = {}, BY_NAME_STATE = {};
@@ -39,23 +43,27 @@
     names.forEach(function (n) { if (!BY_NAME[n]) BY_NAME[n] = c; BY_NAME_STATE[n + '|' + c[1].toLowerCase()] = c; });
   });
 
-  /* "Garden Grove, CA" / "Los Angeles" / "123 Main St, Santa Ana, CA 92701" -> [lat, lng] or null. Segments are tried right to left so a street address still resolves by its city. */
+  /* "Garden Grove, CA" / "Los Angeles" / "New Orleans, LA" / "Portland, Maine" / "123 Main St, Santa Ana, CA 92701" -> [lat, lng] or null.
+     The state is parsed FIRST: a trailing 2-letter code or full state name (after the zip is dropped) is taken off, and then the city must exist IN THAT STATE.
+     So "New Orleans, LA" is New Orleans (not Los Angeles via the alias "la"), "Baton Rouge, LA" and "Alexandria, LA" are unknown (null), and "Portland, Maine" is not Portland, OR.
+     With no state in the text, the optional `state` argument (an event row's own state column) plays that part; with neither, the city name alone decides ("LA" and "NYC" are city aliases there). */
   function lookup(text, state) {
-    var t = fold(text);
-    if (!/orange county/.test(t)) t = t.replace(/\bcounty\b/g, '');
+    var t = fold(text).replace(/\b\d{5}(-\d{4})?\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!/orange county/.test(t)) t = t.replace(/\bcounty\b/g, '').replace(/\s+/g, ' ').trim();
     if (!t) return null;
-    var st = state ? fold(state) : '';
-    var segs = t.split(/[,;|\/\u00b7\u2022]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    var i, seg, m;
-    for (i = segs.length - 1; i >= 0; i--) {
-      m = st ? BY_NAME_STATE[segs[i] + '|' + st] : BY_NAME[segs[i]];
-      if (m) return [m[2], m[3]];
-      seg = segs[i].replace(/\b\d{5}(-\d{4})?\b/g, '').replace(/\b([a-z]{2})\b$/, function (a, b) { if (STATES[b]) { st = st || b; return ''; } return a; }).trim();
-      if (!seg) continue;
-      m = st ? BY_NAME_STATE[seg + '|' + st] : BY_NAME[seg];   /* a known state must agree: Portland, ME is not Portland, OR */
-      if (m) return [m[2], m[3]];
+    var segs = t.split(/[,;|\/\u00b7\u2022]/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!segs.length) return null;
+    var st = '', i;
+    var last = segs[segs.length - 1];
+    if (segs.length > 1 && STATE_CODE[last]) { st = STATE_CODE[last]; segs.pop(); }               // "..., LA" / "..., Maine"
+    else {
+      var m = /^(.*\S)\s+([a-z]{2}|[a-z]+(?: [a-z]+)?)$/.exec(last);                         // "new orleans la" / "garden grove california"
+      if (m && STATE_CODE[m[2]] && (BY_NAME_STATE[m[1] + '|' + STATE_CODE[m[2]]] || segs.length > 1 || /\s/.test(m[1]))) { st = STATE_CODE[m[2]]; segs[segs.length - 1] = m[1]; }
     }
-    return null;
+    if (!st && state) st = STATE_CODE[fold(state)] || '';
+    var hit = null;
+    for (i = segs.length - 1; i >= 0 && !hit; i--) hit = st ? BY_NAME_STATE[segs[i] + '|' + st] : BY_NAME[segs[i]];
+    return hit ? [hit[2], hit[3]] : null;
   }
 
   function hash(s) { var h = 2166136261, i; s = String(s); for (i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -93,8 +101,15 @@
     var tonight = dayKey(start, e.tz) === dayKey(n, e.tz) && start.getTime() >= n.getTime() - 6 * 3600 * 1000;
     if (tonight) out.push('Tonight');
     else if (start.getTime() > n.getTime() && start.getTime() - n.getTime() <= 7 * 86400000) out.push('This week');
-    if (isTicketLink(e.source_url)) out.push('Tickets');
+    if (isTicketLink(e.source_url)) out.push('Tickets link');
     return out;
+  }
+
+  /* An event is on the map until it ends: ends_at when it has one, else 6 hours after it starts (a start with no end is a night, not a day). */
+  function isLive(e, now) {
+    var start = new Date(e && e.starts_at); if (!e || isNaN(start)) return false;
+    var end = e.ends_at ? new Date(e.ends_at) : null; if (!end || isNaN(end)) end = new Date(start.getTime() + 6 * 3600 * 1000);
+    return end.getTime() >= (now || new Date()).getTime();
   }
 
   /* Greedy grid-free clustering in screen space. points: [{x, y, ...}]; two pins closer than radius px share one bubble. Order-stable. */
@@ -120,6 +135,6 @@
     return { pins: pins, missing: missing };
   }
 
-  var api = { lookup: lookup, spread: spread, initials: initials, eventBadges: eventBadges, isTicketLink: isTicketLink, internalPath: internalPath, cluster: cluster, place: place, hash: hash, CITIES: CITIES };
+  var api = { lookup: lookup, spread: spread, initials: initials, eventBadges: eventBadges, isLive: isLive, isTicketLink: isTicketLink, internalPath: internalPath, cluster: cluster, place: place, hash: hash, CITIES: CITIES, fold: fold };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilConnectMapCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

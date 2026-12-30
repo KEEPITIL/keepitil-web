@@ -1,9 +1,10 @@
 // Real-Chrome check of Connect Maps at phone width (opt-in: KIL_CHROME=<chrome binary> node --test tests/connect-maps-chrome.test.cjs).
-// The Supabase reads are answered by a fetch stub installed before the page loads, so the test needs no network for data; map tiles may fail to load, which does not matter here.
+// The Supabase reads are answered by a fetch stub installed before the page loads, so the test needs no network for data; map tiles come from a local mock image here.
 const test = require('node:test'), assert = require('node:assert/strict');
 const { measure, SKIP } = require('./helpers/chrome-measure.cjs');
 
 const STUB = `(() => {
+  window.__KIL_MAP_TILES = '/tests/fixtures/map-tile.svg?{z}/{x}/{y}';   /* mock tiles: this test never asks the live OpenStreetMap tile server */
   const now = Date.now(), iso = (ms) => new Date(now + ms).toISOString();
   const J = (b) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(b), text: () => Promise.resolve(JSON.stringify(b)) });
   const real = window.fetch;
@@ -27,9 +28,9 @@ test('Maps at 375px, touch: opens, clusters merge with a count and zoom in on ta
     const q = (e) => evaluate(e);
     await q("(()=>{var c=document.getElementById('kil-consent'); if(c) c.remove(); return 1;})()");
     const before = await q("({vis: getComputedStyle(document.getElementById('grid')).display, sec: document.getElementById('mapSec').hidden})");
-    await q("document.getElementById('mapsBtn').click()");
+    await q("document.querySelector('#seg [data-k=maps]').click()");
     for (let i = 0; i < 40 && !(await q("document.querySelectorAll('.kmp-icon').length > 0")); i++) await new Promise((x) => setTimeout(x, 250));
-    const open = await q("({pressed: document.getElementById('mapsBtn').getAttribute('aria-pressed'), grid: getComputedStyle(document.getElementById('grid')).display, sec: document.getElementById('mapSec').hidden, icons: document.querySelectorAll('.kmp-icon').length, note: document.getElementById('mapNote').textContent, w: document.documentElement.scrollWidth, pins: KilConnectMap._pins().map(p => p.name + '|' + p.kind + '|' + p.badges.join(','))})");
+    const open = await q("({pressed: document.querySelector('#seg [data-k=maps]').classList.contains('on') ? 'true' : 'false', grid: getComputedStyle(document.getElementById('grid')).display, sec: document.getElementById('mapSec').hidden, icons: document.querySelectorAll('.kmp-icon').length, note: document.getElementById('mapNote').textContent, w: document.documentElement.scrollWidth, pins: KilConnectMap._pins().map(p => p.name + '|' + p.kind + '|' + p.badges.join(','))})");
     const clusters = await q("[...document.querySelectorAll('.mp.cl .mp-ct')].map(e => +e.textContent)");
     // tapping a counted bubble zooms the map in (or, for pins on one spot, lists them in the card)
     const z0 = await q('KilConnectMap._zoom()');
@@ -40,15 +41,15 @@ test('Maps at 375px, touch: opens, clusters merge with a count and zoom in on ta
     await q("(()=>{var p=[...document.querySelectorAll('.mp')].find(e=>!e.classList.contains('cl')); if(p) p.parentNode.dispatchEvent(new MouseEvent('click',{bubbles:true})); return 1;})()");
     await new Promise((x) => setTimeout(x, 400));
     const card = await q("({hidden: document.getElementById('mapCard').hidden, links: [...document.querySelectorAll('#mapCard a.mc-go')].map(a => a.getAttribute('href')), names: [...document.querySelectorAll('#mapCard .mc-nm')].map(e => e.textContent), badges: [...document.querySelectorAll('.mp-bd')].map(e => e.textContent)})");
-    await q("document.getElementById('mapsBtn').click()");
-    const off = await q("({pressed: document.getElementById('mapsBtn').getAttribute('aria-pressed'), sec: document.getElementById('mapSec').hidden, grid: getComputedStyle(document.getElementById('grid')).display})");
+    await q("document.querySelector('#seg [data-k=venue]').click()");
+    const off = await q("({pressed: document.querySelector('#seg [data-k=maps]').classList.contains('on') ? 'true' : 'false', sec: document.getElementById('mapSec').hidden, grid: getComputedStyle(document.getElementById('grid')).display})");
     return { before, open, clusters, z0, z1, card, off };
   }, { height: 812, touch: true, settleMs: 1500 });
   assert.equal(r.before.sec, true); assert.notEqual(r.before.vis, 'none');
   assert.equal(r.open.pressed, 'true'); assert.equal(r.open.grid, 'none'); assert.equal(r.open.sec, false);
   assert.ok(r.open.icons >= 1, 'bubbles drawn');
   assert.ok(r.open.w <= 375, 'no horizontal overflow at 375px: ' + r.open.w);
-  assert.deepEqual(r.open.pins.filter((p) => /^(Tonight Show|Week Show)/.test(p)).sort(), ['Tonight Show|event|Tonight,Tickets', 'Week Show|event|This week']);
+  assert.deepEqual(r.open.pins.filter((p) => /^(Tonight Show|Week Show)/.test(p)).sort(), ['Tonight Show|event|Tonight,Tickets link', 'Week Show|event|This week']);
   assert.ok(r.open.pins.some((p) => p.startsWith('The Club|venue|Tonight')), 'a venue with a real event tonight carries the badge');
   assert.ok(!r.open.pins.some((p) => p.startsWith('No Location')), 'no saved location, no pin');
   assert.match(r.open.note, /listings on the map · 1 without a location yet/);

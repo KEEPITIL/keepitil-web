@@ -23,8 +23,8 @@ test('served HTML: exactly three tabs (Artists, Brands, Venues), no Events/Servi
   assert.deepEqual([...HTML.matchAll(/<button data-k="(\w+)">/g)].map((m) => m[1]), ['artist', 'brand', 'venue']);
   assert.doesNotMatch(HTML, /data-k="event"|data-k="services"|id="cE"|statSvc|<span>Events<\/span>/);
 });
-test('toggle: exactly Artists, Brands, Venues even with nothing published; the default tab is Artists', async () => {
-  const w = await boot(); assert.deepEqual(tabs(w), ['Artists', 'Brands', 'Venues']);
+test('toggle: Artists, Brands, Venues and Maps (the 4th option, Joe 12-30) even with nothing published; the default tab is Artists', async () => {
+  const w = await boot(); assert.deepEqual(tabs(w), ['Artists', 'Brands', 'Venues', 'Maps']);
   assert.equal(D(w).querySelector('#seg .on').dataset.k, 'artist');
 });
 test('the roster makes no events request and has no events loader', async () => {

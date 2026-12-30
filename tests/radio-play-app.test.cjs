@@ -71,3 +71,11 @@ test('ART: in the app (html.kil-native) a site-path station image is made absolu
   }
   assert.match(RADIO, /String\(krAbs\(pl\.art\)\)/, 'station tiles'); assert.match(RADIO, /kr-tcart" src="'\+krAbs\(nx\.art\)/, 'next-station card'); assert.match(RADIO, /function krSetThumb\(img,u\)\{ u=krAbs\(u\);/, 'bar/track thumbs');
 });
+
+test('FIX: while the radio is still starting, the page status says "Tuning in…" (not "Press play to listen"), then "Now playing" when the play event arrives; a stopped start returns to the idle text', () => {
+  const wd = world(PAGE); boot(wd, PAGE, true); const { w, d, barW } = wd, btn = d.getElementById('radioPlay'), now = d.getElementById('radioNow');
+  barW.play = () => {};                                            // the widget accepted the command but has not started yet (loading)
+  now.textContent = 'Press play to listen'; btn.click(); assert.equal(now.textContent, 'Tuning in…');
+  w.document.dispatchEvent(new w.CustomEvent('kil-radio-play', { detail: { playing: true } })); assert.match(now.textContent, /^Now playing/); assert.equal(btn.getAttribute('aria-pressed'), 'true');
+  now.textContent = 'Tuning in…'; w.document.dispatchEvent(new w.CustomEvent('kil-radio-play', { detail: { playing: false } })); assert.equal(now.textContent, 'Press play to listen');
+});

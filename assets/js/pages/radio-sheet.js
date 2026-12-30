@@ -92,24 +92,27 @@
   function step(dir) { var i = STATES.indexOf(state) + dir; if (i >= 0 && i < STATES.length) apply(STATES[i]); }
 
   /* ── drag: pointer events on the handle strip and on empty parts of the peek row ── */
-  function onDown(e) {
-    if (e.button != null && e.button > 0) return;
-    if (e.target.closest && e.target !== grab && e.target !== handleBtn && e.target.closest('button,input,a,[role=slider]') && !e.target.closest('#rs-handle')) return;
-    drag = { y0: e.clientY, t0: e.timeStamp, ty0: tyFor(state), moved: false, id: e.pointerId, lastY: e.clientY, lastT: e.timeStamp, v: 0 };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {}
+  /* One drag engine, two input paths. Pointer events drive mouse/pen (and touch where there are no touch events). On a touch screen the drag runs on TOUCH events:
+     in the app's WKWebView the native scroll view took the vertical pan before touch-action applied (pointercancel, the page scrolled and bounced, the sheet never closed),
+     and only a non-passive touchmove that calls preventDefault reliably keeps the pan. A tap is untouched: no preventDefault on touchstart/touchend, so the click still fires. */
+  var HAS_TOUCH = 'ontouchstart' in window;
+  function begin(target, y, ts, id, el) {
+    if (target && target.closest && target !== grab && target !== handleBtn && target.closest('button,input,a,[role=slider]') && !target.closest('#rs-handle')) return false;
+    drag = { y0: y, t0: ts, ty0: tyFor(state), moved: false, id: id, lastY: y, lastT: ts, v: 0 };
+    return true;
   }
-  function onMove(e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    var dy = e.clientY - drag.y0;
+  function advance(y, ts, id, ev) {
+    if (!drag || id !== drag.id) return;
+    var dy = y - drag.y0;
     if (!drag.moved && Math.abs(dy) < 6) return;
     drag.moved = true;
-    var dt = Math.max(1, e.timeStamp - drag.lastT); drag.v = (e.clientY - drag.lastY) / dt; drag.lastY = e.clientY; drag.lastT = e.timeStamp;
+    var dt = Math.max(1, ts - drag.lastT); drag.v = (y - drag.lastY) / dt; drag.lastY = y; drag.lastT = ts;
     var ty = Math.min(tyFor('closed'), Math.max(0, drag.ty0 + dy));
     sheet.classList.add('rs-dragging'); sheet.style.setProperty('--rs-ty', ty + 'px'); drag.ty = ty;
-    if (e.cancelable) e.preventDefault();
+    if (ev && ev.cancelable) ev.preventDefault();
   }
-  function onUp(e) {
-    if (!drag || e.pointerId !== drag.id) return;
+  function finish(id) {
+    if (!drag || id !== drag.id) return;
     var d = drag; drag = null; sheet.classList.remove('rs-dragging');
     if (!d.moved) return;                               /* a tap: the click handler on the handle button decides */
     d.suppressClick = true; setTimeout(function () { d.suppressClick = false; }, 0); lastDrag = d;
@@ -119,10 +122,22 @@
     } else best = order.indexOf(nearest(ty));
     apply(order[best]);
   }
+  function viaTouch(e) { return HAS_TOUCH && e.pointerType === 'touch'; }
+  function onDown(e) {
+    if (viaTouch(e)) return;
+    if (e.button != null && e.button > 0) return;
+    if (begin(e.target, e.clientY, e.timeStamp, e.pointerId)) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} }
+  }
+  function onMove(e) { if (!viaTouch(e)) advance(e.clientY, e.timeStamp, e.pointerId, e); }
+  function onUp(e) { if (!viaTouch(e)) finish(e.pointerId); }
+  function tStart(e) { if (drag || !e.touches || e.touches.length !== 1) return; var t = e.touches[0]; begin(e.target, t.clientY, e.timeStamp, 't' + t.identifier); }
+  function tMove(e) { if (!drag || !e.touches) return; for (var i = 0; i < e.touches.length; i++) if ('t' + e.touches[i].identifier === drag.id) { advance(e.touches[i].clientY, e.timeStamp, drag.id, e); if (drag && e.cancelable) e.preventDefault(); return; } }
+  function tEnd(e) { if (drag && String(drag.id).charAt(0) === 't') finish(drag.id); }
   var lastDrag = null;
   function nearest(ty) { var best = 'full', bd = 1e9; ['full', 'peek', 'closed'].forEach(function (s) { var dd = Math.abs(tyFor(s) - ty); if (dd < bd) { bd = dd; best = s; } }); return best; }
   function wire() {
-    [grab, peekHost].forEach(function (el) { el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', onUp); });
+    [grab, peekHost].forEach(function (el) { el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', onUp);
+      el.addEventListener('touchstart', tStart, { passive: true }); el.addEventListener('touchmove', tMove, { passive: false }); el.addEventListener('touchend', tEnd); el.addEventListener('touchcancel', tEnd); });
     handleBtn.addEventListener('click', function () {
       if (lastDrag && lastDrag.suppressClick) return;
       if (state === 'closed') apply('peek'); else if (state === 'peek') apply('full'); else apply('peek');

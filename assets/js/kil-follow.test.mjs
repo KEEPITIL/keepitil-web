@@ -13,23 +13,25 @@ const wins = []; after(() => wins.forEach((w) => { try { w.close(); } catch (e) 
 const tick = (w, ms = 15) => new Promise((r) => w.setTimeout(r, ms));
 
 // profiles: published profile slugs. venues: slug -> owner_handle (published). session: null or {user:{id}}.
-async function page({ html, url = 'https://keepitil.com/article/artist/djai/', profiles = [], venues = {}, session = null, stats = { followers: 0, is_following: false }, writeError = false, profileFail = false }) {
+async function page({ html, url = 'https://keepitil.com/article/artist/djai/', profiles = [], venues = {}, session = null, stats = { followers: 0, is_following: false }, writeError = false, profileFail = false, names = {}, push }) {
   const w = new JSDOM(`<!doctype html><html><head></head><body>${html}</body></html>`, { runScripts: 'outside-only', url }).window; wins.push(w);
   const log = { rest: [], rpc: [], writes: [], nav: [] };
   w.fetch = (u) => { u = String(u); log.rest.push(u);
     if (profileFail && /profile_meta/.test(u)) return Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
-    const m = /profile_meta\?.*slug=eq\.([^&]+)/.exec(u); if (m) return Promise.resolve({ ok: true, json: () => Promise.resolve(profiles.includes(decodeURIComponent(m[1])) ? [{ slug: decodeURIComponent(m[1]) }] : []) });
+    const m = /profile_meta\?.*slug=eq\.([^&]+)/.exec(u); if (m) return Promise.resolve({ ok: true, json: () => Promise.resolve(profiles.includes(decodeURIComponent(m[1])) ? [{ slug: decodeURIComponent(m[1]), display_name: names[decodeURIComponent(m[1])] ?? null }] : []) });
     const v = /venues\?.*slug=eq\.([^&]+)/.exec(u); if (v) { const o = venues[decodeURIComponent(v[1])]; return Promise.resolve({ ok: true, json: () => Promise.resolve(o === undefined ? [] : [{ owner_handle: o }]) }); }
     return Promise.resolve({ ok: true, json: () => Promise.resolve([]) }); };
   const q = (op, args) => ({ eq() { return this; }, then(res, rej) { log.writes.push([op, JSON.parse(JSON.stringify(args || {}))]); return Promise.resolve(writeError ? { error: { message: 'x' } } : { error: null }).then(res, rej); } });
   w.supabase = { createClient: () => ({
     auth: { getSession: () => Promise.resolve({ data: { session } }) },
-    rpc: (n, a) => { log.rpc.push([n, JSON.parse(JSON.stringify(a))]); return Promise.resolve({ data: stats }); },
+    rpc: (n, a) => { log.rpc.push([n, JSON.parse(JSON.stringify(a))]);
+      if (n === 'kil_follow_push') { if (typeof push !== 'boolean') return Promise.resolve({ data: null, error: { message: 'function does not exist' } }); if (a.p_on !== null) push = a.p_on; return Promise.resolve({ data: push, error: null }); }
+      return Promise.resolve({ data: stats }); },
     from: (t) => { log.from = t; return { insert: (row) => q('insert:' + t, row), delete: () => q('delete:' + t), select: () => { throw new Error('a follower list must never be read'); } }; } }) };
   w.eval(SRC); w.KilFollow._go = (h) => log.nav.push(h);
   await tick(w, 40);
   const host = w.document.querySelector('[data-kil-follow-artist],[data-kil-follow-venue]');
-  return { w, log, host, btn: () => host.querySelector('.kil-follow-btn'), note: () => host.querySelector('.kil-follow-note').textContent };
+  return { w, log, host, btn: () => host.querySelector('.kil-follow-btn'), push: () => host.querySelector('.kil-follow-push'), note: () => host.querySelector('.kil-follow-note').textContent };
 }
 const ART = (slug) => `<div class="kil-follow" data-kil-follow-artist="${slug}" hidden></div>`;
 
@@ -38,7 +40,7 @@ test('an artist with a published profile: button shows the public count from get
   assert.equal(p.host.hidden, false); assert.equal(p.btn().textContent, 'Follow \u00b7 7', 'signed out is never "Following" even if the RPC said so');
   assert.deepEqual(p.log.rpc, [['get_profile_stats', { p_slug: 'djai' }]]);
   assert.ok(p.log.rest.every((u) => !/\/follows/.test(u)), 'no REST read of follows');
-  assert.match(p.log.rest[0], /profile_meta\?select=slug&status=eq\.published&slug=eq\.djai&limit=1/);
+  assert.match(p.log.rest[0], /profile_meta\?select=slug,display_name&status=eq\.published&slug=eq\.djai&limit=1/);
 });
 test('no published profile (or the check fails): no button at all, no fake follow', async () => {
   for (const o of [{ profiles: [] }, { profiles: ['djai'], profileFail: true }]) {
@@ -71,7 +73,7 @@ test('a failed write changes nothing and says so', async () => {
 test('venue page: follows the venue\'s owner profile (from ?v=), only when that owner is a published profile', async () => {
   const V = '<div class="kil-follow" data-kil-follow-venue hidden></div>';
   let p = await page({ html: V, url: 'https://keepitil.com/venue?v=bleu', venues: { bleu: 'bleu-hall' }, profiles: ['bleu-hall'], stats: { followers: 1, is_following: false } });
-  assert.equal(p.btn().textContent, 'Follow \u00b7 1'); assert.deepEqual(p.log.rpc, [['get_profile_stats', { p_slug: 'bleu-hall' }]]);
+  assert.equal(p.btn().textContent, 'Follow organizer \u00b7 1', 'no display name: it says organizer, never a bare Follow that reads as the venue'); assert.deepEqual(p.log.rpc, [['get_profile_stats', { p_slug: 'bleu-hall' }]]);
   assert.match(p.log.rest[0], /venues\?select=owner_handle&status=eq\.published&slug=eq\.bleu/);
   p = await page({ html: V, url: 'https://keepitil.com/venue?v=bleu', venues: { bleu: null } }); assert.equal(p.btn(), null, 'no owner: nothing to follow');
   p = await page({ html: V, url: 'https://keepitil.com/venue?v=bleu', venues: { bleu: 'ghost' }, profiles: [] }); assert.equal(p.btn(), null, 'owner without a published profile');
@@ -88,4 +90,45 @@ test('guards: no email, no follower list read, text set with textContent only', 
   assert.doesNotMatch(SRC, /from\('follows'\)\.select|\/rest\/v1\/follows/);
   assert.doesNotMatch(SRC, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
   assert.equal(SRC.match(/from\('follows'\)/g).length, 2, 'insert + delete only');
+});
+test('venue page names WHO is followed (the owner), artist pages keep plain Follow; a hostile name is plain text, trimmed', async () => {
+  const V = '<div class="kil-follow" data-kil-follow-venue hidden></div>';
+  let p = await page({ html: V, url: 'https://keepitil.com/venue?v=bleu', venues: { bleu: 'bleu-hall' }, profiles: ['bleu-hall'], names: { 'bleu-hall': 'Bleu Hall Presents' }, stats: { followers: 3, is_following: false } });
+  assert.equal(p.btn().textContent, 'Follow Bleu Hall Presents \u00b7 3');
+  p = await page({ html: V, url: 'https://keepitil.com/venue?v=bleu', venues: { bleu: 'x' }, profiles: ['x'], names: { x: '<img src=x onerror=alert(1)>' + 'A'.repeat(60) } });
+  assert.equal(p.host.querySelector('img'), null); assert.ok(p.btn().textContent.length <= 'Follow '.length + 40); assert.doesNotMatch(p.btn().textContent, /[<>]/);
+  const a = await page({ html: ART('djai'), profiles: ['djai'], names: { djai: 'DJ AI' }, stats: { followers: 2, is_following: false } });
+  assert.equal(a.btn().textContent, 'Follow \u00b7 2', 'the artist page IS the profile: no name needed');
+});
+test('push is a SEPARATE yes: following never turns it on; the box shows only for a follower, unticked by default, and writes only on a tick', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 0, is_following: false }, push: false });
+  assert.equal(p.push().hidden, true, 'not following: no push box');
+  p.btn().click(); await tick(p.w, 30);
+  assert.deepEqual(p.log.writes, [['insert:follows', { profile_slug: 'djai', follower_id: 'u-1' }]], 'the follow writes only the follow row');
+  assert.ok(p.log.rpc.every(([n, a]) => n !== 'kil_follow_push' || a.p_on === null), 'following never sets push');
+  assert.equal(p.push().hidden, false); assert.equal(p.push().querySelector('input').checked, false, 'off by default');
+  const box = p.push().querySelector('input'); box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w, 30);
+  assert.deepEqual(p.log.rpc.filter(([n, a]) => n === 'kil_follow_push' && a.p_on !== null), [['kil_follow_push', { p_slug: 'djai', p_on: true }]]);
+  assert.equal(box.checked, true); assert.match(p.note(), /Push alerts on for this profile/);
+  p.btn().click(); await tick(p.w, 30); assert.equal(p.push().hidden, true, 'unfollowed: the box goes');
+});
+test('push box: hidden while the server has no kil_follow_push (SQL not applied yet) and for a signed-out visitor', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true } });
+  assert.equal(p.btn().textContent, 'Following \u00b7 1'); assert.equal(p.push().hidden, true);
+  const out = await page({ html: ART('djai'), profiles: ['djai'], stats: { followers: 1, is_following: true }, push: true });
+  assert.equal(out.push().hidden, true); assert.ok(out.log.rpc.every(([n]) => n !== 'kil_follow_push'), 'signed out: never asked');
+  const on = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true }, push: true });
+  assert.equal(on.push().hidden, false); assert.equal(on.push().querySelector('input').checked, true, 'an earlier yes is shown as ticked');
+});
+test('DRAFT SQL: push only for followers who said yes; own row only; md5-chained after the #752 escape body; rollback restores it', () => {
+  const up = rd('supabase/migrations/20261230180000_follow_push_consent.sql'), down = rd('supabase/migrations/20261230180000_follow_push_consent.rollback.sql');
+  assert.match(up, /^-- DRAFT — NOT APPLIED/);
+  assert.match(up, /alter table public\.follows add column if not exists notify_push boolean not null default false/);
+  assert.match(up, /is distinct from 'f5225773d1a67bb8643ae982a5b2c7df'/, 'precheck: the #752 escape body is live');
+  assert.match(up, /select coalesce\(array_agg\(i\.user_id\) filter \(where f2\.notify_push\),'\{\}'\)/);
+  assert.match(up, /security definer/i); assert.match(up, /where profile_slug = p_slug and follower_id = auth\.uid\(\)/);
+  assert.match(up, /revoke all on function public\.kil_follow_push\(text, boolean\) from public, anon/);
+  assert.doesNotMatch(up, /send-email|smtp|resend/i);
+  assert.match(down, /is distinct from 'f5225773d1a67bb8643ae982a5b2c7df'|drop function if exists public\.kil_follow_push\(text, boolean\)/);
+  assert.match(down, /alter table public\.follows drop column if exists notify_push/);
 });

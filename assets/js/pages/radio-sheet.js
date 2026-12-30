@@ -9,7 +9,10 @@
 (function () {
   'use strict';
   var root = document.documentElement;
-  if (!root.classList.contains('kil-native')) return;
+  /* The app (class kil-native) and the phone WEBSITE (viewport <= 860px, the same width the radio treats as a phone) get the sheet; a desktop browser keeps the bar and drawer exactly as they were. */
+  var NATIVE = root.classList.contains('kil-native'), PHONE_WEB = false;
+  try { PHONE_WEB = window.matchMedia('(max-width:860px)').matches; } catch (e) {}
+  if (!NATIVE && !PHONE_WEB) return;
   if (document.getElementById('kil-rsheet')) return;
 
   var STATES = ['closed', 'peek', 'full'];
@@ -31,6 +34,17 @@
       + S + ' .rs-handle{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:' + HANDLE + 'px;padding:0;border:0;background:transparent;color:#8fe9bd;font:700 .7rem/1 system-ui,sans-serif;letter-spacing:.14em;cursor:grab;}'
       + S + ' .rs-handle:focus-visible{outline:3px solid #00ff88;outline-offset:-3px;border-radius:14px;}'
       + S + ' .rs-pill{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.4);}'
+      /* the closed sheet is only the 44px strip: a title (left, taps through to the handle) and a real 44px play/pause button (right) so it never looks silent */
+      + S + ' .rs-grab{position:relative;}'
+      + S + ' .rs-mini{display:none;position:absolute;left:12px;width:calc(50% - 40px);top:0;height:' + HANDLE + 'px;align-items:center;gap:8px;pointer-events:none;color:#cfeedd;font:600 .72rem/1.1 system-ui,sans-serif;}'
+      + S + ' .rs-mini-t{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+      + S + ' .rs-mini-dot{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:#00ff88;opacity:.35;}'
+      + S + '[data-playing="1"] .rs-mini-dot{opacity:1;}'
+      + S + ' .rs-mini-btn{display:none;position:absolute;right:8px;top:0;width:44px;height:' + HANDLE + 'px;padding:0;border:0;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer;align-items:center;justify-content:center;}'
+      + S + '[data-busy="1"] .rs-mini-btn{opacity:.5;animation:rs-pulse 1s ease-in-out infinite;}'
+      + '@keyframes rs-pulse{50%{opacity:1}}'
+      + S + '[data-state="closed"] .rs-mini{display:flex;}'
+      + S + '[data-state="closed"] .rs-mini-btn{display:flex;}'
       + S + ' .rs-peek{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:2px 10px 8px;min-height:64px;box-sizing:border-box;}'
       /* the website's own bar, moved here: static, one compact row, 44px targets */
       + S + ' #kil-radio{position:static!important;display:flex!important;flex:1 1 auto;min-width:0;align-items:center;gap:6px;height:auto!important;min-height:56px;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:hidden;}'
@@ -49,6 +63,9 @@
       + S + ' #kil-radio .kr-ctrls{flex:0 0 auto;display:flex;align-items:center;gap:2px;}'
       + S + ' #radioPlay{flex:0 0 52px;width:52px!important;height:52px!important;min-width:52px;min-height:52px;margin:0!important;}'
       + S + ' #radioPlay svg{width:26px;height:26px;}'
+      /* phone WEBSITE only: the page keeps its big Play button, the sheet gets a mirror button that presses it (one piece of play logic) */
+      + S + ' #rs-play{flex:0 0 52px;width:52px!important;height:52px!important;min-width:52px;min-height:52px;margin:0!important;}'
+      + S + ' #rs-play svg{width:26px;height:26px;}'
       + S + ' .rs-body{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 12px calc(12px + env(safe-area-inset-bottom,0px));}'
       /* the drawer's own tiles and queue, in flow; its desktop-only chrome (header, chat column) stays out of the sheet */
       + S + ' #kr-drawer{position:static!important;display:flex!important;flex-direction:column;transform:none!important;max-height:none!important;width:100%!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;}'
@@ -57,7 +74,7 @@
       + S + ' #kr-drawer .kr-st{min-width:44px;min-height:44px;}'
       + S + ' #kr-drawer .kr-railbtn,' + S + ' #kr-drawer .kr-npnav{min-width:44px;min-height:44px;}'
       + 'html.kil-rsheet body{padding-bottom:calc(var(--rs-visible,0px) + var(--rs-lift,0px));}'
-      + '@media (prefers-reduced-motion:reduce){' + S + '{transition:none;}}';
+      + '@media (prefers-reduced-motion:reduce){' + S + '{transition:none;}' + S + ' .rs-mini-btn{animation:none!important;}}';
     document.head.appendChild(st);
   }
 
@@ -65,7 +82,9 @@
     sheet = document.createElement('div');
     sheet.id = 'kil-rsheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'KEEPITIL Radio'); sheet.setAttribute('data-state', state);
     sheet.innerHTML =
-      '<div class="rs-grab" id="rs-grab"><button type="button" class="rs-handle" id="rs-handle" aria-expanded="true" aria-label="KEEPITIL Radio. Drag or press to slide the radio up or down"><span class="rs-pill" aria-hidden="true"></span></button></div>'
+      '<div class="rs-grab" id="rs-grab"><button type="button" class="rs-handle" id="rs-handle" aria-expanded="true" aria-label="KEEPITIL Radio. Drag or press to slide the radio up or down"><span class="rs-pill" aria-hidden="true"></span></button>'
+      + '<div class="rs-mini" aria-hidden="true"><i class="rs-mini-dot"></i><span class="rs-mini-t" id="rs-mini-t">KEEPITIL Radio</span></div>'
+      + '<button type="button" class="rs-mini-btn" id="rs-mini-btn" aria-label="Play KEEPITIL Radio">&#9654;</button></div>'
       + '<div class="rs-peek" id="rs-peek"></div>'
       + '<div class="rs-body" id="rs-body"></div>';
     clip = document.createElement('div'); clip.id = 'kil-rsheet-clip'; clip.appendChild(sheet); document.body.appendChild(clip);
@@ -148,6 +167,18 @@
       else if (e.target === handleBtn && e.key === 'ArrowUp') { e.preventDefault(); step(1); }
       else if (e.target === handleBtn && e.key === 'ArrowDown') { e.preventDefault(); step(-1); }
     });
+    /* closed-strip state: title + play/pause follow the radio's own events; the button is the radio's own toggle (no second control logic) */
+    var mt = sheet.querySelector('#rs-mini-t'), mb = sheet.querySelector('#rs-mini-btn');
+    function mini(on) { sheet.setAttribute('data-playing', on ? '1' : '0'); mb.innerHTML = on ? '&#10074;&#10074;' : '&#9654;'; mb.setAttribute('aria-label', (on ? 'Pause' : 'Play') + ' KEEPITIL Radio'); }
+    mini(false);
+    document.addEventListener('kil-radio-play', function (e) { mini(!!(e.detail && e.detail.playing)); });
+    document.addEventListener('kil-radio-state', function (e) { var c = e.detail && e.detail.current; if (c && mt) mt.textContent = c; });
+    document.addEventListener('kil-radio-busy', function () { if (mt) mt.textContent = 'Loading…'; });
+    document.addEventListener('kil-radio-fail', function (e) { if (mt) mt.textContent = (e.detail && e.detail.message) || 'Could not start'; mini(false); });
+    /* a press is answered at once on the closed strip too: the real Play button's busy mark (set by radio-page.js) shows as "Tuning in…" and a pulsing glyph */
+    (function () { var pb = document.getElementById('radioPlay'); if (!pb || typeof MutationObserver !== 'function') return;
+      new MutationObserver(function () { var b = pb.hasAttribute('data-busy'); sheet.setAttribute('data-busy', b ? '1' : '0'); if (b && mt) mt.textContent = 'Tuning in…'; mb.setAttribute('aria-busy', b ? 'true' : 'false'); }).observe(pb, { attributes: true, attributeFilter: ['data-busy'] }); })();
+    mb.addEventListener('click', function (e) { e.stopPropagation(); var pb = document.getElementById('radioPlay'); if (pb) pb.click(); else if (typeof window.__kilRadioToggle === 'function') window.__kilRadioToggle(); });
     window.addEventListener('resize', relayout);
     if (typeof ResizeObserver === 'function') { try { var ro = new ResizeObserver(relayout); ro.observe(peekHost); var nav = document.getElementById('kil-bnav'); if (nav) ro.observe(nav); } catch (e) {} }
     [400, 1200, 2500].forEach(function (t) { setTimeout(relayout, t); });
@@ -158,10 +189,20 @@
   function adopt() {
     var bar = document.getElementById('kil-radio'), play = document.getElementById('radioPlay');
     if (!bar) return false;
-    if (play && play.parentNode !== peekHost) peekHost.appendChild(play);
+    if (NATIVE) { if (play && play.parentNode !== peekHost) peekHost.appendChild(play); }
+    else if (play && !document.getElementById('rs-play')) mirrorPlay(play);
     if (bar.parentNode !== peekHost) peekHost.appendChild(bar);
     bar.style.removeProperty('display'); bar.style.removeProperty('bottom');
     return true;
+  }
+  /* a second BUTTON, not a second control: it presses #radioPlay and copies its pressed / label / busy attributes, so the two can never disagree */
+  function mirrorPlay(play) {
+    var m = document.createElement('button'); m.type = 'button'; m.id = 'rs-play'; m.className = 'rp-play'; m.innerHTML = play.innerHTML;
+    function sync() { ['aria-pressed', 'aria-label', 'data-busy', 'aria-busy'].forEach(function (a) { var v = play.getAttribute(a); if (v == null) m.removeAttribute(a); else m.setAttribute(a, v); }); }
+    sync();
+    m.addEventListener('click', function () { play.click(); });
+    try { new MutationObserver(sync).observe(play, { attributes: true, attributeFilter: ['aria-pressed', 'aria-label', 'data-busy', 'aria-busy'] }); } catch (e) {}
+    peekHost.insertBefore(m, peekHost.firstChild);
   }
   var drawerDone = false;
   function ensureDrawer() {

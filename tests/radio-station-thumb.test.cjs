@@ -13,9 +13,10 @@ test('every station-*.jpg has a small webp twin that is a real WebP under 10 KB'
   const dir = R('assets/images'); const jpgs = fs.readdirSync(dir).filter((f) => /^station-[a-z0-9-]+\.jpg$/.test(f)); assert.ok(jpgs.length >= 3);
   for (const j of jpgs) { const t = path.join(dir, j.replace(/\.jpg$/, '-80.webp')); assert.ok(fs.existsSync(t), j + ' has a twin'); const b = fs.readFileSync(t); assert.ok(b.length < 10240); assert.equal(b.slice(8, 12).toString(), 'WEBP'); }
 });
+// AMENDED 12-30: krSetThumb now returns early when the image already has that src (the same station image was requested five times, three aborted).
 test('the two small-art setters use krSetThumb (lazy + onerror fallback to the original); the full image stays for the drawer/station list', () => {
   assert.match(src, /if\(pl\.art\)\{ krSetThumb\(art,pl\.art\); art\.hidden=false; \}/);
   assert.match(src, /if\(art\)\{ krSetThumb\(a,art\); a\.style\.visibility=''; \}/);
-  assert.match(src, /img\.loading='lazy'; img\.decoding='async'; img\.onerror = \(t!==u\) \? function\(\)\{ img\.onerror=null; img\.src=u; \} : null; img\.src=t;/);
+  assert.match(src, /img\.loading='lazy'; img\.decoding='async'; if\(img\.getAttribute\('src'\)===t\) return; img\.onerror = \(t!==u\) \? function\(\)\{ img\.onerror=null; img\.src=u; \} : null; img\.src=t;/);
   assert.match(src, /\+\(pl\.art\?'<img src="'\+String\(krAbs\(pl\.art\)\)\.replace\(\/&\/g,'&amp;'\)\.replace\(\/"\/g,'&quot;'\)\.replace\(\/<\/g,'&lt;'\)\+'" alt=""\/>'/, 'station list keeps the full art (escaped for the attribute)');
 });

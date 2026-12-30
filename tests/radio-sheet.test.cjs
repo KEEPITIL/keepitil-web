@@ -139,12 +139,16 @@ for (const [W, H] of [[390, 844], [1280, 800]]) {
     assert.equal(out.reopened, 'peek', 'tapping the handle reopens');
   });
 }
-test('CHROME NEGATIVE CONTROL: the WEBSITE page (no html.kil-native) is unchanged vs main: no sheet, the bar and play button stay where they were, same layout numbers', { skip: SKIP }, async () => {
+test('CHROME NEGATIVE CONTROL: the WEBSITE page (no html.kil-native) at desktop width is unchanged vs main (no sheet); at phone width it has the sheet but the hero Play stays; the bar and play button stay where they were, same layout numbers', { skip: SKIP }, async () => {
   const mainHtml = cp.execSync('git show origin/main:create/index.html', { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }), mainBar = cp.execSync('git show origin/main:assets/js/keepitil-radio.js', { cwd: ROOT, encoding: 'latin1', maxBuffer: 1 << 26 });
   for (const [W, H] of [[390, 844], [1280, 800]]) {
     const now = await measure('/create/', W, ONE, { height: H, settleMs: 1800 });
     const main = await measure('/create/', W, ONE, { height: H, settleMs: 1800, overlays: { '/create/index.html': mainHtml, '/assets/js/keepitil-radio.js': mainBar } });
-    assert.equal(now.has, false, 'no sheet on the web'); assert.equal(now.barParent, main.barParent); assert.equal(now.playParent, main.playParent);
+    // AMENDED 12-30 (Joe via KODE: the phone website gets the same radio controls as desktop): at phone width the website now gets the sheet too; the page KEEPS its own big Play button (the sheet
+    // only mirrors it). A desktop-width browser is still byte-for-byte what it was on main.
+    assert.equal(now.playParent, main.playParent, W + ': the hero Play button never moves on the website');
+    if (W <= 860) { assert.equal(now.has, true, 'phone website: the sheet is there'); continue; }
+    assert.equal(now.has, false, 'no sheet on a desktop-width browser'); assert.equal(now.barParent, main.barParent);
     assert.equal(now.barDisp, main.barDisp, W + ': the bar shows/hides exactly as on main');
     for (const k of ['sec', 'chats', 'btn', 'bar']) assert.deepEqual(now[k], main[k], `${W}px ${k} geometry is identical to main`);
   }

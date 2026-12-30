@@ -58,3 +58,23 @@ test('Maps at 375px, touch: opens, clusters merge with a count and zoom in on ta
   assert.equal(r.card.hidden, false); assert.ok(r.card.links.length >= 1 && r.card.links.every((h) => /^\/(venue\?v=|event\?e=|article\/artist\/)/.test(h)), JSON.stringify(r.card.links));
   assert.equal(r.off.pressed, 'false'); assert.equal(r.off.sec, true); assert.notEqual(r.off.grid, 'none');
 });
+
+test('Maps tab at 320px and 375px, touch: Artists | Brands | Venues | Maps on one row, none clipped, no page overflow; Maps opens the map', { skip: SKIP, timeout: 120000 }, async () => {
+  for (const W of [320, 375]) {
+    const r = await measure('/connect/', W, async ({ evaluate, send }) => {
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: STUB });
+      await send('Page.reload', {});
+      await new Promise((x) => setTimeout(x, 2500));
+      await evaluate("document.querySelector('#seg [data-k=maps]').click()");
+      for (let i = 0; i < 40 && !(await evaluate("document.querySelectorAll('.kmp-icon').length > 0")); i++) await new Promise((x) => setTimeout(x, 250));
+      return evaluate(`(() => { const s = document.getElementById('seg'), sr = s.getBoundingClientRect();
+        const b = [...s.children].map((e) => { const r = e.getBoundingClientRect(); return { k: e.dataset.k, top: Math.round(r.top), l: r.left, r: r.right, clipped: e.scrollWidth > e.clientWidth + 1, on: e.classList.contains('on') }; });
+        return { b, segL: sr.left, segR: sr.right, segScroll: s.scrollWidth - s.clientWidth, docW: document.documentElement.scrollWidth, sec: document.getElementById('mapSec').hidden }; })()`);
+    }, { height: 700, touch: true, settleMs: 1500 });
+    assert.deepEqual(r.b.map((x) => x.k), ['artist', 'brand', 'venue', 'maps'], W);
+    assert.equal(new Set(r.b.map((x) => x.top)).size, 1, W + 'px: one row');
+    assert.ok(r.b.every((x) => x.l >= r.segL - 0.5 && x.r <= r.segR + 0.5 && !x.clipped), W + 'px: every option inside the bar, label not clipped: ' + JSON.stringify(r.b));
+    assert.ok(r.segScroll <= 1, W + 'px: the bar does not scroll'); assert.ok(r.docW <= W, W + 'px: no page overflow (' + r.docW + ')');
+    assert.deepEqual(r.b.filter((x) => x.on).map((x) => x.k), ['maps']); assert.equal(r.sec, false);
+  }
+});

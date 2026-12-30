@@ -9,17 +9,22 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), { 
 const ROOT = path.join(__dirname, '..');
 const SKIP_DIR = /^(node_modules|event|article|app|docs)\//;
 const SKIP_FILE = /^offline\.html$/;   // its scripts are precached by EXACT url in sw.js (no ?v=), so it must not be stamped
+// Hand-written artist features (article/artist/<slug>/index.html, no generator in this repo) are otherwise skipped, but the assets in ARTICLE_ASSETS are stamped there too:
+// the Follow button's script changes with the site, so a stale 4 h copy must not linger on those pages. Their other references are left as they are.
+const ARTICLE_PAGE = /^article\/artist\/[^/]+\/index\.html$/;
+const ARTICLE_ASSETS = /^\/assets\/js\/kil-follow\.js$/;
 const SKIP_ASSET = /^\/assets\/(css\/nav-reserve\.css|js\/keepitil-(radio|ai|feedback|social)\.js)$|^\/keepitil-shell\.js$/;   // own manual stamps (pinned by tests/shell-a11y.test.cjs, tests/nav-first-paint.test.cjs)
 const REF = /((?:href|src)=")(\/(?:assets|games\/kbeats)\/[^"#?]*?\.(?:css|js))(\?v=[^"]*)?"/g;
 const hash = (file) => crypto.createHash('sha1').update(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
 const tool = /^\?v=h[0-9a-f]{8}$/;
-function pages() { return execSync("git ls-files '*.html'", { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && !SKIP_DIR.test(f) && !SKIP_FILE.test(f)); }
+function pages() { return execSync("git ls-files '*.html'", { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && ((!SKIP_DIR.test(f) && !SKIP_FILE.test(f)) || ARTICLE_PAGE.test(f))); }
 function run(check) {
   const bad = []; let changed = 0, refs = 0;
   for (const f of pages()) {
-    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8'), article = ARTICLE_PAGE.test(f);
     const out = src.replace(REF, (m, pre, asset, q) => {
       if (SKIP_ASSET.test(asset)) return m;
+      if (article && !ARTICLE_ASSETS.test(asset)) return m;
       if (q && !tool.test(q)) return m;                  // a manual stamp: not ours
       const file = path.join(ROOT, asset);
       if (!fs.existsSync(file)) return m;
@@ -31,7 +36,7 @@ function run(check) {
   }
   return { bad, changed, refs };
 }
-module.exports = { run, hash };
+module.exports = { run, hash, ARTICLE_PAGE, ARTICLE_ASSETS };
 if (require.main === module) {
   const check = process.argv.includes('--check'); const r = run(check);
   if (check) { if (r.bad.length) { console.error('stale or missing asset stamps (run: node scripts/stamp-assets.cjs):\n' + r.bad.join('\n')); process.exit(1); } console.log('asset stamps OK: ' + r.refs + ' references'); }

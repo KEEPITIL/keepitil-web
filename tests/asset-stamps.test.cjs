@@ -22,3 +22,15 @@ test('profile-inquiry.js (Contact form) carries a content-hash stamp, not a hand
   assert.ok(m, 'profile.html loads profile-inquiry.js');
   assert.match(m[1] || '', /^\?v=h[0-9a-f]{8}$/);
 });
+
+test('artist feature pages: kil-follow.js carries the content-hash stamp; their other references are left exactly as the pages wrote them', () => {
+  const { execSync } = require('child_process'); const ROOT = path.join(__dirname, '..');
+  const pages = execSync("git ls-files 'article/artist/*/index.html'", { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  assert.ok(pages.length >= 16);
+  const want = '?v=h' + hash(path.join(ROOT, 'assets/js/kil-follow.js'));
+  for (const f of pages) {
+    const h = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(h.includes('src="/assets/js/kil-follow.js' + want + '" defer'), f);
+    assert.ok(h.includes('src="/assets/js/kil-actions.js"'), f + ': kil-actions.js untouched (no stamp added)');
+  }
+});

@@ -13,6 +13,9 @@
   /* Order-summary fee line (Grok 2026-11-29): an empty or free order shows NO fee line; if the fee cannot be computed, show nothing rather than a made-up fee. Returns '' or 'Service fee $X.XX · Total $Y.YY'. */
   function kilFeeSummary(sub){ try{ sub=Math.trunc(Number(sub)); if(!(sub>0)) return ''; var f=kilServiceFee(sub); if(!(f>=50)||!Number.isFinite(f)) return ''; var m=function(c){ return '$'+(c/100).toFixed(2); }; return 'Service fee '+m(f)+' · Total '+m(sub+f); }catch(e){ return ''; } }
   /* kil-event-facts.js is loaded from here, not from a <script> tag in event.html: the 1,995 generated pages carry the template's script tags verbatim (tests/event-inline-scripts.test.cjs), so a new tag would mean regenerating all of them. Same-origin, so CSP allows it; paint() runs again when it arrives. */
+  /* ALL-IN PRICE (KEEPITIL 2.0): a paid tier shows what one ticket really costs, service fee included; the footer shows the order total (the fee is once per order, so more tickets cost a little less each). Kill switch: window.KIL_FLAGS.allInPrice=false. */
+  var ALL_IN=!(window.KIL_FLAGS&&window.KIL_FLAGS.allInPrice===false);
+  function kilAllIn(c){ c=Math.trunc(Number(c)); if(!(c>0)) return 0; return ALL_IN?c+kilServiceFee(c):c; }
   if(!window.KilEventFacts){ try{ var _fs=document.createElement('script'); _fs.src='/assets/js/kil-event-facts.js?v=h681aa9be'; _fs.async=true; _fs.onload=function(){ try{ paint(); }catch(_fe){} }; document.head.appendChild(_fs); }catch(_fx){} }
   function KF(){ return window.KilEventFacts||null; }   /* kil-event-facts.js: time / address / lineup / price helpers (nothing invented; empty = section hidden) */
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -340,7 +343,7 @@
       /* price is stated even when zero: "0" is a fact about a free ticket, not a missing
          value, and schema.org wants a price with a currency. */
       if(typeof t.price_cents==='number'){
-        o.price=(t.price_cents/100).toFixed(2);
+        o.price=(kilAllIn(t.price_cents)/100).toFixed(2);
         o.priceCurrency=String(t.currency||'usd').toUpperCase();
       }
       if(t.sales_start) o.validFrom=t.sales_start;
@@ -469,7 +472,7 @@
           if(x.status==='cancelled'){ ev.cancelled=true; document.body.classList.add('ev-cancelled'); document.title='Cancelled: '+document.title;
             var _an=$('ev-ann'); if(_an){ _an.insertAdjacentHTML('afterbegin','<div class="ev-cancelled-banner" role="status"><b>This event has been cancelled.</b> Ask the organizer about refunds or a new date.</div>'); } }
           if(x.slug){ ev.slug=x.slug; }  /* canonicalize slug so lineup/social/tickets resolve even when the URL slug differs */
-          try{ if(window.KilEventPolicies){ if(!x.is_external) window.KilEventPolicies.load(sb, ev.slug, $('ev-policy')); else window.KilEventPolicies.check(sb, ev.slug); } }catch(_po){}   /* check: the delivery answer only (in-person or online), for the in-app ticket rule; nothing is drawn */   /* age / refund policy above Buy (finish plan 2026-12-05) */
+          try{ if(window.KilEventPolicies){ if(!x.is_external) window.KilEventPolicies.load(sb, ev.slug, $('ev-policy'), x); else window.KilEventPolicies.check(sb, ev.slug, x); } }catch(_po){}   /* check: the delivery answer only (in-person or online), for the in-app ticket rule; nothing is drawn. x = this server record (its venue is what makes an event in-person), never ev: ev.venue can start from the URL */   /* age / refund policy above Buy (finish plan 2026-12-05) */
           ev.title=x.title||ev.title; ev.venue=x.venue||ev.venue; ev.city=x.city||ev.city; ev.state=x.state||ev.state||'';
           ev.date=localDate(x.starts_at,x.tz)||ev.date; ev.genre=x.genres||ev.genre;
           ev.tz=x.tz||ev.tz;   /* event-extras (2026-11-28): the zone the start time is shown in */
@@ -520,7 +523,8 @@
             var now=Date.now(), anyPaid=tr.data.some(function(t){return t.price_cents>0;});
             box.innerHTML=tr.data.map(function(t){
               var free=!(t.price_cents>0); var unit=free?0:t.price_cents;
-              var pl=free?'Free':('$'+(unit/100).toFixed(2).replace(/\.00$/,''));
+              var pl=free?'Free':('$'+(kilAllIn(unit)/100).toFixed(2).replace(/\.00$/,''));
+              var split=(ALL_IN&&!free)?'<div class="trav" style="font-size:.72rem;opacity:.75;margin-top:4px">$'+(unit/100).toFixed(2).replace(/\.00$/,'')+' ticket + $'+(kilServiceFee(unit)/100).toFixed(2)+' service fee</div>':'';
               var ss=t.sales_start?Date.parse(t.sales_start):null, se=t.sales_end?Date.parse(t.sales_end):null;
               var remaining=(t.qty_total!=null)?(t.qty_total-(t.qty_sold||0)):null;
               var dis=false, status='';
@@ -538,9 +542,9 @@
               var more=moreParts?('<div class="trmore">'+moreParts+'</div>'):'';
               var maxq=(remaining!=null)?Math.max(0,remaining):99;
               var right=dis?('<span class="trstatus">'+esc(status)+'</span>')
-                :('<div class="stp"><button type="button" class="minus" disabled>−</button><span class="num">0</span><button type="button" class="plus">+</button></div><span class="trline">$0</span>');
+                :('<div class="stp"><button type="button" class="minus" disabled>−</button><span class="num">0</span><button type="button" class="plus">+</button></div>'+(ALL_IN?'':'<span class="trline">$0</span>')+'');
               return '<div class="tixrow'+(free?' free':'')+(dis?' closed':'')+'" data-tier="'+t.id+'" data-unit="'+unit+'" data-free="'+(free?1:0)+'" data-max="'+maxq+'" data-name="'+esc(t.name)+'">'+
-                '<div class="trtop"><span class="trprice">'+esc(pl)+'</span><span class="trname">'+esc(t.name)+'</span>'+right+'</div>'+more+'</div>';
+                '<div class="trtop"><span class="trprice">'+esc(pl)+'</span><span class="trname">'+esc(t.name)+'</span>'+right+'</div>'+split+more+'</div>';
             }).join('');
             var _th=$('tix-hd'); if(_th&&!_th.textContent) _th.textContent='Tickets'; var _tb=$('tf-buy'); if(_tb&&!_tb.textContent) _tb.textContent='Buy';   /* the static HTML carries no Tickets/Buy words: crawlers must not read a ticket shell with no tiers */
             sec.style.display=''; $('ev-tixfoot').style.display='flex'; if(anyPaid){ var tt=$('tix-terms'); if(tt){ if(!$('tix-fee')){ var fl=document.createElement('div'); fl.id='tix-fee'; fl.className='tix-terms'; fl.textContent='Buyers pay a 5% + $0.50 service fee per order. Organizers receive the full ticket price. The fee is non-refundable. You see the fee and the total here before you pay.'; tt.parentNode.insertBefore(fl,tt); } tt.style.display=''; } }
@@ -554,11 +558,11 @@
                 var numEl=row.querySelector('.num'); if(!numEl) return;
                 var n=parseInt(numEl.textContent,10)||0, unit=parseInt(row.getAttribute('data-unit'),10)||0;
                 count+=n; sub+=n*unit;
-                var lineEl=row.querySelector('.trline'); if(lineEl) lineEl.textContent=money(n*unit);
+                var lineEl=row.querySelector('.trline'); if(lineEl) lineEl.textContent=ALL_IN?'':money(n*unit);
               });
               /* nothing picked yet: a prompt, not "0 tickets $0.00" */
               $('tf-count').textContent=count>0?(count+' ticket'+(count===1?'':'s')):'Select tickets';
-              $('tf-sub').textContent=count>0?money(sub):'';
+              $('tf-sub').textContent=count>0?money(kilAllIn(sub)):'';
               var feeLine=kilFeeSummary(sub), taxEl=$('tf-tax'); taxEl.textContent=feeLine; taxEl.hidden=!feeLine;
               $('tf-buy').disabled=(count<=0);
             }

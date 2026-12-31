@@ -27,7 +27,7 @@ create function public.kil_reg_open_event(p text) returns bigint language sql st
 create function public.kil_row_owned(p bigint) returns boolean language sql stable security definer as $f$ select coalesce((select submitted_by = auth.uid() from public.events where id = p), false) $f$;
 create function public.is_admin() returns boolean language sql stable as $f$ select auth.uid() = '${ADM}'::uuid $f$;
 create schema storage; grant usage on schema storage to anon, authenticated;
-create table storage.buckets (id text primary key, public boolean); insert into storage.buckets values ('event-media', false);
+create table storage.buckets (id text primary key, public boolean); insert into storage.buckets values ('event-media', false), ('chat-images', true);
 create table storage.objects (bucket_id text, name text, metadata jsonb); alter table storage.objects enable row level security; grant select, insert, delete on storage.objects to anon, authenticated;
 create function storage.foldername(n text) returns text[] language sql immutable as $f$ select (string_to_array(n, '/'))[1:array_length(string_to_array(n, '/'), 1) - 1] $f$;
 create function public.my_handle() returns text language sql stable as $f$ select 'ana'::text $f$;
@@ -40,6 +40,15 @@ async function call(db, uid, q, args = []) {
   try { return (await db.query(q, args)).rows[0].r; } finally { await db.exec('reset role'); }
 }
 const get = (db, uid, slug = 'over') => call(db, uid, 'select public.kil_recap_get($1) as r', [slug]);
+const copy = (uid, n = 1) => `${uid}/event-recaps/p${n}.jpg`;
+const claim = (db, u, id, p) => call(db, u, 'select public.kil_recap_claim($1,$2) as r', [id, p]);
+const publicFile = (db, name) => db.query("insert into storage.objects values ('chat-images', $1)", [name]);
+/* what storage.remove() does as that user: the number of files really deleted */
+async function del(db, uid, bucket, name) {
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [uid || '']);
+  await db.exec(uid ? 'set role authenticated' : 'set role anon');
+  try { return (await db.query('delete from storage.objects where bucket_id = $1 and name = $2 returning name', [bucket, name])).rows.length; } finally { await db.exec('reset role'); }
+}
 const priv = (uid, n = 1, slug = 'over') => `recap/${uid}/${slug}/p${n}.jpg`;
 const file = (db, name, mimetype = 'image/jpeg', size = 1000) => db.query("insert into storage.objects values ('event-media', $1, $2::jsonb)", [name, JSON.stringify({ mimetype, size })]);
 const record = (db, uid, u, slug = 'over') => call(db, uid, 'select public.kil_recap_add($1,$2) as r', [slug, u]);
@@ -68,6 +77,12 @@ test('photos wait for an admin; visitors never get the photo list', { skip }, as
   assert.deepEqual(await approve(A), { error: 'forbidden' });
   const q = (u) => call(db, u, 'select public.kil_recap_queue() as r');
   assert.deepEqual(await q(A), { error: 'forbidden' }); assert.deepEqual((await q(ADM)).rows.map((x) => [x.id, x.slug, x.url]), [[id, 'over', priv(A)]]);
+  assert.deepEqual(await approve(ADM), { error: 'claimed' }, 'not claimed yet');
+  assert.deepEqual(await claim(db, A, id, copy(A)), { error: 'forbidden' });
+  assert.deepEqual(await claim(db, ADM, id, copy(A)), { error: 'bad_file' }, 'not the admin folder');
+  assert.deepEqual(await claim(db, ADM, id, copy(ADM)), { ok: true, path: priv(A) });
+  assert.deepEqual(await approve(ADM), { error: 'bad_file' }, 'nothing copied yet');
+  await publicFile(db, copy(ADM));
   assert.deepEqual(await approve(ADM, url(A)), { error: 'bad_file' });
   assert.deepEqual(await approve(ADM), { ok: true, path: priv(A) });
   assert.deepEqual((await db.query('select status, media_url from public.event_media')).rows[0], { status: 'published', media_url: url(ADM) });
@@ -104,11 +119,40 @@ test('only a real jpeg of at most 5 MB in this event folder is recorded, once', 
   await file(db, priv(A, 5), 'image/jpeg', 5242880); assert.equal((await record(db, A, priv(A, 5))).ok, true);
   assert.deepEqual(await record(db, A, priv(A, 5)), bad);
 });
+test('a recorded private file cannot be deleted; an unrecorded one can', { skip }, async () => {
+  const db = await fresh(); const { id } = await add(db, A); await file(db, priv(A, 2));
+  assert.equal(await del(db, B, 'event-media', priv(A, 2)), 0, 'someone else');
+  assert.equal(await del(db, A, 'event-media', priv(A)), 0, 'a waiting photo still points at it');
+  assert.equal(await del(db, A, 'event-media', priv(A, 2)), 1);
+  await call(db, A, 'select public.kil_recap_remove($1) as r', [id]); assert.equal(await del(db, A, 'event-media', priv(A)), 1);
+});
+test('one admin claims at a time; a copy that was never published is listed until deleted', { skip }, async () => {
+  const db = await fresh(); const { id } = await add(db, A); const q = () => call(db, ADM, 'select public.kil_recap_queue() as r');
+  await claim(db, ADM, id, copy(ADM)); await publicFile(db, copy(ADM));
+  assert.deepEqual((await q()).stale, [], 'still in progress');
+  await db.query("update public.event_recap_photos set claim_by = $1", [B]);
+  assert.deepEqual(await claim(db, ADM, id, copy(ADM, 2)), { error: 'claimed' });
+  await db.exec("update public.event_recap_photos set claim_at = now() - interval '6 minutes'");
+  assert.deepEqual((await q()).stale, [copy(ADM)]);
+  assert.equal((await claim(db, ADM, id, copy(ADM, 2))).ok, true, 'an old claim is taken over');
+  assert.equal(await del(db, B, 'chat-images', copy(ADM)), 0, 'not theirs');
+  assert.equal(await del(db, ADM, 'chat-images', copy(ADM)), 1); assert.deepEqual((await q()).stale, []);
+});
+test('removing an approved photo takes down the public copy, and remembers until it is gone', { skip }, async () => {
+  const db = await fresh(); const { id } = await add(db, A);
+  await claim(db, ADM, id, copy(ADM)); await publicFile(db, copy(ADM)); await call(db, ADM, 'select public.kil_recap_approve($1,$2) as r', [id, url(ADM)]);
+  assert.equal(await del(db, ADM, 'chat-images', copy(ADM)), 0, 'the Gallery still shows it'); assert.equal(await del(db, A, 'chat-images', copy(ADM)), 0);
+  assert.deepEqual(await call(db, A, 'select public.kil_recap_remove($1) as r', [id]), { ok: true, path: null, public_path: copy(ADM) });
+  assert.deepEqual((await call(db, ADM, 'select public.kil_recap_queue() as r')).stale, [copy(ADM)]);
+  assert.equal(await del(db, B, 'chat-images', copy(ADM)), 0);
+  assert.equal(await del(db, A, 'chat-images', copy(ADM)), 1, 'the organizer can delete the admin-made copy');
+  assert.deepEqual((await call(db, ADM, 'select public.kil_recap_queue() as r')).stale, []);
+});
 test('ten photos at most; the organizer or an admin removes one; rollback keeps the media rows', { skip }, async () => {
   const db = await fresh(); let id;
   for (let n = 1; n <= 10; n++) id = (await add(db, A, priv(A, n))).id;
   assert.deepEqual(await add(db, A, priv(A, 11)), { error: 'too_many' });
   const rm = (u) => call(db, u, 'select public.kil_recap_remove($1) as r', [id]);
-  assert.deepEqual(await rm(B), { error: 'forbidden' }); assert.deepEqual(await rm(A), { ok: true, path: priv(A, 10) });
+  assert.deepEqual(await rm(B), { error: 'forbidden' }); assert.deepEqual(await rm(A), { ok: true, path: priv(A, 10), public_path: null });
   await db.exec(DOWN); assert.equal((await db.query('select count(*)::int n from public.event_media')).rows[0].n, 9); await db.exec(UP);
 });

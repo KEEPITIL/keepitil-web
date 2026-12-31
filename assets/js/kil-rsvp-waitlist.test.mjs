@@ -13,6 +13,10 @@ function setup(state, saved) {
   const run = () => Rsvp.waitlist(host, { sb, ev: { slug: 'night' }, device: 'dev-00000001', store });
   return { dom, host, calls, store, run, box: () => dom.window.document.querySelector('.rsvp-wait') };
 }
+test('flag not switched on: no kil_rsvp_state call at all', async () => {
+  for (const flags of [undefined, {}, { rsvpWaitlist: false }]) { globalThis.KIL_FLAGS = flags; const t = setup({ full: true }); await t.run(); assert.equal(t.calls.length, 0); assert.equal(t.box(), null); }
+  globalThis.KIL_FLAGS = { rsvpWaitlist: true };
+});
 test('before the migration (the call errors) nothing shows', async () => {
   const t = setup(null); await t.run(); assert.equal(t.box().style.display, 'none'); assert.equal(t.box().textContent, ''); assert.equal(t.host.style.display, '');
 });

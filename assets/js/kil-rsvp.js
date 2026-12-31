@@ -145,10 +145,10 @@
   function el(doc, tag, cls, text) { var n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
   /* CAP, WAITLIST AND "STILL COMING?" (KEEPITIL 2.0 T4). The server decides: kil_rsvp_state. Until its migration is applied the call errors and nothing here shows.
-     Kill switch: window.KIL_FLAGS.rsvpWaitlist=false. Its own box after the RSVP one, so a form someone is typing in is never rebuilt. */
+     OFF until window.KIL_FLAGS.rsvpWaitlist===true (switch on after the SQL is applied), so no call is made before that. Its own box after the RSVP one, so a form someone is typing in is never rebuilt. */
   function waitlist(host, o) {
     var sb = o.sb, ev = o.ev, doc = host.ownerDocument, device = o.device, store = o.store;
-    if ((root.KIL_FLAGS && root.KIL_FLAGS.rsvpWaitlist === false) || typeof sb.rpc !== 'function' || !host.parentNode) return Promise.resolve();
+    if (!(root.KIL_FLAGS && root.KIL_FLAGS.rsvpWaitlist === true) || typeof sb.rpc !== 'function' || !host.parentNode) return Promise.resolve();
     var old = host.parentNode.querySelector('.rsvp-wait'); if (old) old.parentNode.removeChild(old);
     var box = el(doc, 'div', 'rsvp-wait'); box.style.cssText = 'margin:12px 0 0;display:none'; box.setAttribute('role', 'status');
     host.parentNode.insertBefore(box, host.nextSibling);

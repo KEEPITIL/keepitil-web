@@ -380,7 +380,7 @@
           loadTraffic: function (slug) { return Promise.resolve(supa.rpc('kil_event_traffic', { p_slug: slug })).then(function (res) { return (res && res.data) || {}; }); },
           mountSales: function (slot, slug) { return root.KilSales && root.KilSales.mount ? root.KilSales.mount(slot, supa, slug) : Promise.resolve(false); },
           loadCustomers: function (slug) { return Promise.resolve(supa.rpc('kil_event_customers', { p_slug: slug })).then(function (res) { var d = res && res.data; return Array.isArray(d) ? d : []; }); },
-          loadCap: function (slug) { if (root.KIL_FLAGS && root.KIL_FLAGS.rsvpWaitlist === false) return Promise.resolve(null); return Promise.resolve(supa.rpc('kil_get_rsvp_cap', { p_slug: slug })).then(function (res) { return res && !res.error ? res.data : null; }); },
+          loadCap: function (slug) { if (!(root.KIL_FLAGS && root.KIL_FLAGS.rsvpWaitlist === true)) return Promise.resolve(null); return Promise.resolve(supa.rpc('kil_get_rsvp_cap', { p_slug: slug })).then(function (res) { return res && !res.error ? res.data : null; }); },
           saveCap: function (slug, cap) { return Promise.resolve(supa.rpc('kil_set_rsvp_cap', { p_slug: slug, p_cap: cap })).then(function (res) { return res && !res.error ? res.data : null; }); },
           countRecipients: function (slug) { return Promise.resolve(supa.rpc('kil_attendee_email_count', { p_slug: slug })).then(function (res) { return (res && res.data) || {}; }); },
           emailAttendees: function (p) { return sendAttendeeEmail(root.fetch, session.access_token, p); }

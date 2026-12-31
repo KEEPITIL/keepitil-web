@@ -11,10 +11,17 @@ test('tags land on events by slug, unknown tags are dropped, only tags in use ar
   assert.deepEqual(ev[0].vibes, ['chill']); assert.deepEqual(V.present(ev), [['chill', 'Chill']]);
   assert.equal(V.ok(ev[0], 'chill'), true); assert.equal(V.ok(ev[1], 'chill'), false); assert.equal(V.ok(ev[1], ''), true);
 });
-test('before the migration (the read errors) nothing changes', async () => {
+test('flag not switched on: Discover makes no tag read at all (no 400 before the SQL is applied)', async () => {
+  let calls = 0; const sb = { from: () => { calls++; throw new Error('must not be called'); } };
+  for (const flags of [undefined, {}, { discoverVibes: false }, { discoverVibes: 'true' }]) { globalThis.KIL_FLAGS = flags; assert.equal(await V.load(sb, EV.map((e) => ({ ...e })), () => {}), 0); }
+  assert.equal(calls, 0); delete globalThis.KIL_FLAGS;
+});
+test('switched on, a failed read changes nothing', async () => {
+  globalThis.KIL_FLAGS = { discoverVibes: true };
   const q = { select: () => q, eq: () => q, or: () => q, not: () => q, limit: () => Promise.resolve({ error: { message: 'no column' } }) };
   const ev = EV.map((e) => ({ ...e })); let called = false;
   assert.equal(await V.load({ from: () => q }, ev, () => { called = true; }), 0); assert.equal(called, false); assert.deepEqual(V.present(ev), []);
+  delete globalThis.KIL_FLAGS;
 });
 test('the chosen city is remembered; a place with no events any more falls back to the default; "All areas" is remembered too', () => {
   const s = mem(); assert.equal(V.savedArea(EV, s), null);

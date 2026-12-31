@@ -1,6 +1,6 @@
-/* Discover vibe tags and the chosen city (KEEPITIL 2.0 T4). Tags come from events.vibe_tags (DRAFT SQL 20261231130000): until it is applied the read
-   errors and no vibe filter shows. The area is only what the visitor picked in the list, kept on this device; location is never read from GPS.
-   Kill switch: window.KIL_FLAGS.discoverVibes=false. */
+/* Discover vibe tags and the chosen city (KEEPITIL 2.0 T4). Tags come from events.vibe_tags (DRAFT SQL 20261231130000): until it is applied the read is
+   never made and no vibe filter shows: the tag read is OFF until window.KIL_FLAGS.discoverVibes===true (switch it on after the SQL is applied). The area is only what the visitor picked in the list, kept on this device; location is never read from GPS.
+   discoverVibes=false also stops the remembered area. */
 (function (root, factory) {
   var api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api; else root.KilVibes = api;
@@ -9,6 +9,7 @@
   var TAGS = [['chill', 'Chill'], ['high-energy', 'High energy'], ['underground', 'Underground'], ['outdoor', 'Outdoor'], ['late-night', 'Late night'], ['all-ages', 'All ages'], ['18-plus', '18+'], ['21-plus', '21+']];
   var KEY = 'kil_area_v1';
   function on() { return !(root.KIL_FLAGS && root.KIL_FLAGS.discoverVibes === false); }
+  function tagsOn() { return !!(root.KIL_FLAGS && root.KIL_FLAGS.discoverVibes === true); }
   function label(t) { for (var i = 0; i < TAGS.length; i++) if (TAGS[i][0] === t) return TAGS[i][1]; return ''; }
   function ok(e, want) { return !want || ((e && e.vibes) || []).indexOf(want) >= 0; }
   /* [[tag, label]] for the tags some loaded event carries */
@@ -20,7 +21,7 @@
   }
   var loaded = null;
   function load(sb, events, done) {
-    if (!on() || !sb || !sb.from || !events || !events.length || loaded === events) return Promise.resolve(0);
+    if (!tagsOn() || !sb || !sb.from || !events || !events.length || loaded === events) return Promise.resolve(0);
     loaded = events;
     try {
       return Promise.resolve(sb.from('events').select('slug,vibe_tags').eq('status', 'published').or('show_on_explore.is.null,show_on_explore.eq.true').not('vibe_tags', 'is', null).limit(1000)).then(function (r) {

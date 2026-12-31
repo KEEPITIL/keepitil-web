@@ -31,7 +31,7 @@ function fakeLeaflet(rec) {
 async function open({ events = [], entries = [], tiles, phone = false, geo = null, retryMs = 5 } = {}) {
   const w = new JSDOM(HTML.replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, ''), { runScripts: 'outside-only', url: 'https://keepitil.com/connect/', pretendToBeVisual: true }).window;
   wins.push(w); const rec = { views: [], tiles: [], fetches: 0, geoCalls: 0 };
-  let now = Date.now(); const realNow = w.Date.now; w.Date.now = () => now + (rec.skip || 0);
+  let now = NOW; const realNow = w.Date.now; w.Date.now = () => now + (rec.skip || 0);
   w.matchMedia = (q) => ({ matches: phone && /pointer:coarse/.test(q), addEventListener() {}, addListener() {} });
   if (geo) w.navigator.geolocation = { getCurrentPosition: (ok, bad) => { rec.geoCalls++; geo(ok, bad); } };
   if (tiles) w.__KIL_MAP_TILES = tiles;
@@ -43,7 +43,9 @@ async function open({ events = [], entries = [], tiles, phone = false, geo = nul
   const api = { w, rec, get, key: '', open: async (key = '') => { api.key = key; await w.KilConnectMap.open(get, key); }, update: (key) => { api.key = key; w.KilConnectMap.update(get, key); }, pins: () => J(w.KilConnectMap._pins()), names: () => J(w.KilConnectMap._pins().map((p) => p.name).sort()), tick: (ms) => tick(w, ms), advance: (ms) => { rec.skip = (rec.skip || 0) + ms; }, realNow };
   return api;
 }
-const ev = (o) => Object.assign({ id: Math.random(), slug: 'e-' + Math.random().toString(36).slice(2, 8), title: 'Show', venue: '', city: 'Los Angeles', state: 'CA', starts_at: new Date(Date.now() + 2 * H).toISOString(), ends_at: null, tz: 'America/Los_Angeles', cover_url: '', source_url: null }, o);
+// pinned clock (noon Pacific): "Tonight" must not depend on the hour the suite runs
+const NOW = Date.parse('2026-12-30T20:00:00Z');
+const ev = (o) => Object.assign({ id: Math.random(), slug: 'e-' + Math.random().toString(36).slice(2, 8), title: 'Show', venue: '', city: 'Los Angeles', state: 'CA', starts_at: new Date(NOW + 2 * H).toISOString(), ends_at: null, tz: 'America/Los_Angeles', cover_url: '', source_url: null }, o);
 
 test('search: pins follow the roster search, including event title, venue and city (Echo, #748)', async () => {
   const events = [ev({ slug: 'a', title: 'Bass Night', venue: 'Warehouse', city: 'Los Angeles' }), ev({ slug: 'b', title: 'Sunset Set', venue: 'Pier', city: 'Austin', state: 'TX' }), ev({ slug: 'c', title: 'Techno Friday', venue: 'The Club', city: 'Anaheim' })];
@@ -83,8 +85,8 @@ test('Core.venueKey / placeKey: state from the column or a "City, ST" suffix (na
   for (const a of [['The Club', '', ''], ['The Club', 'Springfield'], ['The Club', 'Springfield, MA', 'IL'], ['', 'Springfield', 'IL'], ['The Club', ', CA'], [null, null, null]]) assert.equal(C.venueKey(...a), '', JSON.stringify(a));
 });
 test('ended events are dropped; a night with no end stays for 6 h; a multi-day event with an end ahead stays (Echo, #748)', async () => {
-  const events = [ev({ slug: 'old', title: 'Over', starts_at: new Date(Date.now() - 9 * H).toISOString() }), ev({ slug: 'ended', title: 'Ended', starts_at: new Date(Date.now() - 5 * H).toISOString(), ends_at: new Date(Date.now() - 1 * H).toISOString() }),
-    ev({ slug: 'now', title: 'On Now', starts_at: new Date(Date.now() - 3 * H).toISOString() }), ev({ slug: 'multi', title: 'Festival', starts_at: new Date(Date.now() - 30 * H).toISOString(), ends_at: new Date(Date.now() + 20 * H).toISOString() })];
+  const events = [ev({ slug: 'old', title: 'Over', starts_at: new Date(NOW - 9 * H).toISOString() }), ev({ slug: 'ended', title: 'Ended', starts_at: new Date(NOW - 5 * H).toISOString(), ends_at: new Date(NOW - 1 * H).toISOString() }),
+    ev({ slug: 'now', title: 'On Now', starts_at: new Date(NOW - 3 * H).toISOString() }), ev({ slug: 'multi', title: 'Festival', starts_at: new Date(NOW - 30 * H).toISOString(), ends_at: new Date(NOW + 20 * H).toISOString() })];
   const m = await open({ events }); await m.open('');
   assert.deepEqual(m.names(), ['Festival', 'On Now']);
   m.advance(8 * H); m.update(''); assert.deepEqual(m.names(), ['Festival'], 'a map left open drops them as time passes');

@@ -36,9 +36,9 @@ test('NEGATIVE CONTROL: the previous paths (event-flyers/..., profiles/<slug>/..
 });
 test('only these pages upload to chat-images (the list KODE asked for): nothing else writes to the bucket, so no other feature needs a new path', () => {
   const { execSync } = require('child_process');
-  const hits = execSync("git grep -l \"chat-images\" -- . ':!*.test.*' ':!*.md' ':!.github' ':!app' ':!db' || true", { cwd: ROOT }).toString().trim().split('\n').filter(Boolean).filter((h) => h !== 'assets/js/prime-display.js' /* read-only: only compares an ad image URL to the bucket prefix, never writes */).sort();
+  const hits = execSync("git grep -l \"chat-images\" -- . ':!*.test.*' ':!*.md' ':!.github' ':!app' ':!db' ':!supabase/migrations' || true", { cwd: ROOT }).toString().trim().split('\n').filter(Boolean).filter((h) => h !== 'assets/js/prime-display.js' /* read-only: only compares an ad image URL to the bucket prefix, never writes */).sort();
   // profile.html's scripts live in assets/js/pages/profile-*.js since the CSP inline-script migration: those files count as the profile page
   const pages = [...new Set(hits.map((h) => (/^assets\/js\/pages\/profile-/.test(h) ? 'profile.html' : h)))].sort();
   assert.deepEqual(pages, ['assets/js/kil-recap.js', 'assets/js/pages/prime-owner.js', 'create-event.html', 'profile.html']);   // kil-recap.js = recap photos (KODE 12-31), <uid>/event-recaps/..., path asserted below
-  assert.match(READ('assets/js/kil-recap.js'), /var path = u\.id \+ '\/event-recaps\/'/, 'the recap path starts with the signed-in uid');  // prime-owner.js = Prime ad images, uid-prefixed path, loaded by profile.html
+  assert.match(READ('assets/js/kil-recap.js'), /var path = u \+ '\/event-recaps\/' \+ name\(\), bucket = sb\.storage\.from\(PUBLIC\)/, 'the recap public copy (made on approval) starts with the signed-in uid');  // prime-owner.js = Prime ad images, uid-prefixed path, loaded by profile.html
 });

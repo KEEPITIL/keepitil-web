@@ -1,5 +1,5 @@
-/* KEEPITIL 2.0 T7: post-event recap on the event page. OFF until window.KIL_FLAGS.eventRecap===true. Organizer adds photos + a playlist link; an admin approves photos,
-   which then show in the event Gallery. Visitors get the playlist and a follow button for the organizer. */
+/* KEEPITIL 2.0 T7: post-event recap on the event page. OFF until window.KIL_FLAGS.eventRecap===true. Organizer adds photos + a playlist link. A waiting photo is in the PRIVATE
+   event-media bucket; an admin approves it (on the event page or /recap-review), which copies it to the public bucket so the event Gallery shows it. Visitors get the playlist and a follow button for the organizer. */
 (function (root) {
   var SB_URL = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ';
@@ -23,36 +23,88 @@
     });
   }
 
+  var PRIVATE = 'event-media', PUBLIC = 'chat-images';
+  /* the server side of a photo: shared by the event page and the review list */
+  function tools(sb, opts) {
+    function call(name, args) { return Promise.resolve(sb.rpc(name, args)).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }); }
+    function uid() { return Promise.resolve(sb.auth.getSession()).then(function (r) { var u = r && r.data && r.data.session && r.data.session.user; return u ? u.id : ''; }); }
+    function name() { return Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg'; }
+    function failed() { return { error: 'failed' }; }
+    function drop(path) { return path ? Promise.resolve(sb.storage.from(PRIVATE).remove([path])).then(function () {}, function () {}) : Promise.resolve(); }
+    return {
+      call: call,
+      upload: function (slug, file) {
+        return uid().then(function (u) {
+          if (!u) return { error: 'signed_out' };
+          return Promise.resolve((opts.shrink || shrink)(file)).then(function (blob) {
+            var path = 'recap/' + u + '/' + name();
+            return Promise.resolve(sb.storage.from(PRIVATE).upload(path, blob, { contentType: 'image/jpeg' })).then(function (res) {
+              return res.error ? { error: 'upload' } : call('kil_recap_add', { p_slug: slug, p_path: path });
+            });
+          });
+        }).then(function (r) { return r || failed(); }, failed);
+      },
+      approve: function (p) {
+        return uid().then(function (u) {
+          return Promise.resolve(sb.storage.from(PRIVATE).download(p.url)).then(function (d) {
+            if (!u || d.error) return null;
+            var path = u + '/event-recaps/' + name(), bucket = sb.storage.from(PUBLIC);
+            return Promise.resolve(bucket.upload(path, d.data, { contentType: 'image/jpeg' })).then(function (res) {
+              if (res.error) return null;
+              return call('kil_recap_approve', { p_id: p.id, p_url: bucket.getPublicUrl(path).data.publicUrl }).then(function (r) { return r && r.ok ? drop(r.path).then(function () { return r; }) : r; });
+            });
+          });
+        }).then(function (r) { return r || failed(); }, failed);
+      },
+      remove: function (p) { return call('kil_recap_remove', { p_id: p.id }).then(function (r) { return r && r.ok ? drop(r.path).then(function () { return r; }) : r || failed(); }); },
+      /* a waiting photo has no public address: ask for a short-lived signed one */
+      show: function (img, url) {
+        if (/^https:\/\//.test(url)) { img.src = url; return; }
+        Promise.resolve(sb.storage.from(PRIVATE).createSignedUrl(url, 600)).then(function (r) { if (r && r.data && r.data.signedUrl) img.src = r.data.signedUrl; }, function () {});
+      }
+    };
+  }
+  function photo(doc, t, p, review, msg, reload, label) {
+    var li = el(doc, 'li', 'rc-photo');
+    var img = el(doc, 'img'); img.alt = 'Recap photo'; img.loading = 'lazy'; img.style.cssText = 'width:96px;height:96px;object-fit:cover;border-radius:10px';
+    t.show(img, p.url); li.appendChild(img); li.appendChild(label || el(doc, 'span', '', p.status === 'published' ? 'In the gallery' : 'Waiting for review'));
+    function act(text, fn) {
+      var b = el(doc, 'button', 'rc-btn', text); b.type = 'button'; b.style.cssText = 'min-height:44px';
+      b.addEventListener('click', function () { b.disabled = true; fn(p).then(function (r) { if (r && r.ok) return reload(); b.disabled = false; msg.textContent = 'That did not go through.'; }); });
+      li.appendChild(b);
+    }
+    if (review && p.status !== 'published') act('Approve', t.approve);
+    act('Remove', t.remove);
+    return li;
+  }
+  function list(doc) { var u = el(doc, 'ul', 'rc-photos'); u.style.cssText = 'list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:12px'; return u; }
+
+  /* /recap-review: every waiting photo, so approving does not depend on visiting each event page. The server answers admins only. */
+  function queue(host, sb, opts) {
+    opts = opts || {};
+    if (!on() || !host || !sb || typeof sb.rpc !== 'function') return Promise.resolve();
+    var doc = host.ownerDocument, t = tools(sb, opts);
+    function load() {
+      return t.call('kil_recap_queue', {}).then(function (d) {
+        host.textContent = '';
+        if (!d || !d.ok) { host.appendChild(el(doc, 'p', 'rc-msg', 'Sign in with a KEEPITIL team account to review recap photos.')); return; }
+        if (!d.rows.length) { host.appendChild(el(doc, 'p', 'rc-msg', 'Nothing is waiting.')); return; }
+        var msg = el(doc, 'p', 'rc-msg', ''); msg.setAttribute('role', 'status');
+        var ul = list(doc);
+        d.rows.forEach(function (p) {
+          var a = el(doc, 'a', 'rc-event', p.title || p.slug); a.href = '/event?e=' + encodeURIComponent(p.slug);
+          ul.appendChild(photo(doc, t, p, true, msg, load, a));
+        });
+        host.appendChild(ul); host.appendChild(msg);
+      });
+    }
+    return load();
+  }
+
   function mount(host, sb, slug, opts) {
     opts = opts || {};
     if (!on() || !host || !slug || !sb || typeof sb.rpc !== 'function') return Promise.resolve();
-    var doc = host.ownerDocument;
-    function call(name, args) { return Promise.resolve(sb.rpc(name, args)).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }); }
-    function upload(file) {
-      return Promise.resolve(sb.auth.getSession()).then(function (r) {
-        var u = r && r.data && r.data.session && r.data.session.user; if (!u) return { error: 'signed_out' };
-        return Promise.resolve((opts.shrink || shrink)(file)).then(function (blob) {
-          var path = u.id + '/event-recaps/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg', bucket = sb.storage.from('chat-images');
-          return Promise.resolve(bucket.upload(path, blob, { contentType: 'image/jpeg' })).then(function (res) {
-            if (res.error) return { error: 'upload' };
-            return call('kil_recap_add', { p_slug: slug, p_url: bucket.getPublicUrl(path).data.publicUrl });
-          });
-        });
-      }).then(function (r) { return r || { error: 'failed' }; }, function () { return { error: 'failed' }; });
-    }
-    function photo(p, d, msg) {
-      var li = el(doc, 'li', 'rc-photo');
-      var img = el(doc, 'img'); img.src = p.url; img.alt = 'Recap photo'; img.loading = 'lazy'; img.style.cssText = 'width:96px;height:96px;object-fit:cover;border-radius:10px';
-      li.appendChild(img); li.appendChild(el(doc, 'span', '', p.status === 'published' ? 'In the gallery' : 'Waiting for review'));
-      function act(label, name) {
-        var b = el(doc, 'button', 'rc-btn', label); b.type = 'button'; b.style.cssText = 'min-height:44px';
-        b.addEventListener('click', function () { b.disabled = true; call(name, { p_id: p.id }).then(function (r) { if (r && r.ok) return load(); b.disabled = false; msg.textContent = 'That did not go through.'; }); });
-        li.appendChild(b);
-      }
-      if (d.can_review && p.status !== 'published') act('Approve', 'kil_recap_approve');
-      act('Remove', 'kil_recap_remove');
-      return li;
-    }
+    var doc = host.ownerDocument, t = tools(sb, opts), call = t.call;
     var note = '';
     function draw(d) {
       host.textContent = ''; host.hidden = true; host.style.display = 'none';
@@ -86,27 +138,29 @@
           var files = [].slice.call(file.files || [], 0, 10); if (!files.length) return;
           file.disabled = true; msg.textContent = 'Uploading…';
           var bad = '';
-          files.reduce(function (chain, one) { return chain.then(function () { return upload(one).then(function (r) { if (r.error) bad = r.error; }); }); }, Promise.resolve()).then(function () {
+          files.reduce(function (chain, one) { return chain.then(function () { return t.upload(slug, one).then(function (r) { if (r.error) bad = r.error; }); }); }, Promise.resolve()).then(function () {
             note = bad === 'too_many' ? 'This recap already has 10 photos.' : bad ? 'Some photos did not upload.' : 'Uploaded. Waiting for review.';
             return load();
           });
         });
       }
-      var list = el(doc, 'ul', 'rc-photos'); list.style.cssText = 'list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:12px';
-      (d.photos || []).forEach(function (p) { list.appendChild(photo(p, d, msg)); });
-      host.appendChild(list); host.appendChild(msg);
+      var ul = list(doc);
+      (d.photos || []).forEach(function (p) { ul.appendChild(photo(doc, t, p, d.can_review, msg, load)); });
+      host.appendChild(ul); host.appendChild(msg);
     }
     function load() { return call('kil_recap_get', { p_slug: slug }).then(draw); }
     return load();
   }
 
-  var api = { mount: mount, slugOf: slugOf };
+  var api = { mount: mount, queue: queue, slugOf: slugOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.KilRecap = api;
     var start = function () {
       if (!on() || !root.supabase) return;
-      mount(root.document.getElementById('ev-recap'), root.supabase.createClient(SB_URL, SB_KEY), slugOf(root.location));
+      var ev = root.document.getElementById('ev-recap'), q = root.document.getElementById('recap-queue');
+      if (ev) mount(ev, root.supabase.createClient(SB_URL, SB_KEY), slugOf(root.location));
+      if (q) queue(q, root.supabase.createClient(SB_URL, SB_KEY));
     };
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', start); else start();
   }

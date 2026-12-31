@@ -1,9 +1,11 @@
--- Rollback of 20261231170000_event_recap. Drops the playlist links and the recap photo list. event_media rows stay: approved photos remain in the Gallery, waiting ones stay hidden, and their private files stay in event-media/recap/. It also forgets which public copies still await deletion: clear /recap-review first.
+-- Rollback of 20261231170000_event_recap. Delete the recap-publish function too if it was deployed. Drops the playlist links and the recap photo list. event_media rows stay: approved photos remain in the Gallery, waiting ones stay hidden, and their private files stay in event-media/recap/. It also forgets which public copies still await deletion: clear /recap-review first.
 begin;
 drop function if exists public.kil_recap_remove(bigint);
 drop function if exists public.kil_recap_queue();
-drop function if exists public.kil_recap_approve(bigint, text);
-drop function if exists public.kil_recap_claim(bigint, text);
+drop function if exists public.kil_recap_abort(bigint, text);
+drop function if exists public.kil_recap_published(bigint, uuid, text);
+drop function if exists public.kil_recap_publish(bigint, uuid);
+drop function if exists public.kil_recap_claim(bigint);
 drop policy if exists "kil recap pending upload own event" on storage.objects;
 drop policy if exists "kil recap pending read own or admin" on storage.objects;
 drop policy if exists "kil recap pending delete own or admin" on storage.objects;

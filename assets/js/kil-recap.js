@@ -1,5 +1,5 @@
 /* KEEPITIL 2.0 T7: post-event recap on the event page. OFF until window.KIL_FLAGS.eventRecap===true. Organizer adds photos + a playlist link. A waiting photo is in the PRIVATE
-   event-media bucket; an admin approves it (on the event page or /recap-review), which copies it to the public bucket so the event Gallery shows it. Visitors get the playlist and a follow button for the organizer. */
+   event-media bucket; an admin approves it (on the event page or /recap-review), which has the server check it and copy it to the public bucket so the event Gallery shows it. Visitors get the playlist and a follow button for the organizer. */
 (function (root) {
   var SB_URL = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ';
@@ -27,6 +27,7 @@
   /* the server side of a photo: shared by the event page and the review list */
   function tools(sb, opts) {
     var who, gen = 0, urls = [], URLs = opts.URL || root.URL;
+    function revoke() { urls.splice(0).forEach(function (x) { URLs.revokeObjectURL(x); }); }
     function call(name, args) { return Promise.resolve(sb.rpc(name, args)).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }); }
     function uid() { return Promise.resolve(sb.auth.getSession()).then(function (r) { var u = r && r.data && r.data.session && r.data.session.user; return u ? u.id : ''; }, function () { return ''; }); }
     function name() { return Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg'; }
@@ -39,7 +40,7 @@
       gen: function () { return gen; },
       see: function (id) {
         if (who === undefined || id === who) { who = id; return false; }
-        who = id; gen++; urls.splice(0).forEach(function (x) { URLs.revokeObjectURL(x); }); t.onswitch(); return true;
+        who = id; gen++; revoke(); t.onswitch(); return true;
       },
       drop: drop,
       upload: function (slug, file) {
@@ -54,27 +55,9 @@
           });
         }).then(function (r) { return r || failed(); }, failed).then(function (r) { return r.ok ? r : drop(PRIVATE, path).then(function () { return r; }); });
       },
-      /* claim first (the server notes where the copy will go), then copy, then publish; a copy that did not get published is deleted */
+      /* the server does the publishing: it checks the real file first and nothing is public until it says so (supabase/functions/recap-publish) */
       approve: function (p) {
-        var g = gen, copy = '';
-        function same() { if (g !== gen) throw new Error('account changed'); }
-        return uid().then(function (u) {
-          if (!u) return null;
-          var path = u + '/event-recaps/' + name(), bucket = sb.storage.from(PUBLIC);
-          return call('kil_recap_claim', { p_id: p.id, p_path: path }).then(function (c) {
-            if (!c || !c.ok) return c;
-            same();
-            return Promise.resolve(sb.storage.from(PRIVATE).download(c.path)).then(function (d) {
-              if (d.error) return null;
-              same(); copy = path;
-              return Promise.resolve(bucket.upload(path, d.data, { contentType: 'image/jpeg' })).then(function (res) {
-                if (res.error) return null;
-                same();
-                return call('kil_recap_approve', { p_id: p.id, p_url: bucket.getPublicUrl(path).data.publicUrl }).then(function (r) { return r && r.ok ? drop(PRIVATE, r.path).then(function () { return r; }) : r; });
-              });
-            });
-          });
-        }).then(function (r) { return r || failed(); }, failed).then(function (r) { return r.ok ? r : drop(PUBLIC, copy).then(function () { return r; }); });
+        return Promise.resolve(sb.functions.invoke('recap-publish', { body: { id: p.id } })).then(function (r) { return r && !r.error && r.data ? r.data : failed(); }, failed);
       },
       remove: function (p) {
         return call('kil_recap_remove', { p_id: p.id }).then(function (r) {
@@ -95,6 +78,14 @@
   }
   /* draw what the server answers, but only for the account that asked; wipe and ask again when the account changes */
   function guarded(sb, t, host, ask, draw) {
+    var win = host.ownerDocument.defaultView;
+    /* the site menu can clear the stored session without telling this page's client (another tab), so watch for that too */
+    function recheck() { t.uid().then(function (u) { t.see(u); }); }
+    if (win && win.addEventListener) {
+      win.addEventListener('storage', function (e) { if (e.key === null || (/^sb-.*-auth-token/.test(e.key) && !e.newValue)) t.see(''); });
+      win.addEventListener('pageshow', recheck);
+      win.document.addEventListener('visibilitychange', function () { if (win.document.visibilityState === 'visible') recheck(); });
+    }
     function load() {
       return t.uid().then(function (u) {
         t.see(u); var g = t.gen();
@@ -117,7 +108,7 @@
     t.show(img, p.url); li.appendChild(img); li.appendChild(label || el(doc, 'span', '', p.status === 'published' ? 'In the gallery' : 'Waiting for review'));
     function act(text, fn) {
       var b = el(doc, 'button', 'rc-btn', text); b.type = 'button'; b.style.cssText = 'min-height:44px';
-      b.addEventListener('click', function () { b.disabled = true; fn(p).then(function (r) { if (r && r.ok) return reload(); b.disabled = false; msg.textContent = 'That did not go through.'; }); });
+      b.addEventListener('click', function () { b.disabled = true; fn(p).then(function (r) { if (r && r.ok) return reload(); b.disabled = false; msg.textContent = r && r.error === 'bad_image' ? 'That file is not a usable photo. Remove it.' : 'That did not go through.'; }); });
       li.appendChild(b);
     }
     if (review && p.status !== 'published') act('Approve', t.approve);

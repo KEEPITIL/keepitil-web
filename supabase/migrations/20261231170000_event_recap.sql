@@ -1,9 +1,10 @@
 -- DRAFT, NOT APPLIED. KEEPITIL 2.0 T7: a post-event recap (organizer photos + playlist link).
 -- A waiting photo sits in the PRIVATE event-media bucket under recap/<uid>/<event slug>/.
 -- Only a signed-in (not anonymous) owner of that event can upload there, .jpg names only; recording it also needs a real image/jpeg of at most 5 MB. Approving copies it to the public chat-images bucket and publishes the public.event_media row,
--- so the event Gallery shows it. The admin first claims the photo, which registers the public copy's path before anything is uploaded;
--- a registered copy that no published row points to (failed approve, closed tab, removed photo) may be deleted and stays in the review list until it is.
--- A private file that a row still points to cannot be deleted. Three new tables (no API-role access), ten functions, five storage.objects policies (recap/ and event-recaps/ only); no existing object changes.
+-- so the event Gallery shows it. Only the recap-publish edge function publishes: an admin claims the photo, the function checks the file's real bytes,
+-- kil_recap_publish (service role only) names the public copy, the function uploads the checked bytes there, kil_recap_published shows it.
+-- A registered copy that no published row points to (failed publish, removed photo) may be deleted and stays in the review list until it is.
+-- A private file that a row still points to cannot be deleted. Three new tables (no API-role access), twelve functions, five storage.objects policies (recap/ and event-recaps/ only); no existing object changes.
 -- Needs public.kil_reg_open_event. Rollback: 20261231170000_event_recap.rollback.sql.
 begin;
 do $g$ begin
@@ -18,7 +19,7 @@ create table if not exists public.event_recaps (
 create table if not exists public.event_recap_photos (
   media_id bigint primary key references public.event_media (id) on delete cascade,
   event_id bigint not null references public.events (id) on delete cascade,
-  claim_by uuid, claim_path text, claim_at timestamptz
+  claim_by uuid, claim_path text, claim_at timestamptz, approved_at timestamptz
 );
 -- every public copy ever made. No foreign key: the entry must outlive the photo, or a failed takedown would be forgotten
 create table if not exists public.event_recap_copies (
@@ -127,38 +128,59 @@ begin
 end;
 $$;
 
--- admin only, before anything is copied: take a waiting photo and register where its public copy will go
-create or replace function public.kil_recap_claim(p_id bigint, p_path text)
+-- admin only, before anything is read or copied: take a waiting photo. Nothing public exists yet and no public path is named
+create or replace function public.kil_recap_claim(p_id bigint)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
-declare v_path text; v_event bigint; v_by uuid; v_at timestamptz;
+declare v_path text; v_by uuid; v_at timestamptz;
 begin
   if auth.uid() is null or not coalesce(public.is_admin(), false) then return jsonb_build_object('error', 'forbidden'); end if;
-  if p_path is null or p_path !~ ('^' || auth.uid()::text || '/event-recaps/[a-z0-9][a-z0-9._-]{0,120}$') then return jsonb_build_object('error', 'bad_file'); end if;
-  select m.media_url, p.event_id, p.claim_by, p.claim_at into v_path, v_event, v_by, v_at
+  select m.media_url, p.claim_by, p.claim_at into v_path, v_by, v_at
     from public.event_media m join public.event_recap_photos p on p.media_id = m.id where m.id = p_id and m.status = 'pending_upload' for update;
   if not found then return jsonb_build_object('error', 'not_waiting'); end if;
   if v_by is distinct from auth.uid() and v_at > now() - interval '5 minutes' then return jsonb_build_object('error', 'claimed'); end if;
-  insert into public.event_recap_copies (path, event_id) values (p_path, v_event) on conflict (path) do nothing;
-  update public.event_recap_photos p set claim_by = auth.uid(), claim_path = p_path, claim_at = now() where p.media_id = p_id;
+  update public.event_recap_photos p set claim_by = auth.uid(), claim_path = null, claim_at = now(), approved_at = null where p.media_id = p_id;
   return jsonb_build_object('ok', true, 'path', v_path);
 end;
 $$;
 
--- admin only: publish the claimed photo, once its public copy is really there
-create or replace function public.kil_recap_approve(p_id bigint, p_url text)
+-- service role only, after the function has checked the file: the approval. Names the public copy and remembers it before it exists
+create or replace function public.kil_recap_publish(p_id bigint, p_admin uuid)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
-declare v_path text; v_copy text; v_by uuid;
+declare v_event bigint; v_by uuid; v_at timestamptz; v_copy text := p_admin::text || '/event-recaps/' || gen_random_uuid()::text || '.jpg';
 begin
-  if auth.uid() is null or not coalesce(public.is_admin(), false) then return jsonb_build_object('error', 'forbidden'); end if;
-  select m.media_url, p.claim_path, p.claim_by into v_path, v_copy, v_by
+  select p.event_id, p.claim_by, p.claim_at into v_event, v_by, v_at
     from public.event_media m join public.event_recap_photos p on p.media_id = m.id where m.id = p_id and m.status = 'pending_upload' for update;
   if not found then return jsonb_build_object('error', 'not_waiting'); end if;
-  if v_by is distinct from auth.uid() then return jsonb_build_object('error', 'claimed'); end if;
-  if p_url is distinct from 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/' || v_copy
-     or not exists (select 1 from storage.objects o where o.bucket_id = 'chat-images' and o.name = v_copy) then
-    return jsonb_build_object('error', 'bad_file'); end if;
-  update public.event_media m set media_url = p_url, status = 'published' where m.id = p_id;
-  return jsonb_build_object('ok', true, 'path', v_path);
+  if p_admin is null or v_by is distinct from p_admin or v_at is null or v_at <= now() - interval '5 minutes' then return jsonb_build_object('error', 'claimed'); end if;
+  insert into public.event_recap_copies (path, event_id) values (v_copy, v_event);
+  update public.event_recap_photos p set claim_path = v_copy, claim_at = now(), approved_at = now() where p.media_id = p_id;
+  return jsonb_build_object('ok', true, 'copy', v_copy);
+end;
+$$;
+
+-- service role only: show the photo, once its public copy is really there
+create or replace function public.kil_recap_published(p_id bigint, p_admin uuid, p_copy text)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare v_by uuid; v_copy text; v_ok timestamptz;
+begin
+  select p.claim_by, p.claim_path, p.approved_at into v_by, v_copy, v_ok
+    from public.event_media m join public.event_recap_photos p on p.media_id = m.id where m.id = p_id and m.status = 'pending_upload' for update;
+  if not found then return jsonb_build_object('error', 'not_waiting'); end if;
+  if v_by is distinct from p_admin or v_copy is distinct from p_copy or v_ok is null then return jsonb_build_object('error', 'claimed'); end if;
+  if not exists (select 1 from storage.objects o where o.bucket_id = 'chat-images' and o.name = v_copy) then return jsonb_build_object('error', 'bad_file'); end if;
+  update public.event_media m set status = 'published', media_url = 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/' || v_copy where m.id = p_id;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- service role only, after a failed upload or a lost answer: was it published after all? If not, forget the approval so the copy can be deleted
+create or replace function public.kil_recap_abort(p_id bigint, p_copy text)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform 1 from public.event_media m where m.id = p_id for update;
+  if public.kil_recap_referenced('chat-images', p_copy) then return jsonb_build_object('ok', true, 'published', true); end if;
+  update public.event_recap_photos p set claim_path = null, claim_at = null, approved_at = null where p.media_id = p_id and p.claim_path = p_copy;
+  return jsonb_build_object('ok', true, 'published', false);
 end;
 $$;
 
@@ -198,7 +220,8 @@ begin
 end;
 $$;
 
-revoke all on function public.kil_recap_get(text), public.kil_recap_save(text, text), public.kil_recap_add(text, text), public.kil_recap_claim(bigint, text), public.kil_recap_approve(bigint, text), public.kil_recap_remove(bigint), public.kil_recap_queue() from public, anon, authenticated;
+revoke all on function public.kil_recap_get(text), public.kil_recap_save(text, text), public.kil_recap_add(text, text), public.kil_recap_claim(bigint), public.kil_recap_publish(bigint, uuid), public.kil_recap_published(bigint, uuid, text), public.kil_recap_abort(bigint, text), public.kil_recap_remove(bigint), public.kil_recap_queue() from public, anon, authenticated;
 grant execute on function public.kil_recap_get(text) to anon, authenticated;
-grant execute on function public.kil_recap_save(text, text), public.kil_recap_add(text, text), public.kil_recap_claim(bigint, text), public.kil_recap_approve(bigint, text), public.kil_recap_remove(bigint), public.kil_recap_queue() to authenticated;
+grant execute on function public.kil_recap_save(text, text), public.kil_recap_add(text, text), public.kil_recap_claim(bigint), public.kil_recap_remove(bigint), public.kil_recap_queue() to authenticated;
+grant execute on function public.kil_recap_publish(bigint, uuid), public.kil_recap_published(bigint, uuid, text), public.kil_recap_abort(bigint, text) to service_role;
 commit;

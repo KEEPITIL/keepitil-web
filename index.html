@@ -1514,6 +1514,7 @@
 
   <script src="/assets/js/kil-event-facts.js?v=h681aa9be"></script>
   <script src="/assets/js/kil-ev-filters.js?v=h963f739b"></script>
+  <script src="/assets/js/kil-vibes.js?v=h267390db"></script>
 <script src="/assets/js/kil-img-host.js?v=hde4eec33"></script>
   <script src="/assets/js/kil-actions.js?v=h1fe8e1c8"></script>
   <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>
@@ -1931,24 +1932,30 @@ function mFull(mk){return MONF[(+mk.slice(5,7))-1]+' '+mk.slice(0,4);}
    broken. With nothing sub-selected, the whole state passes. */
 var selState=null, selCounty={}, selCity={};
 /* Joe 12-20/21: more filters (date range, price, venue) and a default area. Pure rules live in assets/js/kil-ev-filters.js (unit tested); the cards only carry what the row says. */
-var selWhen='', selPrice='', selVenue='', _areaDone=false;
+var selWhen='', selPrice='', selVenue='', selVibe='', _areaDone=false;
+function KV(){ return window.KilVibes||null; }
+function vibeOk(e){ var v=KV(); return !v||v.ok(e,selVibe); }
+function vibeOpts(){ var v=KV(); var l=v?v.present(EVENTS):[]; return l.length?[['','Any vibe']].concat(l):[]; }
+function saveArea(){ var v=KV(); if(v) v.saveArea(selState,selCounty,selCity); }
+function setVibe(t){ selVibe=t; applyExtraChange(); }
 var WHEN_OPTS=[['','Any date'],['today','Today'],['weekend','This weekend'],['week','Next 7 days'],['month','This month']];
 var PRICE_OPTS=[['','Any price'],['free','Free'],['paid','Paid']];
 function KF2(){ return window.KilEvFilters||null; }
 function inExtra(e){
   var k=KF2(); if(!k) return true;
-  return k.inRange(e.date,selWhen) && k.priceOk(e.price,selPrice) && k.venueOk(e.venue,selVenue);
+  return k.inRange(e.date,selWhen) && k.priceOk(e.price,selPrice) && k.venueOk(e.venue,selVenue) && vibeOk(e);
 }
 /* Free/Paid is offered only when some event actually carries a price. Prod events have no price columns until db/drafts/2026-12-14-event-facts.sql is applied, and a filter that always empties would be worse than none. */
 var _priceKnown=null;
 function priceKnown(){ if(_priceKnown===null){ var k=KF2(); _priceKnown=!!(k&&EVENTS.some(function(e){ return k.priceKind(e.price); })); } return _priceKnown; }
-function extraCount(){ return (selWhen?1:0)+(selPrice?1:0)+(selVenue?1:0); }
+function extraCount(){ return (selWhen?1:0)+(selPrice?1:0)+(selVenue?1:0)+(selVibe?1:0); }
 function optLabel(list,v){ for(var i=0;i<list.length;i++){ if(list[i][0]===v) return list[i][1]; } return ''; }
 /* The area a visitor lands on: California for now. A later step sets window.KIL_REGION={state:'NY'} (the visitor's state or country) before the page loads. Not re-applied once the visitor picks an area themselves (sessionStorage). */
 function kilDefaultArea(){ var k=KF2(); return k? k.defaultState(EVENTS,window.KIL_REGION) : ''; }
 function markAreaPicked(){ try{ sessionStorage.setItem('kil_area_pick','1'); }catch(e){} }
 function applyDefaultArea(){
   if(_areaDone) return; _areaDone=true;
+  var v=KV(), a=v&&v.savedArea(EVENTS); if(a){ selState=a.state; selCounty=a.county; selCity=a.city; return; }   /* the city the visitor chose last time */
   var picked=''; try{ picked=sessionStorage.getItem('kil_area_pick')||''; }catch(e){}
   if(picked) return;
   var ds=kilDefaultArea(); if(ds) selState=ds;
@@ -1964,7 +1971,7 @@ function settleDefaultView(){
   if(r&&r.month&&MONTHS.indexOf(r.month)>=0) activeMonth=r.month; else activeMonth=MONTHS[0]||activeMonth;
 }
 function showAllEvents(){
-  selState=null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue=''; activeCat=''; activeGenre=''; markAreaPicked();
+  selState=null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue=''; selVibe=''; activeCat=''; activeGenre=''; markAreaPicked(); saveArea();
   var lb=document.getElementById('evx-locdd-lb'); if(lb) lb.textContent=locLabel();
   recomputeMonthKeys();
   activeMonth=MONTHS[0]||activeMonth;
@@ -1979,7 +1986,7 @@ function setWhen(k){ selWhen=k; applyExtraChange(); }
 function setPrice(k){ selPrice=k; applyExtraChange(); }
 function setVenue(v){ selVenue=v; applyExtraChange(); }
 /* Venues offered = venues that still have events under every OTHER active filter (area, category, date, price), so picking one never lands on an empty list. */
-function venueScope(){ var k=KF2(); return EVENTS.filter(function(e){ return inLoc(e) && (!activeCat || (e.ecat||'music')===activeCat) && (!k || (k.inRange(e.date,selWhen) && k.priceOk(e.price,selPrice))); }); }
+function venueScope(){ var k=KF2(); return EVENTS.filter(function(e){ return inLoc(e) && (!activeCat || (e.ecat||'music')===activeCat) && (!k || (k.inRange(e.date,selWhen) && k.priceOk(e.price,selPrice))) && vibeOk(e); }); }
 /* Desktop: one more row under the genre chips (phones use the Filter sheet, see fsBuild). */
 function buildExtras(){
   var el=document.getElementById('evx-xrow'); if(!el) return;
@@ -1987,10 +1994,13 @@ function buildExtras(){
   var vs=k.venues(venueScope(),80);
   if(selVenue && !vs.some(function(x){return x.v===selVenue;})) selVenue='';
   function chips(list,cur,attr){ return list.map(function(o){ return '<button type="button" class="evx-gn'+(o[0]===cur?' active':'')+'" '+attr+'="'+o[0]+'">'+h(o[1])+'</button>'; }).join(''); }
+  var vo=vibeOpts();
   el.innerHTML='<span class="evx-xl">When</span>'+chips(WHEN_OPTS,selWhen,'data-xw')
+    +(vo.length?'<span class="evx-xl">Vibe</span>'+chips(vo,selVibe,'data-xb'):'')
     +(priceKnown()?'<span class="evx-xl">Price</span>'+chips(PRICE_OPTS,selPrice,'data-xp'):'')
     +'<span class="evx-xl">Venue</span><select class="evx-xsel" id="evx-xvenue" aria-label="Venue"><option value="">All venues</option>'
     +vs.map(function(x){ return '<option value="'+h(x.v)+'"'+(x.v===selVenue?' selected':'')+'>'+h(x.v)+' ('+x.n+')</option>'; }).join('')+'</select>';
+  el.querySelectorAll('[data-xb]').forEach(function(b){ b.onclick=function(){ setVibe(b.dataset.xb); }; });
   el.querySelectorAll('[data-xw]').forEach(function(b){ b.onclick=function(){ setWhen(b.dataset.xw); }; });
   el.querySelectorAll('[data-xp]').forEach(function(b){ b.onclick=function(){ setPrice(b.dataset.xp); }; });
   var sel=document.getElementById('evx-xvenue'); if(sel) sel.onchange=function(){ setVenue(sel.value); };
@@ -2226,6 +2236,7 @@ function buildLocMenu(q){
       else if(k==='city'){ selCity[v]=!selCity[v];
         if(!selState){ var m2=EVENTS.filter(function(e){return e.city===v;})[0]; if(m2) selState=m2.state||null; } }
 
+      saveArea();
       document.getElementById('evx-locdd-lb').textContent=locLabel();
       /* Multi-select must NOT close on each pick — you are usually choosing several. Only the
          All-areas reset closes, because that selection is complete by definition. */
@@ -2283,7 +2294,7 @@ function fsSummary(){
   var bits=[]; if(activeMonth) bits.push(mLabel(activeMonth)); if(cur) bits.push(cur[1]);
   if(activeGenre){ var g=null; if(cur) cur[2].forEach(function(x){ if(x[0]===activeGenre) g=x; }); if(g) bits.push(g[1]); }
   var L=locLabel(); if(L && L!=='ALL') bits.push(L);
-  if(selWhen) bits.push(optLabel(WHEN_OPTS,selWhen)); if(selPrice) bits.push(optLabel(PRICE_OPTS,selPrice)); if(selVenue) bits.push(selVenue);
+  if(selWhen) bits.push(optLabel(WHEN_OPTS,selWhen)); if(selPrice) bits.push(optLabel(PRICE_OPTS,selPrice)); if(selVenue) bits.push(selVenue); if(selVibe&&KV()) bits.push(KV().label(selVibe));
   return bits.join(' · ');
 }
 function fsRefreshSummary(){ var el=document.getElementById('evx-fsum'); if(el) el.textContent=fsSummary(); }
@@ -2302,6 +2313,8 @@ function fsBuild(){
       +subs.map(function(x){ return '<button type="button" class="evx-fchip'+(x[0]===activeGenre?' active':'')+'" data-fg="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div></div>':'')
     +'<div class="evx-fsec"><div class="evx-fsec-t">When</div><div class="evx-fchips">'
       +WHEN_OPTS.map(function(o){ return '<button type="button" class="evx-fchip'+(o[0]===selWhen?' active':'')+'" data-fw="'+o[0]+'">'+h(o[1])+'</button>'; }).join('')+'</div></div>'
+    +(vibeOpts().length?'<div class="evx-fsec"><div class="evx-fsec-t">Vibe</div><div class="evx-fchips">'
+      +vibeOpts().map(function(o){ return '<button type="button" class="evx-fchip'+(o[0]===selVibe?' active':'')+'" data-fb="'+o[0]+'">'+h(o[1])+'</button>'; }).join('')+'</div></div>':'')
     +(priceKnown()?'<div class="evx-fsec"><div class="evx-fsec-t">Price</div><div class="evx-fchips">'
       +PRICE_OPTS.map(function(o){ return '<button type="button" class="evx-fchip'+(o[0]===selPrice?' active':'')+'" data-fp="'+o[0]+'">'+h(o[1])+'</button>'; }).join('')+'</div></div>':'')
     +'<div class="evx-fsec"><div class="evx-fsec-t">Venue</div><select class="evx-fsel" id="evx-fvenue" aria-label="Venue"><option value="">All venues</option>'
@@ -2313,6 +2326,7 @@ function fsBuild(){
   sh.querySelectorAll('[data-fm]').forEach(function(b){ b.onclick=function(){ gotoMonth(b.dataset.fm); fsBuild(); fsRefreshSummary(); }; });
   sh.querySelectorAll('[data-fc]').forEach(function(b){ b.onclick=function(){ setCat(b.dataset.fc); fsBuild(); fsRefreshSummary(); }; });
   sh.querySelectorAll('[data-fg]').forEach(function(b){ b.onclick=function(){ setGenre(b.dataset.fg); fsBuild(); fsRefreshSummary(); }; });
+  sh.querySelectorAll('[data-fb]').forEach(function(b){ b.onclick=function(){ setVibe(b.dataset.fb); fsBuild(); }; });
   sh.querySelectorAll('[data-fw]').forEach(function(b){ b.onclick=function(){ setWhen(b.dataset.fw); fsBuild(); }; });
   sh.querySelectorAll('[data-fp]').forEach(function(b){ b.onclick=function(){ setPrice(b.dataset.fp); fsBuild(); }; });
   var fv=document.getElementById('evx-fvenue'); if(fv) fv.onchange=function(){ setVenue(fv.value); fsBuild(); };
@@ -2639,7 +2653,7 @@ function fyEnrich(sb){
     }).catch(function(){});
   }).catch(function(){});
 }
-function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres();buildExtras();{var _lb=document.getElementById('evx-locdd-lb'); if(_lb) _lb.textContent=locLabel();} fsRefreshSummary();buildForYou();buildMustSee();buildRecent();buildDays();}
+function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) window.KilVibes.load(window.kilEvxClient&&window.kilEvxClient(),EVENTS,applyExtraChange);buildMonths();buildGenres();buildExtras();{var _lb=document.getElementById('evx-locdd-lb'); if(_lb) _lb.textContent=locLabel();} fsRefreshSummary();buildForYou();buildMustSee();buildRecent();buildDays();}
 /* Calendar = external/Posh music events (baked EVENTS above) + KEEPITIL member-created events layered on top additively. Only Founder-approved (status='published') KEEPITIL events surface. */
 (function(){
   function boot2(){try{boot(); return true;}catch(e){ try{ if(window.console) console.error('Discover render failed',e); evxState('failed','Tap Try again to reload the calendar.'); }catch(_){} return false; }}
@@ -2741,6 +2755,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
      matters: THREE DISTINGUISHABLE OUTCOMES. A calendar with genuinely no published events and
      a calendar that failed to load are different facts and must never render the same way. */
   var _sb=null;
+  window.kilEvxClient=function(){ return _sb; };   /* boot() lives outside this closure */
   var _kld=function(iso,tz){ try{ if(!iso)return ''; var d=new Date(iso); if(isNaN(d))return String(iso).slice(0,10); return new Intl.DateTimeFormat('en-CA',{timeZone:tz||'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(d); }catch(e){ return String(iso).slice(0,10); } };
 
   function evxState(state,detail){
@@ -2866,7 +2881,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();buildMonths();buildGenres
       var _cl=classify(g,e.title);
       /* 3rd-party = has a full external ticket URL → send people straight there (Founder 2026-07-28). Only truly internal KEEPITIL events (no external source_url) get the on-site event page/chat. */
       var internal=!e.source_url||!/^https?:\/\//i.test(e.source_url);
-      return {title:e.title,date:_kld(e.starts_at,e.tz),venue:e.venue||'',city:e.city||'',
+      return {slug:e.slug||'',title:e.title,date:_kld(e.starts_at,e.tz),venue:e.venue||'',city:e.city||'',
         state:e.state||'',county:e.county||'',   /* 2026-08-18: drives the location filter */
         genre:g||'KEEPITIL',gcat:_cl.gcat,ecat:_cl.ecat,img:(window.KilImgHost?window.KilImgHost.clean(e.cover_url||e.img||''):(e.cover_url||e.img||'')),
         ticket:(e.source_url&&!internal)?e.source_url:('/event?e='+encodeURIComponent(e.slug||'')),

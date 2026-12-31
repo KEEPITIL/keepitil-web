@@ -13,7 +13,7 @@ const wins = []; after(() => wins.forEach((w) => { try { w.close(); } catch (e) 
 const tick = (w, ms = 15) => new Promise((r) => w.setTimeout(r, ms));
 
 // profiles: published profile slugs. venues: slug -> owner_handle (published). session: null or {user:{id}}.
-async function page({ html, url = 'https://keepitil.com/article/artist/djai/', profiles = [], venues = {}, session = null, stats = { followers: 0, is_following: false }, writeError = false, profileFail = false, names = {}, push }) {
+async function page({ html, url = 'https://keepitil.com/article/artist/djai/', profiles = [], venues = {}, session = null, stats = { followers: 0, is_following: false }, writeError = false, profileFail = false, names = {}, push, hold = false }) {
   const w = new JSDOM(`<!doctype html><html><head></head><body>${html}</body></html>`, { runScripts: 'outside-only', url }).window; wins.push(w);
   const log = { rest: [], rpc: [], writes: [], nav: [] };
   w.fetch = (u) => { u = String(u); log.rest.push(u);
@@ -21,9 +21,14 @@ async function page({ html, url = 'https://keepitil.com/article/artist/djai/', p
     const m = /profile_meta\?.*slug=eq\.([^&]+)/.exec(u); if (m) return Promise.resolve({ ok: true, json: () => Promise.resolve(profiles.includes(decodeURIComponent(m[1])) ? [{ slug: decodeURIComponent(m[1]), display_name: names[decodeURIComponent(m[1])] ?? null }] : []) });
     const v = /venues\?.*slug=eq\.([^&]+)/.exec(u); if (v) { const o = venues[decodeURIComponent(v[1])]; return Promise.resolve({ ok: true, json: () => Promise.resolve(o === undefined ? [] : [{ owner_handle: o }]) }); }
     return Promise.resolve({ ok: true, json: () => Promise.resolve([]) }); };
-  const q = (op, args) => ({ eq() { return this; }, then(res, rej) { log.writes.push([op, JSON.parse(JSON.stringify(args || {}))]); return Promise.resolve(writeError ? { error: { message: 'x' } } : { error: null }).then(res, rej); } });
+  const held = [];
+  const q = (op, args) => ({ eq() { return this; }, then(res, rej) { log.writes.push([op, JSON.parse(JSON.stringify(args || {}))]);
+    const ans = writeError ? { error: { message: 'x' } } : { error: null };
+    if (hold) return new Promise((r) => held.push(() => r(ans))).then(res, rej);
+    return Promise.resolve(ans).then(res, rej); } });
+  const auth = { listeners: [], fire: (sess) => auth.listeners.forEach((f) => f('SIGNED_IN', sess)) };
   w.supabase = { createClient: () => ({
-    auth: { getSession: () => Promise.resolve({ data: { session } }) },
+    auth: { getSession: () => Promise.resolve({ data: { session } }), onAuthStateChange: (f) => { auth.listeners.push(f); return { data: { subscription: { unsubscribe() {} } } }; } },
     rpc: (n, a) => { log.rpc.push([n, JSON.parse(JSON.stringify(a))]);
       if (n === 'kil_follow_push') { if (typeof push !== 'boolean') return Promise.resolve({ data: null, error: { message: 'function does not exist' } }); if (a.p_on !== null) push = a.p_on; return Promise.resolve({ data: push, error: null }); }
       return Promise.resolve({ data: stats }); },
@@ -31,7 +36,7 @@ async function page({ html, url = 'https://keepitil.com/article/artist/djai/', p
   w.eval(SRC); w.KilFollow._go = (h) => log.nav.push(h);
   await tick(w, 40);
   const host = w.document.querySelector('[data-kil-follow-artist],[data-kil-follow-venue]');
-  return { w, log, host, btn: () => host.querySelector('.kil-follow-btn'), push: () => host.querySelector('.kil-follow-push'), note: () => host.querySelector('.kil-follow-note').textContent };
+  return { w, log, host, held, auth, setStats: (v) => { stats = v; }, setPush: (v) => { push = v; }, btn: () => host.querySelector('.kil-follow-btn'), push: () => host.querySelector('.kil-follow-push'), note: () => host.querySelector('.kil-follow-note').textContent };
 }
 const ART = (slug) => `<div class="kil-follow" data-kil-follow-artist="${slug}" hidden></div>`;
 
@@ -131,4 +136,34 @@ test('DRAFT SQL: push only for followers who said yes; own row only; md5-chained
   assert.doesNotMatch(up, /send-email|smtp|resend/i);
   assert.match(down, /is distinct from 'f5225773d1a67bb8643ae982a5b2c7df'|drop function if exists public\.kil_follow_push\(text, boolean\)/);
   assert.match(down, /alter table public\.follows drop column if exists notify_push/);
+});
+test('account switch (Echo): sign-out or another account resets following + push at once; the new account\'s own answers are read', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 3, is_following: true }, push: true });
+  assert.equal(p.btn().textContent, 'Following \u00b7 3'); assert.equal(p.push().hidden, false); assert.equal(p.push().querySelector('input').checked, true);
+  p.setStats({ followers: 3, is_following: true }); p.auth.fire(null); await tick(p.w, 30);
+  assert.equal(p.btn().textContent, 'Follow \u00b7 3', 'signed out: never "Following", even though the RPC still says so');
+  assert.equal(p.push().hidden, true, 'no push box for nobody');
+  p.setStats({ followers: 3, is_following: false }); p.setPush(false); p.auth.fire({ user: { id: 'u-2' } }); await tick(p.w, 30);
+  assert.equal(p.btn().textContent, 'Follow \u00b7 3'); assert.equal(p.push().hidden, true, 'u-2 does not follow: no box');
+  const n = p.log.rpc.length; p.auth.fire({ user: { id: 'u-2' }, access_token: 'refreshed' }); await tick(p.w, 30);
+  assert.equal(p.log.rpc.length, n, 'a token refresh for the same account re-reads nothing');
+});
+test('a stale answer from the previous account is dropped: a follow write that lands after the switch does not mark the new account as following', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: false }, push: false, hold: true });
+  p.btn().click(); await tick(p.w);
+  assert.equal(p.btn().disabled, true); assert.equal(p.held.length, 1);
+  p.setStats({ followers: 1, is_following: false }); p.auth.fire({ user: { id: 'u-2' } }); await tick(p.w, 30);
+  assert.equal(p.btn().disabled, false, 'the new account can act at once');
+  p.held[0](); await tick(p.w, 30);
+  assert.equal(p.btn().textContent, 'Follow \u00b7 1', 'u-1\'s write answer is not applied to u-2'); assert.equal(p.btn().getAttribute('aria-pressed'), 'false');
+  assert.equal(p.note(), '', 'and no "Following." note for u-2');
+  assert.ok(p.log.rpc.every(([n, a]) => n !== 'kil_follow_push' || a.p_on === null));
+});
+test('a stale push read from the previous account is dropped', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true }, push: true });
+  // u-1 is following with push on; u-2 signs in and does not follow: whatever u-1's in-flight reads answer, u-2 sees no box
+  p.setStats({ followers: 1, is_following: false }); p.auth.fire({ user: { id: 'u-2' } }); await tick(p.w, 30);
+  assert.equal(p.push().hidden, true); assert.equal(p.push().querySelector('input').checked, false);
+  const src = readFileSync(new URL('assets/js/kil-follow.js', root), 'utf8');
+  for (const f of ['function readPush()', 'function stats()', "box.addEventListener('change'", "btn.addEventListener('click'"]) assert.ok(src.slice(src.indexOf(f)).slice(0, 700).includes('g !== gen') || src.slice(src.indexOf(f)).slice(0, 700).includes('g === gen'), f + ' checks the generation');
 });

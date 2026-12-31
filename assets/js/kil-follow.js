@@ -51,6 +51,10 @@
 
   function mount(host, slug, sb, who) {
     var state = { following: false, n: 0, session: null, busy: false, push: null };
+    /* Echo 12-30: an account switch (sign-out, another account) must not keep the last account's answers. Every async answer carries the
+       generation it was asked in; onAuthStateChange starts a new generation and resets the state, so an older answer is dropped. */
+    var gen = 0;
+    function uidOf(sess) { return (sess && sess.user && sess.user.id) || null; }
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'kil-follow-btn';
     var note = document.createElement('p'); note.className = 'kil-follow-note'; note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite');
     /* the separate push yes: shown only to a signed-in follower, and only when the server answers kil_follow_push */
@@ -60,17 +64,20 @@
     pushRow.appendChild(box); pushRow.appendChild(boxText);
     function readPush() {
       if (!state.session || !state.following) { state.push = null; return Promise.resolve(); }
+      var g = gen;
       return Promise.resolve(sb.rpc('kil_follow_push', { p_slug: slug, p_on: null })).then(function (r) {
+        if (g !== gen) return;
         state.push = (r && !r.error && typeof r.data === 'boolean') ? r.data : null;
-      }).catch(function () { state.push = null; }).then(draw);
+      }).catch(function () { if (g === gen) state.push = null; }).then(draw);
     }
     box.addEventListener('change', function () {
-      var want = box.checked; box.disabled = true;
+      var want = box.checked, g = gen; box.disabled = true;
       Promise.resolve(sb.rpc('kil_follow_push', { p_slug: slug, p_on: want })).then(function (r) {
+        if (g !== gen) return;
         if (!r || r.error || typeof r.data !== 'boolean') { note.textContent = 'That did not go through. Try again.'; return; }
         state.push = r.data;
         note.textContent = state.push ? 'Push alerts on for this profile. Push must also be on for this device in Settings.' : 'Push alerts off for this profile. New events still show in your notifications.';
-      }).catch(function () { note.textContent = 'That did not go through. Try again.'; })
+      }).catch(function () { if (g === gen) note.textContent = 'That did not go through. Try again.'; })
         .then(function () { box.disabled = false; draw(); });
     });
     function draw() {
@@ -82,7 +89,9 @@
       box.checked = state.push === true;
     }
     function stats() {
+      var g = gen;
       return sb.rpc('get_profile_stats', { p_slug: slug }).then(function (r) {
+        if (g !== gen) return;
         var d = r && r.data; if (!d || typeof d !== 'object') return;
         state.n = Number(d.followers) || 0; state.following = !!(state.session && d.is_following); draw();
       }).catch(function () { /* count stays as drawn */ });
@@ -95,25 +104,36 @@
         return;
       }
       state.busy = true; draw();
-      var uid = state.session.user && state.session.user.id;
+      var uid = state.session.user && state.session.user.id, g = gen;
       var q = state.following
         ? sb.from('follows').delete().eq('profile_slug', slug).eq('follower_id', uid)
         : sb.from('follows').insert({ profile_slug: slug, follower_id: uid });
       Promise.resolve(q).then(function (r) {
+        if (g !== gen) return;                                 /* the account changed meanwhile: this answer is not about the current one */
         if (r && r.error) { note.textContent = 'That did not go through. Try again.'; return; }
         state.following = !state.following; state.n = Math.max(0, state.n + (state.following ? 1 : -1));
         note.textContent = state.following ? 'Following. New events from them show up in your notifications.' : 'Unfollowed.';
         if (!state.following) state.push = null;
-      }).catch(function () { note.textContent = 'That did not go through. Try again.'; })
-        .then(function () { state.busy = false; draw(); return readPush(); });
+      }).catch(function () { if (g === gen) note.textContent = 'That did not go through. Try again.'; })
+        .then(function () { if (g !== gen) return; state.busy = false; draw(); return readPush(); });
     });
     draw();
     host.textContent = ''; host.appendChild(btn); host.appendChild(pushRow); host.appendChild(note); host.hidden = false;
+    function onAuth(sess) {
+      sess = sess || null;
+      if (uidOf(sess) === uidOf(state.session)) { state.session = sess; return null; }   /* a token refresh: same account */
+      gen++;
+      state.session = sess; state.following = false; state.push = null; state.busy = false; note.textContent = '';
+      draw();
+      return stats().then(readPush);
+    }
+    try { if (sb.auth && typeof sb.auth.onAuthStateChange === 'function') sb.auth.onAuthStateChange(function (_e, sess) { onAuth(sess); }); } catch (e) { /* no listener: first answer only */ }
+    var g0 = gen;
     return Promise.resolve(sb.auth && sb.auth.getSession ? sb.auth.getSession() : null)
-      .then(function (r) { state.session = (r && r.data && r.data.session) || null; })
-      .catch(function () { state.session = null; })
-      .then(stats)
-      .then(readPush)
+      .then(function (r) { if (g0 === gen) state.session = (r && r.data && r.data.session) || null; })
+      .catch(function () { if (g0 === gen) state.session = null; })
+      .then(function () { if (g0 === gen) return stats(); })
+      .then(function () { if (g0 === gen) return readPush(); })
       .then(function () { return { slug: slug, state: state }; });
   }
 

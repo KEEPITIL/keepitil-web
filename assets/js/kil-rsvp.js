@@ -144,6 +144,60 @@
 
   function el(doc, tag, cls, text) { var n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
+  /* CAP, WAITLIST AND "STILL COMING?" (KEEPITIL 2.0 T4). The server decides: kil_rsvp_state. Until its migration is applied the call errors and nothing here shows.
+     OFF until window.KIL_FLAGS.rsvpWaitlist===true (switch on after the SQL is applied), so no call is made before that. Its own box after the RSVP one, so a form someone is typing in is never rebuilt. */
+  function waitlist(host, o) {
+    var sb = o.sb, ev = o.ev, doc = host.ownerDocument, device = o.device, store = o.store;
+    if (!(root.KIL_FLAGS && root.KIL_FLAGS.rsvpWaitlist === true) || typeof sb.rpc !== 'function' || !host.parentNode) return Promise.resolve();
+    var old = host.parentNode.querySelector('.rsvp-wait'); if (old) old.parentNode.removeChild(old);
+    var box = el(doc, 'div', 'rsvp-wait'); box.style.cssText = 'margin:12px 0 0;display:none'; box.setAttribute('role', 'status');
+    host.parentNode.insertBefore(box, host.nextSibling);
+    function call(name, args) { return Promise.resolve(sb.rpc(name, Object.assign({ p_slug: String(ev.slug), p_device: device }, args))).then(function (r) { return (r && !r.error && r.data && !r.data.error) ? r.data : null; }, function () { return null; }); }
+    function btn(label, run) { var b = el(doc, 'button', 'rsvp-go', label); b.type = 'button'; b.style.cssText = 'min-height:44px;margin:8px 8px 0 0'; b.addEventListener('click', function () { b.disabled = true; run(b); }); return b; }
+    function paint(st, note) {
+      box.textContent = ''; box.style.display = 'none';
+      if (!st) return;
+      if (st.full && !st.going) host.style.display = 'none'; else host.style.display = '';
+      if (note) box.appendChild(el(doc, 'p', 'rsvp-ok', note));
+      if (st.ask) {
+        box.appendChild(el(doc, 'strong', '', 'Still coming?'));
+        var row = el(doc, 'div');
+        row.appendChild(btn('Yes', function () { call('kil_rsvp_still_coming', { p_coming: true }).then(function (r) { if (r) { st.ask = false; paint(st, 'Great, see you there.'); } else paint(st, "Couldn't save that. Try again."); }); }));
+        row.appendChild(btn("No, I can't", function () { call('kil_rsvp_still_coming', { p_coming: false }).then(function (r) {
+          if (!r) return paint(st, "Couldn't save that. Try again.");
+          write(store, ev.slug, { going: 0, sent: 0, email: 0 }); box.textContent = ''; host.style.display = 'none';
+          box.appendChild(el(doc, 'p', 'rsvp-ok', 'Thanks. Your spot is free for someone else.')); box.style.display = '';
+        }); }));
+        box.appendChild(row);
+      } else if (st.waitlisted) {
+        box.appendChild(el(doc, 'p', 'rsvp-ok', "You're on the waitlist. If a spot opens, you're on the list: check back here."));
+        box.appendChild(btn('Leave the waitlist', function () { call('kil_rsvp_still_coming', { p_coming: false }).then(function (r) { if (r) { st.waitlisted = false; paint(st); } }); }));
+      } else if (st.full && !st.going) {
+        box.appendChild(el(doc, 'strong', '', 'This event is full.'));
+        var f = doc.createElement('form'); f.className = 'rsvp-mail'; f.noValidate = true;
+        var inp = doc.createElement('input'); inp.type = 'email'; inp.placeholder = 'you@email.com'; inp.maxLength = 254; inp.setAttribute('aria-label', 'Email for the waitlist');
+        var ph = doc.createElement('input'); ph.type = 'tel'; ph.placeholder = 'or phone'; ph.maxLength = 24; ph.setAttribute('aria-label', 'Phone for the waitlist');
+        var hp = doc.createElement('input'); hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.autocomplete = 'off'; hp.setAttribute('aria-hidden', 'true'); hp.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0';
+        var go = el(doc, 'button', 'rsvp-go', 'Join the waitlist'); go.type = 'submit';
+        var err = el(doc, 'div', 'rsvp-err'); err.setAttribute('role', 'alert');
+        f.appendChild(inp); f.appendChild(ph); f.appendChild(hp); f.appendChild(go); f.appendChild(el(doc, 'p', 'rsvp-priv', 'The host sees how many are waiting, and your details once you get a spot.')); f.appendChild(err);
+        f.addEventListener('submit', function (e) {
+          e.preventDefault(); var v = inp.value.trim(), pv = ph.value.trim(); err.textContent = '';
+          if ((v && !validEmail(v)) || (pv && !validPhone(pv)) || (!v && !pv)) { err.textContent = 'Add a valid email or phone.'; return; }
+          go.disabled = true;
+          call('kil_waitlist_join', { p_email: v || null, p_phone: pv || null, p_hp: hp.value || null }).then(function (r) { if (r) { st.waitlisted = true; paint(st); } else { go.disabled = false; err.textContent = "Couldn't add you. Try again."; } });
+        });
+        box.appendChild(f);
+      }
+      if (box.firstChild) box.style.display = '';
+    }
+    return call('kil_rsvp_state', {}).then(function (st) {
+      if (st && st.full && !st.going && (read(store, ev.slug) || {}).going) { write(store, ev.slug, { going: 0, sent: 0, email: 0 }); if (o.onFull) o.onFull(); }   /* the tap lost the last spot */
+      if (st && st.going && !(read(store, ev.slug) || {}).going) { write(store, ev.slug, { going: 1, sent: 1, email: 1 }); if (o.onGoing) o.onGoing(); }   /* a spot opened while they were on the waitlist */
+      paint(st);
+    });
+  }
+
   function mount(host, opts) {
     opts = opts || {};
     var ev = opts.ev, sb = opts.sb, doc = host && host.ownerDocument;
@@ -242,7 +296,7 @@
     function sendTap() {
       who.then(function (id) {
         return send(sb, buildRecord(ev, { device: device, email: id && id.email, name: id && id.name })).then(function (okk) { return { ok: okk, id: id }; });
-      }).then(function (o) { if (o.ok) { state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
+      }).then(function (o) { if (!o.ok) recheck(); if (o.ok) { state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
     }
 
     /* PHONES (<= 700 px): the flyer is taller than the first screen, so the button and the badge sit in one row right under the back button, above the flyer and the fixed bottom nav.
@@ -264,6 +318,7 @@
     if (mq && mq.addEventListener) mq.addEventListener('change', place);
 
     render();
+    function recheck() { return waitlist(host, { sb: sb, ev: ev, device: device, store: store, onGoing: function () { state.going = state.sent = state.email = true; render(); }, onFull: function () { state.going = state.sent = state.email = false; render(); host.style.display = 'none'; } }); }
     try {
       if (typeof sb.rpc === 'function') Promise.resolve(sb.rpc('get_event_going_names', { p_slug: String(ev.slug) })).then(function (r) {
         var d = r && r.data; if (!Array.isArray(d)) return;
@@ -272,6 +327,7 @@
       }, function () {});
     } catch (e) { /* the names line is a nicety: never blocks the button */ }
     recordTraffic(sb, ev.slug);
+    recheck();
     if (state.going && !state.sent) { sendTap(); }       /* a tap whose insert failed last time: one quiet retry */
     return { state: state, tap: tap };
   }
@@ -365,6 +421,6 @@
   var extras = { timeLabel: timeLabel, time: extrasTime, tiers: extrasTiers, heart: extrasHeart, checkout: extrasCheckout };
   root.KilEventExtras = extras;
 
-  var api = { extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, validPhone: validPhone, firstName: firstName, buildRecord: buildRecord, isPast: isPast, mount: mount };
+  var api = { waitlist: waitlist, extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, validPhone: validPhone, firstName: firstName, buildRecord: buildRecord, isPast: isPast, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilRsvp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

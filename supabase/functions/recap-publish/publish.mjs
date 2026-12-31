@@ -1,33 +1,59 @@
 // recap-publish: the only way a recap photo becomes public. UNDEPLOYED.
-// Flow: admin JWT -> kil_recap_claim (as that admin: the database decides who is an admin) -> read the PRIVATE file -> check the real bytes
-//       -> kil_recap_publish (service role) -> upload exactly the checked bytes to the public bucket -> kil_recap_published -> delete the private file.
+// Flow: admin JWT -> kil_recap_claim (as that admin: the database decides who is an admin) -> read the PRIVATE file -> check the real bytes and drop all metadata
+//       -> kil_recap_publish (service role) -> upload the cleaned bytes to the public bucket -> kil_recap_published -> delete the private file.
 // Until kil_recap_publish says yes, nothing is written to a public place. If anything fails after it, kil_recap_abort says whether the copy may be deleted.
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info', 'access-control-allow-methods': 'POST, OPTIONS' };
 const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
 
 export const MAX_BYTES = 5242880, MAX_SIDE = 1600;   // the page redraws every photo to at most 1600px before uploading
 
-/* a whole JPEG: start and end markers, one frame header with sane dimensions, and image data after it */
+/* a whole JPEG: start and end markers, one frame header with sane dimensions, and image data. Returns a CLEAN copy, the only thing that may be published:
+   frame, tables, scans and a bare JFIF header. Every other APPn (EXIF with its GPS position, XMP, maker data, embedded thumbnails) and every comment is left out. */
 export function checkJpeg(b) {
   const n = b ? b.length : 0;
   if (!n || n > MAX_BYTES) return { ok: false, why: 'size' };
-  if (b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff || b[n - 2] !== 0xff || b[n - 1] !== 0xd9) return { ok: false, why: 'not_jpeg' };
-  let i = 2, frame = null;
-  while (i + 4 <= n) {
-    if (b[i] !== 0xff) return { ok: false, why: 'not_jpeg' };
+  const bad = { ok: false, why: 'not_jpeg' };
+  if (b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff || b[n - 2] !== 0xff || b[n - 1] !== 0xd9) return bad;
+  const keep = [b.subarray(0, 2)];
+  let i = 2, frame = null, scans = 0, jfif = false;
+  while (i + 2 <= n) {
+    if (b[i] !== 0xff) return bad;
     const m = b[i + 1];
     if (m === 0xff) { i++; continue; }
-    const len = (b[i + 2] << 8) | b[i + 3];
-    if (m < 0xc0 || (m >= 0xd0 && m <= 0xd9) || len < 2 || i + 2 + len > n) return { ok: false, why: 'not_jpeg' };
-    if (m === 0xda) return frame && i + 2 + len < n - 2 ? { ok: true, width: frame.width, height: frame.height } : { ok: false, why: 'not_jpeg' };
-    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
-      if (frame || m > 0xc2 || len < 11 || b[i + 4] !== 8 || (b[i + 9] !== 1 && b[i + 9] !== 3)) return { ok: false, why: 'not_jpeg' };
+    if (m === 0xd9) {
+      if (i + 2 !== n || !scans) return bad;   // nothing may follow the end of the picture
+      keep.push(b.subarray(i, n));
+      const clean = new Uint8Array(keep.reduce((t, x) => t + x.length, 0));
+      keep.reduce((at, x) => { clean.set(x, at); return at + x.length; }, 0);
+      return { ok: true, width: frame.width, height: frame.height, clean };
+    }
+    if (i + 4 > n) return bad;
+    const len = (b[i + 2] << 8) | b[i + 3]; let end = i + 2 + len;
+    if (len < 2 || end > n) return bad;
+    if (m === 0xe0) {
+      if (!jfif && len >= 16 && String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]) === 'JFIF' && b[i + 8] === 0) {
+        jfif = true;
+        keep.push(new Uint8Array([0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, ...b.subarray(i + 9, i + 16), 0, 0]));   // version and density only, no thumbnail
+      }
+    } else if ((m >= 0xe1 && m <= 0xef) || m === 0xfe) {
+      /* dropped */
+    } else if (m === 0xdb || m === 0xc4 || m === 0xdd) {
+      keep.push(b.subarray(i, end));
+    } else if (m >= 0xc0 && m <= 0xc2) {
+      if (frame || len < 11 || b[i + 4] !== 8 || (b[i + 9] !== 1 && b[i + 9] !== 3)) return bad;
       frame = { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] };
       if (!frame.width || !frame.height || frame.width > MAX_SIDE || frame.height > MAX_SIDE) return { ok: false, why: 'dimensions' };
-    }
-    i += 2 + len;
+      keep.push(b.subarray(i, end));
+    } else if (m === 0xda) {
+      if (!frame) return bad;
+      let j = end;   // image data runs to the next marker; FF00 and restart markers belong to it
+      while (j + 1 < n && !(b[j] === 0xff && b[j + 1] !== 0 && !(b[j + 1] >= 0xd0 && b[j + 1] <= 0xd7))) j++;
+      if (j === end) return bad;
+      keep.push(b.subarray(i, j)); scans++; end = j;
+    } else return bad;
+    i = end;
   }
-  return { ok: false, why: 'not_jpeg' };
+  return bad;
 }
 
 export async function handlePublish(req, env, fetchImpl) {
@@ -69,6 +95,7 @@ export async function handlePublish(req, env, fetchImpl) {
   } catch (e) { return json({ error: 'failed' }, 502); }
   const image = checkJpeg(bytes);
   if (!image.ok) return json({ error: 'bad_image', why: image.why });
+  bytes = image.clean;   // the original, with whatever metadata it carries, never goes public
 
   const go = await rpc('kil_recap_publish', { p_id: id, p_admin: admin });
   if (!go || !go.ok) return json({ error: (go && go.error) || 'failed' });

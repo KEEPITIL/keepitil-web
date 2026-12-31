@@ -1,6 +1,7 @@
 // recap-publish: what may become public, against a fake fetch. No network, no database.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import jpegjs from 'jpeg-js';
 import { handlePublish, checkJpeg, MAX_BYTES } from '../supabase/functions/recap-publish/publish.mjs';
 
 /* the smallest thing shaped like a JPEG: SOI, a frame header, a scan header, two data bytes, EOI */
@@ -34,7 +35,7 @@ function world(o = {}) {
 }
 
 test('only a whole, sanely sized JPEG passes, judged by its bytes', () => {
-  assert.deepEqual(checkJpeg(jpeg()), { ok: true, width: 800, height: 600 });
+  assert.deepEqual(checkJpeg(jpeg()), { ok: true, width: 800, height: 600, clean: jpeg() });
   assert.equal(checkJpeg(jpeg(1600, 1600, { sof: 0xc2, parts: 1 })).ok, true);
   const why = (b) => checkJpeg(b).why;
   assert.equal(why(new TextEncoder().encode('<svg onload=alert(1)>')), 'not_jpeg');
@@ -72,4 +73,34 @@ test('a failure after approval deletes the public copy; a lost answer is checked
   assert.deepEqual(await committed.run(), [200, { ok: true }]); assert.ok(!committed.steps().includes('DELETE chat-images/' + COPY));
   const unsure = world({ published: 'lost', abort: 'lost' });
   assert.ok((await unsure.run())[1].error); assert.ok(!unsure.steps().some((s) => s.startsWith('DELETE')), 'left for the review list, which only deletes what nothing shows');
+});
+
+/* a real, decodable photo carrying everything a phone or an editor might leave in it */
+const segment = (marker, text) => { const t = Buffer.from(text, 'latin1'); return Buffer.concat([Buffer.from([0xff, marker, (t.length + 2) >> 8, (t.length + 2) & 255]), t]); };
+function photoWithMetadata() {
+  const data = Buffer.alloc(32 * 24 * 4); for (let i = 0; i < data.length; i++) data[i] = (i * 7) % 251;
+  const real = jpegjs.encode({ data, width: 32, height: 24 }, 90).data;
+  const extra = [segment(0xe1, 'Exif\0\0MM\0*GPSLatitude=37.7749;GPSLongitude=-122.4194'), segment(0xe1, 'http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>GPS</x:xmpmeta>'),
+    segment(0xe2, 'ICC_PROFILE\0secret-serial'), segment(0xed, 'Photoshop 3.0\0city'), segment(0xe0, 'JFXX\0thumbnail-GPS'), segment(0xfe, 'taken at home')];
+  return new Uint8Array(Buffer.concat([real.subarray(0, 2), ...extra, real.subarray(2)]));
+}
+const has = (b, word) => Buffer.from(b).includes(word);
+test('GPS EXIF in, none out, and the published picture decodes to the same pixels', async () => {
+  const original = photoWithMetadata();
+  for (const word of ['Exif', 'GPSLatitude', '-122.4194']) assert.ok(has(original, word), 'the input really carries ' + word);
+  const w = world({ file: original }); assert.deepEqual(await w.run(), [200, { ok: true }]);
+  const out = w.public()[0].init.body;
+  for (const word of ['Exif', 'GPS', '-122.4194', 'xmpmeta', 'ICC_PROFILE', 'Photoshop', 'thumbnail', 'taken at home']) assert.ok(!has(out, word), word + ' was published');
+  for (let i = 0; i + 1 < out.length; i++) if (out[i] === 0xff) assert.ok(!((out[i + 1] >= 0xe1 && out[i + 1] <= 0xef) || out[i + 1] === 0xfe), 'an APPn or comment marker is left');
+  const a = jpegjs.decode(original), b = jpegjs.decode(out);
+  assert.deepEqual([b.width, b.height], [32, 24]); assert.deepEqual(Buffer.from(b.data), Buffer.from(a.data));
+});
+test('the JFIF header loses its thumbnail, and metadata between scans is dropped too', () => {
+  const thumb = segment(0xe0, 'JFIF\0\x01\x02\x01\x00\x48\x00\x48\x01\x01GPS');
+  const base = jpeg(); const withThumb = new Uint8Array(Buffer.concat([base.slice(0, 2), thumb, base.slice(2)]));
+  const t = checkJpeg(withThumb).clean; assert.ok(has(t, 'JFIF')); assert.ok(!has(t, 'GPS')); assert.equal(t.length, base.length + 18);
+  const scan = base.slice(21, -2);   // a second scan, with a comment and EXIF in front of it
+  const two = new Uint8Array(Buffer.concat([base.slice(0, -2), segment(0xfe, 'GPS'), segment(0xe1, 'Exif\0\0GPS'), scan, base.slice(-2)]));
+  assert.deepEqual(checkJpeg(two).clean, new Uint8Array(Buffer.concat([base.slice(0, -2), scan, base.slice(-2)])));
+  assert.equal(checkJpeg(new Uint8Array(Buffer.concat([base, segment(0xe1, 'Exif\0\0GPS'), base.slice(-2)]))).ok, false, 'nothing may follow the end of the picture');
 });

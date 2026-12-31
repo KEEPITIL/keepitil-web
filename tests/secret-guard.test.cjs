@@ -20,11 +20,15 @@ const ALLOWED_SOURCEMAP_COMMENTS = new Set([
 const SKIP_DIR = /(^|\/)(node_modules|\.git)(\/|$)/;
 const IS_TEST_FILE = (rel) => /(^|\/)tests\//.test(rel) || /\.test\.(m|c)?js$/.test(rel);
 
+// A migration may name the role in a one-line GRANT or REVOKE (that is how a function is closed to browsers). Only the word check skips those
+// lines; every key and token pattern below still reads the whole file, and nothing outside supabase/migrations/*.sql gets this.
+const IS_MIGRATION = (rel) => /^supabase\/migrations\/[^/]+\.sql$/.test(rel);
+const ROLE_GRANT_LINE = /^[ \t]*(?:grant|revoke)\b[^;'"$\n]*\b(?:to|from)[ \t]+(?:[a-z_]+[ \t]*,[ \t]*)*service_role(?:[ \t]*,[ \t]*[a-z_]+)*[ \t]*;[ \t\r]*$/gim;
 function scanText(rel, text) {
   const out = [];
   if (/\.map$/i.test(rel)) out.push("source map file");
   if (!IS_TEST_FILE(rel)) {
-    if (/service_role/.test(text)) out.push("the word service_role in a shipped file");
+    if (/service_role/.test(IS_MIGRATION(rel) ? text.replace(ROLE_GRANT_LINE, "") : text)) out.push("the word service_role in a shipped file");
   }
   if (/sk_(live|test)_[0-9a-zA-Z]{8,}/.test(text)) out.push("Stripe secret key");
   if (/rk_(live|test)_[0-9a-zA-Z]{8,}/.test(text)) out.push("Stripe restricted key");
@@ -102,4 +106,17 @@ test("control: Stripe keys, private key headers, AWS key ids, source maps and st
   assert.match(scanText("assets/js/new-bundle.js", "//# sourceMapping" + "URL=new-bundle.js.map").join(), /sourceMappingURL/);
   assert.match(scanText("index.html", "role: 'service_" + "role'").join(), /service_role/);
   assert.deepEqual(scanText("tests/x.test.cjs", "assert.doesNotMatch(src, /service_" + "role/)"), [], "test files may name the word");
+});
+test("control: only a migration's GRANT/REVOKE line may name the role; keys and every other place still fail", () => {
+  const role = "service_" + "role", mig = "supabase/migrations/20260101000000_x.sql";
+  const grant = "grant execute on function public.f(bigint, uuid), public.g() to " + role + ";";
+  assert.deepEqual(scanText(mig, "begin;\n" + grant + "\nrevoke all on public.t from anon, " + role + ";\ncommit;\n"), []);
+  for (const rel of ["index.html", "assets/js/a.js", "supabase/functions/x/index.ts", "docs/a.sql", "supabase/migrations/a.js", "x/supabase/migrations/a.sql"])
+    assert.match(scanText(rel, grant).join(), /service_role/, rel);
+  for (const line of ["-- the " + role + " key goes here", "select '" + role + "';", "grant x to " + role + "; select '" + role + "';", "grant select on t to anon; -- " + role, "set role " + role + ";"])
+    assert.match(scanText(mig, grant + "\n" + line).join(), /service_role/, line);
+  const key = jwt({ role, ref: "ovmqtzjfpzrbzrlkxwgw" });
+  assert.match(scanText(mig, grant + "\n-- " + key).join(), /JWT with role service_role/);
+  assert.match(scanText(mig, "grant execute on function public.f() to " + role + "; -- " + key).join(), /JWT with role/);
+  assert.match(scanText(mig, grant + "\nselect 'sk_" + "live_abcdefgh12345678';").join(), /Stripe secret/);
 });

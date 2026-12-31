@@ -39,6 +39,7 @@ test('only these pages upload to chat-images (the list KODE asked for): nothing 
   const hits = execSync("git grep -l \"chat-images\" -- . ':!*.test.*' ':!*.md' ':!.github' ':!app' ':!db' ':!supabase/migrations' || true", { cwd: ROOT }).toString().trim().split('\n').filter(Boolean).filter((h) => h !== 'assets/js/prime-display.js' /* read-only: only compares an ad image URL to the bucket prefix, never writes */).sort();
   // profile.html's scripts live in assets/js/pages/profile-*.js since the CSP inline-script migration: those files count as the profile page
   const pages = [...new Set(hits.map((h) => (/^assets\/js\/pages\/profile-/.test(h) ? 'profile.html' : h)))].sort();
-  assert.deepEqual(pages, ['assets/js/kil-recap.js', 'assets/js/pages/prime-owner.js', 'create-event.html', 'profile.html']);   // kil-recap.js = recap photos (KODE 12-31), <uid>/event-recaps/..., path asserted below
-  assert.match(READ('assets/js/kil-recap.js'), /var path = u \+ '\/event-recaps\/' \+ name\(\), bucket = sb\.storage\.from\(PUBLIC\)/, 'the recap public copy (made on approval) starts with the signed-in uid');  // prime-owner.js = Prime ad images, uid-prefixed path, loaded by profile.html
+  assert.deepEqual(pages, ['assets/js/kil-recap.js', 'assets/js/pages/prime-owner.js', 'create-event.html', 'profile.html', 'supabase/functions/recap-publish/publish.mjs', 'supabase/functions/recap-reconcile/reconcile.mjs']);   // recap: the page only deletes copies; the recap-publish function (service role) writes them; prime-owner.js = Prime ad images, uid-prefixed
+  assert.doesNotMatch(READ('assets/js/kil-recap.js'), /PUBLIC\)\.upload|from\(PUBLIC\);/, 'the browser never writes a recap photo to the public bucket');
+  assert.match(READ('supabase/migrations/20261231170000_event_recap.sql'), /v_copy text := p_admin::text \|\| '\/event-recaps\/'/, 'the public copy (named on approval) starts with the admin uid');
 });

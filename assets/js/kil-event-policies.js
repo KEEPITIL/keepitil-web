@@ -52,37 +52,49 @@
     });
   }
   /* The server's delivery answer for this event, for the in-app ticket rule (assets/js/kil-app.js, App Review 3.1.3(e): in-person events only):
-     html[data-kil-event-delivery] = "online" (events.online_url is set) | "in_person" (the server answered, no online link) | "unknown" (no answer),
-     plus a "kil:event-delivery" event. Never a guess from the page text. */
-  function delivery(slug, r) {
-    var v = 'unknown';
-    if (r && !r.error && r.data && typeof r.data === 'object') v = httpsUrl(r.data.online_url) || (typeof r.data.online_url === 'string' && r.data.online_url.trim()) ? 'online' : 'in_person';
+     html[data-kil-event-delivery] = "online" | "in_person" | "unknown", plus a "kil:event-delivery" event. Never a guess from the page text.
+     Echo 12-31: a missing online link does not prove a physical event, so "in_person" needs a POSITIVE answer from the server, all three of:
+       1. get_event_policies answered with its own object: the three keys it always sends, and no error key;
+       2. in that answer online_url is exactly null (the organizer set no online link);
+       3. the event's own record from the server names a venue. row is the get_event_view row the event page hands over, never anything read
+          from the URL or the page.
+     "online" = that same valid answer carries an online link. Everything else ({}, [], {error:...}, online_url:0, no row, no answer, a failed
+     call, no venue) is "unknown", and kil-app.js keeps Buy and outside ticket links held for it. */
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function answered(d) { return !!d && typeof d === 'object' && !Array.isArray(d) && own(d, 'online_url') && own(d, 'age_policy') && own(d, 'refund_policy') && !own(d, 'error'); }
+  function hasVenue(row) { return !!row && typeof row === 'object' && !Array.isArray(row) && own(row, 'venue') && typeof row.venue === 'string' && row.venue.trim() !== ''; }
+  function delivery(slug, r, row) {
+    var v = 'unknown', d = r && typeof r === 'object' && !r.error ? r.data : null;
+    if (answered(d)) {
+      if (typeof d.online_url === 'string' && d.online_url.trim()) v = 'online';
+      else if (d.online_url === null && hasVenue(row)) v = 'in_person';
+    }
     try {
-      var d = typeof document !== 'undefined' ? document : null;
-      if (d && d.documentElement) {
-        d.documentElement.setAttribute('data-kil-event-delivery', v);
-        var Ev = d.defaultView && d.defaultView.CustomEvent;
-        if (Ev) d.dispatchEvent(new Ev('kil:event-delivery', { detail: { slug: slug, delivery: v } }));
+      var doc = typeof document !== 'undefined' ? document : null;
+      if (doc && doc.documentElement) {
+        doc.documentElement.setAttribute('data-kil-event-delivery', v);
+        var Ev = doc.defaultView && doc.defaultView.CustomEvent;
+        if (Ev) doc.dispatchEvent(new Ev('kil:event-delivery', { detail: { slug: slug, delivery: v } }));
       }
     } catch (e) { /* the page still works */ }
     return v;
   }
-  /* the event page: ask for this slug's policies and paint them; any failure leaves el hidden */
-  function load(sb, slug, el) {
+  /* the event page: ask for this slug's policies and paint them; any failure leaves el hidden. row = the server's event record (see delivery) */
+  function load(sb, slug, el, row) {
     return new Promise(function (resolve) {
       try {
         Promise.resolve(sb.rpc('get_event_policies', { p_slug: slug })).then(function (r) {
-          delivery(slug, r);
+          delivery(slug, r, row);
           var p = r && !r.error ? parse(r.data) : null; render(el, p); resolve(p);
-        }, function () { delivery(slug, null); resolve(null); });
-      } catch (e) { delivery(slug, null); resolve(null); }
+        }, function () { delivery(slug, null, row); resolve(null); });
+      } catch (e) { delivery(slug, null, row); resolve(null); }
     });
   }
   /* imported events (no policy line drawn): the delivery answer only */
-  function check(sb, slug) {
+  function check(sb, slug, row) {
     return new Promise(function (resolve) {
-      try { Promise.resolve(sb.rpc('get_event_policies', { p_slug: slug })).then(function (r) { resolve(delivery(slug, r)); }, function () { resolve(delivery(slug, null)); }); }
-      catch (e) { resolve(delivery(slug, null)); }
+      try { Promise.resolve(sb.rpc('get_event_policies', { p_slug: slug })).then(function (r) { resolve(delivery(slug, r, row)); }, function () { resolve(delivery(slug, null, row)); }); }
+      catch (e) { resolve(delivery(slug, null, row)); }
     });
   }
   /* the wizard: payload keys from the three controls ({} when the block is not in use) */

@@ -85,11 +85,61 @@ test('wizard wiring: block hidden by default, shown only after supported(); keys
   assert.deepEqual(opts('refund_policy'), Object.keys(P.REFUND));
 });
 
+// Echo 12-31: a missing online link does not prove a physical event. "in_person" needs a POSITIVE server answer: get_event_policies answered with its own
+// object (its three keys, no error key) AND online_url is exactly null AND the server's event record (the get_event_view row) names a venue.
+// Anything else is "unknown", which keeps Buy and outside ticket links held inside the app (assets/js/kil-app.js).
+const ANSWER = { age_policy: null, refund_policy: null, online_url: null }, PLACE = { venue: 'The Echo', city: 'Los Angeles' };
+test('delivery: in_person ONLY when the server answered with no online link and its event record names a venue', () => {
+  assert.equal(P.delivery('x', { data: { ...ANSWER }, error: null }, PLACE), 'in_person');
+  assert.equal(P.delivery('x', { data: { ...ANSWER, age_policy: '21_plus', refund_policy: 'none' } }, { venue: ' Bleu Hall ' }), 'in_person');
+  assert.equal(P.delivery('x', { data: { ...ANSWER, online_url: 'https://live.example.com/x' } }, PLACE), 'online', 'an online link wins over a venue');
+  assert.equal(P.delivery('x', { data: { ...ANSWER, online_url: 'not a link' } }, PLACE), 'online', 'any text in the online link is still not an in-person answer');
+});
+test("delivery: Echo's four answers are unknown, even with a venue on the record", () => {
+  for (const [name, r] of [['{data:{}}', { data: {} }], ['{data:[]}', { data: [] }], ["{data:{error:'not_found'}}", { data: { error: 'not_found' } }], ['{data:{online_url:0}}', { data: { online_url: 0 } }]]) {
+    assert.equal(P.delivery('x', r, PLACE), 'unknown', name);
+  }
+});
+test('delivery: every other odd or missing answer is unknown (fail closed)', () => {
+  const proto = Object.create({ ...ANSWER });   // the keys are inherited, not its own
+  const odd = [null, undefined, 0, '', 'in_person', true, [], {}, { data: null }, { data: undefined }, { data: 'in_person' }, { data: true }, { data: 1 },
+    { error: { message: 'nope' } }, { data: { ...ANSWER }, error: { message: 'nope' } }, { data: { ...ANSWER }, error: 'x' },
+    { data: [{ ...ANSWER }] }, { data: proto }, { data: { online_url: null } }, { data: { online_url: null, age_policy: null } }, { data: { online_url: null, refund_policy: null } },
+    { data: { age_policy: null, refund_policy: null } }, { data: { ...ANSWER, error: 'not_found' } }, { data: { ...ANSWER, error: null } },
+    { data: { ...ANSWER, online_url: undefined } }, { data: { ...ANSWER, online_url: false } }, { data: { ...ANSWER, online_url: 0 } }, { data: { ...ANSWER, online_url: '' } },
+    { data: { ...ANSWER, online_url: '   ' } }, { data: { ...ANSWER, online_url: {} } }, { data: { ...ANSWER, online_url: [] } }, { data: { ...ANSWER, online_url: ['https://live.example.com'] } }];
+  for (const r of odd) assert.equal(P.delivery('x', r, PLACE), 'unknown', JSON.stringify(r));
+});
+test('delivery: a good answer with no venue on the server record is unknown; the venue must be real text', () => {
+  const noPlace = [undefined, null, 0, '', 'The Echo', true, [], ['The Echo'], {}, { venue: null }, { venue: undefined }, { venue: '' }, { venue: '   ' }, { venue: 0 }, { venue: 1 }, { venue: true },
+    { venue: {} }, { venue: ['The Echo'] }, { city: 'Los Angeles' }, { Venue: 'The Echo' }, Object.create({ venue: 'The Echo' })];
+  for (const row of noPlace) assert.equal(P.delivery('x', { data: { ...ANSWER } }, row), 'unknown', JSON.stringify(row));
+  assert.equal(P.delivery('x', { data: { ...ANSWER } }), 'unknown', 'no record passed at all');
+  assert.equal(P.delivery('x', { data: { ...ANSWER, online_url: 'https://live.example.com/x' } }, undefined), 'online', 'online needs no venue');
+});
+test('delivery: load() and check() pass the record through, and a failed or thrown call is unknown', async () => {
+  const good = { data: { ...ANSWER } };
+  assert.equal(await P.check(rpc(good), 'x', PLACE), 'in_person');
+  assert.equal(await P.check(rpc(good), 'x'), 'unknown', 'check without the record');
+  assert.equal(await P.check(rpc(good), 'x', { venue: '' }), 'unknown');
+  assert.equal(await P.check(rpc(() => Promise.reject(new Error('net'))), 'x', PLACE), 'unknown');
+  assert.equal(await P.check({ rpc() { throw new Error('boom'); } }, 'x', PLACE), 'unknown');
+  // no element here (node has no page): the page path, with the attribute and the event, is run in assets/js/kil-app.test.mjs
+  assert.deepEqual(await P.load(rpc({ data: { ...ANSWER, age_policy: '21_plus' } }), 'x', null, PLACE), { age: '21_plus', refund: null, online: null }, 'load still returns the parsed policies');
+  const calls = rpc({ data: { ...ANSWER } }); await P.check(calls, 'my-event', PLACE); await P.load(calls, 'my-event', null, PLACE);
+  assert.deepEqual(calls.calls, [['get_event_policies', { p_slug: 'my-event' }], ['get_event_policies', { p_slug: 'my-event' }]], 'the record is never sent to the server: the call is unchanged');
+});
+test('NEGATIVE CONTROL: the old rule (any object without an online link = in_person) fails these cases', () => {
+  const old = (r) => (r && !r.error && r.data && typeof r.data === 'object') ? ((typeof r.data.online_url === 'string' && r.data.online_url.trim()) ? 'online' : 'in_person') : 'unknown';
+  for (const r of [{ data: {} }, { data: [] }, { data: { error: 'not_found' } }, { data: { online_url: 0 } }]) assert.equal(old(r), 'in_person', 'the old rule called this in-person: ' + JSON.stringify(r));
+});
+
 test('event page wiring: the policy slot sits above the description and tickets; loaded only for KEEPITIL (non-external) events', () => {
   assert.match(EVT, /<script src="\/assets\/js\/kil-event-policies\.js\?v=h[0-9a-f]{8}"><\/script>\n<script src="\/assets\/js\/event-page\.js/);
   const slot = EVT.indexOf('id="ev-policy"'), tix = EVT.indexOf('id="sec-tickets"');
   assert.ok(slot > 0 && slot < tix, 'policy line comes before the ticket card (and its Buy button)');
-  assert.match(EVJS, /if\(window\.KilEventPolicies\)\{ if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\); else window\.KilEventPolicies\.check\(sb, ev\.slug\); \}/, 'the policy line is drawn only for KEEPITIL events; imported ones get the delivery answer only (check draws nothing)');
+  assert.match(EVJS, /if\(window\.KilEventPolicies\)\{ if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\), x\); else window\.KilEventPolicies\.check\(sb, ev\.slug, x\); \}/, 'the policy line is drawn only for KEEPITIL events; imported ones get the delivery answer only (check draws nothing)');
+  assert.doesNotMatch(EVJS, /KilEventPolicies\.(load|check)\([^\n;]*\bev\)/, 'the venue comes from the server record x, never from ev (ev.venue can start from the URL ?v=)');
 });
 
 test('NEGATIVE CONTROL: a wizard that always sends the keys, or an always-visible block, fails the wiring check', () => {

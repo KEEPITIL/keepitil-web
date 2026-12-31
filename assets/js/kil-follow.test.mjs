@@ -13,7 +13,7 @@ const wins = []; after(() => wins.forEach((w) => { try { w.close(); } catch (e) 
 const tick = (w, ms = 15) => new Promise((r) => w.setTimeout(r, ms));
 
 // profiles: published profile slugs. venues: slug -> owner_handle (published). session: null or {user:{id}}.
-async function page({ html, url = 'https://keepitil.com/article/artist/djai/', profiles = [], venues = {}, session = null, stats = { followers: 0, is_following: false }, writeError = false, profileFail = false, names = {}, push, hold = false }) {
+async function page({ html, url = 'https://keepitil.com/article/artist/djai/', profiles = [], venues = {}, session = null, stats = { followers: 0, is_following: false }, writeError = false, profileFail = false, names = {}, push, hold = false, holdPush = false, holdStats = false }) {
   const w = new JSDOM(`<!doctype html><html><head></head><body>${html}</body></html>`, { runScripts: 'outside-only', url }).window; wins.push(w);
   const log = { rest: [], rpc: [], writes: [], nav: [] };
   w.fetch = (u) => { u = String(u); log.rest.push(u);
@@ -21,7 +21,7 @@ async function page({ html, url = 'https://keepitil.com/article/artist/djai/', p
     const m = /profile_meta\?.*slug=eq\.([^&]+)/.exec(u); if (m) return Promise.resolve({ ok: true, json: () => Promise.resolve(profiles.includes(decodeURIComponent(m[1])) ? [{ slug: decodeURIComponent(m[1]), display_name: names[decodeURIComponent(m[1])] ?? null }] : []) });
     const v = /venues\?.*slug=eq\.([^&]+)/.exec(u); if (v) { const o = venues[decodeURIComponent(v[1])]; return Promise.resolve({ ok: true, json: () => Promise.resolve(o === undefined ? [] : [{ owner_handle: o }]) }); }
     return Promise.resolve({ ok: true, json: () => Promise.resolve([]) }); };
-  const held = [];
+  const held = [], heldPush = [], heldStats = [];
   const q = (op, args) => ({ eq() { return this; }, then(res, rej) { log.writes.push([op, JSON.parse(JSON.stringify(args || {}))]);
     const ans = writeError ? { error: { message: 'x' } } : { error: null };
     if (hold) return new Promise((r) => held.push(() => r(ans))).then(res, rej);
@@ -30,13 +30,17 @@ async function page({ html, url = 'https://keepitil.com/article/artist/djai/', p
   w.supabase = { createClient: () => ({
     auth: { getSession: () => Promise.resolve({ data: { session } }), onAuthStateChange: (f) => { auth.listeners.push(f); return { data: { subscription: { unsubscribe() {} } } }; } },
     rpc: (n, a) => { log.rpc.push([n, JSON.parse(JSON.stringify(a))]);
-      if (n === 'kil_follow_push') { if (typeof push !== 'boolean') return Promise.resolve({ data: null, error: { message: 'function does not exist' } }); if (a.p_on !== null) push = a.p_on; return Promise.resolve({ data: push, error: null }); }
+      if (n === 'kil_follow_push') { if (typeof push !== 'boolean') return Promise.resolve({ data: null, error: { message: 'function does not exist' } }); if (a.p_on !== null) push = a.p_on;
+        const ans = { data: push, error: null };
+        if (holdPush) return new Promise((r, j) => heldPush.push((how) => (how === 'reject' ? j(new Error('net')) : r(how || ans))));   // the test lets the answer go later
+        return Promise.resolve(ans); }
+      if (holdStats) { const snap = stats; return new Promise((r) => heldStats.push(() => r({ data: snap }))); }
       return Promise.resolve({ data: stats }); },
     from: (t) => { log.from = t; return { insert: (row) => q('insert:' + t, row), delete: () => q('delete:' + t), select: () => { throw new Error('a follower list must never be read'); } }; } }) };
   w.eval(SRC); w.KilFollow._go = (h) => log.nav.push(h);
   await tick(w, 40);
   const host = w.document.querySelector('[data-kil-follow-artist],[data-kil-follow-venue]');
-  return { w, log, host, held, auth, setStats: (v) => { stats = v; }, setPush: (v) => { push = v; }, btn: () => host.querySelector('.kil-follow-btn'), push: () => host.querySelector('.kil-follow-push'), note: () => host.querySelector('.kil-follow-note').textContent };
+  return { w, log, host, held, heldPush, auth, setStats: (v) => { stats = v; }, setPush: (v) => { push = v; }, setHoldPush: (v) => { holdPush = v; }, heldStats, setHoldStats: (v) => { holdStats = v; }, btn: () => host.querySelector('.kil-follow-btn'), push: () => host.querySelector('.kil-follow-push'), note: () => host.querySelector('.kil-follow-note').textContent };
 }
 const ART = (slug) => `<div class="kil-follow" data-kil-follow-artist="${slug}" hidden></div>`;
 
@@ -167,3 +171,90 @@ test('a stale push read from the previous account is dropped', async () => {
   const src = readFileSync(new URL('assets/js/kil-follow.js', root), 'utf8');
   for (const f of ['function readPush()', 'function stats()', "box.addEventListener('change'", "btn.addEventListener('click'"]) assert.ok(src.slice(src.indexOf(f)).slice(0, 700).includes('g !== gen') || src.slice(src.indexOf(f)).slice(0, 700).includes('g === gen'), f + ' checks the generation');
 });
+// Echo 12-31 (#757 follow-up): the first .then of readPush and of the checkbox handler dropped a stale answer, but the LAST step still ran for it:
+// draw() and box.disabled = false. An old account's answer could so re-enable (and redraw) the box while the new account's own request was in flight.
+test('a stale checkbox answer from the previous account never re-enables or redraws the box of the new account', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true }, push: false });
+  const box = p.push().querySelector('input'); assert.equal(p.push().hidden, false); assert.equal(box.disabled, false);
+  p.setHoldPush(true); box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w);
+  assert.equal(box.disabled, true, 'u-1 is waiting for its answer'); assert.equal(p.heldPush.length, 1);
+  // the account changes while u-1's write is in flight; u-2 follows too, push off
+  p.setHoldPush(false); p.setPush(false); p.setStats({ followers: 1, is_following: true }); p.auth.fire({ user: { id: 'u-2' } }); await tick(p.w, 30);
+  assert.equal(p.push().hidden, false); assert.equal(box.checked, false, 'u-2 sees its own answer');
+  // u-2 ticks; its own request is now in flight
+  p.setHoldPush(true); box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w);
+  assert.equal(box.disabled, true); assert.equal(p.heldPush.length, 2);
+  // u-1's old answer lands now
+  p.heldPush[0](); await tick(p.w, 30);
+  assert.equal(box.disabled, true, 'the old answer does not re-enable the box while u-2 is still waiting');
+  assert.equal(box.checked, true, 'and does not redraw it (u-2 ticked it)');
+  assert.equal(p.note(), '', 'and writes no note');
+  p.heldPush[1](); await tick(p.w, 30);
+  assert.equal(box.disabled, false); assert.equal(box.checked, true); assert.match(p.note(), /Push alerts on for this profile/);
+});
+test('the account switch itself unlocks the box: the old account\'s unanswered request does not keep the new account locked out', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true }, push: false });
+  const box = p.push().querySelector('input');
+  p.setHoldPush(true); box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w);
+  assert.equal(box.disabled, true);
+  p.setHoldPush(false); p.setPush(false); p.auth.fire({ user: { id: 'u-2' } }); await tick(p.w, 30);
+  assert.equal(p.push().hidden, false); assert.equal(box.disabled, false, 'u-2 can act at once, and u-1\'s answer never arrives');
+  assert.equal(box.checked, false);
+  p.auth.fire(null); await tick(p.w, 30);
+  assert.equal(p.push().hidden, true); assert.equal(box.disabled, false, 'signed out: nothing left locked');
+});
+test('a stale checkbox answer that FAILS is dropped the same way (rejected promise)', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true }, push: false });
+  const box = p.push().querySelector('input');
+  p.setHoldPush(true); box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w);
+  p.setHoldPush(false); p.setPush(false); p.auth.fire({ user: { id: 'u-2' } }); await tick(p.w, 30);
+  p.setHoldPush(true); box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w);
+  p.heldPush[0]('reject'); await tick(p.w, 30);
+  assert.equal(box.disabled, true); assert.equal(box.checked, true); assert.equal(p.note(), '', 'no "did not go through" for somebody else\'s request');
+  p.heldPush[1](); await tick(p.w, 30); assert.equal(box.disabled, false); assert.equal(box.checked, true);
+});
+test('a stale push READ from the previous account never redraws the box of the new account', async () => {
+  // u-1's first push read is still in flight when u-2 signs in
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true }, push: true, holdPush: true });
+  assert.equal(p.heldPush.length, 1, 'u-1: the read is waiting'); assert.equal(p.push().hidden, true);
+  p.setHoldPush(false); p.setPush(false); p.auth.fire({ user: { id: 'u-2' } }); await tick(p.w, 30);
+  const box = p.push().querySelector('input'); assert.equal(p.push().hidden, false); assert.equal(box.checked, false);
+  p.setHoldPush(true); box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w);
+  assert.equal(box.disabled, true); assert.equal(p.heldPush.length, 2);
+  p.heldPush[0]({ data: true, error: null }); await tick(p.w, 30);   // u-1's old read answers "push on"
+  assert.equal(box.checked, true, 'not redrawn from the old answer'); assert.equal(box.disabled, true, 'u-2 still waiting for its own answer');
+  p.heldPush[1](); await tick(p.w, 30); assert.equal(box.disabled, false); assert.equal(box.checked, true);
+});
+test('same account: the box is locked while its own request is in flight and unlocked after, whatever the answer', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true }, push: false });
+  const box = p.push().querySelector('input');
+  p.setHoldPush(true); box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w);
+  assert.equal(box.disabled, true);
+  p.heldPush[0]('reject'); await tick(p.w, 30);
+  assert.equal(box.disabled, false, 'a failed request unlocks the box'); assert.equal(box.checked, false, 'and shows what the server still holds'); assert.match(p.note(), /did not go through/);
+  box.checked = true; box.dispatchEvent(new p.w.Event('change')); await tick(p.w); assert.equal(box.disabled, true);
+  p.heldPush[1]({ data: null, error: { message: 'x' } }); await tick(p.w, 30);
+  assert.equal(box.disabled, false); assert.equal(box.checked, false); assert.match(p.note(), /did not go through/);
+});
+test('source: the last step of readPush and of the checkbox handler checks the generation before it draws or unlocks', () => {
+  const read = SRC.slice(SRC.indexOf('function readPush()'), SRC.indexOf("box.addEventListener('change'"));
+  const change = SRC.slice(SRC.indexOf("box.addEventListener('change'"), SRC.indexOf('function draw()'));
+  assert.doesNotMatch(read, /\.then\(draw\)/, 'readPush: no unconditional draw');
+  assert.doesNotMatch(change, /\.then\(function \(\) \{ box\.disabled = false; draw\(\); \}\)/, 'checkbox: no unconditional unlock');
+  for (const [name, part] of [['readPush', read], ['checkbox', change]]) {
+    const last = part.slice(part.lastIndexOf('.then('));
+    assert.match(last, /g [!=]== gen/, name + ': the last step is generation-checked');
+  }
+});
+test('an old account\'s stats answer does not start a second push read under the new account', async () => {
+  const p = await page({ html: ART('djai'), profiles: ['djai'], session: { user: { id: 'u-1' } }, stats: { followers: 1, is_following: true }, push: false });
+  // u-2 signs in while its stats read is slow; then u-3 signs in and gets its answers at once
+  p.setHoldStats(true); p.auth.fire({ user: { id: 'u-2' } }); await tick(p.w);
+  assert.equal(p.heldStats.length, 1);
+  p.setHoldStats(false); p.auth.fire({ user: { id: 'u-3' } }); await tick(p.w, 30);
+  const reads = () => p.log.rpc.filter(([n, a]) => n === 'kil_follow_push' && a.p_on === null).length;
+  const n = reads(); assert.equal(p.push().hidden, false);
+  p.heldStats[0](); await tick(p.w, 30);
+  assert.equal(reads(), n, 'u-2\'s late stats answer asks nothing more');
+});
+

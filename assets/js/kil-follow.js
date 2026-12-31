@@ -52,7 +52,9 @@
   function mount(host, slug, sb, who) {
     var state = { following: false, n: 0, session: null, busy: false, push: null };
     /* Echo 12-30: an account switch (sign-out, another account) must not keep the last account's answers. Every async answer carries the
-       generation it was asked in; onAuthStateChange starts a new generation and resets the state, so an older answer is dropped. */
+       generation it was asked in; onAuthStateChange starts a new generation and resets the state, so an older answer is dropped.
+       Echo 12-31: dropped means EVERY step of it, the last one too: an old answer draws nothing and never unlocks the push box. The box is
+       locked by its own request and unlocked only by that request's answer in the same generation, or by the account switch itself. */
     var gen = 0;
     function uidOf(sess) { return (sess && sess.user && sess.user.id) || null; }
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'kil-follow-btn';
@@ -68,7 +70,8 @@
       return Promise.resolve(sb.rpc('kil_follow_push', { p_slug: slug, p_on: null })).then(function (r) {
         if (g !== gen) return;
         state.push = (r && !r.error && typeof r.data === 'boolean') ? r.data : null;
-      }).catch(function () { if (g === gen) state.push = null; }).then(draw);
+      }).catch(function () { if (g === gen) state.push = null; })
+        .then(function () { if (g === gen) draw(); });
     }
     box.addEventListener('change', function () {
       var want = box.checked, g = gen; box.disabled = true;
@@ -78,7 +81,7 @@
         state.push = r.data;
         note.textContent = state.push ? 'Push alerts on for this profile. Push must also be on for this device in Settings.' : 'Push alerts off for this profile. New events still show in your notifications.';
       }).catch(function () { if (g === gen) note.textContent = 'That did not go through. Try again.'; })
-        .then(function () { box.disabled = false; draw(); });
+        .then(function () { if (g !== gen) return; box.disabled = false; draw(); });
     });
     function draw() {
       btn.textContent = label(state.following, state.n, who);
@@ -123,9 +126,10 @@
       sess = sess || null;
       if (uidOf(sess) === uidOf(state.session)) { state.session = sess; return null; }   /* a token refresh: same account */
       gen++;
-      state.session = sess; state.following = false; state.push = null; state.busy = false; note.textContent = '';
+      state.session = sess; state.following = false; state.push = null; state.busy = false; box.disabled = false; note.textContent = '';
       draw();
-      return stats().then(readPush);
+      var g = gen;
+      return stats().then(function () { if (g === gen) return readPush(); });   /* an older account's chain never asks again under the new one */
     }
     try { if (sb.auth && typeof sb.auth.onAuthStateChange === 'function') sb.auth.onAuthStateChange(function (_e, sess) { onAuth(sess); }); } catch (e) { /* no listener: first answer only */ }
     var g0 = gen;

@@ -90,22 +90,34 @@ test('off the event page (Discover cards, profiles): outside ticket buttons are 
   assert.equal(shown(p, p.d.getElementById('pt')), false); assert.ok(shown(p, p.d.getElementById('in')));
   assert.equal(click(p, p.d.getElementById('pt')).defaultPrevented, true); assert.equal(p.d.getElementById('kil-leaving'), null);
 });
-test('kil-event-policies.js sets the delivery from the SERVER answer: online_url set -> online, answered without it -> in_person, an error or no row -> unknown', async () => {
+test('kil-event-policies.js sets the delivery from the SERVER answer: online link -> online; answered with no online link AND a venue on the server record -> in_person; anything else -> unknown', async () => {
   const P = readFileSync(join(root, 'assets/js/kil-event-policies.js'), 'utf8');
   const dom = new JSDOM('<!doctype html><html><body><div id="pol"></div></body></html>', { url: 'https://keepitil.com/event?e=x', runScripts: 'outside-only' }); const w = dom.window; wins.push(w);
   w.eval(P); const K = w.KilEventPolicies; const seen = []; w.document.addEventListener('kil:event-delivery', (e) => seen.push(e.detail.delivery));
   const sb = (ans) => ({ rpc: () => Promise.resolve(ans) });
-  assert.equal(await K.check(sb({ data: { online_url: 'https://stream.example/x', age_policy: null } }), 'x'), 'online');
-  assert.equal(await K.check(sb({ data: { online_url: null, age_policy: '21_plus' } }), 'x'), 'in_person');
-  assert.equal(await K.check(sb({ error: { message: 'nope' } }), 'x'), 'unknown');
-  assert.equal(await K.check(sb({ data: null }), 'x'), 'unknown');
-  assert.equal(await K.check({ rpc: () => Promise.reject(new Error('net')) }, 'x'), 'unknown');
-  await K.load(sb({ data: { online_url: 'https://stream.example/x' } }), 'x', w.document.getElementById('pol'));
-  assert.equal(w.document.documentElement.getAttribute('data-kil-event-delivery'), 'online');
+  const ANS = { age_policy: null, refund_policy: null, online_url: null }, ROW = { venue: 'The Echo', city: 'Los Angeles' };
+  const attr = () => w.document.documentElement.getAttribute('data-kil-event-delivery');
+  assert.equal(await K.check(sb({ data: { ...ANS, online_url: 'https://stream.example/x' } }), 'x', ROW), 'online');
+  assert.equal(await K.check(sb({ data: { ...ANS, age_policy: '21_plus' } }), 'x', ROW), 'in_person'); assert.equal(attr(), 'in_person');
+  assert.equal(await K.check(sb({ error: { message: 'nope' } }), 'x', ROW), 'unknown'); assert.equal(attr(), 'unknown', 'a later bad answer takes in_person away again');
+  assert.equal(await K.check(sb({ data: null }), 'x', ROW), 'unknown');
+  assert.equal(await K.check({ rpc: () => Promise.reject(new Error('net')) }, 'x', ROW), 'unknown');
+  await K.load(sb({ data: { ...ANS, online_url: 'https://stream.example/x' } }), 'x', w.document.getElementById('pol'), ROW);
+  assert.equal(attr(), 'online');
   assert.deepEqual(seen, ['online', 'in_person', 'unknown', 'unknown', 'unknown', 'online']);
+  // Echo 12-31: none of these proves a physical event, so each one holds Buy (unknown), venue or not
+  for (const [name, ans] of [['{data:{}}', { data: {} }], ['{data:[]}', { data: [] }], ["{data:{error:'not_found'}}", { data: { error: 'not_found' } }], ['{data:{online_url:0}}', { data: { online_url: 0 } }]]) {
+    w.document.documentElement.setAttribute('data-kil-event-delivery', 'in_person');
+    assert.equal(await K.check(sb(ans), 'x', ROW), 'unknown', name); assert.equal(attr(), 'unknown', name + ' (attribute)');
+  }
+  assert.equal(await K.check(sb({ data: { ...ANS } }), 'x'), 'unknown', 'a good answer but no server record: no venue, so not in_person');
+  assert.equal(await K.check(sb({ data: { ...ANS } }), 'x', { venue: '  ' }), 'unknown', 'a blank venue is no venue');
+  await K.load(sb({ data: { ...ANS } }), 'x', w.document.getElementById('pol')); assert.equal(attr(), 'unknown', 'load without the record');
+  await K.load(sb({ data: { ...ANS } }), 'x', w.document.getElementById('pol'), ROW); assert.equal(attr(), 'in_person', 'load with the record');
   const ep = readFileSync(join(root, 'assets/js/event-page.js'), 'utf8');
-  assert.match(ep, /if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\); else window\.KilEventPolicies\.check\(sb, ev\.slug\);/, 'imported events get the answer too');
+  assert.match(ep, /if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\), x\); else window\.KilEventPolicies\.check\(sb, ev\.slug, x\);/, 'imported events get the answer too, and both hand over the server record x');
   assert.doesNotMatch(readFileSync(join(root, 'assets/js/kil-app.js'), 'utf8'), /livestream|webinar|virtual/i, 'no client guess from page words');
+  assert.doesNotMatch(P, /livestream|webinar|virtual|zoom/i, 'and none in the policies file either');
 });
 test('shop, services, early access, games, Earn, the app catalog, store/affiliate hosts and the AI chat are hidden in the app; a tap does nothing; their pages go home', async () => {
   const links = ['/shop/', '/services', '/early-access', '/games/aow/', '/earn/', '/app/', '/apps/', 'https://keepitil.com/shop/x', 'https://www.illestratedlifestyle.com/collections/all', 'https://x.myshopify.com/', 'https://buy.stripe.com/abc', 'https://www.amazon.com/?tag=x', 'https://freecash.com/r/x'];

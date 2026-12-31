@@ -97,7 +97,8 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   assert.ok(main.includes(CK_NEW)); main = main.replace(CK_NEW, CK_OLD);
   // documented later change (event policies, finish plan 2026-12-05): one hook line paints the age / refund policy above Buy (assets/js/kil-event-policies.js). Removed here so the rest is still proven byte-identical.
   // later (Echo 12-30, in-app ticket rule): the same line also asks imported events for the delivery answer only (KilEventPolicies.check draws nothing)
-  const POL = /          try\{ if\(window\.KilEventPolicies\)\{ if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\); else window\.KilEventPolicies\.check\(sb, ev\.slug\); \} \}catch\(_po\)\{\}[^\n]*\n/;
+  // later (Echo 12-31): both calls also hand over x, the server's own record, so "in person" can rest on its venue (never on ev, which can start from the URL)
+  const POL = /          try\{ if\(window\.KilEventPolicies\)\{ if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\), x\); else window\.KilEventPolicies\.check\(sb, ev\.slug, x\); \} \}catch\(_po\)\{\}[^\n]*\n/;
   assert.match(main, POL); main = main.replace(POL, "");
   // documented later change (report an event, 2026-12-05): one hook mounts KilReportEvent (assets/js/kil-report-event.js) under Share. Removed here so the rest is still proven byte-identical.
   const REPORT_HOOK = /          try\{ if\(window\.KilReportEvent\) KilReportEvent\.mount\(document\.getElementById\('sec-share'\),\{ev:ev,sb:sb\}\); \}catch\(_rp\)\{\}[^\n]*\n/;

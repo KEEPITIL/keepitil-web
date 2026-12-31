@@ -147,6 +147,34 @@
     return box;
   }
 
+  /* KEEPITIL 2.0 T6: invite rewards. The host picks a guest-list spot or a comp and how many friends earn it, then gives it by hand. Hidden until the server answers. */
+  function refBlock(doc, slug, hnd) {
+    var box = el(doc, 'div', 'cr-ref'); box.hidden = true;
+    box.appendChild(el(doc, 'p', 'cr-k', 'Invite reward'));
+    var kind = el(doc, 'select', 'cr-filter'); kind.setAttribute('aria-label', 'Reward');
+    [['', 'No reward'], ['guest_list', 'Guest-list spot'], ['comp', 'Comp ticket']].forEach(function (o) { var p = el(doc, 'option', '', o[1]); p.value = o[0]; kind.appendChild(p); });
+    var need = field(doc, 'Friends needed', 'cr-ref-n'); need.input.inputMode = 'numeric'; need.input.maxLength = 2;
+    var save = el(doc, 'button', 'cr-btn', 'Save reward'); save.type = 'button';
+    var msg = el(doc, 'p', 'cr-msg', ''); msg.setAttribute('role', 'status');
+    var list = el(doc, 'ul', 'cr-codes');
+    box.appendChild(kind); box.appendChild(need.wrap); box.appendChild(save); box.appendChild(msg); box.appendChild(list);
+    function paint(d) {
+      kind.value = d.reward ? d.reward.kind : ''; need.input.value = d.reward ? String(d.reward.need) : '';
+      list.textContent = '';
+      (d.guests || []).forEach(function (g) {
+        list.appendChild(el(doc, 'li', '', [g.name || g.email || g.phone || 'Guest (no contact)', g.email, g.phone, g.count + ' brought'].filter(Boolean).join(' · ') + (d.reward && g.count >= d.reward.need ? ' · earned' : '')));
+      });
+    }
+    save.addEventListener('click', function () {
+      var n = kind.value ? Number(need.input.value) : null;
+      if (kind.value && !(n >= 1 && n <= 50 && Math.floor(n) === n)) { msg.textContent = 'Friends needed: a whole number from 1 to 50.'; return; }
+      msg.textContent = 'Saving…';
+      Promise.resolve(hnd.referrals(slug, { p_save: true, p_kind: kind.value || null, p_need: n })).then(function (d) { if (d && d.ok) { paint(d); msg.textContent = 'Saved.'; } else msg.textContent = 'Could not save the reward.'; }, function () { msg.textContent = 'Could not save the reward.'; });
+    });
+    Promise.resolve(hnd.referrals(slug, {})).then(function (d) { if (d && d.ok) { paint(d); box.hidden = false; } }, function () {});
+    return box;
+  }
+
   function publicUrl(slug) { return 'https://keepitil.com/event?e=' + encodeURIComponent(slug); }
   function trackingUrl(slug, utm) {
     var u = new URL(publicUrl(slug));
@@ -249,6 +277,7 @@
       /* Sales (kil-sales.js, DRAFT SQL 20261205180000): gross / net, a per-day graph, views -> saves -> orders, the orders list. Hidden until the RPC answers. */
       if (hnd.mountSales) { var sales = el(doc, 'div', 'cr-sales'); sales.hidden = true; card.appendChild(sales); hnd.mountSales(sales, slug); }
       if (hnd.loadCap) card.appendChild(capBlock(doc, slug, hnd));
+      if (hnd.referrals) card.appendChild(refBlock(doc, slug, hnd));
       card.appendChild(attendeesBlock(doc, slug, hnd, ev.tz || 'America/Los_Angeles'));
       wrap.appendChild(card);
     });
@@ -385,6 +414,7 @@
           countRecipients: function (slug) { return Promise.resolve(supa.rpc('kil_attendee_email_count', { p_slug: slug })).then(function (res) { return (res && res.data) || {}; }); },
           emailAttendees: function (p) { return sendAttendeeEmail(root.fetch, session.access_token, p); }
         };
+        if (root.KIL_FLAGS && root.KIL_FLAGS.referrals === true) handlers.referrals = function (slug, args) { return Promise.resolve(supa.rpc('kil_ref_host', Object.assign({ p_slug: slug }, args))).then(function (res) { return res && !res.error ? res.data : null; }); };
         host.textContent = '';
         host.appendChild(render(doc, evs, handlers));
         return true;

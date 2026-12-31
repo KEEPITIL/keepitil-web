@@ -34,7 +34,7 @@ test('the organizer uploads into their own PRIVATE recap folder and records it f
   const t = setup({ ok: true, can_edit: true, photos: [] }); await t.run();
   const file = t.host.querySelector('input[type=file]'); Object.defineProperty(file, 'files', { value: [{ name: 'a.jpg' }] });
   file.dispatchEvent(new t.dom.window.Event('change')); await flush();
-  assert.match(t.uploads[0], /^event-media:recap\/u1\/\d+-[a-z0-9]+\.jpg$/); assert.equal(t.uploads.length, 1, 'nothing goes to the public bucket');
+  assert.match(t.uploads[0], /^event-media:recap\/u1\/night\/\d+-[a-z0-9]+\.jpg$/); assert.equal(t.uploads.length, 1, 'nothing goes to the public bucket');
   assert.deepEqual(t.calls.find((c) => c[0] === 'kil_recap_add')[1], { p_slug: 'night', p_path: t.uploads[0].slice('event-media:'.length) });
   assert.match(t.host.textContent, /Waiting for review/);
 });

@@ -1,13 +1,12 @@
 -- DRAFT, NOT APPLIED. KEEPITIL 2.0 T7: a post-event recap (organizer photos + playlist link).
--- A waiting photo sits in the PRIVATE event-media bucket under recap/<uid>/. Approving copies it to the public chat-images bucket and publishes the public.event_media row,
--- so the event Gallery shows it. Two new tables (no API-role access), seven functions, three storage.objects policies for the recap/ prefix; no existing object changes.
+-- A waiting photo sits in the PRIVATE event-media bucket under recap/<uid>/<event slug>/.
+-- Only a signed-in (not anonymous) owner of that event can upload there, .jpg names only; recording it also needs a real image/jpeg of at most 5 MB. Approving copies it to the public chat-images bucket and publishes the public.event_media row,
+-- so the event Gallery shows it. Two new tables (no API-role access), eight functions, three storage.objects policies for the recap/ prefix; no existing object changes.
 -- Needs public.kil_reg_open_event. Rollback: 20261231170000_event_recap.rollback.sql.
 begin;
 do $g$ begin
   if not exists (select 1 from storage.buckets where id = 'event-media' and not public) then raise exception 'event-media must exist and be private'; end if;
 end $g$;
-create policy "kil recap pending upload own folder" on storage.objects for insert to authenticated
-  with check (bucket_id = 'event-media' and (storage.foldername(name))[1] = 'recap' and (storage.foldername(name))[2] = auth.uid()::text);
 create policy "kil recap pending read own or admin" on storage.objects for select to authenticated
   using (bucket_id = 'event-media' and (storage.foldername(name))[1] = 'recap' and ((storage.foldername(name))[2] = auth.uid()::text or public.is_admin()));
 create policy "kil recap pending delete own or admin" on storage.objects for delete to authenticated
@@ -31,6 +30,21 @@ returns bigint language sql stable security definer set search_path = '' as $$
    where e.id = public.kil_reg_open_event(p_slug) and coalesce(e.password_protected, false) = false and e.event_password_hash is null and e.starts_at <= now()
 $$;
 revoke all on function public.kil_recap_event(text) from public, anon, authenticated;
+
+-- the storage policy asks this: may the caller put recap files under this event?
+create or replace function public.kil_recap_can_upload(p_slug text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and coalesce(public.kil_row_owned(public.kil_recap_event(p_slug)), false)
+$$;
+revoke all on function public.kil_recap_can_upload(text) from public, anon, authenticated;
+grant execute on function public.kil_recap_can_upload(text) to authenticated;
+create policy "kil recap pending upload own event" on storage.objects for insert to authenticated
+  with check (bucket_id = 'event-media'
+    and (auth.jwt() ->> 'is_anonymous')::boolean is not true
+    and array_length(storage.foldername(name), 1) = 3
+    and (storage.foldername(name))[1] = 'recap' and (storage.foldername(name))[2] = auth.uid()::text
+    and name ~ '/[a-z0-9][a-z0-9._-]{0,120}\.jpg$'
+    and public.kil_recap_can_upload((storage.foldername(name))[3]));
 
 -- everyone gets the playlist and the organizer's profile to follow; only the organizer and admins get the photo list (published ones show in the Gallery)
 create or replace function public.kil_recap_get(p_slug text)
@@ -67,7 +81,11 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare v_id bigint := public.kil_recap_event(p_slug); v_media bigint;
 begin
   if v_id is null or auth.uid() is null or not public.kil_row_owned(v_id) then return jsonb_build_object('error', 'forbidden'); end if;
-  if p_path is null or p_path !~ ('^recap/' || auth.uid()::text || '/[a-z0-9][a-z0-9._-]{0,120}$') then return jsonb_build_object('error', 'bad_file'); end if;
+  if p_path is null or p_path !~ ('^recap/' || auth.uid()::text || '/' || p_slug || '/[a-z0-9][a-z0-9._-]{0,120}\.jpg$') then return jsonb_build_object('error', 'bad_file'); end if;
+  if not exists (select 1 from storage.objects o where o.bucket_id = 'event-media' and o.name = p_path
+                   and o.metadata ->> 'mimetype' = 'image/jpeg' and (o.metadata ->> 'size')::bigint between 1 and 5242880) then
+    return jsonb_build_object('error', 'bad_file'); end if;
+  if exists (select 1 from public.event_media m where m.media_url = p_path) then return jsonb_build_object('error', 'bad_file'); end if;
   perform 1 from public.events e where e.id = v_id for update;
   if (select count(*) from public.event_recap_photos p where p.event_id = v_id) >= 10 then return jsonb_build_object('error', 'too_many'); end if;
   insert into public.event_media (event_slug, kind, media_url, author_handle, status) values (p_slug, 'image', p_path, public.my_handle(), 'pending_upload') returning id into v_media;

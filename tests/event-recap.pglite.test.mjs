@@ -14,6 +14,7 @@ const A = '11111111-1111-1111-1111-111111111111', B = '22222222-2222-2222-2222-2
 const STANDIN = `
 create role anon; create role authenticated; create schema auth;
 create function auth.uid() returns uuid language sql stable as $f$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $f$;
+create function auth.jwt() returns jsonb language sql stable as $f$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $f$;
 grant usage on schema auth, public to anon, authenticated;
 create table public.events (id bigint generated always as identity primary key, title text default 'Night', slug text unique, submitted_by uuid, status text default 'published', password_protected boolean default false, event_password_hash text, starts_at timestamptz default now() - interval '1 day');
 create table public.event_media (id bigint generated always as identity primary key, event_slug text not null, kind text not null default 'image', media_url text, author_handle text, status text not null, created_at timestamptz default now());
@@ -27,7 +28,7 @@ create function public.kil_row_owned(p bigint) returns boolean language sql stab
 create function public.is_admin() returns boolean language sql stable as $f$ select auth.uid() = '${ADM}'::uuid $f$;
 create schema storage; grant usage on schema storage to anon, authenticated;
 create table storage.buckets (id text primary key, public boolean); insert into storage.buckets values ('event-media', false);
-create table storage.objects (bucket_id text, name text); alter table storage.objects enable row level security; grant select, insert, delete on storage.objects to anon, authenticated;
+create table storage.objects (bucket_id text, name text, metadata jsonb); alter table storage.objects enable row level security; grant select, insert, delete on storage.objects to anon, authenticated;
 create function storage.foldername(n text) returns text[] language sql immutable as $f$ select (string_to_array(n, '/'))[1:array_length(string_to_array(n, '/'), 1) - 1] $f$;
 create function public.my_handle() returns text language sql stable as $f$ select 'ana'::text $f$;
 `;
@@ -39,8 +40,11 @@ async function call(db, uid, q, args = []) {
   try { return (await db.query(q, args)).rows[0].r; } finally { await db.exec('reset role'); }
 }
 const get = (db, uid, slug = 'over') => call(db, uid, 'select public.kil_recap_get($1) as r', [slug]);
-const priv = (uid, n = 1) => `recap/${uid}/p${n}.jpg`;
-const add = (db, uid, u = priv(uid), slug = 'over') => call(db, uid, 'select public.kil_recap_add($1,$2) as r', [slug, u]);
+const priv = (uid, n = 1, slug = 'over') => `recap/${uid}/${slug}/p${n}.jpg`;
+const file = (db, name, mimetype = 'image/jpeg', size = 1000) => db.query("insert into storage.objects values ('event-media', $1, $2::jsonb)", [name, JSON.stringify({ mimetype, size })]);
+const record = (db, uid, u, slug = 'over') => call(db, uid, 'select public.kil_recap_add($1,$2) as r', [slug, u]);
+/* what the page does: the file is in storage, then it is recorded */
+async function add(db, uid, u = priv(uid), slug = 'over') { await file(db, u); return record(db, uid, u, slug); }
 
 test('only the organizer of a public event that has started adds a playlist and photos from their own folder', { skip }, async () => {
   const db = await fresh();
@@ -70,13 +74,35 @@ test('photos wait for an admin; visitors never get the photo list', { skip }, as
   assert.deepEqual(await approve(ADM), { error: 'not_waiting' }); assert.deepEqual((await q(ADM)).rows, []);
   await db.exec('set role anon'); await assert.rejects(db.query('select * from public.event_recap_photos'), /permission denied/); await db.exec('reset role');
 });
-test('the private files: only the uploader and admins see them, nobody else writes into a folder', { skip }, async () => {
+test('upload to the private path: a signed-in, non-anonymous owner of that event only; only they and admins see the file', { skip }, async () => {
   const db = await fresh();
-  const as = async (uid, sql) => { await db.query("select set_config('request.jwt.claim.sub', $1, false)", [uid || '']); await db.exec(uid ? 'set role authenticated' : 'set role anon'); try { return (await db.query(sql)).rows; } finally { await db.exec('reset role'); } };
-  const put = (uid, owner = uid) => as(uid, `insert into storage.objects values ('event-media', '${priv(owner)}')`);
-  await put(A); await assert.rejects(put(B, A), /row-level security/); await assert.rejects(put(null, A), /row-level security/);
+  const as = async (uid, sql, claims = {}) => {
+    await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)", [uid || '', JSON.stringify(claims)]);
+    await db.exec(uid ? 'set role authenticated' : 'set role anon');
+    try { return (await db.query(sql)).rows; } finally { await db.exec('reset role'); }
+  };
+  const put = (uid, name, claims) => as(uid, `insert into storage.objects values ('event-media', '${name}')`, claims);
+  const no = /row-level security/;
+  await put(A, priv(A)); await put(A, priv(A, 2), { is_anonymous: false });
+  await assert.rejects(put(A, priv(A, 3), { is_anonymous: true }), no, 'anonymous session');
+  await assert.rejects(put(null, priv(A, 4)), no, 'signed out');
+  await assert.rejects(put(B, priv(B)), no, 'not the owner of the event');
+  await assert.rejects(put(B, priv(A, 5)), no, 'someone else folder');
+  await assert.rejects(put(A, priv(A, 1, 'soon')), no, 'not started');
+  await assert.rejects(put(A, priv(A, 1, 'nope')), no, 'no such event');
+  await assert.rejects(put(A, `recap/${A}/loose.jpg`), no, 'no event folder');
+  await assert.rejects(put(A, `recap/${A}/over/x.mp4`), no, 'not a jpg name');
   const see = async (uid) => (await as(uid, 'select name from storage.objects')).length;
-  assert.equal(await see(null), 0); assert.equal(await see(B), 0); assert.equal(await see(A), 1); assert.equal(await see(ADM), 1);
+  assert.equal(await see(null), 0); assert.equal(await see(B), 0); assert.equal(await see(A), 2); assert.equal(await see(ADM), 2);
+});
+test('only a real jpeg of at most 5 MB in this event folder is recorded, once', { skip }, async () => {
+  const db = await fresh(); const bad = { error: 'bad_file' };
+  assert.deepEqual(await record(db, A, priv(A)), bad, 'no such file');
+  await file(db, priv(A, 2), 'video/mp4'); assert.deepEqual(await record(db, A, priv(A, 2)), bad);
+  await file(db, priv(A, 3), 'image/jpeg', 5242881); assert.deepEqual(await record(db, A, priv(A, 3)), bad);
+  await file(db, priv(A, 4, 'soon')); assert.deepEqual(await record(db, A, priv(A, 4, 'soon')), bad, 'another event folder');
+  await file(db, priv(A, 5), 'image/jpeg', 5242880); assert.equal((await record(db, A, priv(A, 5))).ok, true);
+  assert.deepEqual(await record(db, A, priv(A, 5)), bad);
 });
 test('ten photos at most; the organizer or an admin removes one; rollback keeps the media rows', { skip }, async () => {
   const db = await fresh(); let id;

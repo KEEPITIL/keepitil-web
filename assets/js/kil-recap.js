@@ -37,7 +37,7 @@
         return uid().then(function (u) {
           if (!u) return { error: 'signed_out' };
           return Promise.resolve((opts.shrink || shrink)(file)).then(function (blob) {
-            var path = 'recap/' + u + '/' + name();
+            var path = 'recap/' + u + '/' + slug + '/' + name();
             return Promise.resolve(sb.storage.from(PRIVATE).upload(path, blob, { contentType: 'image/jpeg' })).then(function (res) {
               return res.error ? { error: 'upload' } : call('kil_recap_add', { p_slug: slug, p_path: path });
             });

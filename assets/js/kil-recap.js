@@ -26,43 +26,90 @@
   var PRIVATE = 'event-media', PUBLIC = 'chat-images';
   /* the server side of a photo: shared by the event page and the review list */
   function tools(sb, opts) {
+    var who, gen = 0, urls = [], URLs = opts.URL || root.URL;
     function call(name, args) { return Promise.resolve(sb.rpc(name, args)).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }); }
-    function uid() { return Promise.resolve(sb.auth.getSession()).then(function (r) { var u = r && r.data && r.data.session && r.data.session.user; return u ? u.id : ''; }); }
+    function uid() { return Promise.resolve(sb.auth.getSession()).then(function (r) { var u = r && r.data && r.data.session && r.data.session.user; return u ? u.id : ''; }, function () { return ''; }); }
     function name() { return Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg'; }
     function failed() { return { error: 'failed' }; }
-    function drop(path) { return path ? Promise.resolve(sb.storage.from(PRIVATE).remove([path])).then(function () {}, function () {}) : Promise.resolve(); }
-    return {
-      call: call,
+    /* storage refuses to delete a file a photo still points at, so deleting after any failure is safe */
+    function drop(bucket, path) { return path ? Promise.resolve(sb.storage.from(bucket).remove([path])).then(function () {}, function () {}) : Promise.resolve(); }
+    /* who is signed in: a sign-out or account switch starts a new generation and takes back what the last one was shown */
+    var t = {
+      call: call, uid: uid, onswitch: function () {},
+      gen: function () { return gen; },
+      see: function (id) {
+        if (who === undefined || id === who) { who = id; return false; }
+        who = id; gen++; urls.splice(0).forEach(function (x) { URLs.revokeObjectURL(x); }); t.onswitch(); return true;
+      },
+      drop: drop,
       upload: function (slug, file) {
+        var path = '';
         return uid().then(function (u) {
           if (!u) return { error: 'signed_out' };
           return Promise.resolve((opts.shrink || shrink)(file)).then(function (blob) {
-            var path = 'recap/' + u + '/' + slug + '/' + name();
+            path = 'recap/' + u + '/' + slug + '/' + name();
             return Promise.resolve(sb.storage.from(PRIVATE).upload(path, blob, { contentType: 'image/jpeg' })).then(function (res) {
               return res.error ? { error: 'upload' } : call('kil_recap_add', { p_slug: slug, p_path: path });
             });
           });
-        }).then(function (r) { return r || failed(); }, failed);
+        }).then(function (r) { return r || failed(); }, failed).then(function (r) { return r.ok ? r : drop(PRIVATE, path).then(function () { return r; }); });
       },
+      /* claim first (the server notes where the copy will go), then copy, then publish; a copy that did not get published is deleted */
       approve: function (p) {
+        var g = gen, copy = '';
+        function same() { if (g !== gen) throw new Error('account changed'); }
         return uid().then(function (u) {
-          return Promise.resolve(sb.storage.from(PRIVATE).download(p.url)).then(function (d) {
-            if (!u || d.error) return null;
-            var path = u + '/event-recaps/' + name(), bucket = sb.storage.from(PUBLIC);
-            return Promise.resolve(bucket.upload(path, d.data, { contentType: 'image/jpeg' })).then(function (res) {
-              if (res.error) return null;
-              return call('kil_recap_approve', { p_id: p.id, p_url: bucket.getPublicUrl(path).data.publicUrl }).then(function (r) { return r && r.ok ? drop(r.path).then(function () { return r; }) : r; });
+          if (!u) return null;
+          var path = u + '/event-recaps/' + name(), bucket = sb.storage.from(PUBLIC);
+          return call('kil_recap_claim', { p_id: p.id, p_path: path }).then(function (c) {
+            if (!c || !c.ok) return c;
+            same();
+            return Promise.resolve(sb.storage.from(PRIVATE).download(c.path)).then(function (d) {
+              if (d.error) return null;
+              same(); copy = path;
+              return Promise.resolve(bucket.upload(path, d.data, { contentType: 'image/jpeg' })).then(function (res) {
+                if (res.error) return null;
+                same();
+                return call('kil_recap_approve', { p_id: p.id, p_url: bucket.getPublicUrl(path).data.publicUrl }).then(function (r) { return r && r.ok ? drop(PRIVATE, r.path).then(function () { return r; }) : r; });
+              });
             });
           });
-        }).then(function (r) { return r || failed(); }, failed);
+        }).then(function (r) { return r || failed(); }, failed).then(function (r) { return r.ok ? r : drop(PUBLIC, copy).then(function () { return r; }); });
       },
-      remove: function (p) { return call('kil_recap_remove', { p_id: p.id }).then(function (r) { return r && r.ok ? drop(r.path).then(function () { return r; }) : r || failed(); }); },
-      /* a waiting photo has no public address: ask for a short-lived signed one */
+      remove: function (p) {
+        return call('kil_recap_remove', { p_id: p.id }).then(function (r) {
+          return r && r.ok ? drop(PRIVATE, r.path).then(function () { return drop(PUBLIC, r.public_path); }).then(function () { return r; }) : r || failed();
+        });
+      },
+      /* a waiting photo has no public address: show a local copy that is revoked when the account changes */
       show: function (img, url) {
         if (/^https:\/\//.test(url)) { img.src = url; return; }
-        Promise.resolve(sb.storage.from(PRIVATE).createSignedUrl(url, 600)).then(function (r) { if (r && r.data && r.data.signedUrl) img.src = r.data.signedUrl; }, function () {});
+        var g = gen;
+        Promise.resolve(sb.storage.from(PRIVATE).download(url)).then(function (d) {
+          if (!d || d.error || g !== gen) return;
+          var x = URLs.createObjectURL(d.data); urls.push(x); img.src = x;
+        }).catch(function () {});
       }
     };
+    return t;
+  }
+  /* draw what the server answers, but only for the account that asked; wipe and ask again when the account changes */
+  function guarded(sb, t, host, ask, draw) {
+    function load() {
+      return t.uid().then(function (u) {
+        t.see(u); var g = t.gen();
+        return ask().then(function (d) {
+          return t.uid().then(function (now) {
+            if (g !== t.gen()) return;
+            if (t.see(now)) return load();
+            return draw(d);
+          });
+        });
+      });
+    }
+    t.onswitch = function () { host.textContent = ''; setTimeout(load, 0); };
+    if (sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(function (e, s) { t.see(s && s.user ? s.user.id : ''); });
+    return load;
   }
   function photo(doc, t, p, review, msg, reload, label) {
     var li = el(doc, 'li', 'rc-photo');
@@ -84,10 +131,10 @@
     opts = opts || {};
     if (!on() || !host || !sb || typeof sb.rpc !== 'function') return Promise.resolve();
     var doc = host.ownerDocument, t = tools(sb, opts);
-    function load() {
-      return t.call('kil_recap_queue', {}).then(function (d) {
+    var load = guarded(sb, t, host, function () { return t.call('kil_recap_queue', {}); }, function (d) {
         host.textContent = '';
         if (!d || !d.ok) { host.appendChild(el(doc, 'p', 'rc-msg', 'Sign in with a KEEPITIL team account to review recap photos.')); return; }
+        (d.stale || []).forEach(function (path) { t.drop('chat-images', path); }); /* public copies whose deletion did not finish earlier */
         if (!d.rows.length) { host.appendChild(el(doc, 'p', 'rc-msg', 'Nothing is waiting.')); return; }
         var msg = el(doc, 'p', 'rc-msg', ''); msg.setAttribute('role', 'status');
         var ul = list(doc);
@@ -96,8 +143,7 @@
           ul.appendChild(photo(doc, t, p, true, msg, load, a));
         });
         host.appendChild(ul); host.appendChild(msg);
-      });
-    }
+    });
     return load();
   }
 
@@ -137,8 +183,9 @@
         file.addEventListener('change', function () {
           var files = [].slice.call(file.files || [], 0, 10); if (!files.length) return;
           file.disabled = true; msg.textContent = 'Uploading…';
-          var bad = '';
-          files.reduce(function (chain, one) { return chain.then(function () { return t.upload(slug, one).then(function (r) { if (r.error) bad = r.error; }); }); }, Promise.resolve()).then(function () {
+          var bad = '', g = t.gen();
+          files.reduce(function (chain, one) { return chain.then(function () { return g === t.gen() && t.upload(slug, one).then(function (r) { if (r.error) bad = r.error; }); }); }, Promise.resolve()).then(function () {
+            if (g !== t.gen()) return;
             note = bad === 'too_many' ? 'This recap already has 10 photos.' : bad ? 'Some photos did not upload.' : 'Uploaded. Waiting for review.';
             return load();
           });
@@ -148,7 +195,7 @@
       (d.photos || []).forEach(function (p) { ul.appendChild(photo(doc, t, p, d.can_review, msg, load)); });
       host.appendChild(ul); host.appendChild(msg);
     }
-    function load() { return call('kil_recap_get', { p_slug: slug }).then(draw); }
+    var load = guarded(sb, t, host, function () { return call('kil_recap_get', { p_slug: slug }); }, draw);
     return load();
   }
 

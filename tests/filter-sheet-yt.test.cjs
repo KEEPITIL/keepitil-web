@@ -45,9 +45,9 @@ function boot(width) {
     function gotoMonth(m){activeMonth=m;calls.push('month:'+m);} function setCat(c){activeCat=c;activeGenre='';calls.push('cat:'+c);} function setGenre(g){activeGenre=g;calls.push('genre:'+g);}
     function locMenuOpen(){areaOpened++;}
     function showAllEvents(){ selState=null; selCounty={}; selCity={}; selWhen=''; selPrice=''; selVenue=''; activeCat=''; activeGenre=''; activeMonth=MONTHS[0]; buildMonths(); buildGenres(); }   /* the real one lives in index.html (tests/discover-followups.test.cjs) */
-    var selWhen='', selPrice='', selVenue='', WHEN_OPTS=[['','Any date'],['weekend','This weekend']], PRICE_OPTS=[['','Any price'],['free','Free']];
+    var selWhen='', selPrice='', selVenue='', selVibe='', WHEN_OPTS=[['','Any date'],['weekend','This weekend']], PRICE_OPTS=[['','Any price'],['free','Free']];
     function optLabel(list,v){ for(var i=0;i<list.length;i++){ if(list[i][0]===v) return list[i][1]; } return ''; }
-    function KF2(){ return null; } function venueScope(){ return []; } function priceKnown(){ return false; } function kilDefaultArea(){ return ''; } function buildExtras(){}
+    function vibeOpts(){ return []; } function KF2(){ return null; } function venueScope(){ return []; } function priceKnown(){ return false; } function kilDefaultArea(){ return ''; } function buildExtras(){}
     function setWhen(k){selWhen=k;calls.push('when:'+k);} function setPrice(k){selPrice=k;} function setVenue(v){selVenue=v;}
     function buildMonths(){calls.push('buildMonths');} function buildGenres(){calls.push('buildGenres');} function buildMustSee(){} function buildRecent(){} function buildDays(){calls.push('buildDays');}
   `);

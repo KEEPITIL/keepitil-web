@@ -26,6 +26,8 @@ const PINS = [   // append-only: [stamp, sha1 of keepitil-shell.js with LF line 
   ['20261221b', '08f849eaad429f2f4e9f2b34c8ca52847a548e36'],   // nav logo box reserved (width/height + aspect-ratio 3/2): a late-loading logo PNG no longer pushes DISCOVER 66px right (Muse via KODE 12-21)
   ['20261230a', 'c43211c5fe6d171c8f896c3db6aa559a3f403b0d'],   // phone footer social icons + Install 44px (the 24px floor sat after the 44px phone rule); radio sheet reaches phone web (Joe via KODE 12-30, audit D5/D9)
   ['20261230b', '9b153a74ac626d1999408e21cce5fb9e8f2ab363'],   // the shell loads /assets/js/kil-app.js inside the KEEPITIL iOS app only (html.kil-app / KeepitilApp UA; keepitil-app #103, KODE 12-30)
+  ['20261230c', '592ab50790250dcb1beb340667343ff4a835bb3f'],   // kil-app.js load fallback (one retry, then unhide; 8 s start timer) + kil-app.js stamp matches the shell (Duet #753 nits, KODE 12-30)
+  ['20261230d', '752270b51919ef8bddead340cdd592fb540e9cce'],   // kil-app.js load fails CLOSED: page stays hidden, Couldn't-load screen + Try again (reload); late load recovers (Duet #756, KODE 12-30)
 ];
 const hash = () => crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'keepitil-shell.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 

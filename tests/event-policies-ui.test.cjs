@@ -89,7 +89,7 @@ test('event page wiring: the policy slot sits above the description and tickets;
   assert.match(EVT, /<script src="\/assets\/js\/kil-event-policies\.js\?v=h[0-9a-f]{8}"><\/script>\n<script src="\/assets\/js\/event-page\.js/);
   const slot = EVT.indexOf('id="ev-policy"'), tix = EVT.indexOf('id="sec-tickets"');
   assert.ok(slot > 0 && slot < tix, 'policy line comes before the ticket card (and its Buy button)');
-  assert.match(EVJS, /if\(window\.KilEventPolicies && !x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\);/);
+  assert.match(EVJS, /if\(window\.KilEventPolicies\)\{ if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\); else window\.KilEventPolicies\.check\(sb, ev\.slug\); \}/, 'the policy line is drawn only for KEEPITIL events; imported ones get the delivery answer only (check draws nothing)');
 });
 
 test('NEGATIVE CONTROL: a wizard that always sends the keys, or an always-visible block, fails the wiring check', () => {

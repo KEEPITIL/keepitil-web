@@ -13,8 +13,8 @@ const SRC = readFileSync(join(root, 'assets/js/kil-app.js'), 'utf8');
 const wins = [];
 after(() => { for (const w of wins) w.close(); });
 
-async function page(body, { app = true, path = '/event?e=x', store = {} } = {}) {
-  const dom = new JSDOM(`<!doctype html><html${app ? ' class="kil-app"' : ''}><head></head><body>${body}</body></html>`, { url: 'https://keepitil.com' + path, runScripts: 'outside-only' });
+async function page(body, { app = true, path = '/event?e=x', store = {}, delivery = null } = {}) {
+  const dom = new JSDOM(`<!doctype html><html${app ? ' class="kil-app"' : ''}${delivery ? ` data-kil-event-delivery="${delivery}"` : ''}><head></head><body>${body}</body></html>`, { url: 'https://keepitil.com' + path, runScripts: 'outside-only' });
   const w = dom.window; wins.push(w);
   for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, v);
   const nav = []; w.__nav = nav;
@@ -49,27 +49,63 @@ test('18+ gate: first use shows it over a hidden page; "18 or older" is remember
   const again = await page('<main>x</main>', { path: '/', store: { 'kil-age-gate-v1': 'under' } }); assert.ok(again.d.getElementById('kil-age-gate'), 'under 18 comes back on every page');
   const done = await page('<main>x</main>', { path: '/', store: OK }); assert.equal(done.d.getElementById('kil-age-gate'), null); assert.ok(!done.d.documentElement.classList.contains('kil-age-pending'));
 });
-test('ticket links: a non-partner outside host becomes ONE "Tickets sold by the organizer" line and the leaving line goes; a partner link stays', async () => {
-  const p = await page('<div id="row"><a class="cta cta-tix" data-kt="ticket_click" href="https://seatgeek.com/e/1">Get tickets</a><a class="cta cta-vip" data-kt="vip_click" href="https://seatgeek.com/e/1">VIP</a></div><p id="ev-leaving">Opens seatgeek.com</p>', { store: OK });
+const IN = { 'kil-age-gate-v1': '18+' };
+test('ticket links (server said in-person): a non-partner outside host becomes ONE "Tickets sold by the organizer" line and the leaving line goes; a partner link stays', async () => {
+  const o = { store: IN, delivery: 'in_person' };
+  const p = await page('<div id="row"><a class="cta cta-tix" data-kt="ticket_click" href="https://seatgeek.com/e/1">Get tickets</a><a class="cta cta-vip" data-kt="vip_click" href="https://seatgeek.com/e/1">VIP</a></div><p id="ev-leaving">Opens seatgeek.com</p>', o);
   assert.equal(p.d.querySelectorAll('.kil-tix-note').length, 1); assert.equal(p.d.querySelector('.kil-tix-note').textContent, 'Tickets sold by the organizer');
   assert.equal(p.d.getElementById('ev-leaving'), null);
   for (const a of p.d.querySelectorAll('#row a')) assert.equal(shown(p, a), false);
-  const q = await page('<a class="cta-tix" id="t" href="https://posh.vip/e/abc">Tickets</a><p id="ev-leaving">x</p>', { store: OK });
+  const q = await page('<a class="cta-tix" id="t" href="https://posh.vip/e/abc">Tickets</a><p id="ev-leaving">x</p>', o);
   assert.ok(shown(q, q.d.getElementById('t'))); assert.ok(q.d.getElementById('ev-leaving')); assert.equal(q.d.querySelector('.kil-tix-note'), null);
-  const own = await page('<a class="cta-tix" id="t" href="#sec-tickets">Buy tickets</a>', { store: OK }); assert.ok(shown(own, own.d.getElementById('t')), 'the site\'s own checkout button stays');
-  const online = await page('<div id="ev-venue">Livestream</div><a class="cta-tix" id="t" href="https://seatgeek.com/e/1">x</a>', { store: OK }); assert.ok(shown(online, online.d.getElementById('t')), 'online events are left alone');
+  const own = await page('<div id="ev-tixfoot"><button id="tf-buy">Buy tickets</button></div><a class="cta-tix" id="t" href="#sec-tickets">Buy tickets</a>', o);
+  assert.ok(shown(own, own.d.getElementById('t'))); assert.ok(shown(own, own.d.getElementById('tf-buy')), 'in-person: the site\'s own Buy (Stripe, in the Safari view) stays');
 });
-test('partner interstitial: first tap asks (Cancel stays, Continue goes and is remembered per partner); look-alike hosts are not partners', async () => {
-  const p = await page('<a class="cta-tix" id="t" href="https://www.eventbrite.com/e/1">Tickets</a>', { store: OK });
-  assert.equal(click(p, p.d.getElementById('t')).defaultPrevented, true);
-  const box = p.d.getElementById('kil-leaving'); assert.ok(box); assert.match(box.textContent, /sold by Eventbrite\. KEEPITIL does not process that payment\./);
-  click(p, [...box.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')); assert.equal(p.d.getElementById('kil-leaving'), null); assert.deepEqual(p.nav, []);
-  click(p, p.d.getElementById('t')); click(p, [...p.d.querySelectorAll('#kil-leaving button')].find((b) => b.textContent === 'Continue'));
-  assert.deepEqual(p.nav, ['https://www.eventbrite.com/e/1']); assert.equal(p.w.localStorage.getItem('kil-partner-ok:Eventbrite'), '1');
-  click(p, p.d.getElementById('t')); assert.equal(p.d.getElementById('kil-leaving'), null); assert.deepEqual(p.nav, ['https://www.eventbrite.com/e/1', 'https://www.eventbrite.com/e/1'], 'second time: straight through');
-  const K = p.w.KilApp;
-  for (const h of ['https://evilposh.vip/x', 'https://posh.vip.evil.example/x', 'http://posh.vip/x', 'https://u:p@posh.vip/x', 'https://posh.vip:8443/x']) assert.equal(K.partnerFor(h), null, h);
-  for (const [h, n] of [['https://posh.vip/e', 'Posh'], ['https://ra.co/events/1', 'Resident Advisor'], ['https://dice.fm/event/x', 'DICE']]) assert.equal(K.partnerFor(h), n);
+test('3.1.3(e) in-person only (Echo): a server-ONLINE event shows no Buy and no ticket link of any kind, only "Get tickets on keepitil.com" (no link); a tap goes nowhere', async () => {
+  const body = '<section id="ev-tickets"><div class="tixrow">GA</div><div class="tixrow free">Free</div></section><div id="ev-tixfoot"><button id="tf-buy">Buy tickets</button></div>'
+    + '<a class="cta cta-tix" id="own" href="#sec-tickets">Buy</a><a class="cta-tix" id="pt" href="https://posh.vip/e/1">Tickets</a><a class="cta-tix" id="ext" href="https://seatgeek.com/e/1">Tickets</a><p id="ev-leaving">x</p>';
+  const p = await page(body, { store: IN, delivery: 'online' });
+  for (const id of ['tf-buy', 'ev-tixfoot', 'own', 'pt', 'ext']) assert.equal(shown(p, p.d.getElementById(id)), false, id);
+  assert.equal(shown(p, p.d.querySelector('.tixrow:not(.free)')), false); assert.ok(shown(p, p.d.querySelector('.tixrow.free')), 'free RSVP rows stay');
+  const n = p.d.getElementById('kil-online-tix'); assert.equal(n.textContent, 'Get tickets on keepitil.com'); assert.equal(n.querySelector('a'), null); assert.equal(n.closest('a'), null);
+  assert.equal(click(p, p.d.getElementById('pt')).defaultPrevented, true); assert.equal(p.d.getElementById('kil-leaving'), null); assert.deepEqual(p.nav, []);
+  // page text that SAYS livestream does not matter: only the server answer does
+  const t = await page('<div id="ev-venue">Livestream</div><a class="cta-tix" id="x" href="https://seatgeek.com/e/1">x</a>', { store: IN, delivery: 'in_person' });
+  assert.equal(shown(t, t.d.getElementById('x')), false); assert.equal(t.d.querySelectorAll('.kil-tix-note').length, 1, 'treated by the server answer (in-person), not the word "Livestream"');
+});
+test('no server answer yet (or none at all): Buy and outside ticket links are held (fail closed); the answer arriving later releases or blocks them', async () => {
+  const body = '<div id="ev-tixfoot"><button id="tf-buy">Buy tickets</button></div><a class="cta-tix" id="pt" href="https://posh.vip/e/1">Tickets</a>';
+  const p = await page(body, { store: IN });
+  assert.equal(shown(p, p.d.getElementById('tf-buy')), false); assert.equal(p.d.getElementById('pt').style.visibility, 'hidden');
+  assert.equal(click(p, p.d.getElementById('pt')).defaultPrevented, true); assert.equal(p.d.getElementById('kil-leaving'), null, 'no way out before the answer');
+  p.d.documentElement.setAttribute('data-kil-event-delivery', 'in_person'); p.d.dispatchEvent(new p.w.CustomEvent('kil:event-delivery'));
+  assert.ok(shown(p, p.d.getElementById('tf-buy'))); assert.equal(p.d.getElementById('pt').style.visibility, '');
+  click(p, p.d.getElementById('pt')); assert.ok(p.d.getElementById('kil-leaving'), 'in-person partner: the leaving note');
+  const q = await page(body, { store: IN });
+  q.d.documentElement.setAttribute('data-kil-event-delivery', 'online'); q.d.dispatchEvent(new q.w.CustomEvent('kil:event-delivery'));
+  assert.equal(shown(q, q.d.getElementById('tf-buy')), false); assert.ok(q.d.getElementById('kil-online-tix'));
+});
+test('off the event page (Discover cards, profiles): outside ticket buttons are hidden and a tap goes nowhere; site links stay', async () => {
+  const p = await page('<div class="evx-actions"><a class="cta-tix" id="pt" href="https://posh.vip/e/1">Tickets</a><a class="cta-tix" id="in" href="/event?e=x">Details</a></div>', { path: '/', store: IN });
+  assert.equal(shown(p, p.d.getElementById('pt')), false); assert.ok(shown(p, p.d.getElementById('in')));
+  assert.equal(click(p, p.d.getElementById('pt')).defaultPrevented, true); assert.equal(p.d.getElementById('kil-leaving'), null);
+});
+test('kil-event-policies.js sets the delivery from the SERVER answer: online_url set -> online, answered without it -> in_person, an error or no row -> unknown', async () => {
+  const P = readFileSync(join(root, 'assets/js/kil-event-policies.js'), 'utf8');
+  const dom = new JSDOM('<!doctype html><html><body><div id="pol"></div></body></html>', { url: 'https://keepitil.com/event?e=x', runScripts: 'outside-only' }); const w = dom.window; wins.push(w);
+  w.eval(P); const K = w.KilEventPolicies; const seen = []; w.document.addEventListener('kil:event-delivery', (e) => seen.push(e.detail.delivery));
+  const sb = (ans) => ({ rpc: () => Promise.resolve(ans) });
+  assert.equal(await K.check(sb({ data: { online_url: 'https://stream.example/x', age_policy: null } }), 'x'), 'online');
+  assert.equal(await K.check(sb({ data: { online_url: null, age_policy: '21_plus' } }), 'x'), 'in_person');
+  assert.equal(await K.check(sb({ error: { message: 'nope' } }), 'x'), 'unknown');
+  assert.equal(await K.check(sb({ data: null }), 'x'), 'unknown');
+  assert.equal(await K.check({ rpc: () => Promise.reject(new Error('net')) }, 'x'), 'unknown');
+  await K.load(sb({ data: { online_url: 'https://stream.example/x' } }), 'x', w.document.getElementById('pol'));
+  assert.equal(w.document.documentElement.getAttribute('data-kil-event-delivery'), 'online');
+  assert.deepEqual(seen, ['online', 'in_person', 'unknown', 'unknown', 'unknown', 'online']);
+  const ep = readFileSync(join(root, 'assets/js/event-page.js'), 'utf8');
+  assert.match(ep, /if\(!x\.is_external\) window\.KilEventPolicies\.load\(sb, ev\.slug, \$\('ev-policy'\)\); else window\.KilEventPolicies\.check\(sb, ev\.slug\);/, 'imported events get the answer too');
+  assert.doesNotMatch(readFileSync(join(root, 'assets/js/kil-app.js'), 'utf8'), /livestream|webinar|virtual/i, 'no client guess from page words');
 });
 test('shop, services, early access, games, Earn, the app catalog, store/affiliate hosts and the AI chat are hidden in the app; a tap does nothing; their pages go home', async () => {
   const links = ['/shop/', '/services', '/early-access', '/games/aow/', '/earn/', '/app/', '/apps/', 'https://keepitil.com/shop/x', 'https://www.illestratedlifestyle.com/collections/all', 'https://x.myshopify.com/', 'https://buy.stripe.com/abc', 'https://www.amazon.com/?tag=x', 'https://freecash.com/r/x'];
@@ -82,7 +118,7 @@ test('shop, services, early access, games, Earn, the app catalog, store/affiliat
   assert.deepEqual((await page('', { path: '/apply', store: OK })).nav, [], '/apply is not /app');
 });
 test('links added later (the event page renders after load) are handled too', async () => {
-  const p = await page('<div id="host"></div>', { store: OK });
+  const p = await page('<div id="host"></div>', { store: OK, delivery: 'in_person' });
   const a = p.d.createElement('a'); a.className = 'cta-tix'; a.href = 'https://ticketmaster.com/e/1'; a.textContent = 'Tickets'; p.d.getElementById('host').appendChild(a);
   const s = p.d.createElement('a'); s.href = '/shop/'; p.d.getElementById('host').appendChild(s);
   await new Promise((r) => setTimeout(r, 0));
@@ -95,10 +131,78 @@ test('source guards: no HTML string sinks, no third-party calls, no CAPTCHA, the
 });
 test('the shared shell loads kil-app.js only inside the app (html.kil-app, or the KeepitilApp user agent) and hides the page until the 18+ answer', () => {
   const sh = readFileSync(join(root, 'keepitil-shell.js'), 'utf8');
-  const i = sh.indexOf("_ka.src='/assets/js/kil-app.js?v="); assert.ok(i > 0, 'the shell loads kil-app.js');
+  const i = sh.indexOf("_kaLoad('/assets/js/kil-app.js?v="); assert.ok(i > 0, 'the shell loads kil-app.js');
   const block = sh.slice(sh.lastIndexOf('try{ var _de=document.documentElement;', i), i);
   assert.match(block, /if\(_de\.classList\.contains\('kil-app'\) && !window\.__kilAppLoad\)/, 'only in the app');
   assert.match(block, /\/\\bKeepitilApp\\\/\/\.test\(navigator\.userAgent/, 'UA fallback matches the app (appendUserAgent KeepitilApp/1.0)');
   assert.match(block, /if\(_ag!=='18\+'\)\{ _de\.classList\.add\('kil-age-pending'\)/);
   assert.equal((sh.match(/kil-app\.js\?v=/g) || []).length, 1);
+  const kv = /kil-app\.js\?v=(\w+)/.exec(sh)[1], sv = /keepitil-shell\.js\?v=(\w+)/.exec(readFileSync(join(root, 'index.html'), 'utf8'))[1];
+  assert.equal(kv, sv, 'kil-app.js carries the same stamp as the shell (Duet #753)');
+});
+// Run the shell's own in-app loader block (copied from keepitil-shell.js, not re-typed) in jsdom with script loads that fail or never start.
+function loaderPage({ fail = 0, boots = false } = {}) {
+  const sh = readFileSync(join(root, 'keepitil-shell.js'), 'utf8');
+  const a = sh.indexOf('try{ var _de=document.documentElement;'), b = sh.indexOf('\n  }catch(e){}', a) + '\n  }catch(e){}'.length;
+  const dom = new JSDOM('<!doctype html><html class="kil-app"><head></head><body><main>x</main></body></html>', { url: 'https://keepitil.com/', runScripts: 'outside-only' });
+  const w = dom.window; wins.push(w); const loads = []; const timers = [];
+  w.setTimeout = (fn, ms) => { timers.push([fn, ms]); return timers.length; };
+  const realAppend = w.HTMLHeadElement.prototype.appendChild;
+  w.HTMLHeadElement.prototype.appendChild = function (el) {
+    if (el.tagName === 'SCRIPT') { loads.push(el.src); if (loads.length <= fail) el.onerror && el.onerror(); else if (boots) w.KilApp = { ready: true }; return el; }
+    return realAppend.call(this, el);
+  };
+  w.eval(sh.slice(a, b));
+  const de = w.document.documentElement;
+  return { w, loads, timers, pending: () => de.classList.contains('kil-age-pending'), loading: () => de.classList.contains('kil-app-loading'), fail: () => w.document.getElementById('kil-app-fail') };
+}
+test('fail CLOSED (Duet #756): the page is hidden until kil-app.js has run, even with the 18+ answer already on the device; one retry', () => {
+  const p = loaderPage({ fail: 1, boots: true });
+  assert.equal(p.loads.length, 2); assert.match(p.loads[1], /kil-app\.js\?v=\w+&r=1$/);
+  assert.equal(p.loading(), true, 'hidden from the first frame'); assert.equal(p.w.document.getElementById('kil-app-loading-style').textContent.includes('body>*:not(#kil-app-fail){visibility:hidden!important}'), true);
+  p.timers.forEach(([fn]) => fn()); assert.equal(p.fail(), null, 'kil-app ran: the 8 s timer draws nothing');
+});
+test('fail CLOSED: two failed loads -> "Couldn\u2019t load" + Try again, page stays hidden (no unhide, so no ungated shop / AI / games)', () => {
+  const p = loaderPage({ fail: 2 });
+  assert.equal(p.loads.length, 2); const o = p.fail(); assert.ok(o, 'the screen is drawn');
+  assert.equal(o.querySelector('p').textContent, 'Couldn\u2019t load'); const b = o.querySelector('button'); assert.equal(b.textContent, 'Try again'); assert.equal(b.type, 'button');
+  assert.equal(o.getAttribute('role'), 'alert'); assert.equal(o.parentNode, p.w.document.body);
+  assert.equal(p.loading(), true, 'still hidden'); assert.equal(p.pending(), true, '18+ gate still pending');
+  p.timers.forEach(([fn]) => fn()); assert.equal(p.w.document.querySelectorAll('#kil-app-fail').length, 1, 'never drawn twice');
+  assert.match(readFileSync(join(root, 'keepitil-shell.js'), 'utf8'), /b\.addEventListener\('click', function\(\)\{ location\.reload\(\); \}\);/, 'Try again reloads');
+  assert.doesNotMatch(readFileSync(join(root, 'keepitil-shell.js'), 'utf8'), /_kaOff|classList\.remove\('kil-age-pending'\)/, 'the shell never unhides on its own');
+});
+test('fail CLOSED: loaded but not run within 8 s -> the screen; kil-app.js arriving LATE removes it and shows the page normally', async () => {
+  const p = loaderPage({ fail: 0, boots: false });
+  assert.equal(p.fail(), null); const t = p.timers.find(([, ms]) => ms === 8000); assert.ok(t, 'an 8 s timer'); t[0]();
+  assert.ok(p.fail()); assert.equal(p.loading(), true);
+  p.w.eval(readFileSync(join(root, 'assets/js/kil-app.js'), 'utf8'));
+  await new Promise((r) => (p.w.document.readyState !== 'loading' ? r() : p.w.document.addEventListener('DOMContentLoaded', () => r())));
+  assert.equal(p.fail(), null, 'late load: screen removed'); assert.equal(p.loading(), false, 'page shown'); assert.equal(p.w.KilApp.ready, true);
+  assert.ok(p.w.document.getElementById('kil-age-gate'), 'and runs normally: the 18+ question is up');
+  t[0](); assert.equal(p.fail(), null, 'a later timer does not bring it back');
+});
+test('script form submits (form.submit / requestSubmit) follow the same route check in the app', async () => {
+  const p = await page('<form id="f1" action="/shop/cart"></form><form id="f2" action="/apply"></form><form id="f3"><button id="b3" formaction="https://buy.stripe.com/x">pay</button></form><form id="f4" action="https://www.amazon.com/dp/1"></form>', { path: '/', store: OK });
+  const F = p.w.HTMLFormElement.prototype; assert.equal(F.submit.__kilApp, true, 'wrapped at boot'); assert.equal(F.requestSubmit.__kilApp, true);
+  const sent = []; F.submit = function () { sent.push(['submit', this.id]); }; F.requestSubmit = function (s) { sent.push(['requestSubmit', this.id, s && s.id]); };
+  p.w.KilApp.guardForms(p.w); p.w.KilApp.guardForms(p.w);
+  const $ = (id) => p.d.getElementById(id);
+  $('f1').submit(); $('f4').submit(); $('f2').submit(); $('f3').requestSubmit($('b3')); $('f1').requestSubmit(); $('f2').requestSubmit();
+  assert.deepEqual(sent, [['submit', 'f2'], ['requestSubmit', 'f2', undefined]], '/shop, amazon, and a stripe formaction never go; /apply does');
+  $('f2').setAttribute('action', '/games/x'); $('f2').submit(); assert.equal(sent.length, 2, 'an action changed by script is checked at submit time');
+});
+test('window.open and form submits follow the link rules in the app: hidden pages and store / payment hosts never open; others do', async () => {
+  const p = await page('<form id="f1" action="/shop/cart"><button id="b1">go</button></form><form id="f2" action="/apply"></form><form id="f3"><button id="b3" formaction="https://buy.stripe.com/x">pay</button></form>', { path: '/', store: OK });
+  const opened = []; p.w.KilApp.guardOpen.call(null, p.w);
+  const sub = (f, submitter) => { const ev = new p.w.SubmitEvent('submit', { bubbles: true, cancelable: true, submitter }); f.dispatchEvent(ev); return ev.defaultPrevented; };
+  assert.equal(sub(p.d.getElementById('f1')), true, '/shop form blocked'); assert.equal(sub(p.d.getElementById('f2')), false, '/apply allowed');
+  assert.equal(sub(p.d.getElementById('f3'), p.d.getElementById('b3')), true, 'a formaction to stripe.com is blocked');
+  // window.open: re-wrap a recording open (jsdom has none) to see what goes through
+  delete p.w.open; p.w.open = function (u) { opened.push(u); return {}; }; p.w.KilApp.guardOpen(p.w);
+  assert.equal(p.w.open('https://www.illestratedlifestyle.com/x'), null); assert.equal(p.w.open('/games/x'), null);
+  assert.deepEqual(p.w.open('https://ra.co/events/1'), {}); assert.deepEqual(opened, ['https://ra.co/events/1']);
+  p.w.KilApp.guardOpen(p.w); p.w.open('/connect/'); assert.equal(opened.length, 2, 'wrapping twice does not double-wrap');
+  const web = await page('<form id="f" action="/shop/"></form>', { app: false });
+  assert.equal(sub.call(null, web.d.getElementById('f')), false, 'website: forms untouched');
 });

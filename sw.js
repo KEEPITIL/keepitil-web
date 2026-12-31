@@ -68,10 +68,12 @@
 /* BUMPED 2026-12-21 for the shell stamp 20261221b (nav logo box reserved: width/height + aspect-ratio, no layout shift when the PNG loads). Previous: kil-pwa-v129-20261221a / kil-pages-v62 / kil-code-v105 */
 /* BUMPED 2026-12-30 for the shell stamp 20261230a (phone footer icons + Install 44px; radio sheet on phone web). Previous: kil-pwa-v130-20261221b / kil-pages-v63 / kil-code-v106 */
 /* BUMPED 2026-12-30 for the shell stamp 20261230b (the shell loads /assets/js/kil-app.js inside the KEEPITIL iOS app only, keepitil-app #103). Previous: kil-pwa-v131-20261230a / kil-pages-v64 / kil-code-v107 */
-var VERSION = 'kil-pwa-v132-20261230b';
-var PAGES = 'kil-pages-v65';
+/* BUMPED 2026-12-30 for the shell stamp 20261230d (kil-app.js load fails CLOSED: Couldn't-load screen + Try again; script form submits guarded, Duet #756). Previous: kil-pwa-v133-20261230c / kil-pages-v66 / kil-code-v109 */
+/* earlier: BUMPED 2026-12-30 for the shell stamp 20261230c (kil-app.js load fallback + stamp c, Duet #753). Previous: kil-pwa-v132-20261230b / kil-pages-v65 / kil-code-v108 */
+var VERSION = 'kil-pwa-v134-20261230d';
+var PAGES = 'kil-pages-v67';
 var ASSETS = 'kil-assets-v42';
-var CODE = 'kil-code-v108';
+var CODE = 'kil-code-v110';
 var KEEP = [VERSION, PAGES, ASSETS, CODE];
 var PAGE_LIMIT = 40;
 var PRECACHE = [

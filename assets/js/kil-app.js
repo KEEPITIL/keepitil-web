@@ -7,6 +7,9 @@
  *   2. The 18+ gate: a full-screen self-declaration on first use, remembered on this device (same key as 1.0: kil-age-gate-v1).
  *   3. Ticket links: a partner event app (Posh, Resident Advisor, Eventbrite, DICE) gets a one-time "You're leaving KEEPITIL" note; any other
  *      outside ticket host becomes a plain "Tickets sold by the organizer" line (never a dead button). The app opens partners in the Safari view.
+ *      3.1.3(e) covers IN-PERSON events only (Echo 12-30). On an event page the server's answer decides (html[data-kil-event-delivery], set by
+ *      kil-event-policies.js from events.online_url): "online" -> no Buy, no ticket link of any kind, only the text "Get tickets on keepitil.com";
+ *      no answer yet or none at all -> Buy and outside ticket links stay hidden (fail closed). Off the event page, outside ticket buttons are hidden.
  *   4. No shop, services, early access, games, Earn (affiliate links), app catalog or AI chat (Echo) inside the app: links hidden, pages sent home.
  * The app's own native policy (KILLinkPolicy) still refuses payment hosts and shop pages whatever this file does: this file only narrows further.
  * No HTML strings, no third-party calls, nothing stored but the age answer and the partner notes seen.
@@ -47,11 +50,10 @@
     if (u.username || u.password) return true;
     return sitePath(u) === null && !partnerFor(href);
   }
-  function eventIsOnline() {
-    if (document.querySelector('[data-event-format="online"],[data-online="1"],.ev-online,#ev-online')) return true;
-    var t = (document.getElementById('ev-venue') || document.getElementById('ev-where') || {}).textContent || '';
-    return /\b(online|virtual|livestream|live stream|webinar)\b/i.test(t);
-  }
+  function isEventPage() { return /^\/event(\.html)?\/?$|^\/event\/[^/]+\/?(index\.html)?$/.test(location.pathname); }
+  /* the SERVER's answer only (kil-event-policies.js): 'online' | 'in_person' | 'unknown' */
+  function delivery() { var v = de.getAttribute('data-kil-event-delivery'); return v === 'online' || v === 'in_person' ? v : 'unknown'; }
+  api.delivery = delivery;
   api.partnerFor = partnerFor; api.hiddenHref = hiddenHref; api.deadTicketHref = deadTicketHref;
 
   /* ---- 1 + 4: CSS first (no flash of a hidden control) ---- */
@@ -64,7 +66,10 @@
       '.kil-app a[href^="/shop"],.kil-app a[href^="/services"],.kil-app a[href^="/early-access"],.kil-app a[href^="/games"],.kil-app a[href^="/earn"],' +
       '.kil-app a[href="/app"],.kil-app a[href^="/app/"],.kil-app a[href^="/apps"],.kil-app a[href*="keepitil.com/shop"],.kil-app a[href*="illestratedlifestyle.com"],' +
       '.kil-app a[href*="myshopify.com"],.kil-app a[href*="stripe.com"],.kil-app a[href*="amazon.com"],.kil-app a[href*="freecash.com"],.kil-app a[href*="distrokid.com"]{display:none!important}' +
-      '.kil-app.kil-age-pending body>*:not(#kil-age-gate){visibility:hidden!important}';
+      '.kil-app.kil-age-pending body>*:not(#kil-age-gate){visibility:hidden!important}' +
+      /* event page: Buy and the ticket bar only once the server said in-person */
+      '.kil-app.kil-ev-hold #ev-tixfoot,.kil-app.kil-ev-hold #tf-buy,.kil-app.kil-ev-hold #ev-ownbuy{display:none!important}' +
+      '.kil-app.kil-ev-online #ev-tickets .tixrow:not(.free),.kil-app.kil-ev-online #tix-fee{display:none!important}';
     (document.head || de).appendChild(st);
   }
   /* the "or" divider just above the social buttons has no id: hide the element right before .social-login when it is a short divider */
@@ -137,10 +142,34 @@
     for (var i = 0; i < tix.length; i++) if (!tix[i].getAttribute('data-kil-notix') && tix[i].style.display !== 'none') return;
     l.remove();
   }
+  function outside(h) { return /^https?:\/\//i.test(h) && sitePath(parse(h)) === null; }
+  function hideTix(a) { if (!a.getAttribute('data-kil-notix')) { a.setAttribute('data-kil-notix', '1'); a.style.display = 'none'; } }
+  /* online event: one plain line, no link */
+  function onlineNote() {
+    if (document.getElementById('kil-online-tix')) return;
+    var anchor = document.getElementById('ev-tickets') || document.getElementById('ev-tixfoot') || document.querySelector(TIX_SEL);
+    if (!anchor || !anchor.parentNode) return;
+    var s = document.createElement('p'); s.id = 'kil-online-tix'; s.className = 'kil-tix-note'; s.textContent = 'Get tickets on keepitil.com';
+    s.style.cssText = 'padding:10px 0;opacity:.8;font-weight:600';
+    anchor.parentNode.insertBefore(s, anchor);
+  }
   function fixTickets(root) {
-    if (eventIsOnline()) return;
-    var list = (root || document).querySelectorAll(TIX_SEL);
-    for (var i = 0; i < list.length; i++) { var h = list[i].getAttribute('href') || ''; if (/^https?:\/\//i.test(h) && deadTicketHref(h)) ticketNotice(list[i]); }
+    var list = (root || document).querySelectorAll(TIX_SEL), i, h;
+    if (!isEventPage()) {                                     /* Discover cards, profiles...: no outside ticket button in the app; Details opens the event */
+      for (i = 0; i < list.length; i++) { h = list[i].getAttribute('href') || ''; if (outside(h)) hideTix(list[i]); }
+      return;
+    }
+    var d = delivery();
+    de.classList.toggle('kil-ev-hold', d !== 'in_person');
+    de.classList.toggle('kil-ev-online', d === 'online');
+    if (d === 'online') { for (i = 0; i < list.length; i++) hideTix(list[i]); onlineNote(); dropLeavingLine(); return; }
+    for (i = 0; i < list.length; i++) {
+      h = list[i].getAttribute('href') || '';
+      if (!outside(h)) continue;
+      if (d !== 'in_person') { list[i].style.visibility = 'hidden'; continue; }   /* waiting for the server: not tappable, not removed */
+      list[i].style.visibility = '';
+      if (deadTicketHref(h)) ticketNotice(list[i]);
+    }
     dropLeavingLine();
   }
   api.fixTickets = fixTickets;
@@ -172,23 +201,61 @@
     if (!href || href[0] === '#' || /^(mailto:|tel:|sms:|javascript:)/i.test(href)) return;
     if (hiddenHref(href)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (!/^https?:\/\//i.test(href) || !a.matches(TIX_SEL)) return;
-    if (sitePath(parse(href)) !== null || eventIsOnline()) return;
+    if (sitePath(parse(href)) !== null) return;
     e.preventDefault(); e.stopImmediatePropagation();
+    if (!isEventPage() || delivery() !== 'in_person') return;   /* never out to a ticket seller unless the server said in-person */
     var name = partnerFor(href);
     if (name) leavingNote(href, name, window.localStorage); else { ticketNotice(a); dropLeavingLine(); }
   }
+
+  /* window.open and form submits follow the same rule as links (Duet #753): a hidden page or a store / payment / affiliate host is never opened */
+  function guardOpen(win) {
+    var orig = win.open;
+    if (typeof orig !== 'function' || orig.__kilApp) return;
+    var wrapped = function (url) { if (url != null && hiddenHref(String(url))) return null; return orig.apply(win, arguments); };
+    wrapped.__kilApp = true; win.open = wrapped;
+  }
+  /* script submits (form.submit() fires no submit event; requestSubmit does, but is wrapped too) follow the same rule (Duet #756) */
+  function guardForms(win) {
+    var F = win.HTMLFormElement && win.HTMLFormElement.prototype; if (!F) return;
+    ['submit', 'requestSubmit'].forEach(function (k) {
+      var orig = F[k]; if (typeof orig !== 'function' || orig.__kilApp) return;
+      var wrapped = function (submitter) {
+        var sub = k === 'requestSubmit' && submitter && submitter.getAttribute ? submitter.getAttribute('formaction') : null;
+        var act = sub || (this && this.getAttribute ? this.getAttribute('action') : '') || '';
+        if (act && hiddenHref(act)) return undefined;
+        return orig.apply(this, arguments);
+      };
+      wrapped.__kilApp = true; F[k] = wrapped;
+    });
+  }
+  api.guardForms = guardForms;
+  function onSubmit(e) {
+    var f = e.target; if (!f || !f.getAttribute) return;
+    var sub = e.submitter && e.submitter.getAttribute && e.submitter.getAttribute('formaction');
+    var act = sub || f.getAttribute('action') || '';
+    if (act && hiddenHref(act)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }
+  api.guardOpen = guardOpen;
 
   function boot() {
     if (!inApp()) return;
     var p = location.pathname;
     if (HIDDEN_PATHS.test(p)) { location.replace('/'); return; }
     addStyle();
+    if (isEventPage() && delivery() !== 'in_person') de.classList.add('kil-ev-hold');   /* no Buy flash before the server answers */
+    guardOpen(window); guardForms(window);
     document.addEventListener('click', onClick, true);
+    document.addEventListener('submit', onSubmit, true);
     function ready() {
       try { ageGate(document, window.localStorage); } catch (_) {}
       hideSocialDivider(document); hideLinks(document); fixTickets(document);
       if (window.MutationObserver) new MutationObserver(function () { try { hideSocialDivider(document); hideLinks(document); fixTickets(document); } catch (_) {} })
         .observe(document.body, { childList: true, subtree: true });
+      document.addEventListener('kil:event-delivery', function () { try { fixTickets(document); } catch (_) {} });
+      /* every rule is in place: show the page (the shell kept it hidden), and drop a "Couldn't load" screen if this arrived late */
+      api.ready = true; de.classList.remove('kil-app-loading');
+      var fail = document.getElementById('kil-app-fail'); if (fail && fail.parentNode) fail.parentNode.removeChild(fail);
     }
     try { if (ageState(window.localStorage) !== 'ok') de.classList.add('kil-age-pending'); } catch (_) {}
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();

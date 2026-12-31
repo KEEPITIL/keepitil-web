@@ -195,3 +195,17 @@ test('the button names its event (starts with the visible words) now that it can
   const s2 = setup(); s2.mount({ ev: { slug: 'x', id: 1, startsAt: EV.startsAt } }); assert.equal(s2.host.querySelector('.rsvp-tap').getAttribute('aria-label'), null, 'no title: no label');
   const src = readFileSync(join(root, 'assets/js/kil-rsvp.js'), 'utf8'); assert.doesNotMatch(src, /counts distinct EMAILS only|not in that number/i); assert.match(src, /after the SQL in keepitil\.github\.io #129/); assert.match(src, /max\(starts_at \+ 3 h, ends_at\)/);
 });
+test('device id: crypto only (randomUUID, else getRandomValues); with neither there is no RSVP button and nothing is sent; never Math.random (Duet #755)', () => {
+  const mem = {}, store = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+  assert.match(R.deviceId(store, { randomUUID: () => '0b9f1c2e-1111-4222-8333-444455556666' }), /^0b9f1c2e-/);
+  const m2 = {}, s2 = { getItem: (k) => (k in m2 ? m2[k] : null), setItem: (k, v) => { m2[k] = String(v); } };
+  const id = R.deviceId(s2, { getRandomValues: (a) => { for (let i = 0; i < a.length; i++) a[i] = i * 17; return a; } });
+  assert.equal(id, '00112233445566778899aabbccddeeff'); assert.match(id, /^[a-z0-9-]{8,64}$/, 'the server accepts the shape');
+  const m3 = {}, s3 = { getItem: (k) => (k in m3 ? m3[k] : null), setItem: (k, v) => { m3[k] = String(v); } };
+  const realRandom = Math.random; let used = 0; Math.random = () => { used++; return 0.5; };
+  try { assert.equal(R.deviceId(s3, {}), null); assert.equal(R.deviceId(s3, null), null); } finally { Math.random = realRandom; }
+  assert.equal(used, 0, 'Math.random is never used'); assert.deepEqual(m3, {}, 'nothing stored');
+  const t = setup(); assert.equal(t.mount({ crypto: {}, store: s3 }), null);
+  assert.equal(t.host.querySelector('button'), null); assert.match(t.host.textContent, /RSVP isn't available in this browser/); assert.deepEqual(t.calls, []);
+  assert.doesNotMatch(readFileSync(join(root, 'assets/js/kil-rsvp.js'), 'utf8'), /Math\.random/);
+});

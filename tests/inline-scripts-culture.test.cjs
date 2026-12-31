@@ -27,7 +27,7 @@ const BLOCKS = [
 },
 {
 "file": "assets/js/pages/culture-mobile.js",
-"hash": "d533de80f39215971b0dc2b4a88512166ba723b21d9bf0ef58b391b756e0e725"
+"hash": "74bb277d047fd6c9be63b78156e90cddc9c6ba0a82c5a4a25aaba6355695129f"
 },
 {
 "file": "assets/js/pages/culture-feed-gate.js",

@@ -21,3 +21,11 @@ test('each indexable article has a canonical for its own address and Article dat
     assert.ok(a && a.author && /^\d{4}-\d{2}-\d{2}$/.test(a.datePublished), p + ' Article data');
   }
 });
+
+test('a Culture card is drawn only for a row whose article page exists', () => {
+  const { builtOnly } = require('../assets/js/pages/culture-browse.js');
+  const rows = ['/article/artist/nickdoe', '/article/age-of-war-play-free/', 'https://keepitil.com/article/artist/smoke', '/article/artist/blinddvte', '/article/bleu', ''].map((url) => ({ url }));
+  assert.deepEqual(builtOnly(rows, pages).map((r) => r.url), rows.slice(0, 3).map((r) => r.url));
+  assert.equal(builtOnly(rows, []).length, 5, 'no list on the page: rows with an address are left as they are');
+  for (const f of ['culture-browse.js', 'culture-mobile.js']) assert.match(R('assets/js/pages/' + f), /builtOnly\(r\[2\]\.rows|kilBuiltArticles\(rows\)/, f);
+});

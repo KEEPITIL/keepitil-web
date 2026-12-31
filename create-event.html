@@ -611,6 +611,8 @@ async function init(){
    saved as an ordered list of their inputs and rebuilt with the same add* functions the buttons use. */
 var GUEST;   /* no initializer on purpose: init() is async and may set it before this line runs */
 var GUEST_KEY='kil_create_event_guest_v1';
+/* The event password is never kept on the device; a draft saved while the box was plain text is scrubbed as soon as the page opens. */
+(function(){ try{ var d=JSON.parse(localStorage.getItem(GUEST_KEY)||'null'); if(d&&d.f&&d.f.ev_password){ delete d.f.ev_password; localStorage.setItem(GUEST_KEY, JSON.stringify(d)); } }catch(e){} })();
 var GUEST_ROWS=[['tiers',function(){addTier();}],['features',function(){addFeature();}],['galist',function(){addGal();}],['qs',function(){addQ();}],['seriesDates',function(){addDate();}]];
 function guestBanner(text){
   var b=$('guestNote');
@@ -625,7 +627,7 @@ function saveGuestDraft(){
   syncInline();
   var d={ v:1, at:Date.now(), f:{}, rows:{} }, form=$('form');
   form.querySelectorAll('input[id],textarea[id],select[id]').forEach(function(el){
-    if(el.type==='file'||el.type==='password'||el.id==='orgSel') return;
+    if(el.type==='file'||el.type==='password'||el.id==='ev_password'||el.id==='orgSel') return;
     if(el.closest('#tiers,#features,#galist,#qs,#seriesDates')) return;
     d.f[el.id]=fieldVal(el);
   });

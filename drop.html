@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="default">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
+<meta name="description" content="An artist drop on KEEPITIL: see what is coming and ask to be told."/>
+<meta name="robots" content="noindex,follow"/>
+<title>Drop — KEEPITIL</title>
+<meta property="og:title" content="Drop — KEEPITIL">
+<meta property="og:description" content="An artist drop on KEEPITIL: see what is coming and ask to be told.">
+<meta property="og:url" content="https://keepitil.com/drop">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://keepitil.com/keepitil-og.png">
+<meta name="twitter:image" content="https://keepitil.com/keepitil-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg,#0a0a0f);color:var(--text);font-family:var(--font);line-height:1.7;padding-bottom:72px}
+.wrap{max-width:820px;margin:0 auto;padding:var(--sp-5,56px) var(--sp-3,20px)}
+/* CLS (desktop + any JS): the static #main-nav above exists for crawlers and no-JS readers only; keepitil-shell.js removes it and, on desktop, adds body padding-top:66px and its own .wrap box
+   (max-width 1360px, 40px gutters, !important). Until then it rendered as an unstyled list and the page jumped (main 250 -> 66 px, 820 -> 1280 px wide: CLS 0.38 on /privacy at 1280).
+   With scripting on it is not painted (still in the DOM for crawlers; no-JS readers still see it) and the shell's final values are stated up front. */
+@media (scripting:enabled){#main-nav{display:none}}
+@media (min-width:861px){.wrap{max-width:1360px;padding-left:40px;padding-right:40px}}
+@media (min-width:861px) and (scripting:enabled){body{padding-top:66px}}
+h1{font-size:clamp(2rem,5vw,3rem);font-weight:900;margin-bottom:6px}
+.upd{color:var(--muted);font-size:.85rem;margin-bottom:var(--sp-4,32px)}
+h2{font-size:1.25rem;font-weight:800;margin:var(--sp-4,32px) 0 var(--sp-2,12px);color:var(--brand)}
+p,li{color:var(--text);opacity:.9;margin-bottom:12px}
+ul{padding-left:22px}
+a{color:var(--brand)}
+.note{background:color-mix(in srgb,var(--brand) 8%,var(--surface));border:1px dashed color-mix(in srgb,var(--brand) 40%,var(--line));border-radius:var(--radius,14px);padding:16px 18px;margin:var(--sp-4,32px) 0;font-size:.9rem}
+.dr-by,.dr-when,.dr-note{color:var(--muted);font-size:.9rem}.dr-blurb{white-space:pre-wrap;overflow-wrap:anywhere}h1,h2{overflow-wrap:anywhere}
+.dr-form{display:flex;flex-direction:column;gap:12px;max-width:460px;margin:18px 0}.dr-field{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:.9rem}
+.dr-field input,.dr-field textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:var(--surface,#14141c);color:var(--text)}
+.dr-btn{min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid var(--brand);background:transparent;color:var(--brand);font:inherit;font-weight:800;cursor:pointer;align-self:flex-start}
+.dr-card{border:1px solid var(--line,rgba(255,255,255,.14));border-radius:14px;padding:16px;margin:14px 0}.dr-card h2{margin-top:0}.dr-card .dr-btn{margin:0 8px 8px 0}
+.dr-link{display:inline-block;min-height:44px}.dr-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+</style>
+
+
+<link rel="canonical" href="https://keepitil.com/drop"/>
+</head>
+<body>
+<!-- ── STATIC PLATFORM NAV — CRAWLER SOURCE OF TRUTH (KODE 2026-09-08) ──────────
+     This page previously shipped NO crawlable navigation at all: the global nav
+     existed only inside keepitil-shell.js, so a crawler that does not execute JS
+     saw a page with no architecture around it and could not discover the other
+     four platform sections from here. keepitil-shell.js removes #main-nav (see the
+     querySelectorAll('#main-nav, ...').remove() sweep) before it injects the real
+     navigation, so this markup is gone by the time a visitor sees the page - it
+     exists for crawlers and for no-JS readers, and adds no visual duplication.
+     One architecture only: DISCOVER · CONNECT · CREATE · CULTURE · PROFILE. -->
+<nav id="main-nav" aria-label="KEEPITIL platform"><div class="nav-inner">
+  <a class="nav-logo" href="/"><span class="nav-brand">KEEPITIL</span></a>
+  <ul class="nav-links"><li><a href="/">DISCOVER</a></li><li><a href="/connect/">CONNECT</a></li><li><a href="/create/">CREATE</a></li><li><a href="/culture/">CULTURE</a></li><li><a href="/profile">PROFILE</a></li></ul>
+  </div></nav>
+
+<main class="wrap">
+<div id="drop" aria-live="polite"><h1>Drop</h1><p>Loading…</p></div>
+<noscript><p>This page needs JavaScript.</p></noscript>
+</main>
+<script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
+<script src="/assets/js/kil-drop.js?v=hfc74d3e6"></script>
+<script>
+(function(){var sb=null; try{ sb=window.supabase.createClient('https://ovmqtzjfpzrbzrlkxwgw.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXF0empmcHpyYnpybGt4d2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDM5OTEsImV4cCI6MjA5Njc3OTk5MX0.rqFG5illhiePFOnqkKaA7nVSv_LWtJ95HHW1NVIo6CQ'); }catch(e){}
+  window.KilDrop.mount(document.getElementById('drop'), sb, location.search); })();
+</script>
+<script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
+<script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>
+<script src="/keepitil-shell.js?v=20261230d" defer></script>
+</body>
+</html>

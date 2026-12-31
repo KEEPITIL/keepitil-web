@@ -108,7 +108,7 @@
     t.show(img, p.url); li.appendChild(img); li.appendChild(label || el(doc, 'span', '', p.status === 'published' ? 'In the gallery' : 'Waiting for review'));
     function act(text, fn) {
       var b = el(doc, 'button', 'rc-btn', text); b.type = 'button'; b.style.cssText = 'min-height:44px';
-      b.addEventListener('click', function () { b.disabled = true; fn(p).then(function (r) { if (r && r.ok) return reload(); b.disabled = false; msg.textContent = r && r.error === 'bad_image' ? 'That file is not a usable photo. Remove it.' : 'That did not go through.'; }); });
+      b.addEventListener('click', function () { b.disabled = true; fn(p).then(function (r) { if (r && r.ok) return reload(); b.disabled = false; var why = r && r.error; msg.textContent = why === 'bad_image' ? 'That file is not a usable photo. Remove it.' : why === 'claimed' ? 'This photo is already being published. Wait a few minutes.' : 'That did not go through.'; }); });
       li.appendChild(b);
     }
     if (review && p.status !== 'published') act('Approve', t.approve);

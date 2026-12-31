@@ -2,9 +2,14 @@
 begin;
 drop function if exists public.kil_recap_remove(bigint);
 drop function if exists public.kil_recap_queue();
-drop function if exists public.kil_recap_abort(bigint, text);
-drop function if exists public.kil_recap_published(bigint, uuid, text);
-drop function if exists public.kil_recap_publish(bigint, uuid);
+drop function if exists public.kil_recap_reconcile_done();
+drop function if exists public.kil_recap_reconcile_list();
+drop function if exists public.kil_recap_abort(bigint, uuid);
+drop function if exists public.kil_recap_published(bigint, uuid, uuid);
+drop function if exists public.kil_recap_publish(bigint, uuid, uuid);
+drop function if exists public.kil_recap_blocked(bigint, uuid, uuid);
+drop function if exists public.kil_recap_leftovers();
+drop function if exists public.kil_recap_admin(uuid);
 drop function if exists public.kil_recap_claim(bigint);
 drop policy if exists "kil recap pending upload own event" on storage.objects;
 drop policy if exists "kil recap pending read own or admin" on storage.objects;

@@ -62,7 +62,7 @@ test('only an admin gets Approve; it asks the server to publish and the browser 
 });
 test('a refused or failed publish is said plainly and nothing is uploaded from the browser', async () => {
   globalThis.KIL_FLAGS = { eventRecap: true };
-  for (const [fn, words] of [[{ data: { error: 'bad_image' } }, /not a usable photo/], [{ data: { error: 'claimed' } }, /did not go through/], [{ error: { message: 'x' } }, /did not go through/]]) {
+  for (const [fn, words] of [[{ data: { error: 'bad_image' } }, /not a usable photo/], [{ data: { error: 'claimed' } }, /already being published/], [{ error: { message: 'x' } }, /did not go through/]]) {
     const t = setup({ ok: true, can_review: true, photos: waiting }, { fn }); await t.run(); t.uploads.length = 0; await t.click('Approve');
     assert.match(t.host.textContent, words); assert.deepEqual(t.steps(), ['fn recap-publish']);
   }

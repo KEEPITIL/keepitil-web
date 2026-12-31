@@ -1,6 +1,6 @@
 // recap-publish: the only way a recap photo becomes public. UNDEPLOYED.
-// Flow: admin JWT -> kil_recap_claim (as that admin: the database decides who is an admin) -> read the PRIVATE file -> check the real bytes and drop all metadata
-//       -> kil_recap_publish (service role) -> upload the cleaned bytes to the public bucket -> kil_recap_published -> delete the private file.
+// Flow: admin JWT -> kil_recap_claim (as that admin: the database decides who is an admin) -> read the PRIVATE file -> decode every pixel and encode afresh
+//       -> kil_recap_publish (service role) -> upload the freshly encoded bytes to the public bucket -> kil_recap_published -> delete the private file.
 // Until kil_recap_publish says yes, nothing is written to a public place. If anything fails after it, kil_recap_abort says whether the copy may be deleted.
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info', 'access-control-allow-methods': 'POST, OPTIONS' };
 const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
@@ -56,11 +56,26 @@ export function checkJpeg(b) {
   return bad;
 }
 
-export async function handlePublish(req, env, fetchImpl) {
+/* bounds for the real decode: nothing bigger than MAX_SIDE square, and a hard memory ceiling */
+export const DECODE = { useTArray: true, tolerantDecoding: false, formatAsRGBA: true, maxResolutionInMP: MAX_SIDE * MAX_SIDE / 1000000, maxMemoryUsageInMB: 160 };
+
+/* The only bytes that may be published: every pixel is decoded, then encoded afresh, so a file that only looks like a JPEG (or carries something in its data) never goes out. */
+export function cleanJpeg(bytes, codec) {
+  const shape = checkJpeg(bytes);
+  if (!shape.ok) return shape;
+  try {
+    const pic = codec.decode(shape.clean, DECODE);
+    if (pic.width !== shape.width || pic.height !== shape.height || pic.data.length !== pic.width * pic.height * 4) return { ok: false, why: 'not_jpeg' };
+    const out = checkJpeg(new Uint8Array(codec.encode({ data: pic.data, width: pic.width, height: pic.height }, 90).data));
+    return out.ok ? out : { ok: false, why: out.why };
+  } catch (e) { return { ok: false, why: 'not_jpeg' }; }
+}
+
+export async function handlePublish(req, env, fetchImpl, codec) {
   const f = fetchImpl || fetch;
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
-  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'not_configured' }, 503);
+  if (!codec || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'not_configured' }, 503);
   const jwt = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') || '');
   if (!jwt) return json({ error: 'not_authenticated' }, 401);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'bad_json' }, 400); }
@@ -87,26 +102,31 @@ export async function handlePublish(req, env, fetchImpl) {
   if (!claim) return json({ error: 'failed' }, 502);
   if (!claim.ok) return json({ error: claim.error }, claim.error === 'forbidden' ? 403 : 200);
 
+  /* every later step carries this attempt's token; giving the claim up lets a retry start at once */
+  const attempt = { p_id: id, p_token: claim.token };
+  const giveUp = async (body, status) => { await rpc('kil_recap_abort', attempt); return json(body, status); };
   let bytes;
   try {
     const d = await f(object('event-media', claim.path), { headers: asService() });
-    if (!d.ok || Number(d.headers.get('content-length') || 0) > MAX_BYTES) return json({ error: d.ok ? 'bad_image' : 'failed', why: d.ok ? 'size' : undefined });
+    if (!d.ok) return await giveUp({ error: 'failed' });
+    if (Number(d.headers.get('content-length') || 0) > MAX_BYTES) return await giveUp({ error: 'bad_image', why: 'size' });
     bytes = new Uint8Array(await d.arrayBuffer());
-  } catch (e) { return json({ error: 'failed' }, 502); }
-  const image = checkJpeg(bytes);
-  if (!image.ok) return json({ error: 'bad_image', why: image.why });
-  bytes = image.clean;   // the original, with whatever metadata it carries, never goes public
+  } catch (e) { return giveUp({ error: 'failed' }, 502); }
+  const image = cleanJpeg(bytes, codec);
+  if (!image.ok) return giveUp({ error: 'bad_image', why: image.why });
+  bytes = image.clean;   // the original never goes public
 
-  const go = await rpc('kil_recap_publish', { p_id: id, p_admin: admin });
-  if (!go || !go.ok) return json({ error: (go && go.error) || 'failed' });
+  /* asks again, at this moment, that the caller is still an admin, the event still qualifies and the private file is the same one */
+  const go = await rpc('kil_recap_publish', Object.assign({ p_admin: admin }, attempt));
+  if (!go || !go.ok) return giveUp({ error: (go && go.error) || 'failed' });
   let done = null;
   try {
     const up = await f(object('chat-images', go.copy), { method: 'POST', headers: asService({ 'content-type': 'image/jpeg' }), body: bytes });
-    if (up.ok) done = await rpc('kil_recap_published', { p_id: id, p_admin: admin, p_copy: go.copy });
+    if (up.ok) done = await rpc('kil_recap_published', Object.assign({ p_admin: admin }, attempt));
   } catch (e) { /* handled below */ }
   if (!done || !done.ok) {
     /* the answer may have been lost after the database committed, so ask before deleting */
-    const a = await rpc('kil_recap_abort', { p_id: id, p_copy: go.copy });
+    const a = await rpc('kil_recap_abort', attempt);
     if (a && a.ok && a.published) { await remove('event-media', claim.path); return json({ ok: true }); }
     if (a && a.ok) await remove('chat-images', go.copy);
     return json({ error: (done && done.error) || 'failed' });

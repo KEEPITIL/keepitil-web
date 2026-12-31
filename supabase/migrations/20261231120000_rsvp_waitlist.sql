@@ -32,6 +32,20 @@ revoke all on function public.kil_rsvp_cap() from public, anon, authenticated;
 drop trigger if exists zz_kil_rsvp_cap on public.event_registrations;
 create trigger zz_kil_rsvp_cap before insert on public.event_registrations for each row execute function public.kil_rsvp_cap();
 
+-- whoever gets an RSVP row leaves the waitlist
+create or replace function public.kil_rsvp_leave_waitlist()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.answers ->> 'rsvp' = 'true' then
+    delete from public.event_waitlist w where w.event_id = new.event_id and w.device = new.answers ->> 'device';
+  end if;
+  return null;
+end;
+$$;
+revoke all on function public.kil_rsvp_leave_waitlist() from public, anon, authenticated;
+drop trigger if exists kil_rsvp_leave_waitlist on public.event_registrations;
+create trigger kil_rsvp_leave_waitlist after insert on public.event_registrations for each row execute function public.kil_rsvp_leave_waitlist();
+
 -- this browser's own RSVP row (same ownership rule as kil_rsvp)
 create or replace function public.kil_rsvp_own_row(p_event bigint, p_device text)
 returns bigint language sql stable security definer set search_path = '' as $$
@@ -82,7 +96,7 @@ $$;
 -- "Still coming?": yes marks it; no frees the spot and gives it to the longest-waiting guest. Also leaves the waitlist.
 create or replace function public.kil_rsvp_still_coming(p_slug text, p_device text, p_coming boolean)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
-declare v_id bigint := public.kil_rsvp_public_event(p_slug); v_row bigint; w public.event_waitlist%rowtype;
+declare v_id bigint := public.kil_rsvp_public_event(p_slug); v_row bigint; v_n int; w public.event_waitlist%rowtype;
 begin
   if v_id is null or p_device is null or p_device !~ '^[a-z0-9-]{8,64}$' or p_coming is null then return jsonb_build_object('error', 'event_closed'); end if;
   perform 1 from public.events e where e.id = v_id for update;
@@ -94,17 +108,25 @@ begin
     return jsonb_build_object('ok', true);
   end if;
   delete from public.event_registrations r where r.id = v_row;
-  select * into w from public.event_waitlist x where x.event_id = v_id order by x.created_at, x.id limit 1;
-  if found then
+  -- walk the queue until one insert really adds a guest; a waiter who is already in is dropped, never seated twice
+  for w in select * from public.event_waitlist x where x.event_id = v_id order by x.created_at, x.id loop
+    if public.kil_rsvp_own_row(v_id, w.device) is not null then
+      delete from public.event_waitlist x where x.id = w.id;
+      continue;
+    end if;
     begin
       insert into public.event_registrations (event_id, event_slug, buyer_email, buyer_name, answers)
       values (v_id, p_slug, w.email, w.name, jsonb_strip_nulls(jsonb_build_object('rsvp', true, 'source', 'link_rsvp', 'device', w.device, 'phone', w.phone,
               'show_name', case when w.name is null then null when w.show_name then 'true' else 'false' end,
               'owner_key', public.kil_rsvp_contact_key(w.email, w.phone, w.device))));
-      delete from public.event_waitlist x where x.id = w.id;
-    exception when others then null;   /* the guest stays on the waitlist; the freed spot is open to the next tap */
+      get diagnostics v_n = row_count;
+    exception
+      when unique_violation then v_n := 0;
+      when others then continue;   /* rate limit and the like: this guest stays on the waitlist, try the next */
     end;
-  end if;
+    delete from public.event_waitlist x where x.id = w.id;   /* seated, or their email / phone is already on the list */
+    exit when v_n > 0;
+  end loop;
   return jsonb_build_object('ok', true);
 end;
 $$;

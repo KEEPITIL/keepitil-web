@@ -180,7 +180,7 @@
         var hp = doc.createElement('input'); hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.autocomplete = 'off'; hp.setAttribute('aria-hidden', 'true'); hp.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0';
         var go = el(doc, 'button', 'rsvp-go', 'Join the waitlist'); go.type = 'submit';
         var err = el(doc, 'div', 'rsvp-err'); err.setAttribute('role', 'alert');
-        f.appendChild(inp); f.appendChild(ph); f.appendChild(hp); f.appendChild(go); f.appendChild(el(doc, 'p', 'rsvp-priv', 'The host can see what you add here.')); f.appendChild(err);
+        f.appendChild(inp); f.appendChild(ph); f.appendChild(hp); f.appendChild(go); f.appendChild(el(doc, 'p', 'rsvp-priv', 'The host sees how many are waiting, and your details once you get a spot.')); f.appendChild(err);
         f.addEventListener('submit', function (e) {
           e.preventDefault(); var v = inp.value.trim(), pv = ph.value.trim(); err.textContent = '';
           if ((v && !validEmail(v)) || (pv && !validPhone(pv)) || (!v && !pv)) { err.textContent = 'Add a valid email or phone.'; return; }

@@ -40,6 +40,20 @@ test('"no" frees the spot and hands it to the longest-waiting guest; "yes" stops
   assert.equal((await state(db, 1)).going, false); assert.equal((await state(db, 3)).going, true); assert.equal((await state(db, 3)).waitlisted, false);
   assert.equal((await state(db, 4)).waitlisted, true); assert.equal(await count(db, 'event_registrations'), 2);
 });
+test('a waiter who gets in by tapping leaves the waitlist and is never seated twice', { skip }, async () => {
+  const db = await fresh(); await tap(db, 1); await tap(db, 2); await join(db, 3, 'c@x.test'); await join(db, 4, 'd@x.test');
+  await db.query("update public.events set rsvp_cap = 3 where slug = 'night'"); await tap(db, 3);
+  assert.equal((await state(db, 3)).waitlisted, false, 'the tap removed their waitlist row');
+  await coming(db, 1, false);
+  assert.equal((await state(db, 4)).going, true); assert.equal(await count(db, 'event_registrations'), 3); assert.equal(await count(db, 'event_waitlist'), 0);
+});
+test('promotion skips waiters who are already in (same browser, or same email from another) and seats the next one', { skip }, async () => {
+  const db = await fresh(); await tap(db, 1); await anon(db, 'select public.kil_rsvp($1,$2,$3,$4) as r', ['night', dev(2), 'Bo', 'bo@x.test']);
+  await join(db, 2, 'other@x.test'); await join(db, 7, 'bo@x.test'); await join(db, 4, 'd@x.test');
+  await coming(db, 1, false);
+  assert.equal((await state(db, 4)).going, true); assert.equal((await state(db, 7)).going, false);
+  assert.equal(await count(db, 'event_registrations'), 2); assert.equal(await count(db, 'event_waitlist'), 0);
+});
 test('one browser cannot free another guest\'s spot', { skip }, async () => {
   const db = await fresh(); await tap(db, 1); await coming(db, 9, false); assert.equal(await count(db, 'event_registrations'), 1);
 });

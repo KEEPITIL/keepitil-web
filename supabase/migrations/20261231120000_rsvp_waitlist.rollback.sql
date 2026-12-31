@@ -2,6 +2,8 @@
 begin;
 drop trigger if exists zz_kil_rsvp_cap on public.event_registrations;
 drop function if exists public.kil_rsvp_cap();
+drop trigger if exists kil_rsvp_leave_waitlist on public.event_registrations;
+drop function if exists public.kil_rsvp_leave_waitlist();
 drop function if exists public.kil_set_rsvp_cap(text, int);
 drop function if exists public.kil_get_rsvp_cap(text);
 drop function if exists public.kil_rsvp_still_coming(text, text, boolean);

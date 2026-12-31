@@ -622,10 +622,10 @@ function guestBanner(text){
   b.textContent=text;
 }
 function fieldVal(el){ return (el.type==='checkbox'||el.type==='radio') ? {c:el.checked} : {v:el.value}; }
-function setField(el,o){ if(!o) return; if('c' in o) el.checked=!!o.c; else if(el.type!=='file') el.value=o.v; }
+function setField(el,o){ if(!o) return; if('c' in o) el.checked=!!o.c; else if(el.type!=='file'&&el.type!=='password') el.value=o.v; }
 function saveGuestDraft(){
   syncInline();
-  var d={ v:1, at:Date.now(), f:{}, rows:{} }, form=$('form');
+  var d={ v:1, at:Date.now(), f:{}, rows:{}, rsvp:RSVP_MODE, endPublic:$('endEye').classList.contains('on') }, form=$('form');
   form.querySelectorAll('input[id],textarea[id],select[id]').forEach(function(el){
     if(el.type==='file'||el.type==='password'||el.id==='ev_password'||el.id==='orgSel') return;
     if(el.closest('#tiers,#features,#galist,#qs,#seriesDates')) return;
@@ -639,7 +639,10 @@ function restoreGuestDraft(){
   var d=null; try{ d=JSON.parse(localStorage.getItem(GUEST_KEY)||'null'); }catch(e){}
   if(!d||d.v!==1||!d.f) return false;
   if(Date.now()-(d.at||0) > 14*864e5){ try{ localStorage.removeItem(GUEST_KEY); }catch(e){} return false; }   /* two weeks old: start fresh */
-  Object.keys(d.f).forEach(function(id){ var el=document.getElementById(id); if(el) setField(el,d.f[id]); });
+  Object.keys(d.f).forEach(function(id){ if(id==='ev_password'||id==='orgSel') return; var el=document.getElementById(id); if(el) setField(el,d.f[id]); });   /* secrets and the account choice are never read back, even from an old draft */
+  if(($('pw_enable')||{}).checked){ $('pw_box').style.display='block'; $('pw_hint').textContent='Enter the event password again. It is not saved on this device.'; }
+  if(d.rsvp===true) setMode(true);
+  if(d.endPublic===false&&$('endEye').classList.contains('on')) $('endEye').click();
   GUEST_ROWS.forEach(function(r){ var rows=(d.rows||{})[r[0]]; var box=$(r[0]); if(!box||!Array.isArray(rows)) return;
     while(box.children.length<rows.length) r[1]();
     rows.forEach(function(vals,i){ var row=box.children[i]; if(!row) return; var els=row.querySelectorAll('input,textarea,select');
@@ -831,7 +834,7 @@ $('form').addEventListener('submit',async function(e){
       features:features, gallery:gallery };
     if(POL_ON){ var _pol=KilEventPolicies.fromForm($('age_policy'),$('refund_policy'),$('online_url')); ev.age_policy=_pol.age_policy; ev.refund_policy=_pol.refund_policy; ev.online_url=_pol.online_url; }   /* only once the SQL is applied */
     /* password: send only on change/remove — blank + previously-set = keep */
-    if($('pw_enable').checked){ var pw=$('ev_password').value; if(pw){ ev.password_clear=pw; } else if(!HAS_PW){ /* enabled but empty & none set: ignore */ } }
+    if($('pw_enable').checked){ var pw=$('ev_password').value; if(pw){ ev.password_clear=pw; } else if(!HAS_PW){ b.disabled=false; b.textContent=submitLabel(); { var db2=$('draftBtn'); if(db2) db2.disabled=false; } msg.className='msg err'; msg.textContent='Enter the event password, or untick Password protected event.'; $('ev_password').focus(); return; } }
     else if(HAS_PW){ ev.password_clear=''; }
     var qs=[];
     document.querySelectorAll('#qs .tier').forEach(function(q){

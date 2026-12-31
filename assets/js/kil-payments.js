@@ -15,9 +15,11 @@ function ownSlugs(t){ var id=uid(t); if(!id) return Promise.reject(TERMINAL('no 
 /* One profile: the explicit ?slug=, else the only one the user owns, else ask. Resolves '' when the user has none; rejects with 'cancel' when they dismiss the picker. Never silently picks the first. */
 function chooseSlug(t){
   var want=slugFromUrl();
-  if(want&&!gen) return Promise.resolve(want);
-  if(want) return ownSlugs(t).then(function(list){ return list.indexOf(want)>=0?want:(list.length>1?pick(list):(list[0]||'')); });   // the account changed on this page: the link's profile must be this owner's
-  return ownSlugs(t).then(function(list){ return list.length>1 ? pick(list) : (list[0]||''); });
+  /* Ownership is always read first. A link naming a profile this account does not own is never swapped for another silently: the owner chooses, or nothing is sent. */
+  return ownSlugs(t).then(function(list){
+    if(want) return list.indexOf(want)>=0 ? want : (list.length ? pick(list) : '');
+    return list.length>1 ? pick(list) : (list[0]||'');
+  });
 }
 function pick(list){
   return new Promise(function(resolve,reject){

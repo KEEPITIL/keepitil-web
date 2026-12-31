@@ -198,6 +198,33 @@
     });
   }
 
+  /* INVITE LINKS (KEEPITIL 2.0 T6). OFF until window.KIL_FLAGS.referrals===true. A friend opens /event?e=slug&r=<code>; after their own RSVP the server records it.
+     The reward (guest-list spot or comp) is the host's to give: no money anywhere. The server refuses the sharer's own browser, email and phone. */
+  var REWARD = { guest_list: 'a guest-list spot', comp: 'a comp ticket' };
+  function referral(host, o) {
+    var sb = o.sb, ev = o.ev, doc = host.ownerDocument, device = o.device;
+    if (!(root.KIL_FLAGS && root.KIL_FLAGS.referrals === true) || typeof sb.rpc !== 'function' || !host.parentNode) return Promise.resolve();
+    var RKEY = 'kil_ref_v1:' + ev.slug, code = '';
+    var m = /[?&]r=([a-z0-9]{12})(?![a-z0-9])/.exec(String(o.search != null ? o.search : (root.location && root.location.search) || ''));
+    try { if (m) o.store.setItem(RKEY, m[1]); code = (o.store && o.store.getItem(RKEY)) || ''; } catch (e) { code = m ? m[1] : ''; }
+    var going = !!(read(o.store, ev.slug) || {}).going;
+    function call(name, args) { return Promise.resolve(sb.rpc(name, Object.assign({ p_slug: String(ev.slug), p_device: device }, args))).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }); }
+    var first = going && code ? call('kil_ref_claim', { p_code: code }) : Promise.resolve();
+    return first.then(function () { return going ? call('kil_ref_mine', {}) : null; }).then(function (d) {
+      var old = host.parentNode.querySelector('.rsvp-ref'); if (old) old.parentNode.removeChild(old);
+      if (!d || !d.ok || !REWARD[d.kind]) return;
+      var box = el(doc, 'div', 'rsvp-ref'); box.style.cssText = 'margin:12px 0 0';
+      box.appendChild(el(doc, 'strong', '', 'Bring ' + d.need + (d.need === 1 ? ' friend' : ' friends') + ', get ' + REWARD[d.kind] + '.'));
+      box.appendChild(el(doc, 'p', 'rsvp-ok', d.count >= d.need ? 'You did it: ' + d.count + ' joined. The host gives the reward.' : d.count + ' of ' + d.need + ' joined with your link. They count once they add an email or phone.'));
+      var link = 'https://keepitil.com/event?e=' + encodeURIComponent(ev.slug) + '&r=' + d.code;
+      var a = el(doc, 'a', 'rsvp-ref-link', link); a.href = link; a.style.cssText = 'display:block;overflow-wrap:anywhere'; box.appendChild(a);
+      var b = el(doc, 'button', 'rsvp-go', 'Copy link'); b.type = 'button'; b.style.cssText = 'min-height:44px;margin-top:8px';
+      b.addEventListener('click', function () { try { root.navigator.clipboard.writeText(link).then(function () { b.textContent = 'Copied'; }, function () {}); } catch (e) {} });
+      box.appendChild(b);
+      host.parentNode.insertBefore(box, host.nextSibling);
+    });
+  }
+
   function mount(host, opts) {
     opts = opts || {};
     var ev = opts.ev, sb = opts.sb, doc = host && host.ownerDocument;
@@ -268,7 +295,7 @@
           if (pv) extra.answers.phone = pv;
           /* honeypot: a bot that fills every input sends it with the form; the SERVER drops the row (kil_rsvp p_hp), and the page looks done either way */
           send(sb, buildRecord(ev, extra), hp.value).then(function (okk) { if (okk && !hp.value) recordTraffic(sb, ev.slug, 'conversion');
-            if (okk) { state.email = true; if (fname && wantShow) ownName = fname; write(store, ev.slug, { going: 1, sent: state.sent ? 1 : 0, email: 1 }); render(); }
+            if (okk) { state.email = true; if (fname && wantShow) ownName = fname; write(store, ev.slug, { going: 1, sent: state.sent ? 1 : 0, email: 1 }); render(); invite(); }
             else { go.disabled = false; err.textContent = copy.emailFail; }
           });
         });
@@ -296,7 +323,7 @@
     function sendTap() {
       who.then(function (id) {
         return send(sb, buildRecord(ev, { device: device, email: id && id.email, name: id && id.name })).then(function (okk) { return { ok: okk, id: id }; });
-      }).then(function (o) { if (!o.ok) recheck(); if (o.ok) { state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
+      }).then(function (o) { if (!o.ok) recheck(); if (o.ok) { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); invite(); state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
     }
 
     /* PHONES (<= 700 px): the flyer is taller than the first screen, so the button and the badge sit in one row right under the back button, above the flyer and the fixed bottom nav.
@@ -328,6 +355,8 @@
     } catch (e) { /* the names line is a nicety: never blocks the button */ }
     recordTraffic(sb, ev.slug);
     recheck();
+    function invite() { return referral(host, { sb: sb, ev: ev, device: device, store: store }); }
+    invite();
     if (state.going && !state.sent) { sendTap(); }       /* a tap whose insert failed last time: one quiet retry */
     return { state: state, tap: tap };
   }
@@ -421,6 +450,6 @@
   var extras = { timeLabel: timeLabel, time: extrasTime, tiers: extrasTiers, heart: extrasHeart, checkout: extrasCheckout };
   root.KilEventExtras = extras;
 
-  var api = { waitlist: waitlist, extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, validPhone: validPhone, firstName: firstName, buildRecord: buildRecord, isPast: isPast, mount: mount };
+  var api = { referral: referral, waitlist: waitlist, extras: extras, identity: identity, COPY: COPY, KEY: KEY, DEVKEY: DEVKEY, deviceId: deviceId, validEmail: validEmail, validPhone: validPhone, firstName: firstName, buildRecord: buildRecord, isPast: isPast, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KilRsvp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

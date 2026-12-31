@@ -5,7 +5,7 @@
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const BEFORE = {
-  "privacy.html": "534a6235aa73551cfdfc646c1469f6eb7912826b3b968e19f13d8f99d9d10f46",   // 12-31 (KODE, T5): one line for artist drop notify lists (what is kept, who sees it, how to leave); Last updated Dec 31. Was 7f07a99b…1cba.
+  "privacy.html": "b27044a772c9d14390fabf52c9f80c3fd2fd9135363a3eb3749e28f759a6ace9",   // 12-31 (KODE): two lines, artist drop notify lists (#764) and invite links (#765); Last updated Dec 31. Was 7f07a99b…1cba.
   "terms.html": "a38d18bcd8bce482f308581a8e638e99d110932f2435065c5255f92d675b4430",   // 12-21 (Joe 14:12 PT via Muse/KODE): the Find My Weed referral sentence + link removed from Terms §6, the cannabis prohibition sentence kept. Was 79fadbd1…79e8.
 };
 const NOTE_RE = /<!-- Internal drafting note, kept out of the visible page \(live walk KIL-W10, 2026-12-07\)\. Wording unchanged:\n {5}(⚖️ [^\n]*?) -->/;

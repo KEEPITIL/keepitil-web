@@ -18,7 +18,10 @@ create function auth.uid() returns uuid language sql stable as $f$ select nullif
 grant usage on schema auth, public to anon, authenticated;
 create table public.app_users (id uuid primary key, handle text);
 insert into public.app_users values ('${A}', 'ana'), ('${B}', 'bo'), ('${C}', null);
-create function public.my_handle() returns text language sql stable security definer as $f$ select handle from public.app_users where id = auth.uid() $f$;
+create table public.profile_meta (slug text primary key, display_name text, status text, account_type text, entity_category text);
+create table public.profile_owners (profile_slug text primary key, owner_id uuid);
+insert into public.profile_meta values ('ana', 'Ana', 'published', null, 'artist'), ('bo', 'Bo', 'published', 'editorial_artist', null), ('cy', 'Cy', 'published', null, null);
+insert into public.profile_owners values ('ana', '${A}'), ('bo', '${B}'), ('cy', '${C}');
 create function public.is_admin() returns boolean language sql stable as $f$ select current_setting('test.admin', true) = '1' $f$;
 `;
 async function fresh() { const db = new PGlite(); await db.exec(STANDIN); await db.exec(UP); return db; }
@@ -31,15 +34,17 @@ const save = (db, uid, slug, title = 'New EP', link = null) => call(db, uid, 'se
 const notify = (db, email, slug = 'ep', hp = null) => call(db, null, 'select public.kil_drop_notify($1,$2,$3,$4) as r', [slug, email, 'Fan', hp]);
 const list = (db, uid, slug = 'ep') => call(db, uid, 'select public.kil_drop_list($1) as r', [slug]);
 
-test('an artist with a handle makes a drop; no handle, a taken name, bad input and a non-https link are refused', { skip }, async () => {
+test('an artist profile owner makes a drop; another profile, a taken name, bad input and a non-https link are refused', { skip }, async () => {
   const db = await fresh();
   assert.deepEqual(await save(db, A, 'ep'), { ok: true });
-  assert.deepEqual(await save(db, C, 'other'), { error: 'handle_needed' });
+  assert.deepEqual(await save(db, C, 'other'), { error: 'artist_needed' });
+  await db.query("update public.profile_meta set status = 'review' where slug = 'bo'"); assert.deepEqual(await save(db, B, 'other'), { error: 'artist_needed' });
+  await db.query("update public.profile_meta set status = 'published' where slug = 'bo'");
   assert.deepEqual(await save(db, B, 'ep', 'Mine now'), { error: 'taken' });
   assert.deepEqual(await save(db, A, 'Bad Name'), { error: 'bad_input' });
   assert.deepEqual(await save(db, A, 'x2', 'T2', 'javascript:alert(1)'), { error: 'bad_input' });
   const d = await call(db, null, "select public.kil_drop_get('ep') as r");
-  assert.equal(d.title, 'New EP'); assert.equal(d.handle, 'ana'); assert.equal('owner' in d, false);
+  assert.equal(d.title, 'New EP'); assert.equal(d.artist, 'Ana'); assert.equal(d.profile, 'ana'); assert.equal('owner' in d, false);
 });
 test('a fan joins once; a repeat looks the same; only the artist reads the list', { skip }, async () => {
   const db = await fresh(); await save(db, A, 'ep');
@@ -51,6 +56,13 @@ test('a fan joins once; a repeat looks the same; only the artist reads the list'
   await db.exec('set role authenticated'); await assert.rejects(db.query('select * from public.drop_signups'), /permission denied/); await db.exec('reset role');
   assert.equal((await call(db, A, 'select public.kil_drop_mine() as r'))[0].count, 1);
   assert.deepEqual(await call(db, B, 'select public.kil_drop_mine() as r'), []);
+});
+test('a fan can leave, any letter case, even from a closed list; the answer never says whether they were on it', { skip }, async () => {
+  const db = await fresh(); await save(db, A, 'ep'); await notify(db, 'fan@x.test'); await notify(db, 'two@x.test');
+  await call(db, A, "select public.kil_drop_save('ep','New EP',null,null,null,true) as r");
+  assert.deepEqual(await call(db, null, "select public.kil_drop_leave('ep',' FAN@x.test ') as r"), { ok: true });
+  assert.deepEqual(await call(db, null, "select public.kil_drop_leave('ep','nobody@x.test') as r"), { ok: true });
+  assert.deepEqual((await list(db, A)).rows.map((x) => x.email), ['two@x.test']);
 });
 test('a closed list takes no one; only the artist or an admin deletes', { skip }, async () => {
   const db = await fresh(); await save(db, A, 'ep'); await notify(db, 'a@x.test');

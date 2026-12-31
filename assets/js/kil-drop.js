@@ -13,7 +13,7 @@
   function call(sb, name, args) {
     return Promise.resolve(sb.rpc(name, args || {})).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; });
   }
-  var ERR = { handle_needed: 'Pick your @name in Profile first.', taken: 'That link name is taken. Try another.', too_many: 'You have 20 drops. Delete one first.', bad_input: 'Check the title (2 to 120 letters), link name, and that the link starts with https://.', not_authenticated: 'Sign in again.' };
+  var ERR = { artist_needed: 'Drop pages are for published artist profiles you own.', taken: 'That link name is taken. Try another.', too_many: 'You have 20 drops. Delete one first.', bad_input: 'Check the title (2 to 120 letters), link name, and that the link starts with https://.', not_authenticated: 'Sign in again.' };
 
   function field(doc, form, label, type, max) {
     var w = el(doc, 'label', 'dr-field'); w.appendChild(el(doc, 'span', '', label));
@@ -21,17 +21,45 @@
     w.appendChild(i); form.appendChild(w); return i;
   }
 
-  function fan(host, sb, slug) {
+  function fan(host, sb, slug, opts) {
     var doc = host.ownerDocument;
     return call(sb, 'kil_drop_get', { p_slug: slug }).then(function (d) {
       host.textContent = '';
       if (!d || !d.ok) { host.appendChild(el(doc, 'p', '', 'This drop page is not available.')); return; }
       host.appendChild(el(doc, 'h1', '', d.title));
-      if (d.handle) host.appendChild(el(doc, 'p', 'dr-by', 'by @' + d.handle));
+      if (d.artist) { var by = el(doc, 'p', 'dr-by', 'by '); var pl = el(doc, 'a', '', d.artist); pl.href = '/profile?slug=' + encodeURIComponent(d.profile || ''); by.appendChild(pl); host.appendChild(by); }
       var when = whenLabel(d.drops_at); if (when) host.appendChild(el(doc, 'p', 'dr-when', 'Drops ' + when));
       if (d.blurb) host.appendChild(el(doc, 'p', 'dr-blurb', d.blurb));
       if (/^https:\/\//.test(d.link_url || '')) { var a = el(doc, 'a', 'dr-link', 'Open the link'); a.href = d.link_url; a.target = '_blank'; a.rel = 'noopener noreferrer'; host.appendChild(a); }
-      if (d.closed) { host.appendChild(el(doc, 'p', '', 'The notify list is closed.')); return; }
+      var store = opts && opts.store; if (!store) { try { store = root.localStorage; } catch (e) {} }
+      var KEY = 'kil_drop_v1:' + slug, mine = ''; try { mine = store.getItem(KEY) || ''; } catch (e) {}
+      /* leaving: one tap on the device that joined; anywhere else, type the address */
+      var out = el(doc, 'div', 'dr-out');
+      function leave(address, btn, msg) {
+        btn.disabled = true;
+        call(sb, 'kil_drop_leave', { p_slug: slug, p_email: address }).then(function (r) {
+          if (!r || !r.ok) { btn.disabled = false; msg.textContent = "Couldn't remove you just now. Try again."; return; }
+          try { store.removeItem(KEY); } catch (e) {}
+          out.textContent = ''; var done = el(doc, 'p', 'dr-done', "You're off the list."); done.setAttribute('role', 'status'); out.appendChild(done);
+        });
+      }
+      function paintLeave() {
+        out.textContent = '';
+        var msg = el(doc, 'p', 'dr-msg', ''); msg.setAttribute('role', 'status');
+        var b = el(doc, 'button', 'dr-btn', 'Stop notifying me'); b.type = 'button';
+        b.addEventListener('click', function () {
+          if (mine) return leave(mine, b, msg);
+          if (out.querySelector('input')) return;
+          var f = el(doc, 'form', 'dr-form'); f.noValidate = true; var i = field(doc, f, 'The email to remove', 'email', 254);
+          var rm = el(doc, 'button', 'dr-btn', 'Remove me'); rm.type = 'submit'; f.appendChild(rm);
+          f.addEventListener('submit', function (e) { e.preventDefault(); var v = i.value.trim(); if (!validEmail(v)) { msg.textContent = 'That email does not look right.'; return; } leave(v, rm, msg); });
+          out.insertBefore(f, msg);
+        });
+        out.appendChild(b); out.appendChild(msg);
+      }
+      paintLeave();
+      if (mine) { host.appendChild(el(doc, 'p', 'dr-done', "You're on the list.")); host.appendChild(out); return; }
+      if (d.closed) { host.appendChild(el(doc, 'p', '', 'The notify list is closed.')); host.appendChild(out); return; }
       var f = el(doc, 'form', 'dr-form'); f.noValidate = true;
       var email = field(doc, f, 'Your email', 'email', 254), name = field(doc, f, 'First name (optional)', 'text', 120);
       var hp = el(doc, 'input', 'dr-hp'); hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.autocomplete = 'off'; hp.setAttribute('aria-hidden', 'true'); f.appendChild(hp);
@@ -43,11 +71,12 @@
         if (!validEmail(v)) { msg.textContent = 'That email does not look right.'; return; }
         go.disabled = true; msg.textContent = '';
         call(sb, 'kil_drop_notify', { p_slug: slug, p_email: v, p_name: name.value.trim() || null, p_hp: hp.value || null }).then(function (r) {
-          if (r && r.ok) { f.textContent = ''; var ok = el(doc, 'p', 'dr-done', "You're on the list."); ok.setAttribute('role', 'status'); f.appendChild(ok); return; }
+          if (r && r.ok) { mine = v; try { store.setItem(KEY, v); } catch (e2) {} f.textContent = ''; var ok = el(doc, 'p', 'dr-done', "You're on the list."); ok.setAttribute('role', 'status'); f.appendChild(ok); paintLeave(); return; }
           go.disabled = false; msg.textContent = "Couldn't add you just now. Try again.";
         });
       });
-      host.appendChild(f);
+      host.appendChild(f); host.appendChild(out);
+      var pv = el(doc, 'a', 'dr-link', 'Privacy'); pv.href = '/privacy'; host.appendChild(pv);
     });
   }
 
@@ -98,7 +127,7 @@
     if (!on()) { note("Drop pages aren't open yet."); return Promise.resolve(); }
     if (!sb) { note('Could not load. Please refresh.'); return Promise.resolve(); }
     var slug = slugOf(search);
-    if (slug) return fan(host, sb, slug);
+    if (slug) return fan(host, sb, slug, opts);
     return Promise.resolve(sb.auth.getSession()).then(function (s) {
       if (s && s.data && s.data.session) return studio(host, sb, opts);
       note('Sign in to make a drop page.'); var a = el(doc, 'a', 'dr-link', 'Sign in'); a.href = '/apply?next=%2Fdrop'; host.appendChild(a);

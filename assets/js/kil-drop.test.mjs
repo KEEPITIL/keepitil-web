@@ -18,12 +18,24 @@ test('flag not switched on: no call is made', async () => {
 });
 test('a drop shows as text, never as markup, and "Notify me" joins the list', async () => {
   globalThis.KIL_FLAGS = { artistDrops: true };
-  const t = setup({ kil_drop_get: { ok: true, title: '<img src=x>', handle: 'ana', link_url: 'javascript:alert(1)' }, kil_drop_notify: { ok: true } });
-  await t.run('?d=EP'); assert.equal(t.calls[0][1].p_slug, 'ep'); assert.equal(t.host.querySelector('img'), null); assert.equal(t.host.querySelector('a'), null);
+  const t = setup({ kil_drop_get: { ok: true, title: '<img src=x>', artist: 'Ana', profile: 'ana', link_url: 'javascript:alert(1)' }, kil_drop_notify: { ok: true } });
+  await t.run('?d=EP'); assert.equal(t.calls[0][1].p_slug, 'ep'); assert.equal(t.host.querySelector('img'), null); assert.equal(t.host.querySelector('a[href^="javascript"]'), null); assert.equal(t.host.querySelector('.dr-by a').getAttribute('href'), '/profile?slug=ana');
   const f = t.host.querySelector('form'), send = () => f.dispatchEvent(new t.dom.window.Event('submit', { cancelable: true }));
   send(); assert.equal(t.calls.length, 1, 'no email: nothing sent');
   f.querySelector('input[type=email]').value = 'fan@x.test'; send(); await flush();
   assert.deepEqual(t.calls[1], ['kil_drop_notify', { p_slug: 'ep', p_email: 'fan@x.test', p_name: null, p_hp: null }]); assert.match(f.textContent, /on the list/);
+});
+test('leaving: one tap where you joined; on another device, type the address', async () => {
+  globalThis.KIL_FLAGS = { artistDrops: true };
+  const mem = (m = {}) => ({ m, getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: (k) => { delete m[k]; } });
+  const answers = { kil_drop_get: { ok: true, title: 'EP' }, kil_drop_leave: { ok: true } };
+  const btn = (t, label) => [...t.host.querySelectorAll('button')].find((b) => b.textContent === label);
+  const here = setup(answers), store = mem({ 'kil_drop_v1:ep': 'fan@x.test' }); await here.run('?d=ep', { store });
+  btn(here, 'Stop notifying me').click(); await flush();
+  assert.deepEqual(here.calls.at(-1), ['kil_drop_leave', { p_slug: 'ep', p_email: 'fan@x.test' }]); assert.match(here.host.textContent, /off the list/); assert.deepEqual(store.m, {});
+  const there = setup(answers); await there.run('?d=ep', { store: mem() }); btn(there, 'Stop notifying me').click();
+  const f = there.host.querySelector('.dr-out form'); f.querySelector('input').value = 'me@x.test'; f.dispatchEvent(new there.dom.window.Event('submit', { cancelable: true })); await flush();
+  assert.deepEqual(there.calls.at(-1), ['kil_drop_leave', { p_slug: 'ep', p_email: 'me@x.test' }]); assert.match(there.host.textContent, /off the list/);
 });
 test('signed out without a drop: sign in; signed in: the artist sees counts and downloads the list', async () => {
   globalThis.KIL_FLAGS = { artistDrops: true };

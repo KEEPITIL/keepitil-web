@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="default">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="robots" content="noindex,nofollow"/>
+<link rel="icon" type="image/png" href="/assets/images/logo-blue-nav.png"/>
+<title>Recap review — KEEPITIL team</title>
+<meta name="description" content="KEEPITIL team page: recap photos waiting for review."/>
+<link rel="stylesheet" href="/assets/css/tokens.css?v=h7678f146"/>
+<link href="/assets/css/fonts.css?v=h613ded09" rel="stylesheet"/>
+<link href="/assets/css/nav-reserve.css?v=20261127b" rel="stylesheet"/>
+<style>
+/* KEEPITIL team only: recap photos waiting for review (DRAFT SQL 20261231170000_event_recap). Not linked from any public page. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg,#0a0a0f);color:var(--text);font-family:var(--font,Inter,sans-serif);line-height:1.55;padding-bottom:90px}
+.wrap{max-width:900px;margin:0 auto;padding:0 var(--sp-3,18px)}
+h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(1.9rem,5vw,2.6rem);letter-spacing:.05em;line-height:1;padding-top:34px}
+.sub{color:var(--muted);font-size:.92rem;margin:6px 0 18px;max-width:640px}
+.rc-msg{color:var(--muted);padding:18px 0}
+.rc-photo{display:flex;flex-direction:column;gap:6px;max-width:160px}
+.rc-event{color:var(--text);font-weight:800}
+</style>
+</head>
+<body>
+<main class="wrap" id="main">
+  <h1>Recap review</h1>
+  <p class="sub">Approving puts the photo in that event’s public Gallery. Remove deletes it.</p>
+  <div id="recap-queue"><p class="rc-msg">Recap review is not switched on yet.</p></div>
+</main>
+<script src="/assets/js/vendor/supabase-js.min.js?v=hcb41d8ab"></script>
+<script src="/assets/js/kil-recap.js?v=hd91ab8c1"></script>
+<script src="/keepitil-shell.js?v=20261230d" defer></script>
+</body>
+</html>

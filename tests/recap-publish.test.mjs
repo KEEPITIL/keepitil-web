@@ -1,8 +1,9 @@
 // recap-publish: what may become public, against a fake fetch. No network, no database.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import jpegjs from 'jpeg-js';
-import { handlePublish, checkJpeg, cleanJpeg, MAX_BYTES } from '../supabase/functions/recap-publish/publish.mjs';
+import { handlePublish, checkJpeg, cleanJpeg, MAX_BYTES, MAX_SIDE } from '../supabase/functions/recap-publish/publish.mjs';
 
 /* the smallest thing shaped like a JPEG: SOI, a frame header, a scan header, two data bytes, EOI */
 const jpeg = (w = 800, h = 600, { sof = 0xc0, precision = 8, parts = 3 } = {}) => new Uint8Array([0xff, 0xd8,
@@ -41,7 +42,7 @@ function world(o = {}) {
 
 test('only a whole, sanely sized JPEG passes, judged by its bytes', () => {
   assert.deepEqual(checkJpeg(jpeg()), { ok: true, width: 800, height: 600, clean: jpeg() });
-  assert.equal(checkJpeg(jpeg(1600, 1600, { sof: 0xc2, parts: 1 })).ok, true);
+  assert.equal(checkJpeg(jpeg(1200, 1200, { sof: 0xc2, parts: 1 })).ok, true);
   const why = (b) => checkJpeg(b).why;
   assert.equal(why(new TextEncoder().encode('<svg onload=alert(1)>')), 'not_jpeg');
   assert.equal(why(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])), 'not_jpeg');
@@ -50,7 +51,7 @@ test('only a whole, sanely sized JPEG passes, judged by its bytes', () => {
   assert.equal(why(jpeg().slice(0, -2)), 'not_jpeg', 'cut off');
   assert.equal(why(jpeg(800, 600, { precision: 12 })), 'not_jpeg');
   assert.equal(why(jpeg(800, 600, { sof: 0xc9 })), 'not_jpeg');
-  assert.equal(why(jpeg(1601, 10)), 'dimensions'); assert.equal(why(jpeg(10, 30000)), 'dimensions'); assert.equal(why(jpeg(0, 10)), 'dimensions');
+  assert.equal(why(jpeg(1201, 10)), 'dimensions'); assert.equal(why(jpeg(10, 30000)), 'dimensions'); assert.equal(why(jpeg(0, 10)), 'dimensions');
   assert.equal(why(new Uint8Array(MAX_BYTES + 1)), 'size'); assert.equal(why(new Uint8Array(0)), 'size');
 });
 test('the real decode refuses a shaped-like-a-JPEG fake, cut-off and broken data, and oversize pictures', () => {
@@ -60,8 +61,8 @@ test('the real decode refuses a shaped-like-a-JPEG fake, cut-off and broken data
   for (const keep of [0.99, 0.5, 0.05, 0]) assert.equal(cleanJpeg(cutScan(good, keep), jpegjs).ok, false, 'cut to ' + keep);
   assert.equal(cleanJpeg(good.slice(0, good.length - 20), jpegjs).ok, false, 'no end marker');
   const noTables = Buffer.from(good); noTables[noTables.indexOf(Buffer.from([0xff, 0xc4])) + 1] = 0xfe; assert.equal(cleanJpeg(new Uint8Array(noTables), jpegjs).ok, false, 'a table turned into a comment');
-  assert.equal(cleanJpeg(photo(1601, 8), jpegjs).why, 'dimensions');
-  assert.equal(cleanJpeg(photo(1600, 1600), jpegjs).ok, true, 'the largest allowed picture fits the memory cap');
+  assert.equal(cleanJpeg(photo(1201, 8), jpegjs).why, 'dimensions');
+  assert.equal(cleanJpeg(photo(1200, 1200), jpegjs).ok, true, 'the largest allowed picture fits the memory cap');
 });
 test('data hidden after the last pixel does not survive', () => {
   const good = photo(); const stuffed = new Uint8Array([...good.slice(0, -2), ...Buffer.from('HIDDEN-PAYLOAD'.repeat(20)), 0xff, 0xd9]);
@@ -76,7 +77,7 @@ test('a good photo: claimed as the admin, decoded, approved with the attempt tok
 });
 test('nothing is written anywhere public unless the approval succeeded, and the claim is given up for a retry', async () => {
   for (const [o, body, auth] of [[{}, { id: 5 }, null], [{ user: null }], [{}, { id: '5' }], [{ claim: { error: 'claimed' } }], [{ claim: null }], [{ claim: 'lost' }],
-    [{ file: null }], [{ file: new TextEncoder().encode('not a photo') }], [{ file: jpeg() }], [{ file: cutScan(photo(), 0.5) }], [{ file: photo(1601, 8) }],
+    [{ file: null }], [{ file: new TextEncoder().encode('not a photo') }], [{ file: jpeg() }], [{ file: cutScan(photo(), 0.5) }], [{ file: photo(1201, 8) }],
     [{ publish: { error: 'forbidden' } }], [{ publish: { error: 'not_eligible' } }], [{ publish: 'lost' }]]) {
     const w = world(o); const [, j] = await w.run(body, auth === null ? '' : 'Bearer jwt');
     assert.ok(j.error, JSON.stringify(Object.keys(o))); assert.equal(w.public().length, 0);
@@ -125,4 +126,9 @@ test('the JFIF header loses its thumbnail, and metadata between scans is dropped
   const two = new Uint8Array(Buffer.concat([base.slice(0, -2), segment(0xfe, 'GPS'), segment(0xe1, 'Exif\0\0GPS'), scan, base.slice(-2)]));
   assert.deepEqual(checkJpeg(two).clean, new Uint8Array(Buffer.concat([base.slice(0, -2), scan, base.slice(-2)])));
   assert.equal(checkJpeg(new Uint8Array(Buffer.concat([base, segment(0xe1, 'Exif\0\0GPS'), base.slice(-2)]))).ok, false, 'nothing may follow the end of the picture');
+});
+test('the page shrinks to the same size the server accepts', () => {
+  const page = fs.readFileSync(new URL('../assets/js/kil-recap.js', import.meta.url), 'utf8');
+  assert.equal(MAX_SIDE, 1200);
+  assert.match(page, new RegExp(`Math\\.min\\(1, ${MAX_SIDE} / Math\\.max\\(img\\.width, img\\.height\\)\\)`));
 });

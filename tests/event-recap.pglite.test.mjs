@@ -250,10 +250,10 @@ test('the cron draft needs the vault secret, carries only that, and rolls back',
   await db.exec(`create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text); create schema cron; create table cron.job (jobname text, schedule text, command text);
     create function cron.schedule(n text, s text, c text) returns bigint language sql as $f$ insert into cron.job values (n, s, c) returning 1::bigint $f$;
     create function cron.unschedule(n text) returns boolean language sql as $f$ delete from cron.job where jobname = n returning true $f$;`);
-  const up = rd('20261231180000_event_recap_reconcile_cron.sql');
+  const up = rd('20261231210000_event_recap_reconcile_cron.sql');
   await assert.rejects(db.exec(up), /recap_reconcile_secret is missing/); await db.exec('rollback');
   await db.exec("insert into vault.decrypted_secrets values ('recap_reconcile_secret', 'x')"); await db.exec(up);
   const job = (await db.query('select * from cron.job')).rows[0];
   assert.equal(job.schedule, '*/30 * * * *'); assert.match(job.command, /x-reconcile-secret/); assert.doesNotMatch(job.command, /Authorization|Bearer|service_role|eyJ/);
-  await db.exec(rd('20261231180000_event_recap_reconcile_cron.rollback.sql')); assert.equal((await db.query('select count(*)::int n from cron.job')).rows[0].n, 0);
+  await db.exec(rd('20261231210000_event_recap_reconcile_cron.rollback.sql')); assert.equal((await db.query('select count(*)::int n from cron.job')).rows[0].n, 0);
 });

@@ -9,12 +9,12 @@
     return m ? m[1].toLowerCase() : '';
   }
   function el(doc, tag, cls, text) { var n = doc.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
-  /* redraw through a canvas: at most 1600px, and camera data (place, device) is left behind */
+  /* redraw through a canvas: at most 1200px, and camera data (place, device) is left behind */
   function shrink(file) {
     return new Promise(function (ok, no) {
       var url = root.URL.createObjectURL(file), img = new root.Image();
       img.onload = function () {
-        var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = root.document.createElement('canvas');
+        var s = Math.min(1, 1200 / Math.max(img.width, img.height)), c = root.document.createElement('canvas');
         c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         root.URL.revokeObjectURL(url); c.toBlob(function (b) { if (b) ok(b); else no(new Error('image')); }, 'image/jpeg', 0.85);
       };

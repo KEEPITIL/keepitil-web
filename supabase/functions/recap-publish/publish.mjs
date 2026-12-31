@@ -5,7 +5,7 @@
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info', 'access-control-allow-methods': 'POST, OPTIONS' };
 const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
 
-export const MAX_BYTES = 5242880, MAX_SIDE = 1600;   // the page redraws every photo to at most 1600px before uploading
+export const MAX_BYTES = 5242880, MAX_SIDE = 1200;   // the page redraws every photo to at most 1200px before uploading
 
 /* a whole JPEG: start and end markers, one frame header with sane dimensions, and image data. Returns a CLEAN copy, the only thing that may be published:
    frame, tables, scans and a bare JFIF header. Every other APPn (EXIF with its GPS position, XMP, maker data, embedded thumbnails) and every comment is left out. */

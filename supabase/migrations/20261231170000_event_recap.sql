@@ -30,11 +30,12 @@ alter table public.event_recap_photos enable row level security;
 alter table public.event_recap_copies enable row level security;
 revoke all on public.event_recaps, public.event_recap_photos, public.event_recap_copies from anon, authenticated;
 
--- does a Gallery row still point at this stored file?
+-- does a live row still point at this stored file? Live = published, or a recap photo. Anyone may insert a pending event_media row with any URL, so other pending rows do not count
 create or replace function public.kil_recap_referenced(p_bucket text, p_name text)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.event_media m where m.media_url =
-    case when p_bucket = 'chat-images' then 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/' || p_name else p_name end)
+    case when p_bucket = 'chat-images' then 'https://ovmqtzjfpzrbzrlkxwgw.supabase.co/storage/v1/object/public/chat-images/' || p_name else p_name end
+    and (m.status = 'published' or exists (select 1 from public.event_recap_photos p where p.media_id = m.id)))
 $$;
 
 -- may the caller delete this public recap copy (when nothing points at it)?
@@ -117,7 +118,7 @@ begin
   if not exists (select 1 from storage.objects o where o.bucket_id = 'event-media' and o.name = p_path
                    and o.metadata ->> 'mimetype' = 'image/jpeg' and (o.metadata ->> 'size')::bigint between 1 and 5242880) then
     return jsonb_build_object('error', 'bad_file'); end if;
-  if exists (select 1 from public.event_media m where m.media_url = p_path) then return jsonb_build_object('error', 'bad_file'); end if;
+  if exists (select 1 from public.event_media m join public.event_recap_photos p on p.media_id = m.id where m.media_url = p_path) then return jsonb_build_object('error', 'bad_file'); end if;
   perform 1 from public.events e where e.id = v_id for update;
   if (select count(*) from public.event_recap_photos p where p.event_id = v_id) >= 10 then return jsonb_build_object('error', 'too_many'); end if;
   insert into public.event_media (event_slug, kind, media_url, author_handle, status) values (p_slug, 'image', p_path, public.my_handle(), 'pending_upload') returning id into v_media;

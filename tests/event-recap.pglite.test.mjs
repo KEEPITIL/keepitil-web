@@ -148,6 +148,17 @@ test('removing an approved photo takes down the public copy, and remembers until
   assert.equal(await del(db, A, 'chat-images', copy(ADM)), 1, 'the organizer can delete the admin-made copy');
   assert.deepEqual((await call(db, ADM, 'select public.kil_recap_queue() as r')).stale, []);
 });
+test('a stranger pending row carrying the same address blocks neither recording nor removal', { skip }, async () => {
+  const db = await fresh();
+  const stranger = (u) => db.query("insert into public.event_media (event_slug, media_url, status) values ('over', $1, 'pending_upload')", [u]);
+  await stranger(priv(A)); const { id, ok } = await add(db, A); assert.equal(ok, true, 'recording');
+  await claim(db, ADM, id, copy(ADM)); await publicFile(db, copy(ADM)); await call(db, ADM, 'select public.kil_recap_approve($1,$2) as r', [id, url(ADM)]);
+  await stranger(url(ADM));
+  assert.equal(await del(db, A, 'event-media', priv(A)), 1, 'private file');
+  await call(db, A, 'select public.kil_recap_remove($1) as r', [id]);
+  assert.deepEqual((await call(db, ADM, 'select public.kil_recap_queue() as r')).stale, [copy(ADM)]);
+  assert.equal(await del(db, ADM, 'chat-images', copy(ADM)), 1, 'public copy');
+});
 test('ten photos at most; the organizer or an admin removes one; rollback keeps the media rows', { skip }, async () => {
   const db = await fresh(); let id;
   for (let n = 1; n <= 10; n++) id = (await add(db, A, priv(A, n))).id;

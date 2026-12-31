@@ -14,7 +14,9 @@ function client(opts) {
   const dom = new JSDOM(opts.html || '<!doctype html><body><a id="b" data-pay-item="logo-design" href="mailto:x@y.z">Buy</a></body>', { url: 'https://keepitil.com/services' + (opts.search || ''), runScripts: 'outside-only' });
   const w = dom.window, calls = [], nav = [];
   w.localStorage.setItem('sb-ovmqtzjfpzrbzrlkxwgw-auth-token', JSON.stringify({ access_token: jwt(opts.sub || ME) }));
+  const named = /[?&]slug=([a-z0-9-]+)/.exec(opts.search || '');
   w.fetch = (url, init) => {
+    if (named && /profile_owners/.test(url)) return ok([{ profile_slug: named[1] }]);   // the signed-in user owns the profile the link names
     calls.push({ url, body: init && init.body ? JSON.parse(init.body) : null });
     return opts.fetch(url, init, calls);
   };
@@ -146,7 +148,7 @@ test('plan=paid: the id is cleared only after the order reads back as paid; the 
   const otherId = await mk(() => ok([{ item: 'logo-design', client_request_id: 'someone_elses_request' }])); assert.ok(otherId.c.w.sessionStorage.getItem(otherId.k), 'another id: kept');
   const none = client({ search: '?slug=a-band&plan=paid', fetch: () => ok([]) }); assert.equal(none.calls.length, 0, 'nothing stored: no read');
 });
-test('explicit ?slug= wins: no lookup, no picker; a failed lookup is a failure (never "no profile")', async () => {
+test('an owned ?slug= wins with no picker; a failed lookup is a failure (never "no profile")', async () => {
   const a = client({ search: '?slug=chosen', fetch: () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_6' }) });
   a.click(); await tick(20); assert.equal(a.calls.length, 1); assert.equal(a.checkout()[0].body.profile_slug, 'chosen');
   const b = client({ fetch: (u) => /profile_owners/.test(u) ? ok({}, 500) : ok({ url: 'https://checkout.stripe.com/x' }) });

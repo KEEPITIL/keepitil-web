@@ -38,7 +38,7 @@ test('asks only for events from 2 h ago, ordered by start then id', async () => 
   assert.equal(gte[1], 'starts_at');
   const t = Date.parse(gte[2]); assert.ok(Math.abs(t - (before - 2 * 3600 * 1000)) < 5000, 'lower bound is now minus 2 h');
   assert.deepEqual(ops.filter((o) => o[0] === 'order').map((o) => o[1]), ['starts_at', 'id']);
-  assert.deepEqual(ops.find((o) => o[0] === 'eq'), ['eq', 'status', 'published']);
+  assert.deepEqual(ops.filter((o) => o[0] === 'eq'), [['eq', 'status', 'published'], ['eq', 'password_protected', false]], 'locked events never reach the home list');
 });
 
 test('reads past the 1,000-row cap: 2,345 future events come back whole, in three pages', async () => {

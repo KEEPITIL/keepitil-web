@@ -695,6 +695,7 @@ body.cul-browse .kiln-wrap{display:none!important}   /* the header bell is the o
 .ci-empty{padding:44px 20px;text-align:center;color:#a79fc4;font:500 .95rem/1.5 var(--fb)}.ci-empty a{color:#c084fc;font-weight:700}
 html.cb-lock,html.cb-lock body{overflow:hidden}
 @media(max-width:640px){.cb-grid{grid-template-columns:1fr}}
+.cul-index{box-sizing:border-box;max-width:1120px;margin:24px auto 0;padding:20px 16px 12px;background:rgba(14,12,20,.95);border-radius:16px}.cul-index h2{font:700 1.05rem var(--fb);color:#fff;margin:0 0 10px}.cul-index ul{list-style:none;margin:0;padding:0;columns:2 320px;column-gap:28px}.cul-index li{break-inside:avoid}.cul-index a{display:block;padding:8px 0;color:#c9bdf0;font:500 .9rem/1.35 var(--fb);text-decoration:none}.cul-index a:hover{text-decoration:underline}
 </style>  <!-- PWA manifest — STATIC, deliberately (Founder 2026-08-15).
        keepitil-shell.js has injected this link from JS since forever (see its head-tags block),
        and the installed PWA still had no start_url: iOS reads the manifest when the user taps
@@ -901,6 +902,39 @@ html.cb-lock,html.cb-lock body{overflow:hidden}
   <!-- (no filter rail) -->
   <div class="typebar" id="typebar" style="display:none"></div><div id="discover" style="display:none"></div>
 </div></main>
+  <!-- Every article as a plain link, so a reader or search engine finds each one without scripts (the cards above do not link). A new article page adds its line here and in sitemap.xml: tests/article-index.test.cjs. -->
+  <section class="cul-index" aria-labelledby="culIndexH">
+    <h2 id="culIndexH">All articles</h2>
+    <ul>
+      <li><a href="/article/artist/nickdoe/">Nick Doe — From Midnight Parties in My Garage</a></li>
+      <li><a href="/article/artist/trblzr/">$TRBLZR — A Flip a Day, Every Day</a></li>
+      <li><a href="/article/artist/frankabraham/">Frank Abraham — Emotional Electronic Music, Built in San Diego</a></li>
+      <li><a href="/article/countdown-nye-2026-sold-out-guide/">Countdown NYE 2026 Is Sold Out — Here’s How to Still Get In</a></li>
+      <li><a href="/article/gifts-for-djs-under-100/">Gifts for DJs Under $100</a></li>
+      <li><a href="/article/artist/xeodin/">XEODIN — San Diego's Tearout Engine, Built for the Rail</a></li>
+      <li><a href="/article/artist/smoke/">Smoke — The DJ Who Builds His Own Rooms</a></li>
+      <li><a href="/article/artist/richrunthat/">Richrunthat — The Vinyl Kid Who Came Back to Run the Room</a></li>
+      <li><a href="/article/artist/pyprr/">PYPRR — Hard Kicks, Punk Heart</a></li>
+      <li><a href="/article/artist/oscarin/">OSCARÍN — From the Sand to the Skyline</a></li>
+      <li><a href="/article/artist/manyyvibezz/">ManyyVibezz — Manyy More Vibezz Where That Came From</a></li>
+      <li><a href="/article/artist/elysium/">elysium — The Name of Paradise, the Sound of Destruction</a></li>
+      <li><a href="/article/artist/djtension/">DJ Tensión — Building the Valley's Groove From the Inside</a></li>
+      <li><a href="/article/artist/djai/">DjAi — Three Genres, One Signature: THT</a></li>
+      <li><a href="/article/artist/chlophonic/">Chlophonic — Pastel Colors, Filthy Drops</a></li>
+      <li><a href="/article/artist/ashleycordelia/">ASHLEY CORDELIA — Of Many Mediums, One Artist</a></li>
+      <li><a href="/article/artist/swerve/">SWERVE — A Life Built on Rhythm, Memory, and Controlled Chaos</a></li>
+      <li><a href="/article/artist/groove-trooper/">Groove Trooper — Rhythm, Roots, and the Power of Movement</a></li>
+      <li><a href="/article/california-love-history/">20 Minutes to an Anthem: The Story of "California Love"</a></li>
+      <li><a href="/article/one-more-time-history/">One Second of Disco: The Story of "One More Time"</a></li>
+      <li><a href="/article/strings-of-life-history/">The Track That Named Techno's Soul: "Strings of Life"</a></li>
+      <li><a href="/article/insomniac-edc-history/">From a South Central Warehouse to a Global Empire: The History of Insomniac &amp; EDC</a></li>
+      <li><a href="/article/underground-money-stack/">The Underground Money Stack</a></li>
+      <li><a href="/article/keepitil-logo-tee/">The KEEPITIL Logo Tee: Straight From The Underground</a></li>
+      <li><a href="/article/wifi-remote-control-the-room/">WIFI Remote: Turn Your Phone Into the Room's Remote</a></li>
+      <li><a href="/article/age-of-war-play-free/">Age of War: The Free Fort-Defense Game You Can Play in Your Browser</a></li>
+      <li><a href="/article/aow2-world-crusade/">AOW2: The Sequel Takes the War Across the Map</a></li>
+    </ul>
+  </section>
 <footer>KEEPITIL <a href="/">keepitil.com</a> — Culture &amp; Community</footer>
 
 <script src="/assets/js/kil-img-fallback.js?v=hac99000e"></script>

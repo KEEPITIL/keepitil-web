@@ -373,3 +373,9 @@ test('live only: kil-plan-checkout refuses (503 config_not_live) unless STRIPE_S
   } finally { delete globalThis.__key; }
   assert.match(R('supabase/functions/kil-plan-checkout/index.ts'), /\^\(sk\|rk\)_live_\/\.test\(Deno\.env\.get\("STRIPE_SECRET_KEY"\) \|\| ""\)\) return json\(\{ error: "config_not_live" \}, 503\)/);
 });
+
+test('account switch: a late checkout answer never moves the other account, and a signed-out pick keeps the plan', () => {
+  assert.match(js, /if\(switched\(\)\)\{ release\(btn\); return; \}\n\s+if\(r\.ok&&j&&j\.state/, 'checked before any navigation from the answer');
+  assert.match(js, /if\(switched\(\)\) return;\n\s+if\(e&&e\.terminal\)/);
+  assert.match(js, /keepIntent\(item\); location\.href='\/signup\?plan='/);
+});

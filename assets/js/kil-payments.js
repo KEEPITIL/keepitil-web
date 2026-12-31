@@ -86,17 +86,37 @@ function post(t,body){
     .then(function(r){ clearTimeout(tm); return r; },function(e){ clearTimeout(tm); throw e; });
 }
 function TERMINAL(m){ var e=new Error(m||'terminal'); e.terminal=true; return e; }
+/* A signed-out visitor picked a plan: remember it (two days) through sign-up and log-in, then offer to continue. Never starts a checkout by itself. */
+var INTENT='kil-plan-intent';
+function keepIntent(item){ try{ localStorage.setItem(INTENT,JSON.stringify({item:item,at:Date.now()})); }catch(e){} }
+function dropIntent(){ try{ localStorage.removeItem(INTENT); }catch(e){} }
+function intent(){ try{ var v=JSON.parse(localStorage.getItem(INTENT)||'null'); return v&&/^general_(monthly|yearly)$/.test(v.item)&&Date.now()-v.at<48*3600*1000?v.item:''; }catch(e){ return ''; } }
+function offerIntent(){
+  var item=intent(), root=document.documentElement; if(!item||!token()||!document.body||(root&&root.classList&&root.classList.contains('kil-app'))) return;
+  var bar=document.createElement('div'); bar.id='kil-plan-intent'; bar.setAttribute('role','region'); bar.setAttribute('aria-label','Finish your upgrade');
+  bar.style.cssText='position:relative;z-index:50;margin:72px auto 0;max-width:640px;padding:12px 14px;border:1px solid #333;border-radius:12px;background:#161616;color:#fff;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
+  var s=document.createElement('span'); s.textContent=item==='general_yearly'?'Finish upgrading to General (yearly).':'Finish upgrading to General.'; bar.appendChild(s);
+  var go1=document.createElement('button'); go1.type='button'; go1.setAttribute('data-pay-item',item); go1.textContent='Continue'; go1.style.cssText='min-height:44px;padding:0 16px;cursor:pointer'; bar.appendChild(go1);
+  var no=document.createElement('button'); no.type='button'; no.setAttribute('data-intent-dismiss','1'); no.textContent='Not now'; no.style.cssText='min-height:44px;padding:0 12px;border:0;background:none;color:#aaa;cursor:pointer';
+  no.addEventListener('click',function(){ dropIntent(); if(bar.parentNode) bar.parentNode.removeChild(bar); }); bar.appendChild(no);
+  document.body.insertBefore(bar,document.body.firstChild);
+}
+offerIntent();
 function go(btn,item,slug0,rid0){
   if(busy||confirming) return;
   busy=true; clearErr();
   var cur={slug:slug0||'',rid:rid0||''};   // a retry reuses the profile and request id of the failed attempt: never asks again
-  var t=token(); if(!t){ release(btn); location.href='/signup'; return; }
+  var t=token(); if(!t){ release(btn); keepIntent(item); location.href='/signup?plan='+encodeURIComponent(item); return; }
+  dropIntent();
+  var me=uid(t), switched=function(){ return uid(token())!==me; };   // another account signed in (or out) while we waited: this answer must not move their page
   btn.setAttribute('aria-busy','true');
   (slug0?Promise.resolve(slug0):chooseSlug(t)).then(function(slug){
+    if(switched()){ release(btn); return; }
     if(!slug){ release(btn); location.href='/profile'; return; }
     cur.slug=slug; var rid=cur.rid||reqId(slug,item); cur.rid=rid;
     return post(t,{profile_slug:slug,item:item,client_request_id:rid}).then(function(r){
       return r.json().catch(function(){ return null; }).then(function(j){
+        if(switched()){ release(btn); return; }
         if(r.ok&&j&&j.state==='payment_processing'){ release(btn); confirmOrder(btn,slug,item,rid,t); return; }
         if(r.ok&&j&&typeof j.url==='string'&&/^https:\/\/checkout\.stripe\.com\//.test(j.url)){ handedOff=true; location.href=j.url; return; }
         // A server-confirmed terminal answer (400, 409, 401, 403 ...) ends this request id; anything that may have created the order (5xx, 429, 408, a 200 without a url) keeps it.
@@ -107,6 +127,7 @@ function go(btn,item,slug0,rid0){
   }).catch(function(e){
     if(e&&e.message==='cancel') return release(btn);
     release(btn);
+    if(switched()) return;
     if(e&&e.terminal){ location.href=btn.getAttribute('href')||'/pricing'; return; }   // confirmed refusal: fall back to the email request
     showRetry(btn,item,cur.slug,cur.rid);
   });

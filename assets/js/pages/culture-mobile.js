@@ -169,7 +169,9 @@ function culFetchArticles(sb){
     .order('published_at',{ascending:false}).limit(60)
     .then(function(r){
       if(r.error || !r.data) return window.__culArticleRows;
-      window.__culArticleRows = r.data.filter(function(a){ return a.url; }).map(culArticleToRow);
+      var rows = r.data.filter(function(a){ return a.url; });
+      if(window.kilBuiltArticles) rows = window.kilBuiltArticles(rows);   /* no card for a row whose page is not built */
+      window.__culArticleRows = rows.map(culArticleToRow);
       return window.__culArticleRows;
     })
     .catch(function(){ return window.__culArticleRows; });

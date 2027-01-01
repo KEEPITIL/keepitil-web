@@ -99,12 +99,22 @@
       + '<span class="cb-m">' + metaLine(r.artist_name, r.published_at) + '</span></span></a>';
   }
 
-  var api = { esc: esc, ytId: ytId, isNative: isNative, thumb: thumb, fmtDate: fmtDate, visible: visible, isBlockedCode: isBlockedCode,
+  /* Some published blog_articles rows have no page (held for a sharp photo, or pulled), so their card would open a 404. `pages` are the built article addresses (the "All articles" list on /culture/, kept
+     equal to the files by tests/article-index.test.cjs). An /article/ row not among them is left out; with no list, nothing is filtered. */
+  function articleKey(u) { return String(u || '').replace(/^https?:\/\/(www\.)?keepitil\.com/i, '').replace(/[?#].*$/, '').replace(/\/+$/, ''); }
+  function builtOnly(rows, pages) {
+    var have = {}; (pages || []).forEach(function (p) { have[articleKey(p)] = true; });
+    return (rows || []).filter(function (r) { var k = articleKey(r && r.url); return !!k && (!pages || !pages.length || k.indexOf('/article/') !== 0 || have[k] === true); });
+  }
+
+  var api = { builtOnly: builtOnly, esc: esc, ytId: ytId, isNative: isNative, thumb: thumb, fmtDate: fmtDate, visible: visible, isBlockedCode: isBlockedCode,
     isBad: isBad, TTL_OEMBED: TTL_OEMBED, TTL_PLAYER: TTL_PLAYER, oembedVerdict: oembedVerdict, nextPlayable: nextPlayable, applyMute: applyMute, cardVideo: cardVideo, fmtDur: fmtDur, initial: initial, cardArticle: cardArticle, CHIPS: CH, matches: matches, recommend: recommend };
   if (!root.document || typeof root.document.getElementById !== 'function') return api;
 
   /* ── browser part ── */
   var doc = root.document, $ = function (id) { return doc.getElementById(id); };
+  function builtPages() { return [].map.call(doc.querySelectorAll('.cul-index a[href]'), function (a) { return a.getAttribute('href'); }); }
+  root.kilBuiltArticles = function (rows) { return builtOnly(rows, builtPages()); };
   var A = root.KIL_CULTURE_AUDIO = root.KIL_CULTURE_AUDIO || {};
   var box = null, state = { type: 'all', q: '', video: [], short: [], article: [], total: { video: 0, short: 0, article: 0 }, shown: { video: 12, short: 30 } };
   var bad = {}, okIds = {};
@@ -388,7 +398,7 @@
     ]).then(function (r) {
       if (r[0]) { state.video = r[0].rows; state.total.video = r[0].n; }
       if (r[1]) { state.short = r[1].rows; state.total.short = r[1].n; }
-      if (r[2]) { state.article = r[2].rows; state.total.article = r[2].n; }
+      if (r[2]) { state.article = builtOnly(r[2].rows, builtPages()); state.total.article = state.article.length; }
       /* First screen is verified BEFORE it paints (the skeleton holds the space, so nothing moves): the first 8 videos and first 8 shorts, 1.5 s at most. */
       var first = visible(state.video, bad).slice(0, 8).concat(visible(state.short, bad).slice(0, 8)).map(ytId).filter(Boolean);
       var cap = new Promise(function (res) { root.setTimeout(res, 1500); });

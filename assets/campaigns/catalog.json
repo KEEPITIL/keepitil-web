@@ -5,33 +5,6 @@
   "rules": "Fail closed. A campaign renders on the website only when enabled and websiteApproved; in the WiFi Remote app only when enabled and appApproved, on a surface listed in appPlacements. websiteApproved never implies appApproved. Artwork is the exact 1024x1536 (2:3) EARN creative; never substituted. Owner decisions 2026-09-29: Amazon Associates tag tuitea09-20 confirmed active; store renamed KStore; all five partners on both Home and Search in EARN order (cap raised to 5). Freecash uses /en?ref=Tuitea (owner 2026-09-29): /r/Tuitea sends iPhones to the App Store; this keeps users on the website with the referral.",
   "campaigns": [
     {
-      "id": "kmob",
-      "partner": "KEEPITIL",
-      "name": "KMOB",
-      "alt": "KMOB: Endless War on the App Store",
-      "artworkBase": "https://keepitil.com/assets/sponsors/house-kmob-2x3",
-      "artwork": "https://keepitil.com/assets/sponsors/house-kmob-2x3.webp",
-      "artworkSize": [
-        1024,
-        1536
-      ],
-      "destination": "https://apps.apple.com/app/id6822852714",
-      "referral": null,
-      "disclosure": "OFFICIAL",
-      "type": "first_party",
-      "enabled": true,
-      "order": 0,
-      "websiteApproved": false,
-      "appApproved": true,
-      "appPlatforms": [
-        "ios"
-      ],
-      "appPlacements": [
-        "home",
-        "search"
-      ]
-    },
-    {
       "id": "freecash",
       "partner": "Freecash",
       "name": "Freecash",
@@ -146,6 +119,34 @@
       "order": 5,
       "websiteApproved": true,
       "appApproved": true,
+      "appPlacements": [
+        "home",
+        "search"
+      ]
+    },
+    {
+      "id": "kmob",
+      "partner": "KEEPITIL",
+      "name": "KMOB",
+      "alt": "KMOB: Endless War on the App Store",
+      "artworkBase": "https://keepitil.com/assets/sponsors/house-kmob-2x3",
+      "artwork": "https://keepitil.com/assets/sponsors/house-kmob-2x3.webp",
+      "artworkSize": [
+        1024,
+        1536
+      ],
+      "destination": "https://apps.apple.com/app/id6822852714",
+      "referral": null,
+      "disclosure": "OFFICIAL",
+      "type": "first_party",
+      "enabled": true,
+      "order": 6,
+      "priority": 1000,
+      "websiteApproved": false,
+      "appApproved": true,
+      "platforms": [
+        "ios"
+      ],
       "appPlacements": [
         "home",
         "search"

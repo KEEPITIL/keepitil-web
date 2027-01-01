@@ -15,9 +15,10 @@ function setup(get, more = {}, { uploadError, hold } = {}) {
   const sb = {
     rpc: (n, a) => {
       calls.push([n, a]); uploads.push('rpc ' + n);
-      const answer = n in more ? more[n] : n === 'kil_recap_get' ? get : n === 'kil_recap_claim' ? { ok: true, path: 'recap/o/a.jpg' } : { ok: true };
+      const answer = n in more ? more[n] : n === 'kil_recap_get' ? get : { ok: true };
       return Promise.resolve(hold ? hold(n, answer) : answer).then((data) => ({ data: typeof data === 'function' ? data(who.id) : data }));
     },
+    functions: { invoke: (n, o) => { calls.push(['fn ' + n, o.body]); uploads.push('fn ' + n); return Promise.resolve('fn' in more ? more.fn : { data: { ok: true } }); } },
     auth: { getSession: () => Promise.resolve(session()), onAuthStateChange: (f) => who.listeners.push(f) },
     storage: { from: (bucket) => ({
       upload: (p) => { uploads.push(bucket + ':' + p); return Promise.resolve(uploadError === bucket ? { error: {} } : {}); }, getPublicUrl: (p) => ({ data: { publicUrl: 'https://s.test/' + p } }),
@@ -28,7 +29,7 @@ function setup(get, more = {}, { uploadError, hold } = {}) {
   const click = async (text) => { [...host.querySelectorAll('button')].find((x) => x.textContent === text).click(); await flush(); };
   const pick = async () => { const f = host.querySelector('input[type=file]'); Object.defineProperty(f, 'files', { value: [{ name: 'a.jpg' }] }); f.dispatchEvent(new dom.window.Event('change')); await flush(); };
   const steps = () => uploads.filter((x) => !/^rpc kil_recap_(get|queue)$/.test(x) && !/ get recap\//.test(x));
-  return { dom, host, calls, uploads, followed, revoked, become, click, pick, steps,
+  return { dom, host, who, calls, uploads, followed, revoked, become, click, pick, steps,
     review: async () => { await Recap.queue(host, sb, { URL }); await flush(); },
     run: async () => { await Recap.mount(host, sb, 'night', { URL, shrink: (f) => f, follow: { init: (n) => followed.push(n.getAttribute('data-kil-follow-artist')) } }); await flush(); } };
 }
@@ -50,24 +51,20 @@ test('the organizer uploads into their own PRIVATE recap folder and records it f
 });
 const waiting = [{ id: 5, url: 'recap/o/a.jpg', status: 'pending_upload' }];
 const COPY = 'u1/event-recaps/';
-test('only an admin gets Approve; it claims first, then copies, then publishes', async () => {
+test('only an admin gets Approve; it asks the server to publish and the browser writes nothing', async () => {
   globalThis.KIL_FLAGS = { eventRecap: true };
-  const t = setup({ ok: true, can_review: true, photos: waiting }, { kil_recap_approve: { ok: true, path: 'recap/o/a.jpg' } }); await t.run();
+  const t = setup({ ok: true, can_review: true, photos: waiting }); await t.run();
   assert.equal(t.host.querySelector('img').src, 'blob:recap/o/a.jpg');
   t.uploads.length = 0; await t.click('Approve');
-  const path = t.calls.find((c) => c[0] === 'kil_recap_claim')[1].p_path; assert.match(path, /^u1\/event-recaps\/\d+-[a-z0-9]+\.jpg$/);
-  assert.deepEqual(t.uploads.slice(0, 5), ['rpc kil_recap_claim', 'event-media get recap/o/a.jpg', 'chat-images:' + path, 'rpc kil_recap_approve', 'event-media rm recap/o/a.jpg']);
-  assert.ok(!t.uploads.includes('chat-images rm ' + path), 'a published copy stays');
-  assert.deepEqual(t.calls.find((c) => c[0] === 'kil_recap_approve')[1], { p_id: 5, p_url: 'https://s.test/' + path });
+  assert.deepEqual(t.calls.find((c) => c[0] === 'fn recap-publish')[1], { id: 5 });
+  assert.deepEqual(t.steps(), ['fn recap-publish']);
   const o = setup({ ok: true, can_edit: true, photos: waiting }); await o.run(); assert.doesNotMatch(o.host.textContent, /Approve/);
 });
-test('a refused claim copies nothing; any failure after it deletes the public copy', async () => {
+test('a refused or failed publish is said plainly and nothing is uploaded from the browser', async () => {
   globalThis.KIL_FLAGS = { eventRecap: true };
-  const run = async (more, how) => { const t = setup({ ok: true, can_review: true, photos: waiting }, more, how); await t.run(); t.uploads.length = 0; await t.click('Approve'); assert.match(t.host.textContent, /did not go through/); return t; };
-  const lost = await run({ kil_recap_claim: { error: 'not_waiting' } }); assert.ok(!lost.uploads.some((x) => x.startsWith('chat-images')), 'nothing public');
-  for (const [more, how] of [[{ kil_recap_approve: { error: 'not_waiting' } }], [{ kil_recap_approve: null }], [{}, { uploadError: 'chat-images' }]]) {
-    const t = await run(more, how);
-    assert.ok(t.uploads.some((x) => x.startsWith('chat-images rm ' + COPY)), JSON.stringify([more, how]));
+  for (const [fn, words] of [[{ data: { error: 'bad_image' } }, /not a usable photo/], [{ data: { error: 'claimed' } }, /already being published/], [{ error: { message: 'x' } }, /did not go through/]]) {
+    const t = setup({ ok: true, can_review: true, photos: waiting }, { fn }); await t.run(); t.uploads.length = 0; await t.click('Approve');
+    assert.match(t.host.textContent, words); assert.deepEqual(t.steps(), ['fn recap-publish']);
   }
 });
 test('a photo the server will not record is deleted from the private bucket', async () => {
@@ -92,6 +89,19 @@ test('account switch or sign-out: previews are revoked, the old list goes, a lat
   const slow = setup(null, { kil_recap_queue: (u) => u === 'u1' ? { ok: true, rows } : { error: 'forbidden' } }, { hold: (n, a) => { if (!first) return a; first = false; return new Promise((r) => { release = () => r({ ok: true, rows }); }); } });
   const done = slow.review(); await flush(); slow.become('u2'); await flush(); release(); await done; await flush();
   assert.equal(slow.host.querySelector('button'), null, 'the first account’s list never appears'); assert.match(slow.host.textContent, /team account/);
+});
+test('a session cleared without telling this client (site menu in another tab) still empties the queue and revokes previews', async () => {
+  globalThis.KIL_FLAGS = { eventRecap: true };
+  const rows = [{ id: 7, url: 'recap/o/b.jpg', status: 'pending_upload', slug: 'night', title: 'Night' }];
+  const t = setup(null, { kil_recap_queue: (u) => u === 'u1' ? { ok: true, rows } : { error: 'forbidden' } }); await t.review();
+  const win = t.dom.window; assert.ok(t.host.querySelector('img'));
+  win.dispatchEvent(new win.StorageEvent('storage', { key: 'kil-theme', newValue: null })); assert.ok(t.host.querySelector('img'), 'other keys are ignored');
+  t.who.id = ''; win.dispatchEvent(new win.StorageEvent('storage', { key: 'sb-ovmqtzjfpzrbzrlkxwgw-auth-token', newValue: null }));
+  assert.equal(t.host.querySelector('img'), null, 'gone at once'); assert.deepEqual(t.revoked, ['blob:recap/o/b.jpg']); await flush();
+  assert.equal(t.host.querySelector('button'), null); assert.match(t.host.textContent, /team account/);
+  const s = setup(null, { kil_recap_queue: (u) => u === 'u1' ? { ok: true, rows } : { error: 'forbidden' } }); await s.review();
+  s.who.id = ''; s.dom.window.dispatchEvent(new s.dom.window.Event('pageshow')); await flush();
+  assert.equal(s.host.querySelector('button'), null); assert.equal(s.revoked.length, 1);
 });
 test('Remove on an approved photo deletes the public copy; the review list retries unfinished deletions', async () => {
   globalThis.KIL_FLAGS = { eventRecap: true };

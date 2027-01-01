@@ -7,5 +7,6 @@
   "banner_url": "https://freecash.com/en?ref=Tuitea",
   "banner_text": "FREECASH - Earn cash for playing games.",
   "ad_every": 50,
-  "ssdp_enabled": false
+  "ssdp_enabled": false,
+  "roku_enabled": "false"
 }

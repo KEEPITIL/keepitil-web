@@ -123,6 +123,34 @@
         "home",
         "search"
       ]
+    },
+    {
+      "id": "kmob",
+      "partner": "KEEPITIL",
+      "name": "KMOB",
+      "alt": "KMOB: Endless War on the App Store",
+      "artworkBase": "https://keepitil.com/assets/sponsors/house-kmob-2x3",
+      "artwork": "https://keepitil.com/assets/sponsors/house-kmob-2x3.webp",
+      "artworkSize": [
+        1024,
+        1536
+      ],
+      "destination": "https://apps.apple.com/app/id6822852714",
+      "referral": null,
+      "disclosure": "OFFICIAL",
+      "type": "first_party",
+      "enabled": true,
+      "order": 6,
+      "priority": 1000,
+      "websiteApproved": false,
+      "appApproved": true,
+      "platforms": [
+        "ios"
+      ],
+      "appPlacements": [
+        "home",
+        "search"
+      ]
     }
   ]
 }

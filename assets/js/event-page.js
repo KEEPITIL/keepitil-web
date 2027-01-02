@@ -422,9 +422,18 @@
       var rec={ event_slug:ev.slug, buyer_email:email, buyer_name:name, answers:Object.keys(answers).length?answers:null };
       if(ev.id) rec.event_id=ev.id;
       function proceed(){ close(); if(done) done(promo); }
-      function lost(){ if(!mustSave) return proceed(); er.textContent='Your RSVP was not saved. Please try again.'; go.disabled=false; go.textContent='Continue'; }
-      function answered(r){ if(r && r.error && String(r.error.code)!=='23505') return lost(); proceed(); }   /* 23505: already on the list */
-      try{ Promise.resolve(sb.from('event_registrations').insert(rec)).then(answered, lost); }catch(e){ lost(); }
+      /* saved = the server answers 201 with no error. Anything else (nothing, an empty reply, a duplicate-key we cannot check, no answer in 15 s) is an error with retry. */
+      var settled=false, timer=setTimeout(function(){ lost(); }, window.KIL_RSVP_TIMEOUT||15000);
+      function once(){ if(settled) return false; settled=true; clearTimeout(timer); return true; }
+      function lost(x){
+        if(!once()) return;
+        if(!mustSave) return proceed();
+        var w=String((x&&((x.error&&x.error.message)||x.message))||'');
+        er.textContent=/event_closed/.test(w)?'This event is not open for RSVPs anymore.':/rate_limited|rate limit|too many/i.test(w)?'Too many tries just now. Wait a few minutes and try again.':'Your RSVP was not saved. Please try again.';
+        go.disabled=false; go.textContent='Continue';
+      }
+      function answered(r){ if(!(r && r.error===null && r.status===201)) return lost(r); if(once()) proceed(); }
+      try{ Promise.resolve(sb.from('event_registrations').insert(rec)).then(answered, lost); }catch(e){ lost(e); }
     });
   }
   paint();

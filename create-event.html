@@ -581,6 +581,7 @@ async function init(){
   var r=await supa.auth.getSession().catch(function(){return null;});
   var s=r&&r.data?r.data.session:null;
   try{ authSeen(s); }catch(_as){}   /* known before the form can be sent, so the submit can note who pressed the button without waiting */
+  if(s && s.user) FORM_OWNER=s.user.id;
   if(!s){
     /* SIGN IN AT THE FINAL STEP (Founder 2026-12-13: "create event. Sign in at final step before publishing").
        A new event can be built signed out; Publish / Save draft stores the work on this device and sends the
@@ -794,13 +795,26 @@ function firstBadLink(){
    after ANY account change or sign-out, even one that switches back, none of it is sent. AUTH_LOG holds the user id ('' = no session) after each change:
    another user's id in it means a switch; none means this user's session ended (a failed token refresh, or signing out). A refreshed token for the same user is no change. */
 var AUTH_LOG=[], AUTH_UID;
-function authSeen(s){ var id=(s&&s.user&&s.user.id)||''; if(AUTH_UID!==undefined && id!==AUTH_UID) AUTH_LOG.push(id); AUTH_UID=id; }
+function authSeen(s){ var id=(s&&s.user&&s.user.id)||''; var changed=AUTH_UID!==undefined && id!==AUTH_UID; if(changed) AUTH_LOG.push(id); AUTH_UID=id; if(changed) lockStale(s); }
+/* flag hostStudio: the form was filled in by one account. After any account change nothing is sent until the person says so. */
+var FORM_OWNER, STALE=false;
+function lockStale(s){
+  if(!FORM_OWNER || !(window.KilHostStudio && KilHostStudio.enabled())) return;
+  STALE=true;
+  var old=$('staleBox'); if(old) old.remove();
+  var box=document.createElement('div'); box.id='staleBox'; box.className='msg err'; box.setAttribute('role','alert'); box.style.display='block';
+  var u=s&&s.user;
+  box.appendChild(document.createTextNode(u ? 'Your account changed since you filled in this form. Check it before you continue. ' : 'Your session ended. Sign in again to continue. '));
+  if(u){ var go=document.createElement('button'); go.type='button'; go.id='staleGo'; go.textContent='Continue as '+(u.email||'this account'); go.addEventListener('click',function(){ if(AUTH_UID!==u.id) return; STALE=false; FORM_OWNER=u.id; box.remove(); }); box.appendChild(go); }
+  var b=$('submitBtn'); b.parentNode.insertBefore(box,b);
+}
 try{ if(supa && supa.auth.onAuthStateChange) supa.auth.onAuthStateChange(function(_e,s){ authSeen(s); }); }catch(_ag){}
 async function authNow(){ try{ var r=await supa.auth.getSession(); authSeen(r&&r.data&&r.data.session); }catch(_an){ AUTH_LOG.push(''); } return AUTH_LOG.length; }
 
 { var _dbt=$('draftBtn'); if(_dbt) _dbt.addEventListener('click',function(){ DRAFT_MODE=true; var f=$('form'); if(f.requestSubmit) f.requestSubmit(); else { var ev0=document.createEvent('Event'); ev0.initEvent('submit',true,true); f.dispatchEvent(ev0); } }); }
 $('form').addEventListener('submit',async function(e){
   e.preventDefault();
+  if(STALE){ var sb_=$('staleBox'); if(sb_&&sb_.scrollIntoView) sb_.scrollIntoView({block:'center'}); return; }
   /* who pressed the button, noted before anything is awaited; same() holds every write to it */
   var actorGen=AUTH_LOG.length, actorId=AUTH_UID, moved=false, unsaved=[];
   /* what: the follow-up about to be sent, remembered by name when it is not */

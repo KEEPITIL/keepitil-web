@@ -78,7 +78,7 @@ test('anti-spam: a filled honeypot goes to the SERVER as p_hp (which drops it); 
 test('the server refuses (private, password, unpublished or cancelled event; bad field): the form stays with an error, nothing is marked done', async () => {
   for (const answer of [{ data: { error: 'event_closed' } }, { data: null, error: { message: 'x' } }, { data: { ok: false } }]) {
     const reply = { data: { ok: true } }; const s = setup({ answer: reply }); await going(s); reply.data = answer.data; reply.error = answer.error; fill(s, { name: 'Sam', email: 'sam@example.com' }); await submit(s);
-    assert.ok(s.host.querySelector('form.rsvp-mail'), JSON.stringify(answer)); assert.equal(err(s), R.COPY.emailFail);
+    assert.ok(s.host.querySelector('form.rsvp-mail'), JSON.stringify(answer)); assert.equal(err(s), answer.data && answer.data.error === 'event_closed' ? 'This event is not open for RSVPs anymore.' : R.COPY.emailFail);
   }
 });
 test('no rpc on the client (an old embed): falls back to the direct insert, which the server guard holds to the same rules', async () => {

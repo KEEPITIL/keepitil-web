@@ -77,7 +77,7 @@ test('anti-spam: a filled honeypot goes to the SERVER as p_hp (which drops it); 
 });
 test('the server refuses (private, password, unpublished or cancelled event; bad field): the form stays with an error, nothing is marked done', async () => {
   for (const answer of [{ data: { error: 'event_closed' } }, { data: null, error: { message: 'x' } }, { data: { ok: false } }]) {
-    const s = setup({ answer }); await going(s); fill(s, { name: 'Sam', email: 'sam@example.com' }); await submit(s);
+    const reply = { data: { ok: true } }; const s = setup({ answer: reply }); await going(s); reply.data = answer.data; reply.error = answer.error; fill(s, { name: 'Sam', email: 'sam@example.com' }); await submit(s);
     assert.ok(s.host.querySelector('form.rsvp-mail'), JSON.stringify(answer)); assert.equal(err(s), R.COPY.emailFail);
   }
 });

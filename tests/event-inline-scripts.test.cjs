@@ -107,8 +107,11 @@ test("moved code is unchanged: preload and password blocks byte-identical, the p
   const REPORT_HOOK = /          try\{ if\(window\.KilReportEvent\) KilReportEvent\.mount\(document\.getElementById\('sec-share'\),\{ev:ev,sb:sb\}\); \}catch\(_rp\)\{\}[^\n]*\n/;
   assert.match(main, REPORT_HOOK); main = main.replace(REPORT_HOOK, "");
   // documented later change (verified-organizer badge R7, 2026-12-07): one call in the HOST bar line draws the Verified pill (assets/js/kil-verified.js), plus its comment. Removed here so the rest is still proven byte-identical.
-  const VERIFIED = " try{ if(window.KilVerified) window.KilVerified.mount(_hb,sb,x.owner_handle); }catch(_kv){}";
-  assert.ok(main.includes(VERIFIED)); main = main.replace(VERIFIED, "").replace("   /* R7: Verified pill when the host's Stripe payouts are set up */", "");
+  const VERIFIED_COMMENT = "   /* R7: Verified pill when the host's Stripe payouts are set up */";
+  assert.ok(!main.includes(VERIFIED_COMMENT));
+  // documented later change (host name + Verified, 2027-01-02): one block after the HOST bar names the hosted profile and draws the pill for whoever is named. Removed here so the rest is still proven byte-identical.
+  const HOST_AS = /          \/\* hosted as a profile:[\s\S]*?\n          if\(_hb&&x\.owner_handle\)\{ var _vp=[^\n]*\n/;
+  assert.match(main, HOST_AS); main = main.replace(HOST_AS, "");
 });
 test("the three files parse, and none can close its own <script> tag", () => {
   for (const f of ["event-preload", "event-page", "event-password"]) { assert.doesNotThrow(() => new vm.Script(read("assets/js/" + f + ".js")), f); assert.equal(/<\/script/i.test(read("assets/js/" + f + ".js")), false, f); }

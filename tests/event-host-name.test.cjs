@@ -4,18 +4,20 @@ const { JSDOM } = require('jsdom');
 const file = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const M = 'supabase/migrations/20270102120000_event_host_name';
 
-test('the event page swaps the HOST link to the chosen profile, and keeps the account otherwise', async () => {
+test('the event page swaps the HOST link to the chosen profile, and keeps the account otherwise; Verified is asked only for the one named', async () => {
   const src = file('assets/js/event-page.js'), line = src.split('\n').find((l) => l.includes("sb.rpc('kil_event_host'"));
   assert.ok(line);
+  let asked;
   const run = async (answer) => {
     const _hb = new JSDOM('<div><a href="/profile?slug=acct">Account</a></div>').window.document.querySelector('div');
-    new Function('_hb', 'x', 'ev', 'sb', line)(_hb, { owner_handle: 'acct' }, { slug: 'e' }, { rpc: () => answer });
+    asked = [];
+    new Function('window', '_hb', 'x', 'ev', 'sb', line)({ KilVerified: { mount: (_el, _sb, h) => asked.push(h) } }, _hb, { owner_handle: 'acct' }, { slug: 'e' }, { rpc: () => answer });
     await new Promise((r) => setTimeout(r, 5));
-    const a = _hb.querySelector('a'); return [a.getAttribute('href'), a.textContent, _hb.querySelector('img')];
+    const a = _hb.querySelector('a'); return [a.getAttribute('href'), a.textContent, _hb.querySelector('img'), asked.join()];
   };
-  assert.deepEqual(await run(Promise.resolve({ data: { slug: 'crew', name: '<img src=x>' } })), ['/profile?slug=crew', '<img src=x>', null]);
-  assert.deepEqual(await run(Promise.resolve({ data: {} })), ['/profile?slug=acct', 'Account', null]);
-  assert.deepEqual(await run(Promise.resolve({ error: { code: 'PGRST202' } })), ['/profile?slug=acct', 'Account', null]);
+  assert.deepEqual(await run(Promise.resolve({ data: { slug: 'crew', name: '<img src=x>' } })), ['/profile?slug=crew', '<img src=x>', null, 'crew']);
+  assert.deepEqual(await run(Promise.resolve({ data: {} })), ['/profile?slug=acct', 'Account', null, 'acct']);
+  assert.deepEqual(await run(Promise.resolve({ error: { code: 'PGRST202' } })), ['/profile?slug=acct', 'Account', null, 'acct']);
 });
 
 const PG = process.env.KIL_PGLITE;

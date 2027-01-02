@@ -43,7 +43,8 @@ test('NEGATIVE CONTROL: a copy that accepts any truthy answer draws a pill for t
   const w = load(loose), el = w.document.getElementById('ev-host'); assert.equal(await w.KilVerified.mount(el, sb({ data: 'true' }), 'x'), true);
 });
 test('wired: the event page mounts it on the HOST bar with the host handle; the profile pill mounts on load from the page globals, after profile-main.js', () => {
-  assert.match(R('assets/js/event-page.js'), /_hb\.style\.display='flex'; try\{ if\(window\.KilVerified\) window\.KilVerified\.mount\(_hb,sb,x\.owner_handle\); \}catch\(_kv\)\{\}/);
+  assert.match(R('assets/js/event-page.js'), /_vp=function\(h\)\{ try\{ if\(window\.KilVerified\) window\.KilVerified\.mount\(_hb,sb,h\); \}catch/);
+  assert.match(R('assets/js/event-page.js'), /_vp\(d\.slug\); \} else _vp\(x\.owner_handle\); \}\)\.catch/);
   assert.doesNotMatch(R('assets/js/pages/profile-main.js'), /KilVerified/, 'profile-main.js stays byte-identical (tests/profile-inline-scripts.test.cjs): the profile pill mounts from kil-verified.js itself');
   const ev = R('event.html'), a = ev.indexOf('<script src="/assets/js/kil-verified.js?v=h'), b = ev.indexOf('<script src="/assets/js/event-page.js');
   assert.ok(a > 0 && a < b, 'event.html: kil-verified.js loads before the page code that calls it');

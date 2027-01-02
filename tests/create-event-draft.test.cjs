@@ -11,7 +11,7 @@ test('draft saves skip the venue and cover requirements only; title and links ar
 });
 test('the event is sent with status draft only in draft mode; publishing a draft calls kil_publish_draft after the update', () => {
   assert.match(html, /status:asDraft\?'draft':'published'/);
-  assert.match(html, /if\(!asDraft && EV_STATUS==='draft'\)\{ var rp=await supa\.rpc\('kil_publish_draft',\{ p_slug:EDIT_SLUG \}\)/);
+  assert.match(html, /if\(!asDraft && EV_STATUS==='draft' && await same\(\)\)\{ var rp=await supa\.rpc\('kil_publish_draft',\{ p_slug:EDIT_SLUG \}\)/);
 });
 test('series cannot be drafts; a published event cannot be re-saved as a draft; the draft button hides unless the event is a draft', () => {
   assert.match(html, /A series cannot be saved as a draft/); assert.match(html, /if\(asDraft && EDIT_SLUG && EV_STATUS!=='draft'\)/);

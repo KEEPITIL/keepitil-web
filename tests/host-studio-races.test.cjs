@@ -4,8 +4,9 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const { JSDOM } = require('jsdom');
 const studio = require('../assets/js/kil-host-studio.js'), people = require('../assets/js/kil-org-people.js');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/' + f), 'utf8');
+const MOVED = 'Host not saved: you switched accounts. Check the host and save again.';
 const tick = () => new Promise((r) => setTimeout(r, 5));
-const page = () => { const w = new JSDOM('<form><div><select id="orgSel"><option value="me">@me</option></select></div></form>', { url: 'http://localhost/create-event' }).window; return { w, hs: studio(w), $: (id) => w.document.getElementById(id) }; };
+const page = () => { const w = new JSDOM('<form id="form"><div><select id="orgSel"><option value="me">@me</option></select></div></form>', { url: 'http://localhost/create-event' }).window; return { w, hs: studio(w), $: (id) => w.document.getElementById(id) }; };
 const hosts = (...s) => ({ data: { hosts: s.map((slug) => ({ slug, name: slug })) } });
 function fake(over = {}) {
   const o = { user: 'a', calls: [], waiting: [], cb: null };
@@ -28,7 +29,16 @@ test('A then B: the switch empties at once, shows B only, and a save never sends
 test('a save after the account changed under the page sends nothing and says so', async () => {
   const s = fake(), p = await mounted(s); s.waiting[0](hosts('a-crew')); await tick(); p.$('hostSel').value = 'a-crew';
   s.user = 'b';
-  assert.match(await p.hs.afterSave(s, ['e']), /could not be listed/); assert.deepEqual(sent(s), []);
+  assert.equal(await p.hs.afterSave(s, ['e']), MOVED); assert.deepEqual(sent(s), []);
+});
+test('switching account while the event is saving is said, even once the switch shows the new account', async () => {
+  for (const next of ['b', null]) {
+    const s = fake(), p = await mounted(s);
+    p.hs.mount(s, null); await tick(); s.waiting[1](hosts('a-crew')); await tick(); p.$('hostSel').value = 'a-crew';
+    p.$('form').dispatchEvent(new p.w.Event('submit', { cancelable: true }));
+    s.to(next); await tick(); if (next) { s.waiting[2](hosts('b-crew')); await tick(); }
+    assert.equal(await p.hs.afterSave(s, ['e']), MOVED, String(next)); assert.deepEqual(sent(s), []);
+  }
 });
 test('late answers for A draw nothing: after sign-out, and before B has answered', async () => {
   const s = fake(), p = await mounted(s); s.to(null); s.waiting[0](hosts('a-crew')); await tick(); assert.equal(p.$('hostSel'), null);

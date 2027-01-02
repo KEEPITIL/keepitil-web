@@ -414,7 +414,8 @@
       ov.querySelectorAll('input[data-qi]').forEach(function(inp){
         var i=inp.getAttribute('data-qi'), v=(inp.value||'').trim();
         if(inp.getAttribute('data-req')&&!v&&bad===null) bad=reg[i].label;
-        if(v) answers[reg[i].label]=v;
+        /* the server reads these answer keys itself: "website"/"hp" are its bot trap (the row is silently dropped, still 201), the others change how the row is treated */
+        if(v) answers[/^(hp|website|rsvp|device|show_name)$/.test(reg[i].label)?reg[i].label+' (question)':reg[i].label]=v;
       });
       if(bad){ er.textContent='Please answer: '+bad; return; }
       var promo=showPromo?(((ov.querySelector('#kr-promo')||{}).value||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'')||null):null;

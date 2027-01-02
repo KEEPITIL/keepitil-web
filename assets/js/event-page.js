@@ -386,7 +386,7 @@
   }
   window.__kilTierOffers=tierOffers;   /* exercised directly by the regression test */
   /* attendee-data capture: name + email + organizer's custom questions → event_registrations. Fail-open (never blocks a sale). */
-  function regCapture(tierName, showPromo, done){
+  function regCapture(tierName, showPromo, done, mustSave){   /* mustSave: a free sign-up, where the saved row IS the RSVP; a paid sale is never blocked by this form */
     var reg=Array.isArray(ev.reg)?ev.reg:[];
     var ov=document.createElement('div'); ov.className='kreg-ov';
     var qh='';
@@ -422,7 +422,9 @@
       var rec={ event_slug:ev.slug, buyer_email:email, buyer_name:name, answers:Object.keys(answers).length?answers:null };
       if(ev.id) rec.event_id=ev.id;
       function proceed(){ close(); if(done) done(promo); }
-      try{ Promise.resolve(sb.from('event_registrations').insert(rec)).then(proceed, proceed); }catch(e){ proceed(); }
+      function lost(){ if(!mustSave) return proceed(); er.textContent='Your RSVP was not saved. Please try again.'; go.disabled=false; go.textContent='Continue'; }
+      function answered(r){ if(r && r.error && String(r.error.code)!=='23505') return lost(); proceed(); }   /* 23505: already on the list */
+      try{ Promise.resolve(sb.from('event_registrations').insert(rec)).then(answered, lost); }catch(e){ lost(); }
     });
   }
   paint();
@@ -619,7 +621,7 @@
                   if(res&&res.needsAccount){ location.href='/apply?next='+encodeURIComponent(location.pathname+location.search); return; }
                   buy.disabled=false; buy.textContent=old; alert(res&&res.error?('Tickets: '+res.error):'Could not start checkout. Please try again.');
                 });
-              });
+              }, !paid.length);
             });
             /* KILL SWITCH: platform_config.ticketing_enabled='0' pauses paid sales. Enforced server-side too. */
             sb.from('platform_config').select('value').eq('key','ticketing_enabled').maybeSingle().then(function(cfgr){

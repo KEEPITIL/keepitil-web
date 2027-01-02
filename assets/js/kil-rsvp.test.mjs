@@ -36,18 +36,19 @@ test('mount: a button for an upcoming event; nothing for a past event, a missing
   assert.equal(R.mount(null, { ev: EV, sb: {} }), null);
 });
 
-test('ONE tap confirms at once (before the insert settles) and sends exactly one row with no name and no email', async () => {
+test('ONE tap sends exactly one row with no name and no email, and says "going" only once it is saved', async () => {
   const s = setup(); s.setMode('pending'); s.mount();
   click(s.host, '.rsvp-tap');
-  assert.match(s.host.querySelector('.rsvp-done').textContent, /you're in/i, 'confirmation is immediate, it does not wait for the network');
-  assert.equal(s.host.querySelector('.rsvp-tap'), null);
-  await tick();   // the row is sent one microtask later (the session is looked up first); the confirmation above did not wait for it
+  assert.equal(s.host.querySelector('.rsvp-done'), null, 'nothing is confirmed while the save is still running');
+  assert.equal(s.host.querySelector('.rsvp-tap').disabled, true);
+  await tick();
   assert.equal(s.calls.length, 1);
   const [table, rec] = s.calls[0];
   assert.equal(table, 'event_registrations');
   assert.match(rec.answers.device, /^[a-z0-9-]{8,64}$/); assert.deepEqual(rec, { event_slug: '80s-night-1', event_id: 4242, answers: { rsvp: true, source: 'one_tap', device: rec.answers.device } });
   assert.ok(!('buyer_email' in rec) && !('buyer_name' in rec));
-  assert.equal(s.host.querySelector('.rsvp-done').getAttribute('role'), 'status');
+  assert.equal(s.host.querySelector('.rsvp-done'), null);
+  const done = setup(); done.mount(); click(done.host, '.rsvp-tap'); await tick(); assert.equal(done.host.querySelector('.rsvp-done').getAttribute('role'), 'status');
 });
 
 test('idempotent: a second tap, even a programmatic one, never sends a second row', async () => {
@@ -57,8 +58,9 @@ test('idempotent: a second tap, even a programmatic one, never sends a second ro
 
 test('a device that already tapped sees "going" with no insert; a failed insert is retried ONCE on the next visit, then never again', async () => {
   const s = setup(); s.setMode('reject'); s.mount(); click(s.host, '.rsvp-tap'); await tick();
-  assert.equal(s.calls.length, 1); assert.match(s.host.querySelector('.rsvp-done').textContent, /you're in/i, 'a failed insert never un-confirms');
-  assert.deepEqual(JSON.parse(s.mem[R.KEY + EV.slug]), { going: 1, sent: 0, email: 0 });
+  assert.equal(s.calls.length, 1); assert.equal(s.host.querySelector('.rsvp-done'), null, 'a failed insert confirms nothing'); assert.match(s.host.querySelector('.rsvp-err').textContent, /not saved/);
+  assert.equal(s.mem[R.KEY + EV.slug], undefined);
+  s.mem[R.KEY + EV.slug] = JSON.stringify({ going: 1, sent: 0, email: 0 });   /* left behind by the page before this change */
   s.setMode('ok'); const s2 = Object.assign(setup(), {}); s2.mem[R.KEY + EV.slug] = s.mem[R.KEY + EV.slug];
   s2.mount(); await tick(); assert.equal(s2.calls.length, 1, 'one quiet retry'); assert.match(s2.host.querySelector('.rsvp-done').textContent, /you're in/i);
   assert.deepEqual(JSON.parse(s2.mem[R.KEY + EV.slug]), { going: 1, sent: 1, email: 0 });
@@ -68,9 +70,15 @@ test('a device that already tapped sees "going" with no insert; a failed insert 
   assert.ok(other.host.querySelector('.rsvp-tap'), 'negative control: going to another event does not mark this one');
 });
 
-test('a database refusal (rate limit) is also treated as unsent but never un-confirms', async () => {
-  const s = setup(); s.setMode('error'); s.mount(); click(s.host, '.rsvp-tap'); await tick();
-  assert.match(s.host.querySelector('.rsvp-done').textContent, /you're in/i); assert.equal(JSON.parse(s.mem[R.KEY + EV.slug]).sent, 0);
+test('a refused save shows the error; tapping again retries, confirms once it is saved, and a double tap sends one row', async () => {
+  for (const mode of ['error', 'reject']) {
+    const s = setup(); s.setMode(mode); s.mount(); click(s.host, '.rsvp-tap'); await tick();
+    assert.equal(s.host.querySelector('.rsvp-done'), null, mode); assert.equal(s.host.querySelector('.rsvp-err').getAttribute('role'), 'alert');
+    s.setMode('ok'); s.calls.length = 0; const b = s.host.querySelector('.rsvp-tap'); assert.equal(b.disabled, false);
+    b.click(); b.click(); await tick();
+    assert.equal(s.calls.length, 1, mode); assert.match(s.host.querySelector('.rsvp-done').textContent, /you're in/i); assert.equal(s.host.querySelector('.rsvp-err') && s.host.querySelector('.rsvp-err').textContent, '');
+    assert.equal(JSON.parse(s.mem[R.KEY + EV.slug]).sent, 1);
+  }
 });
 
 test('optional email: invalid is refused with no insert; valid sends one more row with the email; a failure keeps the form usable', async () => {
@@ -121,7 +129,7 @@ test('event.html wires it: the mount point under the going badge, the script loa
 test('device id: random, kept on the device, reused for the retry and across events, never derived from the person; no storage still works', async () => {
   const s = setup(); s.setMode('reject'); s.mount(); click(s.host, '.rsvp-tap'); await tick();
   const d1 = s.calls[0][1].answers.device; assert.equal(s.mem[R.DEVKEY], d1); assert.doesNotMatch(d1, /80s|night|example|@/);
-  s.setMode('ok'); const s2 = setup(); s2.mem[R.KEY + EV.slug] = s.mem[R.KEY + EV.slug]; s2.mem[R.DEVKEY] = s.mem[R.DEVKEY]; s2.mount(); await tick();
+  s.setMode('ok'); const s2 = setup(); s2.mem[R.KEY + EV.slug] = JSON.stringify({ going: 1, sent: 0, email: 0 }); s2.mem[R.DEVKEY] = s.mem[R.DEVKEY]; s2.mount(); await tick();
   assert.equal(s2.calls[0][1].answers.device, d1, 'the retry sends the same device id');
   const other = setup(); other.mem[R.DEVKEY] = d1; other.mount({ ev: { slug: 'another-show', id: 7, startsAt: '2026-12-01T05:00:00Z' } }); click(other.host, '.rsvp-tap'); await tick();
   assert.equal(other.calls[0][1].answers.device, d1, 'the same browser keeps one id across events');
@@ -163,7 +171,7 @@ test('your own tap bumps "N going" by one (a hidden 0 badge is revealed as "1 go
   const b = withGoing(5); const c = b.s.mount({ going: b.g }); click(b.s.host, '.rsvp-tap'); c.tap(); c.tap(); await tick(); assert.equal(b.g.textContent, '6 going', 'exactly +1 however many taps');
   const d = withGoing(5); d.s.mem[R.KEY + EV.slug] = JSON.stringify({ going: 1, sent: 1, email: 0 }); d.s.mount({ going: d.g }); await tick(); assert.equal(d.g.textContent, '5 going', 'NEGATIVE CONTROL: already going on this device = the server number, no bump'); assert.equal(d.g.getAttribute('data-bumped'), null);
   const e = setup(); e.mount({ going: null }); click(e.host, '.rsvp-tap'); await tick(); assert.equal(e.calls.length, 1, 'a page without a badge still works');
-  const f = withGoing(7); f.s.setMode('reject'); f.s.mount({ going: f.g }); click(f.s.host, '.rsvp-tap'); await tick(); assert.equal(f.g.textContent, '8 going', 'a failed insert keeps the optimistic number, like the confirmation');
+  const f = withGoing(7); f.s.setMode('reject'); f.s.mount({ going: f.g }); click(f.s.host, '.rsvp-tap'); await tick(); assert.equal(f.g.textContent, '7 going', 'a failed insert adds nobody');
 });
 test('event.html: a server count that arrives after your tap shows as server + 1, and it records data-n for the bump', () => {
   const h = __assemble(readFileSync(join(root, 'event.html'), 'utf8'));

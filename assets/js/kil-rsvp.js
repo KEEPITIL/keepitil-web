@@ -38,6 +38,7 @@
     saveHref: '/join'
   };
 
+  var TAP_FAIL = 'Your RSVP was not saved. Please try again.';
   var KEY = 'kil_rsvp_v1:';
   var DEVKEY = 'kil_rsvp_device_v1';
   var memDevice = null;
@@ -238,7 +239,7 @@
     var device = deviceId(store, opts.crypto !== undefined ? opts.crypto : root.crypto);
     if (!device) { host.textContent = ''; host.appendChild(el(doc, 'p', 'rsvp-ok', copy.noDevice)); host.style.display = ''; return null; }   /* no safe id: no RSVP */
     var who = identity(sb);   /* one session lookup per mount: the note under the button and the row sent on the tap use the same answer */
-    var state = { going: !!(saved && saved.going), sent: !!(saved && saved.sent), email: !!(saved && saved.email), shared: !!(saved && saved.shared) };
+    var state = { going: !!(saved && saved.going && saved.sent), busy: false, failed: false, sent: !!(saved && saved.sent), email: !!(saved && saved.email), shared: !!(saved && saved.shared) };
     var names = [], ownName = '';   /* first names of guests who ticked "show my name" (public RPC), plus this visitor's own once they tick it; kept in memory only, never written to storage */
     function namesLine() {
       if (!names.length && !ownName) return null;
@@ -254,7 +255,9 @@
         var b = el(doc, 'button', 'rsvp-tap', copy.tap); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
         if (ev.title) b.setAttribute('aria-label', copy.tap + ' to ' + ev.title);   /* starts with the visible words; names the event now that the button can sit above its title */
         b.addEventListener('click', tap);
+        if (state.busy) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
         host.appendChild(b);
+        if (state.failed) { var bad = el(doc, 'p', 'rsvp-err', TAP_FAIL); bad.setAttribute('role', 'alert'); host.appendChild(bad); }
         /* signed in: say BEFORE the tap that the host will see the name and email (the account's own; the host list never calls them verified: a signed-out visitor can type any address) */
         if (copy.shared) {
           var pre = el(doc, 'p', 'rsvp-ok rsvp-pre', ''); host.appendChild(pre);
@@ -313,17 +316,18 @@
       going.textContent = copy.count(n + 1); going.style.display = 'inline-flex';
     }
 
+    /* nothing says "going" until the server has answered that the RSVP is saved */
     function tap() {
-      if (state.going) return;                         /* idempotent: a second tap never sends a second row */
-      state.going = true; render(); bump();                    /* the confirmation does not wait for the network */
-      write(store, ev.slug, { going: 1, sent: 0, email: 0 });
+      if (state.going || state.busy) return;           /* idempotent: a second tap never sends a second row */
+      state.busy = true; state.failed = false; render();
       if (typeof opts.track === 'function') { try { opts.track('rsvp_tap', ev.slug); } catch (e) { /* analytics never blocks */ } }
-      sendTap();
+      sendTap(false);
     }
-    function sendTap() {
+    function sendTap(quiet) {
+      state.busy = true;
       who.then(function (id) {
         return send(sb, buildRecord(ev, { device: device, email: id && id.email, name: id && id.name })).then(function (okk) { return { ok: okk, id: id }; });
-      }).then(function (o) { if (!o.ok) recheck(); if (o.ok) { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); invite(); state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
+      }).then(function (o) { state.busy = false; if (!o.ok) { state.failed = !quiet; render(); recheck(); } if (o.ok) { var first = !state.going; state.going = true; state.failed = false; if (first && !quiet) bump(); if (first) render(); write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); invite(); state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
     }
 
     /* PHONES (<= 700 px): the flyer is taller than the first screen, so the button and the badge sit in one row right under the back button, above the flyer and the fixed bottom nav.
@@ -357,7 +361,7 @@
     recheck();
     function invite() { return referral(host, { sb: sb, ev: ev, device: device, store: store }); }
     invite();
-    if (state.going && !state.sent) { sendTap(); }       /* a tap whose insert failed last time: one quiet retry */
+    if (saved && saved.going && !state.sent) { sendTap(true); }       /* a tap whose insert failed last time: one quiet retry */
     return { state: state, tap: tap };
   }
 

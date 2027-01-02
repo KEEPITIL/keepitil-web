@@ -60,7 +60,7 @@ test('only an answer that says yes is a successful listing', async () => {
     const s = fake({ save: () => answer }), p = await mounted(s); s.waiting[0](hosts('crew')); await tick(); p.$('hostSel').value = 'crew';
     assert.match(await p.hs.afterSave(s, ['e']), /could not be listed/, JSON.stringify(answer));
   }
-  for (const save of [() => ({ data: { ok: true } }), undefined]) {
+  for (const save of [(a) => ({ data: { ok: true, slug: a.p_slug, host: a.p_host } }), undefined]) {
     const s = fake({ save }), p = await mounted(s); s.waiting[0](hosts('crew')); await tick(); p.$('hostSel').value = 'crew';
     assert.equal(await p.hs.afterSave(s, ['e']), '');
   }

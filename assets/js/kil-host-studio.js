@@ -65,22 +65,22 @@
       if (id) root.setTimeout(function () { loadHosts(sb, editSlug); }, 0);
     });
   }
-  /* only an answer that says yes counts: ok:true, or the server's echo of exactly this event and host */
+  /* only the server's echo of exactly this event and host counts, and an ok, when there is one, must be true */
   function saved(r, slug, host) {
-    var d = r && !r.error && r.data; if (!d || d.error || d.ok === false) return false;
-    return d.ok === true || (d.slug === slug && d.host === host);
+    var d = r && !r.error && r.data; if (!d || d.error || ('ok' in d && d.ok !== true)) return false;
+    return d.slug === slug && d.host === host;
   }
   /* who was saving, and as which host, when the form was sent: the switch may be emptied or replaced before the event is stored */
-  var atSubmit = null;
+  var atSubmit;   /* undefined: no submit seen; null: sent before the switch existed, so there is no host to save */
   function choice() { var s = $('hostSel'); return s ? { owner: uid, host: s.value || null, label: hostLabel() } : null; }
   /* After the event is stored. Resolves '' or the sentence to show: a failure never loses the event, and is never silent. */
-  function afterSave(sb, slugs) {
-    var was = atSubmit || choice(); atSubmit = null; if (!was) return Promise.resolve('');
+  function afterSave(sb, slugs, same) {
+    var was = atSubmit === undefined ? choice() : atSubmit; atSubmit = undefined; if (!was) return Promise.resolve('');
     var moved = 'Host not saved: you switched accounts. Check the host and save again.';
     var fail = 'Your event is saved, but it could not be listed under ' + was.label + '. Open it again and press Save.';
     return (slugs || []).reduce(function (p, slug) {
       return p.then(function (msg) {
-        return session(sb).then(function (s) {
+        return Promise.resolve(same ? same() : true).then(function (ok) { return ok ? session(sb) : null; }).then(function (s) {
           if (idOf(s) !== was.owner) return moved;
           return sb.rpc('kil_set_event_host', { p_slug: slug, p_host: was.host }).then(function (r) { return saved(r, slug, was.host) ? msg : fail; });
         }).catch(function () { return fail; });
@@ -172,7 +172,7 @@
     watch(sb, editSlug);
     return loadHosts(sb, editSlug);
   }
-  var api = { enabled: enabled, mount: mount, afterSave: function (sb, slugs) { return on ? afterSave(sb, slugs) : Promise.resolve(''); }, done: done, syncVisibility: syncVisibility, previewData: previewData, eventUrl: eventUrl, chosen: chosen };
-  if (typeof module === 'object' && module.exports) module.exports = function (win) { root = win; on = false; hosts = null; uid = ''; gen = 0; watching = false; atSubmit = null; return api; };
+  var api = { enabled: enabled, mount: mount, afterSave: function (sb, slugs, same) { return on ? afterSave(sb, slugs, same) : Promise.resolve(''); }, done: done, syncVisibility: syncVisibility, previewData: previewData, eventUrl: eventUrl, chosen: chosen };
+  if (typeof module === 'object' && module.exports) module.exports = function (win) { root = win; on = false; hosts = null; uid = ''; gen = 0; watching = false; atSubmit = undefined; return api; };
   else root.KilHostStudio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

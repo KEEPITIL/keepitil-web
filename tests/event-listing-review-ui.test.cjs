@@ -103,7 +103,7 @@ test('wiring: the wizard, dashboard and admin page load the module; every "goes 
   // documented later change (live walk KIL-W11, 2026-12-07): the gate lede stopped repeating the panel's sentence, so the wizard has 2 spans, not 3
   assert.equal(spans(WIZ).length, 2); assert.equal(spans(DASH).length, 1);
   for (const s of spans(WIZ).concat(spans(DASH))) { assert.match(s.now, /goes live/); assert.match(s.alt, /after KEEPITIL reviews it/); assert.doesNotMatch(s.alt, /goes live as soon/); }
-  assert.match(WIZ, /if\(window\.KilListingReview && String\(outStatus\|\|''\)==='published'\) KilListingReview\.afterPublish\(supa, newSlug,/);
+  assert.match(WIZ, /if\(!moved && window\.KilListingReview && String\(outStatus\|\|''\)==='published'\) KilListingReview\.afterPublish\(supa, newSlug,/);
   assert.match(WIZ, /KilListingReview\.mine\(supa\)\.then\(function\(r\)\{ if\(r\.ok\) KilListingReview\.gateCopy\(document\); \}\);/);
   assert.match(DASH, /return '<div class="ev" data-slug="'\+esc\(d\.slug\)\+'">'\+cov\+/);
   assert.match(DASH, /if\(window\.KilListingReview && supa\) KilListingReview\.decorate\(\$\('list'\), supa\);/);

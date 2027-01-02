@@ -4,7 +4,7 @@
 --   kil_publish_own_event stores the ACCOUNT handle in events.owner_handle (it ignores the "Hosting as" choice), so for most owners (profile slug <> handle)
 --   their events never reach their public host profile. owner_handle is NOT changed here: create-checkout finds the payout account by it.
 --   New column events.host_slug; get_profile_events also lists by it, only when the event's creator owns that profile (a value written any other way lists nothing).
---   Also: get_profile_events no longer shows unlisted (show_on_explore = false) events to anyone but their owner.
+--   Builds on 20270102090000_profile_events_hide_unlisted: apply that first.
 begin;
 alter table public.events add column host_slug text;
 
@@ -39,7 +39,9 @@ create or replace function public.get_profile_events(p_handle text)
   where (e.owner_handle = p_handle
          or (e.host_slug = p_handle and exists (select 1 from public.profile_owners po where po.profile_slug = e.host_slug and po.owner_id = e.submitted_by)))
     and ( (e.status = 'published' and e.show_on_explore is not false and (e.listing_review is null or e.listing_review = 'approved'))
-          or e.owner_handle = (select handle from public.app_users where id = auth.uid()) )
+          or e.submitted_by = auth.uid()
+          or e.owner_handle = (select handle from public.app_users where id = auth.uid())
+          or exists (select 1 from public.profile_owners po where po.profile_slug = e.owner_handle and po.owner_id = auth.uid()) )
   order by e.starts_at desc nulls last, e.id desc;
 $$;
 commit;

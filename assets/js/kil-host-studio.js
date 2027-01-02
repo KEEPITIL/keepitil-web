@@ -70,15 +70,19 @@
     var d = r && !r.error && r.data; if (!d || d.error || d.ok === false) return false;
     return d.ok === true || (d.slug === slug && d.host === host);
   }
+  /* who was saving, and as which host, when the form was sent: the switch may be emptied or replaced before the event is stored */
+  var atSubmit = null;
+  function choice() { var s = $('hostSel'); return s ? { owner: uid, host: s.value || null, label: hostLabel() } : null; }
   /* After the event is stored. Resolves '' or the sentence to show: a failure never loses the event, and is never silent. */
   function afterSave(sb, slugs) {
-    var sel = $('hostSel'); if (!sel) return Promise.resolve('');
-    var host = sel.value || null, owner = uid, mine = gen, fail = 'Your event is saved, but it could not be listed under ' + hostLabel() + '. Open it again and press Save.';
+    var was = atSubmit || choice(); atSubmit = null; if (!was) return Promise.resolve('');
+    var moved = 'Host not saved: you switched accounts. Check the host and save again.';
+    var fail = 'Your event is saved, but it could not be listed under ' + was.label + '. Open it again and press Save.';
     return (slugs || []).reduce(function (p, slug) {
       return p.then(function (msg) {
         return session(sb).then(function (s) {
-          if (mine !== gen || idOf(s) !== owner) return fail;
-          return sb.rpc('kil_set_event_host', { p_slug: slug, p_host: host }).then(function (r) { return saved(r, slug, host) ? msg : fail; });
+          if (idOf(s) !== was.owner) return moved;
+          return sb.rpc('kil_set_event_host', { p_slug: slug, p_host: was.host }).then(function (r) { return saved(r, slug, was.host) ? msg : fail; });
         }).catch(function () { return fail; });
       });
     }, Promise.resolve(''));
@@ -161,6 +165,7 @@
     on = enabled(); if (!on) return Promise.resolve(false);
     var st = el('style', '', CSS); root.document.head.appendChild(st);
     mountVisibility();
+    var form = $('form'); if (form) form.addEventListener('submit', function () { atSubmit = choice(); });
     var sub = $('submitBtn');
     if (sub && !$('previewBtn')) { var p = el('button', '', 'Preview'); p.type = 'button'; p.id = 'previewBtn'; p.addEventListener('click', openPreview); sub.parentNode.insertBefore(p, sub); }
     if (!sb) return Promise.resolve(false);
@@ -168,6 +173,6 @@
     return loadHosts(sb, editSlug);
   }
   var api = { enabled: enabled, mount: mount, afterSave: function (sb, slugs) { return on ? afterSave(sb, slugs) : Promise.resolve(''); }, done: done, syncVisibility: syncVisibility, previewData: previewData, eventUrl: eventUrl, chosen: chosen };
-  if (typeof module === 'object' && module.exports) module.exports = function (win) { root = win; on = false; hosts = null; uid = ''; gen = 0; watching = false; return api; };
+  if (typeof module === 'object' && module.exports) module.exports = function (win) { root = win; on = false; hosts = null; uid = ''; gen = 0; watching = false; atSubmit = null; return api; };
   else root.KilHostStudio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

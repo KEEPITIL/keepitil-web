@@ -82,7 +82,10 @@
       return p.then(function (msg) {
         return Promise.resolve(same ? same() : true).then(function (ok) { return ok ? session(sb) : null; }).then(function (s) {
           if (idOf(s) !== was.owner) return moved;
-          return sb.rpc('kil_set_event_host', { p_slug: slug, p_host: was.host }).then(function (r) { return saved(r, slug, was.host) ? msg : fail; });
+          return Promise.resolve(same ? same() : true).then(function (ok) {   /* the page's own account check is last, right before the write */
+            if (!ok) return moved;
+            return sb.rpc('kil_set_event_host', { p_slug: slug, p_host: was.host }).then(function (r) { return saved(r, slug, was.host) ? msg : fail; });
+          });
         }).catch(function () { return fail; });
       });
     }, Promise.resolve(''));

@@ -17,11 +17,14 @@
     });
     box.appendChild(ul); return { box: box, count: ul.childNodes.length };
   }
+  var latest = 0;   /* only the newest mount may draw: a reply for an earlier session (or an earlier load) is dropped */
   function mount(doc, SB) {
+    var mine = ++latest;
     var tab = doc.getElementById('tab-saved'); if (!tab || !SB || !SB.auth) return Promise.resolve(false);
     return Promise.resolve(SB.auth.getSession()).then(function (r) {
-      var s = r && r.data && r.data.session; if (!s) return false;
+      var s = r && r.data && r.data.session; if (!s || mine !== latest) return false;
       return Promise.resolve(SB.from('saved_events').select('event_slug,event_title,created_at').eq('user_id', s.user.id).order('created_at', { ascending: false })).then(function (q) {
+        if (mine !== latest) return false;
         var old = doc.getElementById('saved-events'); if (old) old.remove();
         var rows = (q && !q.error && q.data) || [];
         var built = build(doc, rows, function (row, li, btn) {

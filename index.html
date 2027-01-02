@@ -3049,9 +3049,20 @@ function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) windo
   function closeModal(){var m=$('kil-signin'); if(m) m.hidden=true;}
   function markSaved(){document.querySelectorAll('#evx .evx-save').forEach(function(b){b.classList.toggle('on',window.KIL_SAVED.has(b.getAttribute('data-slug')));});}
   function uidOf(){ return session&&session.user?session.user.id:null; }
-  function loadSaves(){ var id=uidOf(); if(!sb||!id) return; sb.from('saved_events').select('event_slug').eq('user_id',id).then(function(r){ if(id!==uidOf()) return; if(r&&r.data){ window.KIL_SAVED=new Set(r.data.map(function(x){return x.event_slug;})); markSaved(); } }).catch(function(){}); }
+  /* authGen moves on every change of account, loadSeq on every load and write: a reply is applied only while both still match, so a late answer never wins.
+     wanted holds the hearts with a write still on its way (slug -> filled or not): a second tap waits, and a load never paints over them. */
+  var authGen=0, loadSeq=0, authSeen=false, wanted=new Map();
+  function loadSaves(){
+    var id=uidOf(); if(!sb||!id) return; var g=authGen, n=++loadSeq;
+    sb.from('saved_events').select('event_slug').eq('user_id',id).then(function(r){
+      if(g!==authGen||n!==loadSeq||!r||!r.data) return;
+      window.KIL_SAVED=new Set(r.data.map(function(x){return x.event_slug;}));
+      wanted.forEach(function(v,slug){ if(v) window.KIL_SAVED.add(slug); else window.KIL_SAVED.delete(slug); });
+      markSaved();
+    }).catch(function(){});
+  }
   /* Hearts belong to one account: a change of account (or sign-out) empties them before anything of the next one is drawn. */
-  function setSession(s){ var was=uidOf(); session=s||null; if(was!==uidOf()){ window.KIL_SAVED=new Set(); markSaved(); hideToast(); } }
+  function setSession(s){ var was=uidOf(); session=s||null; if(was!==uidOf()){ authGen++; wanted=new Map(); window.KIL_SAVED=new Set(); markSaved(); hideToast(); } }
   var toastTimer=0;
   function hideToast(){ var t=$('kil-saved-toast'); if(t) t.hidden=true; }
   function toast(html){
@@ -3064,13 +3075,19 @@ function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) windo
   function toggleSave(slug,title,btn){
     var id=uidOf();
     if(!sb||!id){ toast('<a href="/apply?next=%2F">Log in</a> to save this event'); return; }
-    var on=window.KIL_SAVED.has(slug);
+    if(wanted.has(slug)) return;
+    var g=authGen, on=window.KIL_SAVED.has(slug);
     function show(v){ if(v) window.KIL_SAVED.add(slug); else window.KIL_SAVED.delete(slug); markSaved(); }
-    function failed(){ if(id!==uidOf()) return; show(on); toast('Couldn\'t save that just now. Try again.'); }
-    show(!on);
+    function done(ok){
+      if(g!==authGen) return;
+      wanted.delete(slug); btn.removeAttribute('aria-busy');
+      if(!ok){ show(on); toast('Couldn\'t save that just now. Try again.'); }
+      loadSaves();   /* the account's own answer has the last word */
+    }
+    wanted.set(slug,!on); loadSeq++; btn.setAttribute('aria-busy','true'); show(!on);
     var t=sb.from('saved_events');
     var op=on?t.delete().eq('user_id',id).eq('event_slug',slug):t.insert({user_id:id,event_slug:slug,event_title:title});
-    op.then(function(r){ if(r&&r.error) failed(); }).catch(failed);
+    op.then(function(r){ done(!(r&&r.error)||(!on&&r.error.code==='23505')); },function(){ done(false); });   /* 23505: already saved, which is what was asked */
   }
   document.addEventListener('click',function(ev){
     var save=ev.target.closest('.evx-save');
@@ -3191,8 +3208,9 @@ function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) windo
     }catch(e){}
   }
   if(sb){
-    sb.auth.getSession().then(function(r){ setSession((r&&r.data)?r.data.session:null); ensureAppUser(session); loadSaves(); loadHandle(); }).catch(function(){});
-    sb.auth.onAuthStateChange(function(_e,s){ setSession(s); ensureAppUser(s); closeModal(); loadSaves(); loadHandle(); });
+    sb.auth.getSession().then(function(r){ if(authSeen) return;   /* an auth callback already said who is here: this older answer is dropped */
+      setSession((r&&r.data)?r.data.session:null); ensureAppUser(session); loadSaves(); loadHandle(); }).catch(function(){});
+    sb.auth.onAuthStateChange(function(_e,s){ authSeen=true; setSession(s); ensureAppUser(s); closeModal(); loadSaves(); loadHandle(); });
   }
   var host=$('evx');
   if(host && window.MutationObserver){ new MutationObserver(function(){ markSaved(); }).observe(host,{childList:true,subtree:true}); }

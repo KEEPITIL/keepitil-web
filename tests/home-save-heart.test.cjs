@@ -15,7 +15,8 @@ function page({ user = null, fail = false, noStorage = false } = {}) {
   const query = { select: () => query, eq: () => query, maybeSingle: () => query, then: (ok) => Promise.resolve({ data: [] }).then(ok), catch: () => query };
   w.supabase = { createClient: () => ({
     auth: { getSession: () => Promise.resolve({ data: { session: user ? { user: { id: user } } : null } }), onAuthStateChange: (f) => { onAuth = f; } },
-    from: () => ({ select: () => query, upsert: () => query, delete: () => query,
+    from: () => ({ select: () => { let who = null; const q = { eq: (c, v) => { who = v; return q; }, maybeSingle: () => query,   // the account answers with what was written to it
+        then: (ok) => Promise.resolve({ data: fail ? [] : inserts.filter((r) => r.user_id === who) }).then(ok), catch: () => q }; return q; }, upsert: () => query, delete: () => query,
       insert: (row) => { inserts.push(row); return Promise.resolve({ error: fail ? { message: 'no' } : null }); } }),
   }) };
   w.eval(SCRIPT);

@@ -1,5 +1,5 @@
 'use strict';
-// get_profile_events must not hand strangers an unlisted, draft or unapproved event. Runs the draft SQL and its rollback on PGlite.
+// Public profile lists show published events only. Runs the draft SQL and its rollback on PGlite.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20270102090000_profile_events_hide_unlisted' + f), 'utf8');
 const PG = process.env.KIL_PGLITE;
@@ -22,5 +22,17 @@ test('strangers see listed published events only; owners see all; rollback resto
   assert.deepEqual(await list('', 'acct-a'), []);
   assert.deepEqual(await list(A, 'acct-a'), ['mine']);
   await db.exec(read('.rollback.sql'));
-  assert.deepEqual(await list('', 'acct-a'), ['mine']);   // the old behaviour, i.e. the leak
+  assert.deepEqual(await list('', 'acct-a'), ['mine']);   // the definition from before
+});
+
+test('suggestions show published, listed events only', { skip: !PG }, async () => {
+  const { PGlite } = require(PG), db = new PGlite();
+  await db.exec(`create table public.venues(name text, city text); create table public.dj_profiles(name text, slug text);
+    create table public.events(title text, venue text, city text, starts_at timestamptz, slug text, status text, show_on_explore boolean, listing_review text);
+    insert into events values ('N pub','Hall pub','x',now()+interval '9 days','pub','published',true,null),('N dr','Hall dr','x',now()+interval '9 days','dr','draft',true,null),
+    ('N unl','Hall unl','x',now()+interval '9 days','unl','published',false,null),('N rev','Hall rev','x',now()+interval '9 days','rev','published',true,'pending');`);
+  await db.exec(fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20270102085000_community_suggest_published_only.sql'), 'utf8'));
+  const q = async (k) => (await db.query(`select community_suggest('${k}', '') r`)).rows[0].r;
+  assert.deepEqual((await q('event')).map((e) => e.slug), ['pub']);
+  assert.deepEqual((await q('venue')).map((v) => v.name), ['Hall pub']);
 });

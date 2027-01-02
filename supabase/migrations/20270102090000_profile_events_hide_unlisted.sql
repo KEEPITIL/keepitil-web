@@ -1,7 +1,6 @@
 -- DRAFT: NOT APPLIED. Apply after merge with Muse PASS and a sha256 dump. Rollback: .rollback.sql. Read-only check first: .PRECHECK.sql
--- get_profile_events (SECURITY DEFINER, so the events table policy does not apply inside it) listed published UNLISTED events (show_on_explore = false) to anyone.
--- Now strangers get only published, listed, review-approved events. The event's owner (submitter, account handle, or owned profile) still sees all of theirs.
--- Drafts were already hidden from strangers and stay hidden. No table, policy, grant or data changes.
+-- Public profiles show published, listed, review-approved events only. The event's owner (submitter, account handle, or owned profile) still sees all of theirs.
+-- No table, policy, grant or data changes.
 begin;
 create or replace function public.get_profile_events(p_handle text)
  returns table(slug text, title text, cover_url text, starts_at timestamp with time zone, venue text, city text, status text, genres text)

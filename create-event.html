@@ -15,6 +15,7 @@
 <script src="/assets/js/kil-payouts.js?v=h711d7963"></script>
 <script src="/assets/js/kil-event-policies.js?v=ha68bf906"></script>
 <script src="/assets/js/kil-listing-review.js?v=hc1ca0ca7"></script>
+<script src="/assets/js/kil-host-studio.js?v=hca704aed"></script>
 <style>
 /* ── Posh-parity single-page live editor (Founder 2026-07-17): the page IS the event —
    inline title, stacked add-on sections, sticky right rail. KEEPITIL tokens/copy only. ── */
@@ -902,7 +903,10 @@ $('form').addEventListener('submit',async function(e){
     }catch(e){}
     /* Marketing link removed 2026-08-26: /campaigns.html does not exist. */
     var mk=$('mktg-link'); if(mk) mk.remove();
+    var hostWarn='';
+    if(window.KilHostStudio){ var hsSlugs=[newSlug]; if(EDIT_SLUG){ var sc3=(SERIES.length>1 && $('editScope'))?$('editScope').value:'one'; hsSlugs=[EDIT_SLUG]; if(sc3==='all') hsSlugs=SERIES.map(function(x){return x.slug;}); else if(sc3==='selected') document.querySelectorAll('.s-pick:checked').forEach(function(c){ hsSlugs.push(c.getAttribute('data-slug')); }); } else if($('is_series').checked && res2 && res2.slugs){ hsSlugs=res2.slugs; } hostWarn=await KilHostStudio.afterSave(supa, hsSlugs); }
     showDone(outStatus,outReason,!!EDIT_SLUG,$('show_on_explore').checked);
+    if(window.KilHostStudio) KilHostStudio.done(newSlug, outStatus, hostWarn);
     /* KEEPITIL review (DRAFT SQL 20261205160000): a published event that waits for KEEPITIL says so. Before the SQL, mine() is ok:false and nothing changes. */
     try{ if(window.KilListingReview && String(outStatus||'')==='published') KilListingReview.afterPublish(supa, newSlug, $('show_on_explore').checked, !!EDIT_SLUG, { icon:$('doneIcon'), h:$('doneH'), p:$('doneP') }); }catch(_lr){}
     clearGuestDraft();
@@ -936,7 +940,7 @@ function submitErrorText(err){ var m=errText(err);
   if(!m) return 'Could not submit. Please try again.';
   if(/jwt|not.?signed.?in|not_authenticated|unauthori[sz]ed|\b401\b/i.test(m)) return 'Your session has ended. Sign in again, then try again.';
   return m+'.'; }
-init();
+init().then(function(){ if(window.KilHostStudio && $('form').style.display!=='none') return KilHostStudio.mount(supa, EDIT_SLUG); });
 /* the "goes live as soon as you submit it" sentences switch to the reviewed wording once KEEPITIL review is on (kil_my_listing_reviews answers) */
 try{ if(supa && window.KilListingReview) KilListingReview.mine(supa).then(function(r){ if(r.ok) KilListingReview.gateCopy(document); }); }catch(_lr){}
 </script>

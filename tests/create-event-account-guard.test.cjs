@@ -5,6 +5,7 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const MOVED = /You switched accounts while saving, so some changes were not saved/;
+const EXPIRED = 'Your session expired. Sign in again to finish saving this event. Not saved: time zone, host.';
 
 async function page({ hostsLate = false } = {}) {
   const o = { user: 'a', calls: [], cbs: [], save: null, hosts: [] };
@@ -38,12 +39,22 @@ test('same account: time zone and host are saved and no switch warning appears',
   const p = await page(); p.$('hostSel').value = 'a-crew'; await p.go(); p.o.save(); await tick(60);
   assert.deepEqual(p.after(), ['kil_set_my_event_tz', 'kil_set_event_host']); assert.doesNotMatch(p.$('doneP').textContent, MOVED); p.close();
 });
-for (const [name, moves] of [['to B', ['b']], ['signed out', [null]], ['to B and back', ['b', 'a']]]) {
+for (const [name, moves] of [['to B', ['b']], ['to B and back', ['b', 'a']]]) {
   test('account changes during the save (' + name + '): no time zone, no host, and the page says so', async () => {
     const p = await page(); p.$('hostSel').value = 'a-crew'; await p.go(); for (const id of moves) { p.to(id); await tick(); } p.o.save(); await tick(60);
     assert.deepEqual(p.after(), []); assert.match(p.$('doneP').textContent, MOVED); p.close();
   });
 }
+for (const [name, moves] of [['refresh failed', [null]], ['same user signs in again', [null, 'a']]]) {
+  test('session ends during the save (' + name + '): nothing is sent, and it is called an expired session with what was not saved', async () => {
+    const p = await page(); p.$('hostSel').value = 'a-crew'; await p.go(); for (const id of moves) { p.to(id); await tick(); } p.o.save(); await tick(60);
+    assert.deepEqual(p.after(), []); assert.equal(p.$('doneP').textContent, EXPIRED); p.close();
+  });
+}
+test('a refreshed token for the same user changes nothing', async () => {
+  const p = await page(); p.$('hostSel').value = 'a-crew'; await p.go(); p.o.cbs.forEach((f) => f('TOKEN_REFRESHED', { user: { id: 'a' }, access_token: 'new' })); p.o.save(); await tick(60);
+  assert.deepEqual(p.after(), ['kil_set_my_event_tz', 'kil_set_event_host']); p.close();
+});
 test('submitted before the host switch existed, B\'s switch loads before the save completes: nothing is sent under B', async () => {
   const p = await page({ hostsLate: true }); assert.equal(p.$('hostSel'), null); await p.go();
   p.to('b'); await tick(); p.o.hosts[p.o.hosts.length - 1](); await tick(); assert.ok(p.$('hostSel'));

@@ -52,6 +52,9 @@ test("every moved script is byte-identical to the inline block it replaced (sha2
   for (const [name, file, hash] of BLOCKS) {
     let t = read(file).replace(/^\/\*[\s\S]*?\*\/\n/, "").replace(/^\n+|\n+$/g, "");
     if (name === "main") {
+      // documented later change (2026-12-31, shared-device privacy, #782): the events feed no longer lists the device's saved events, and the joined list is read through the store that empties it on an account change.
+      const PRIV = [["function readEvStore(key){ try{if(key==='kil-joined-events'&&window.KILEvents)return window.KILEvents.list('joined');   /* the store empties it on an account change */\n ", "function readEvStore(key){ try{"], ["    readEvStore('kil-joined-events')", "    readEvStore('kil-saved-events').forEach(function(o){o._src='saved';all.push(o);});\n    readEvStore('kil-joined-events')"]];
+      for (const [n, o] of PRIV) { assert.equal(t.split(n).length, 2, "privacy edit is where it was documented: " + n.slice(0, 60)); t = t.replace(n, () => o); }
       // documented later change (2026-12-14): Services category, entity_category on save, owner Publish/Unpublish (instant publish ruling). Each [new, old] pair (one context line
       // included) is put back first, so the rest of the block is still proven byte-identical to the original inline script.
       // documented later change (2026-12-18): profile save sends CHANGED columns only (snapshot + diff; a stored account type is never blanked). Undone first, so the older pairs below see the text they were written against.

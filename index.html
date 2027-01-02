@@ -810,7 +810,7 @@
 }
 </style>
 
-    <script src="/assets/js/keepitil-events-store.js?v=20260718" defer></script>
+    <script src="/assets/js/keepitil-events-store.js?v=20261231" defer></script>
 
   <script type="application/ld+json">
   {
@@ -3065,13 +3065,12 @@ function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) windo
     var id=uidOf();
     if(!sb||!id){ toast('<a href="/apply?next=%2F">Log in</a> to save this event'); return; }
     var on=window.KIL_SAVED.has(slug);
-    var evo=null; try{ if(window.KILEvents){ var raw=btn.getAttribute('data-ev'); if(raw) evo=JSON.parse(raw); } }catch(e){}
     function show(v){ if(v) window.KIL_SAVED.add(slug); else window.KIL_SAVED.delete(slug); markSaved(); }
     function failed(){ if(id!==uidOf()) return; show(on); toast('Couldn\'t save that just now. Try again.'); }
     show(!on);
     var t=sb.from('saved_events');
     var op=on?t.delete().eq('user_id',id).eq('event_slug',slug):t.insert({user_id:id,event_slug:slug,event_title:title});
-    op.then(function(r){ if(r&&r.error) return failed(); if(id===uidOf()&&evo&&window.KILEvents) KILEvents[on?'remove':'add']('saved',evo); }).catch(failed);
+    op.then(function(r){ if(r&&r.error) failed(); }).catch(failed);
   }
   document.addEventListener('click',function(ev){
     var save=ev.target.closest('.evx-save');

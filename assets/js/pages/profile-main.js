@@ -319,7 +319,8 @@ function evFlyer(o){
     +(o.tags?'<div class="ev-g">'+esc(o.tags)+'</div>':'')
     +tix+'</div></div>';
 }
-function readEvStore(key){ try{var a=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];} }
+function readEvStore(key){ try{if(key==='kil-joined-events'&&window.KILEvents)return window.KILEvents.list('joined');   /* the store empties it on an account change */
+ var a=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];} }
 var MY_EVENTS=[];
 var _MON3=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 var _DOW=['SUN','MON','TUE','WED','THU','FRI','SAT'];
@@ -345,7 +346,6 @@ function renderShows(){
   var all=[];
   if(owner){
     GT_SHOWS.map(evFromArr).forEach(function(o){o._src=(o.kind==='kil')?'inapp':'external';all.push(o);});
-    readEvStore('kil-saved-events').forEach(function(o){o._src='saved';all.push(o);});
     readEvStore('kil-joined-events').forEach(function(o){o._src='joined';all.push(o);});
     (MY_EVENTS||[]).forEach(function(e){all.push(dbToEv(e,'mine'));});
     (typeof MY_TIX!=='undefined'?MY_TIX:[]||[]).forEach(function(e){all.push(dbToEv(e,'tickets'));});

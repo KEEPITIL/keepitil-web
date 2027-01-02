@@ -43,6 +43,12 @@
   function start() {
     var doc = document; var SB = window.SB; if (!SB) { setTimeout(start, 400); return; }
     mount(doc, SB);
+    /* another account (or nobody) is signed in now: the previous member's list leaves the page at once */
+    if (SB.auth.onAuthStateChange) SB.auth.onAuthStateChange(function (ev) {
+      if (ev !== 'SIGNED_OUT' && ev !== 'SIGNED_IN') return;
+      var old = doc.getElementById('saved-events'); if (old) old.remove(); hideEmpty(doc, false);
+      setTimeout(function () { mount(doc, SB); }, 0);
+    });
     var empty = doc.getElementById('saved-empty');
     if (empty && window.MutationObserver) new MutationObserver(function () { if (empty.getAttribute('data-has-events') === '1' && empty.style.display !== 'none') empty.style.display = 'none'; }).observe(empty, { attributes: true, attributeFilter: ['style'] });
     doc.querySelectorAll('[data-cat="saved"]').forEach(function (b) { b.addEventListener('click', function () { mount(doc, SB); }); });

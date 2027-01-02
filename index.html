@@ -3048,31 +3048,30 @@ function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) windo
   function openModal(){var m=$('kil-signin'); if(m) m.hidden=false;}
   function closeModal(){var m=$('kil-signin'); if(m) m.hidden=true;}
   function markSaved(){document.querySelectorAll('#evx .evx-save').forEach(function(b){b.classList.toggle('on',window.KIL_SAVED.has(b.getAttribute('data-slug')));});}
-  function loadSaves(){ if(!sb||!session) return; sb.from('saved_events').select('event_slug').eq('user_id',session.user.id).then(function(r){ if(r&&r.data){ window.KIL_SAVED=new Set(r.data.map(function(x){return x.event_slug;})); flushPending(); markSaved(); } }).catch(function(){}); }
-  /* Hearts tapped while signed out wait on this device for a day and are written to the account at the next log-in, so the toast below is true. */
-  var PEND='kil-pending-saves';
-  function pending(){ try{ var a=JSON.parse(localStorage.getItem(PEND)||'[]'); return a.filter(function(x){ return x&&/^[a-z0-9][a-z0-9-]{0,200}$/.test(x.slug)&&Date.now()-x.at<864e5; }).slice(-50); }catch(e){ return []; } }
-  function keepPending(a){ a=a.slice(-50); try{ if(a.length) localStorage.setItem(PEND,JSON.stringify(a)); else localStorage.removeItem(PEND); }catch(e){} }
-  function flushPending(){ var a=pending(); keepPending([]); a.forEach(function(x){ if(window.KIL_SAVED.has(x.slug)) return; window.KIL_SAVED.add(x.slug); var again=function(){ var l=pending().filter(function(y){return y.slug!==x.slug;}); l.push(x); keepPending(l); };
-    sb.from('saved_events').insert({user_id:session.user.id,event_slug:x.slug,event_title:String(x.title||'').slice(0,200)}).then(function(r){ if(r&&r.error) again(); }).catch(again); }); }
+  function uidOf(){ return session&&session.user?session.user.id:null; }
+  function loadSaves(){ var id=uidOf(); if(!sb||!id) return; sb.from('saved_events').select('event_slug').eq('user_id',id).then(function(r){ if(id!==uidOf()) return; if(r&&r.data){ window.KIL_SAVED=new Set(r.data.map(function(x){return x.event_slug;})); markSaved(); } }).catch(function(){}); }
+  /* Hearts belong to one account: a change of account (or sign-out) empties them before anything of the next one is drawn. */
+  function setSession(s){ var was=uidOf(); session=s||null; if(was!==uidOf()){ window.KIL_SAVED=new Set(); markSaved(); hideToast(); } }
   var toastTimer=0;
-  function savedToast(){
+  function hideToast(){ var t=$('kil-saved-toast'); if(t) t.hidden=true; }
+  function toast(html){
     var t=$('kil-saved-toast');
     if(!t){ t=document.createElement('div'); t.id='kil-saved-toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
-    t.innerHTML='Saved. <a href="/apply?next=%2F">Log in</a> to see your saved events'; t.hidden=false;
-    clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.hidden=true; },6000);
+    t.innerHTML=html; t.hidden=false;
+    clearTimeout(toastTimer); toastTimer=setTimeout(hideToast,6000);
   }
+  /* Signed out, a heart saves NOTHING (no device queue: it could end up on someone else's account). Signed in, it counts only once the account write succeeds. */
   function toggleSave(slug,title,btn){
-    var on=window.KIL_SAVED.has(slug); btn.classList.toggle('on',!on);
+    var id=uidOf();
+    if(!sb||!id){ toast('<a href="/apply?next=%2F">Log in</a> to save this event'); return; }
+    var on=window.KIL_SAVED.has(slug);
     var evo=null; try{ if(window.KILEvents){ var raw=btn.getAttribute('data-ev'); if(raw) evo=JSON.parse(raw); } }catch(e){}
-    if(!session){ var rest=pending().filter(function(x){return x.slug!==slug;}); if(!on) rest.push({slug:slug,title:title,at:Date.now()}); keepPending(rest); if(!on) savedToast(); else if($('kil-saved-toast')) $('kil-saved-toast').hidden=true; }
-    if(on){ window.KIL_SAVED.delete(slug);
-      if(sb&&session) sb.from('saved_events').delete().eq('user_id',session.user.id).eq('event_slug',slug).then(function(){}).catch(function(){});
-      if(evo&&window.KILEvents) KILEvents.remove('saved',evo);
-    } else { window.KIL_SAVED.add(slug);
-      if(sb&&session) sb.from('saved_events').insert({user_id:session.user.id,event_slug:slug,event_title:title}).then(function(){}).catch(function(){});
-      if(evo&&window.KILEvents) KILEvents.add('saved',evo);
-    }
+    function show(v){ if(v) window.KIL_SAVED.add(slug); else window.KIL_SAVED.delete(slug); markSaved(); }
+    function failed(){ if(id!==uidOf()) return; show(on); toast('Couldn\'t save that just now. Try again.'); }
+    show(!on);
+    var t=sb.from('saved_events');
+    var op=on?t.delete().eq('user_id',id).eq('event_slug',slug):t.insert({user_id:id,event_slug:slug,event_title:title});
+    op.then(function(r){ if(r&&r.error) return failed(); if(id===uidOf()&&evo&&window.KILEvents) KILEvents[on?'remove':'add']('saved',evo); }).catch(failed);
   }
   document.addEventListener('click',function(ev){
     var save=ev.target.closest('.evx-save');
@@ -3193,8 +3192,8 @@ function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) windo
     }catch(e){}
   }
   if(sb){
-    sb.auth.getSession().then(function(r){ session=(r&&r.data)?r.data.session:null; ensureAppUser(session); loadSaves(); loadHandle(); }).catch(function(){});
-    sb.auth.onAuthStateChange(function(_e,s){ session=s; ensureAppUser(s); closeModal(); loadSaves(); loadHandle(); });
+    sb.auth.getSession().then(function(r){ setSession((r&&r.data)?r.data.session:null); ensureAppUser(session); loadSaves(); loadHandle(); }).catch(function(){});
+    sb.auth.onAuthStateChange(function(_e,s){ setSession(s); ensureAppUser(s); closeModal(); loadSaves(); loadHandle(); });
   }
   var host=$('evx');
   if(host && window.MutationObserver){ new MutationObserver(function(){ markSaved(); }).observe(host,{childList:true,subtree:true}); }

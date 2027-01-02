@@ -392,6 +392,13 @@
   function extrasTiers(ev, parts) {
     if (!parts || parts.anyPaid) return 'paid';
     var sec = parts.sec, foot = parts.foot, buy = parts.buy, doc = (sec && sec.ownerDocument) || root.document;
+    var free = root.KilFreeTicket;
+    if (free && free.enabled() && !(ev && ev.cancelled)) {   /* a free tier is a real ticket: keep the card, no fee or total */
+      ['tf-sub', 'tf-tax'].forEach(function (id) { var n = doc.getElementById(id); if (n) n.style.display = 'none'; });
+      free.hideRsvp(doc);
+      if (buy) { buy.textContent = 'Get ticket'; buy.setAttribute('aria-label', 'Get ticket'); }
+      return 'ticket';
+    }
     var hasQs = !!(ev && Array.isArray(ev.reg) && ev.reg.length), rsvpOn = !!(doc && doc.querySelector && doc.querySelector('#ev-rsvp .rsvp-tap, #ev-rsvp .rsvp-done'));
     if (!hasQs && rsvpOn && !(ev && ev.cancelled)) { if (sec) sec.style.display = 'none'; return 'hidden'; }
     ['tf-sub', 'tf-tax'].forEach(function (id) { var n = doc.getElementById(id); if (n) n.style.display = 'none'; });

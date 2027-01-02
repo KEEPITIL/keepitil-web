@@ -20,5 +20,5 @@ test('free: failure keeps the form with an error, retry confirms once, a double 
 test('already on the list counts as saved; a paid sale is never blocked by this form', async () => {
   const p = run([{ error: { code: '23505' } }], true); await p.go(); assert.equal(p.done(), 1);
   const paid = run([{ error: { code: 'XX' } }], false); await paid.go(); assert.equal(paid.done(), 1);
-  assert.match(src, /\}, !paid\.length\);/);
+  assert.match(src, /regCapture\('', false, \w+, !paid\.length\)|\}, !paid\.length\);/);
 });

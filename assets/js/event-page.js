@@ -611,7 +611,10 @@
               var sess=sr&&sr.data?sr.data.session:null;
               if(!sess){ location.href='/apply?next='+encodeURIComponent(location.pathname+location.search); return; }
               buyerEmail=(sess.user&&sess.user.email)||'';
-              regCapture('', false, function(){
+              /* FREE TICKETS (kil-free-ticket.js, flag): the $0 tiers become real orders. Success shows only with an order and a ticket code read back. */
+              var ft=window.KilFreeTicket, real=!!(ft && free.length && ft.enabled()), uid=sess.user&&sess.user.id;
+              var label=buy.textContent;
+              function pay(){
                 if(!paid.length){ buy.textContent='✓ You’re on the list'; buy.disabled=true; return; }
                 buy.disabled=true; var old=buy.textContent; buy.textContent='Loading…';
                 /* The buyer's OWN session token goes to create-checkout (KilEventExtras.checkout in kil-rsvp.js): the function identifies the buyer from it and refuses the public key. */
@@ -621,7 +624,21 @@
                   if(res&&res.needsAccount){ location.href='/apply?next='+encodeURIComponent(location.pathname+location.search); return; }
                   buy.disabled=false; buy.textContent=old; alert(res&&res.error?('Tickets: '+res.error):'Could not start checkout. Please try again.');
                 });
-              }, !paid.length);
+              }
+              function tickets(){
+                if(!real) return pay();
+                buy.disabled=true; buy.textContent='Getting your ticket…';
+                ft.claim(sb,{slug:ev.slug,items:free,uid:uid}).then(function(res){
+                  if(!res.ok){ buy.disabled=false; buy.textContent=label; alert(res.error); return; }
+                  var old=$('ev-free-done'); if(old) old.remove();
+                  var ann=$('ev-ann'); if(ann) ann.parentNode.insertBefore(ft.confirmation(document,ev.slug,res.orders),ann);
+                  buy.textContent=label; buy.disabled=false;
+                  if(paid.length) return pay();
+                  var d=$('ev-free-done'); if(d&&d.scrollIntoView) d.scrollIntoView({block:'center'});
+                });
+              }
+              if(real && !paid.length && !(Array.isArray(ev.reg)&&ev.reg.length)) return tickets();   /* no questions to ask: the order is the record */
+              regCapture('', false, tickets, !paid.length);
             });
             /* KILL SWITCH: platform_config.ticketing_enabled='0' pauses paid sales. Enforced server-side too. */
             sb.from('platform_config').select('value').eq('key','ticketing_enabled').maybeSingle().then(function(cfgr){

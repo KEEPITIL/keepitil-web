@@ -18,44 +18,59 @@
     box.appendChild(ul); return { box: box, count: ul.childNodes.length };
   }
   var latest = 0;   /* only the newest mount may draw: a reply for an earlier session (or an earlier load) is dropped */
+  var authGen = 0;  /* moves at every auth boundary: a Remove still on its way from before it touches nothing */
+  function clear(doc) { var old = doc.getElementById('saved-events'); if (old) old.remove(); hideEmpty(doc, false); }
+  /* Synchronous, inside the auth callback: nothing asked before this moment may draw after it. */
+  function reset(doc) { authGen++; latest++; clear(doc); }
   function mount(doc, SB) {
     var mine = ++latest;
+    function none() { if (mine === latest) clear(doc); return false; }
     var tab = doc.getElementById('tab-saved'); if (!tab || !SB || !SB.auth) return Promise.resolve(false);
     return Promise.resolve(SB.auth.getSession()).then(function (r) {
-      var s = r && r.data && r.data.session; if (!s || mine !== latest) return false;
+      var s = r && r.data && r.data.session; if (mine !== latest) return false;
+      if (!s) return none();
+      var gen = authGen;
       return Promise.resolve(SB.from('saved_events').select('event_slug,event_title,created_at').eq('user_id', s.user.id).order('created_at', { ascending: false })).then(function (q) {
         if (mine !== latest) return false;
         var old = doc.getElementById('saved-events'); if (old) old.remove();
         var rows = (q && !q.error && q.data) || [];
         var built = build(doc, rows, function (row, li, btn) {
+          if (gen !== authGen) return;
           Promise.resolve(SB.from('saved_events').delete().eq('user_id', s.user.id).eq('event_slug', row.event_slug)).then(function (d) {
+            if (gen !== authGen) return;
             if (d && d.error) { btn.disabled = false; return; }
             li.remove(); if (!doc.querySelector('#saved-events li')) { var bx = doc.getElementById('saved-events'); if (bx) bx.remove(); hideEmpty(doc, false); }
-          }, function () { btn.disabled = false; });
+          }, function () { if (gen === authGen) btn.disabled = false; });
         });
         if (!built.count) { hideEmpty(doc, false); return false; }
         tab.insertBefore(built.box, tab.firstChild); hideEmpty(doc, true); return true;
       });
-    }).catch(function () { return false; });
+    }).catch(none);
   }
   /* "Nothing saved yet." belongs to the post list; while saved events exist it must not show above them. */
   function hideEmpty(doc, hide) {
     var e = doc.getElementById('saved-empty'); if (!e) return;
     e.setAttribute('data-has-events', hide ? '1' : '0'); if (hide) e.style.display = 'none';
   }
+  /* another account (or nobody) is signed in now: the previous member's list leaves the page at once, and only then is the new one asked for */
+  function watch(doc, SB) {
+    if (!SB.auth.onAuthStateChange) return;
+    var who;
+    SB.auth.onAuthStateChange(function (ev, session) {
+      var id = session && session.user ? session.user.id : null;
+      if (ev !== 'SIGNED_OUT' && id === who) return;
+      who = id; reset(doc);
+      if (id) setTimeout(function () { mount(doc, SB); }, 0);
+    });
+  }
   function start() {
     var doc = document; var SB = window.SB; if (!SB) { setTimeout(start, 400); return; }
     mount(doc, SB);
-    /* another account (or nobody) is signed in now: the previous member's list leaves the page at once */
-    if (SB.auth.onAuthStateChange) SB.auth.onAuthStateChange(function (ev) {
-      if (ev !== 'SIGNED_OUT' && ev !== 'SIGNED_IN') return;
-      var old = doc.getElementById('saved-events'); if (old) old.remove(); hideEmpty(doc, false);
-      setTimeout(function () { mount(doc, SB); }, 0);
-    });
+    watch(doc, SB);
     var empty = doc.getElementById('saved-empty');
     if (empty && window.MutationObserver) new MutationObserver(function () { if (empty.getAttribute('data-has-events') === '1' && empty.style.display !== 'none') empty.style.display = 'none'; }).observe(empty, { attributes: true, attributeFilter: ['style'] });
     doc.querySelectorAll('[data-cat="saved"]').forEach(function (b) { b.addEventListener('click', function () { mount(doc, SB); }); });
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { build: build, mount: mount, hideEmpty: hideEmpty };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { build: build, mount: mount, hideEmpty: hideEmpty, watch: watch };
   else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

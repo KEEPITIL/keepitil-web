@@ -3062,7 +3062,7 @@ function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) windo
     }).catch(function(){});
   }
   /* Hearts belong to one account: a change of account (or sign-out) empties them before anything of the next one is drawn. */
-  function setSession(s){ var was=uidOf(); session=s||null; if(was!==uidOf()){ authGen++; wanted=new Map(); window.KIL_SAVED=new Set(); markSaved(); hideToast(); } }
+  function setSession(s){ var was=uidOf(); session=s||null; if(was!==uidOf()){ authGen++; wanted=new Map(); document.querySelectorAll('#evx .evx-save[aria-busy]').forEach(function(b){ b.removeAttribute('aria-busy'); }); window.KIL_SAVED=new Set(); markSaved(); hideToast(); } }
   var toastTimer=0;
   function hideToast(){ var t=$('kil-saved-toast'); if(t) t.hidden=true; }
   function toast(html){

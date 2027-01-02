@@ -85,6 +85,7 @@ test('a rejected write puts the heart back and frees it; "already saved" counts 
 test('a write that answers after an account change touches nothing of the next account', async () => {
   const p = page();
   await p.as(A); await p.tap('one'); await p.as(B);
+  assert.equal(p.w.document.querySelector('[data-slug="one"]').hasAttribute('aria-busy'), false);
   await p.writes[0].release({ error: { message: 'no' } });
   assert.equal(p.on('one'), false);
   assert.equal(p.w.document.getElementById('kil-saved-toast'), null);

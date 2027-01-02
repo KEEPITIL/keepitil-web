@@ -6,8 +6,10 @@ create or replace function public.get_profile_events(p_handle text)
   select e.slug, e.title, e.cover_url, e.starts_at, e.venue, e.city, e.status, e.genres
   from public.events e
   where e.owner_handle = p_handle
-    and ( (e.status = 'published' and (e.listing_review is null or e.listing_review = 'approved'))
-          or e.owner_handle = (select handle from public.app_users where id = auth.uid()) )
+    and ( (e.status = 'published' and e.show_on_explore is not false and (e.listing_review is null or e.listing_review = 'approved'))
+          or e.submitted_by = auth.uid()
+          or e.owner_handle = (select handle from public.app_users where id = auth.uid())
+          or exists (select 1 from public.profile_owners po where po.profile_slug = e.owner_handle and po.owner_id = auth.uid()) )
   order by e.starts_at desc nulls last, e.id desc;
 $$;
 drop function public.kil_set_event_host(text, text);

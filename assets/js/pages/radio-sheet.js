@@ -72,7 +72,10 @@
       + S + ' #kr-drawer .kr-hdr,' + S + ' #kr-drawer .kr-chatcol,' + S + ' #kr-drawer .kr-createtile,' + S + ' #kr-drawer #kr-createhost{display:none!important;}'
       + S + ' #kr-drawer .kr-two{display:block!important;}'
       + S + ' #kr-drawer .kr-st{min-width:44px;min-height:44px;}'
-      + S + ' #kr-drawer .kr-railbtn,' + S + ' #kr-drawer .kr-npnav{min-width:44px;min-height:44px;}'
+      /* STATIONS works like NOW PLAYING: no arrows, the row takes the full width and is swiped left / right (Joe 12-30) */
+      + S + ' #kr-drawer .kr-railbtn{display:none!important;}'
+      + S + ' #kr-drawer .kr-strow .kr-scroll{flex:1 1 auto;}'
+      + S + ' #kr-drawer .kr-scroll{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;}'
       + 'html.kil-rsheet body{padding-bottom:calc(var(--rs-visible,0px) + var(--rs-lift,0px));}'
       + '@media (prefers-reduced-motion:reduce){' + S + '{transition:none;}' + S + ' .rs-mini-btn{animation:none!important;}}';
     document.head.appendChild(st);
@@ -218,8 +221,17 @@
      radio's state to "compact" while this sheet still showed the drawer: the NOW PLAYING queue then stopped repainting and sat on "The station is still connecting..." forever. While the sheet
      is full, the radio is told to stay in "drawer"; when the sheet leaves full it is told to go compact (which also hands the chat back). */
   function syncRadioState() {
-    if (state === 'full') ensureDrawer();
+    if (state === 'full') { ensureDrawer(); if (shownState !== 'full') showCurrentStation(); }
     else if (drawerDone && typeof window.KIL_SET_RADIO_UI === 'function') window.KIL_SET_RADIO_UI('compact');
+    shownState = state;
+  }
+  /* With no arrows, the station that is on must not start off-screen: centred when the sheet opens, like the current track. Only on opening, so it never pulls the row back mid-swipe. */
+  var shownState = '';
+  function showCurrentStation() {
+    var sc = document.getElementById('kr-stations-scroll'), on = sc && sc.querySelector('.kr-st.on');
+    if (!on) return;
+    var a = sc.getBoundingClientRect(), b = on.getBoundingClientRect();
+    sc.scrollLeft = Math.max(0, sc.scrollLeft + (b.left + b.width / 2) - (a.left + a.width / 2));
   }
 
   function mount() {

@@ -787,11 +787,12 @@ function firstBadLink(){
 }
 
 /* Everything sent after the save (other series dates, publishing a draft, time zone, discount code, host, review) belongs to the account that pressed the button:
-   after ANY account change or sign-out, even one that switches back, none of it is sent. AUTH_GEN counts the changes. */
-var AUTH_GEN=0, AUTH_UID;
-function authSeen(s){ var id=(s&&s.user&&s.user.id)||''; if(AUTH_UID!==undefined && id!==AUTH_UID) AUTH_GEN++; AUTH_UID=id; }
+   after ANY account change or sign-out, even one that switches back, none of it is sent. AUTH_LOG holds the user id ('' = no session) after each change:
+   another user's id in it means a switch; none means this user's session ended (a failed token refresh, or signing out). A refreshed token for the same user is no change. */
+var AUTH_LOG=[], AUTH_UID;
+function authSeen(s){ var id=(s&&s.user&&s.user.id)||''; if(AUTH_UID!==undefined && id!==AUTH_UID) AUTH_LOG.push(id); AUTH_UID=id; }
 try{ if(supa && supa.auth.onAuthStateChange) supa.auth.onAuthStateChange(function(_e,s){ authSeen(s); }); }catch(_ag){}
-async function authNow(){ try{ var r=await supa.auth.getSession(); authSeen(r&&r.data&&r.data.session); }catch(_an){ AUTH_GEN++; } return AUTH_GEN; }
+async function authNow(){ try{ var r=await supa.auth.getSession(); authSeen(r&&r.data&&r.data.session); }catch(_an){ AUTH_LOG.push(''); } return AUTH_LOG.length; }
 
 { var _dbt=$('draftBtn'); if(_dbt) _dbt.addEventListener('click',function(){ DRAFT_MODE=true; var f=$('form'); if(f.requestSubmit) f.requestSubmit(); else { var ev0=document.createEvent('Event'); ev0.initEvent('submit',true,true); f.dispatchEvent(ev0); } }); }
 $('form').addEventListener('submit',async function(e){
@@ -868,13 +869,14 @@ $('form').addEventListener('submit',async function(e){
     // Owner RPCs (supabase/migrations/20261127170000_self_serve_publish.sql) write status
     // published. Until that migration is applied on prod, fall back to the existing RPCs.
     var newSlug, newEventId=null, outStatus=null, outReason=null;
-    var actorGen=await authNow(), actorId=AUTH_UID, moved=false;
-    async function same(){ if(!moved && ((await authNow())!==actorGen || AUTH_UID!==actorId)) moved=true; return !moved; }
+    var actorGen=await authNow(), actorId=AUTH_UID, moved=false, unsaved=[];
+    /* what: the follow-up about to be sent, remembered by name when it is not */
+    async function same(what){ if(!moved && ((await authNow())!==actorGen || AUTH_UID!==actorId)) moved=true; if(moved && what && unsaved.indexOf(what)<0) unsaved.push(what); return !moved; }
     if(EDIT_SLUG){
       var scope=(SERIES.length>1 && $('editScope'))?$('editScope').value:'one';
       var ru=await rpcOr('kil_update_own_event',{ p_slug:EDIT_SLUG, ev:ev, tiers:tiers }, 'update_event');
       if(ru.error) throw ru.error; var du=ru.data||{}; if(du.error) throw new Error(du.message||du.error); newEventId=du.event_id||null; outStatus=du.status||null; outReason=du.review_reason||null;
-      if(scope!=='one' && SERIES_ID && await same()){
+      if(scope!=='one' && SERIES_ID && await same('other dates in the series')){
         var evS=Object.assign({},ev); delete evS.starts_at; delete evS.slug; delete evS.ends_at;   // shared fields only — never overwrite each date's time
         var picks=null;
         if(scope==='selected'){ picks=[EDIT_SLUG]; document.querySelectorAll('.s-pick:checked').forEach(function(c){ picks.push(c.getAttribute('data-slug')); }); }
@@ -882,7 +884,7 @@ $('form').addEventListener('submit',async function(e){
         if(rs.error) throw rs.error; var ds=rs.data||{}; if(ds.error) throw new Error(ds.error);
       }
       newSlug=EDIT_SLUG;
-      if(!asDraft && EV_STATUS==='draft' && await same()){ var rp=await supa.rpc('kil_publish_draft',{ p_slug:EDIT_SLUG }); if(rp.error) throw rp.error; var dp=rp.data||{}; if(dp.error) throw new Error(dp.message||dp.error); outStatus=dp.status||outStatus; outReason=dp.review_reason||outReason; }
+      if(!asDraft && EV_STATUS==='draft' && await same('publishing the draft')){ var rp=await supa.rpc('kil_publish_draft',{ p_slug:EDIT_SLUG }); if(rp.error) throw rp.error; var dp=rp.data||{}; if(dp.error) throw new Error(dp.message||dp.error); outStatus=dp.status||outStatus; outReason=dp.review_reason||outReason; }
     } else if($('is_series').checked){
       var dates=[]; if(evStartISO) dates.push(evStartISO);
       document.querySelectorAll('#seriesDates .s-date').forEach(function(inp){ if(inp.value) dates.push(KilTz.wallToISO(inp.value,curTz())); });
@@ -900,23 +902,25 @@ $('form').addEventListener('submit',async function(e){
       var tzSlugs=[newSlug];
       if(EDIT_SLUG){ var sc2=(SERIES.length>1 && $('editScope'))?$('editScope').value:'one'; tzSlugs=[EDIT_SLUG]; if(sc2==='all') tzSlugs=SERIES.map(function(x){return x.slug;}); else if(sc2==='selected'){ document.querySelectorAll('.s-pick:checked').forEach(function(c){ tzSlugs.push(c.getAttribute('data-slug')); }); } }
       else if($('is_series').checked && typeof res2!=='undefined' && res2 && res2.slugs){ tzSlugs=res2.slugs; }
-      for(var zi=0; zi<tzSlugs.length; zi++){ if(!(await same())) break; await supa.rpc('kil_set_my_event_tz',{p_slug:tzSlugs[zi],p_tz:curTz()}); }
+      for(var zi=0; zi<tzSlugs.length; zi++){ if(!(await same('time zone'))) break; await supa.rpc('kil_set_my_event_tz',{p_slug:tzSlugs[zi],p_tz:curTz()}); }
     }catch(e){}
     // optional launch discount code → discount_codes (non-blocking; skipped for series)
     try{
       var dcCode=(($('dc-code')||{}).value||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');
       var dcPct=parseInt((($('dc-pct')||{}).value||'0'),10);
-      if(dcCode && dcPct>=1 && dcPct<=100 && newEventId && !$('is_series').checked && await same()){
+      if(dcCode && dcPct>=1 && dcPct<=100 && newEventId && !$('is_series').checked && await same('discount code')){
         await supa.from('discount_codes').insert({owner_handle:MY_HANDLE,event_id:newEventId,event_slug:newSlug,code:dcCode,percent_off:dcPct,active:true});
       }
     }catch(e){}
     /* Marketing link removed 2026-08-26: /campaigns.html does not exist. */
     var mk=$('mktg-link'); if(mk) mk.remove();
     var hostWarn='';
-    if(window.KilHostStudio){ var hsSlugs=[newSlug]; if(EDIT_SLUG){ var sc3=(SERIES.length>1 && $('editScope'))?$('editScope').value:'one'; hsSlugs=[EDIT_SLUG]; if(sc3==='all') hsSlugs=SERIES.map(function(x){return x.slug;}); else if(sc3==='selected') document.querySelectorAll('.s-pick:checked').forEach(function(c){ hsSlugs.push(c.getAttribute('data-slug')); }); } else if($('is_series').checked && res2 && res2.slugs){ hsSlugs=res2.slugs; } hostWarn=await KilHostStudio.afterSave(supa, hsSlugs, same); }
+    if(window.KilHostStudio){ var hsSlugs=[newSlug]; if(EDIT_SLUG){ var sc3=(SERIES.length>1 && $('editScope'))?$('editScope').value:'one'; hsSlugs=[EDIT_SLUG]; if(sc3==='all') hsSlugs=SERIES.map(function(x){return x.slug;}); else if(sc3==='selected') document.querySelectorAll('.s-pick:checked').forEach(function(c){ hsSlugs.push(c.getAttribute('data-slug')); }); } else if($('is_series').checked && res2 && res2.slugs){ hsSlugs=res2.slugs; } hostWarn=await KilHostStudio.afterSave(supa, hsSlugs, function(){ return same('host'); }); }
     await same();
     showDone(outStatus,outReason,!!EDIT_SLUG,$('show_on_explore').checked);
-    if(moved){ hostWarn=''; var _mp=$('doneP'); if(_mp) _mp.textContent='You switched accounts while saving, so some changes were not saved. Switch back, check the event and save it again.'; }
+    if(moved){ hostWarn=''; var _mp=$('doneP'); if(_mp) _mp.textContent=AUTH_LOG.slice(actorGen).some(function(id){ return id && id!==actorId; })
+      ? 'You switched accounts while saving, so some changes were not saved. Switch back, check the event and save it again.'
+      : 'Your session expired. Sign in again to finish saving this event.'+(unsaved.length?' Not saved: '+unsaved.join(', ')+'.':''); }
     if(window.KilHostStudio) KilHostStudio.done(newSlug, outStatus, hostWarn);
     /* KEEPITIL review (DRAFT SQL 20261205160000): a published event that waits for KEEPITIL says so. Before the SQL, mine() is ok:false and nothing changes. */
     try{ if(!moved && window.KilListingReview && String(outStatus||'')==='published') KilListingReview.afterPublish(supa, newSlug, $('show_on_explore').checked, !!EDIT_SLUG, { icon:$('doneIcon'), h:$('doneH'), p:$('doneP') }); }catch(_lr){}

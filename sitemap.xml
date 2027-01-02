@@ -7,6 +7,8 @@
   <url><loc>https://keepitil.com/download</loc><lastmod>2026-12-18</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://keepitil.com/pricing</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://keepitil.com/</loc><lastmod>2026-09-02</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://keepitil.com/apps/</loc></url>
+  <url><loc>https://keepitil.com/games/</loc></url>
   <!-- Discover directory (2026-11-07). Lists are fetched in the browser on each visit,
        so lastmod is the template date, not a snapshot of the weekend. -->
   <url><loc>https://keepitil.com/discover/</loc><lastmod>2026-11-07</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>

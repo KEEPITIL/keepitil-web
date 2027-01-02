@@ -82,7 +82,7 @@ test('flag on: an account change before the click locks the form until "Continue
 });
 test('"Save draft" on a locked form does not turn the next Publish into a draft', async () => {
   const p = await page(); p.to('b'); await tick(); p.$('draftBtn').click(); await tick(40); assert.deepEqual(writes(p), []);
-  p.$('staleGo').click(); await p.go(); const sent = p.o.calls.find((c) => c[0] === 'kil_publish_own_event'); assert.ok(sent, 'published, not saved as a draft'); assert.ok(!JSON.stringify(sent[1]).includes('"draft"')); p.close();
+  p.$('staleGo').click(); await p.go(); const sent = p.o.calls.find((c) => c[0] === 'kil_publish_own_event'); assert.ok(sent, 'published, not saved as a draft'); assert.match(JSON.stringify(sent[1]), /"status":"published"/); p.close();
 });
 test('submitted before the host switch existed, B\'s switch loads before the save completes: nothing is sent under B', async () => {
   const p = await page({ hostsLate: true }); assert.equal(p.$('hostSel'), null); await p.go();

@@ -38,6 +38,8 @@
     ['Report a Problem','I want to report a problem'],
     ['Feedback & Feature Requests','I have feedback or a feature request']
   ];
+  var TOPIC_CATEGORY = { 'How do I get started?':'other', 'I cannot find or connect my device':'bug', 'I need help with my account':'account',
+    'I have a question about a purchase':'billing', 'I have a privacy question':'privacy', 'I want to report a problem':'bug', 'I have feedback or a feature request':'feature' };
   window.KIL_SUPPORT_MODE = true;
   /* Support is a utility page: no radio player (keepitil-ai.js loads it unless this is set). */
   window.__kilRadioInit = true;
@@ -97,9 +99,12 @@
       .catch(function(){ fallback('We could not send your request just now.'); })
       .then(function(){ send.disabled = false; send.textContent = 'Send request'; result.focus && result.setAttribute('tabindex','-1'); });
   });
-  function open(question){
-    if (typeof window.KIL_CHAT_OPEN === 'function') { window.KIL_CHAT_OPEN(question); return; }
-    location.href = 'mailto:info@keepitil.com';   // assistant failed to load: a person instead
+  /* Cards, topic chips and "Ask" all lead to the request form on this page; none of them opens a mail app (Duet walk 2, AI chat hidden by Joe). */
+  function toForm(){
+    var h = document.getElementById('req-title') || form;
+    if (h.scrollIntoView) h.scrollIntoView({ block:'start' });
+    var field = !fProduct.value ? fProduct : (!form.category.value ? form.category : form.subject);
+    try { field.focus({ preventScroll:true }); } catch(e) {}
   }
   prods.addEventListener('click', function(e){
     var b = e.target.closest('.prod'); if(!b) return;
@@ -107,14 +112,16 @@
     var u = new URL(location.href); u.searchParams.set('product', window.KIL_SUPPORT_PRODUCT);
     history.replaceState(null,'',u);
     renderProducts(); renderLinks();
-    var p = PRODUCTS.filter(function(x){return x.id===window.KIL_SUPPORT_PRODUCT;})[0];
-    open(p.id === 'general' ? 'keepitil.com account' : p.name);
+    toForm();
   });
   document.getElementById('topics').innerHTML = TOPICS.map(function(t){
     return '<button type="button" class="chip" data-q="'+esc(t[1])+'">'+esc(t[0])+'</button>';
   }).join('');
   document.getElementById('topics').addEventListener('click', function(e){
-    var b = e.target.closest('.chip'); if(b) open(b.getAttribute('data-q'));
+    var b = e.target.closest('.chip'); if(!b) return;
+    var q = b.getAttribute('data-q'); form.category.value = TOPIC_CATEGORY[q] || 'other';
+    if (!form.subject.value.trim()) form.subject.value = b.textContent;
+    toForm();
   });
-  var askBtn = document.getElementById('ask'); if (askBtn) askBtn.addEventListener('click', function(){ open(); });   /* AI chat removed 2026-12-13: the button is gone, email is the route */
+  var askBtn = document.getElementById('ask'); if (askBtn) askBtn.addEventListener('click', toForm);
 })();

@@ -100,9 +100,9 @@ test('negative controls: old Create (no hub) and old Earn (CREATE section + chip
   assert.deepEqual(hubProblems(oldCreate), ['no #createHub section']);
   const gated = read('create-event.html').replace('<script', "<script>sb.rpc('is_admin')</script><script");
   assert.ok(hubProblems(CREATE, gated).includes('public door to team-only /create-event'));
-  const noWizard = CREATE.replace(/%2Fcreate-event/g, '%2Fsubmit-event');
+  const noWizard = CREATE.replace(/href="\/create-event"/g, 'href="/submit-event"');
   assert.ok(hubProblems(noWizard).includes('missing door /create-event'));
-  const dead = CREATE.replace('href="/apply?next=%2Fcreate-event"', 'href="/no-such-page"');
+  const dead = CREATE.replace('href="/create-event"', 'href="/no-such-page"');
   assert.ok(hubProblems(dead).includes('dead link /no-such-page'));
   const oldEarn = EARN.replace('<section id="games">', '<section id="create"><div class="sh"><h2>CREATE</h2></div></section>\n<section id="games">')
     .replace('<button data-k="partners">Partners</button>', '<button data-k="partners">Partners</button><button data-k="create">Create</button>');

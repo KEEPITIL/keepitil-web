@@ -125,7 +125,7 @@
     .hero-stats{display:none;}
     @media(max-width:860px){
       .hero{align-items:flex-end;padding-top:0;
-        min-height:calc(var(--kil-vh,100dvh) + var(--kil-safe-top,0px));}
+        min-height:calc((var(--kil-vh,100dvh) + var(--kil-safe-top,0px)) * .62);}
       .hero-content{padding-bottom:14px;}
       .hero-stats{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:min(7vw,30px);margin-top:18px;}
       .hero-stats .stat{flex:0 1 auto;min-width:0;}
@@ -695,7 +695,11 @@
 }
 #evx .evx-locsheet-h{display:none}
 #evx .evx-title a.evx-link{color:inherit;text-decoration:none;display:block}
-#evx a.evx-cta{text-decoration:none;display:inline-flex;align-items:center;min-height:30px}
+#evx a.evx-cta{text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+#kil-saved-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:10000;width:max-content;max-width:calc(100vw - 24px);background:#121726;color:#fff;border:1px solid var(--green,#22e39b);border-radius:12px;padding:0 16px;font-size:.9rem;text-align:center;line-height:1.4}
+#kil-saved-toast[hidden]{display:none}
+#kil-saved-toast a{color:#7fdcff;font-weight:800;text-decoration:underline;display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
+@media(max-width:860px){#evx .evx-title a.evx-link{min-height:44px}#evx .evx-act{min-height:44px;display:flex;align-items:center;justify-content:center}#evx .evx-actions .evx-act-vip{display:none}}
 #evx .evx-title a.evx-link:focus-visible,#evx a.evx-cta:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(max-width:768px){
   #evx .evx-locsheet.on{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:var(--kil-bnav-h,64px)!important;width:auto!important;max-width:none!important;min-width:0!important;
@@ -3044,10 +3048,23 @@ function boot(){fyLoad();initLocDD();initFilterSheet();if(window.KilVibes) windo
   function openModal(){var m=$('kil-signin'); if(m) m.hidden=false;}
   function closeModal(){var m=$('kil-signin'); if(m) m.hidden=true;}
   function markSaved(){document.querySelectorAll('#evx .evx-save').forEach(function(b){b.classList.toggle('on',window.KIL_SAVED.has(b.getAttribute('data-slug')));});}
-  function loadSaves(){ if(!sb||!session) return; sb.from('saved_events').select('event_slug').eq('user_id',session.user.id).then(function(r){ if(r&&r.data){ window.KIL_SAVED=new Set(r.data.map(function(x){return x.event_slug;})); markSaved(); } }).catch(function(){}); }
+  function loadSaves(){ if(!sb||!session) return; sb.from('saved_events').select('event_slug').eq('user_id',session.user.id).then(function(r){ if(r&&r.data){ window.KIL_SAVED=new Set(r.data.map(function(x){return x.event_slug;})); flushPending(); markSaved(); } }).catch(function(){}); }
+  /* Hearts tapped while signed out wait on this device for a day and are written to the account at the next log-in, so the toast below is true. */
+  var PEND='kil-pending-saves';
+  function pending(){ try{ var a=JSON.parse(localStorage.getItem(PEND)||'[]'); return a.filter(function(x){ return x&&x.slug&&Date.now()-x.at<864e5; }); }catch(e){ return []; } }
+  function keepPending(a){ try{ if(a.length) localStorage.setItem(PEND,JSON.stringify(a)); else localStorage.removeItem(PEND); }catch(e){} }
+  function flushPending(){ var a=pending(); keepPending([]); a.forEach(function(x){ if(window.KIL_SAVED.has(x.slug)) return; window.KIL_SAVED.add(x.slug); sb.from('saved_events').insert({user_id:session.user.id,event_slug:x.slug,event_title:x.title}).then(function(){}).catch(function(){}); }); }
+  var toastTimer=0;
+  function savedToast(){
+    var t=$('kil-saved-toast');
+    if(!t){ t=document.createElement('div'); t.id='kil-saved-toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
+    t.innerHTML='Saved. <a href="/apply?next=%2F">Log in</a> to see your saved events'; t.hidden=false;
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.hidden=true; },6000);
+  }
   function toggleSave(slug,title,btn){
     var on=window.KIL_SAVED.has(slug); btn.classList.toggle('on',!on);
     var evo=null; try{ if(window.KILEvents){ var raw=btn.getAttribute('data-ev'); if(raw) evo=JSON.parse(raw); } }catch(e){}
+    if(!session){ var rest=pending().filter(function(x){return x.slug!==slug;}); if(!on) rest.push({slug:slug,title:title,at:Date.now()}); keepPending(rest); if(!on) savedToast(); else if($('kil-saved-toast')) $('kil-saved-toast').hidden=true; }
     if(on){ window.KIL_SAVED.delete(slug);
       if(sb&&session) sb.from('saved_events').delete().eq('user_id',session.user.id).eq('event_slug',slug).then(function(){}).catch(function(){});
       if(evo&&window.KILEvents) KILEvents.remove('saved',evo);

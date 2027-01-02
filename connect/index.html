@@ -102,7 +102,7 @@ nav#main-nav{position:sticky;top:0;z-index:200;background:rgba(11,11,11,.95);bac
      --kil-safe-top back accounts for the panel starting at y=0, underneath the black layer.
      Result: metrics land exactly on the nav and the deck begins one pixel below the fold. */
   .hero{text-align:center;
-    min-height:calc(var(--kil-vh,100dvh) + var(--kil-safe-top,0px));
+    min-height:calc((var(--kil-vh,100dvh) + var(--kil-safe-top,0px)) * .62);
     padding-bottom:14px;}
   .hero-head{width:auto;margin:0 auto;}
   .hero p{margin-left:auto;margin-right:auto;}
@@ -315,6 +315,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
 }
 /* FOUR OPTIONS AT PHONE WIDTH (Joe 12-30: Maps is the 4th option): tighter padding and tracking so Artists | Brands | Venues | Maps sit on one row at 375px (and 320px) with no overflow. */
 @media (max-width:480px){#seg{overflow:visible;gap:2px;padding:3px;}#seg button{white-space:nowrap;flex:1 1 0;min-width:0;font-size:.95rem;letter-spacing:.05em;padding:9px 4px;text-align:center;}}
+#mapSec{scroll-margin-top:80px}
 </style>
 <link rel="canonical" href="https://keepitil.com/connect/"/>
   <!-- PWA manifest — STATIC, deliberately (Founder 2026-08-15).
@@ -403,7 +404,7 @@ body[data-kind="artist"] .subfilters{display:none!important}
 <script src="/assets/js/kil-profile-kind.js?v=h12da2931"></script>
 <script src="/assets/js/connect-map-core.js?v=ha567f839"></script>
 <script src="/assets/js/pages/connect-map.js?v=h08cc4863"></script>
-<script src="/assets/js/pages/connect-roster.js?v=he5c7920d"></script>
+<script src="/assets/js/pages/connect-roster.js?v=h2d1da885"></script>
 <script src="/kil-seasons.js?v=20260910b"></script>
 <script src="/assets/js/keepitil-radio.js?v=20261219a" defer></script>
 <script src="/assets/js/keepitil-ai.js?v=20261220a" defer></script>

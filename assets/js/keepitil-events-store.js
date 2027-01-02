@@ -6,7 +6,12 @@
   var KEYS={saved:'kil-saved-events',joined:'kil-joined-events',battles:'kil-battles'};
   var MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   var DOW=['SUN','MON','TUE','WED','THU','FRI','SAT'];
-  function read(k){try{var a=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
+  /* These lists live on the DEVICE, so they belong to whoever is signed in now: on a change of account (or sign-out) they are emptied before anything reads them.
+     Saved events are account data only (public.saved_events): the old device list is removed and never listed. */
+  function uid(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.*-auth-token$/.test(k)){var t=JSON.parse(localStorage.getItem(k));if(t&&t.user&&t.user.id)return String(t.user.id);}}}catch(e){}return '';}
+  function sync(){try{localStorage.removeItem(KEYS.saved);var u=uid();if(localStorage.getItem('kil-events-owner')!==u){localStorage.removeItem(KEYS.joined);localStorage.setItem('kil-events-owner',u);}}catch(e){}}
+  sync();
+  function read(k){sync();try{var a=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
   function write(k,a){try{localStorage.setItem(k,JSON.stringify(a));}catch(e){} try{window.dispatchEvent(new Event('kil-events-updated'));}catch(e){}}
   function bkt(name){return KEYS[name]||KEYS.saved;}
   function idOf(o){return String(o.id||((o.title||'')+'|'+(o.month||'')+'|'+(o.day||''))).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,90);}

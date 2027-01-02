@@ -35,10 +35,11 @@ test("keepitil-ai.js: window.KIL_CHAT_OPEN is only assigned when the chat is not
   assert.match(m[0], /if \(!CHAT_HIDDEN\) window\.KIL_CHAT_OPEN = function/);
 });
 
-test("support falls back to mailto when KIL_CHAT_OPEN is not a function", () => {
+test("support never opens a blank email by script: cards, chips and Ask go to the request form; Email Support stays a visible link", () => {
   const sup = fs.readFileSync(path.join(ROOT, "assets/js/pages/support-main.js"), "utf8");
-  assert.match(sup, /typeof window\.KIL_CHAT_OPEN === 'function'/);
-  assert.match(sup, /mailto:info@keepitil\.com/);
+  assert.doesNotMatch(sup, /location\.href\s*=\s*'mailto:|KIL_CHAT_OPEN/);
+  assert.match(sup, /function toForm\(\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, "support/index.html"), "utf8"), /href="mailto:info@keepitil\.com\?subject=/);
 });
 
 test("askBrain / askEcho (ask_crew / ask-echo) are only called from inside handleQuery, so its gate covers them", () => {

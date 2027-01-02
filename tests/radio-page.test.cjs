@@ -46,10 +46,10 @@ test('CHATS is a real section with one clear button; signed out it goes to sign-
   assert.ok(fs.existsSync(path.join(ROOT, 'profile.html')) || fs.existsSync(path.join(ROOT, 'profile/index.html')), 'the chats page exists');
 });
 
-test('CREATE AN EVENT: one card, one button; signed out the button goes to sign-in and then back to /create-event', () => {
+test('CREATE AN EVENT: one card, one button; the button goes straight to /create-event, which works signed out', () => {
   const s = /<section[^>]*id="createHub"[\s\S]*?<\/section>/.exec(MAIN)[0];
   assert.equal((s.match(/<a\b[^>]*class="rp-btn/g) || []).length, 1, 'exactly one button (the plain /pricing/ text link is not a button)');
-  assert.match(s, /id="createEventBtn" href="\/apply\?next=%2Fcreate-event"/);
+  assert.match(s, /id="createEventBtn" href="\/create-event"/);
   assert.match(read('create-event.html'), /href="\/apply\?next=%2Fcreate-event"/, 'the wizard accepts the return trip');
 });
 
@@ -74,7 +74,7 @@ test('the page script adds no endpoint and never touches the assistant', () => {
   assert.doesNotMatch(JS, /fetch\(|XMLHttpRequest|functions\/v1|api\.anthropic|api\.openai|KIL_CHAT_OPEN|KIL_PLAYLIST_SUBMIT/);
 });
 
-test('signed in, the two buttons point at the real pages (profile chats, event wizard); signed out they stay sign-in links', () => {
+test('signed in, the two buttons point at the real pages (profile chats, event wizard); signed out, chats stays a sign-in link', () => {
   const run = (token) => {
     const dom = new JSDOM('<!doctype html><body>' + MAIN + '</body>', { url: 'https://keepitil.com/create/', runScripts: 'outside-only' });
     if (token) dom.window.localStorage.setItem('sb-x-auth-token', JSON.stringify({ access_token: 't' }));
@@ -82,7 +82,7 @@ test('signed in, the two buttons point at the real pages (profile chats, event w
     const d = dom.window.document;
     return [d.getElementById('chatsOpen').getAttribute('href'), d.getElementById('createEventBtn').getAttribute('href')];
   };
-  assert.deepEqual(run(false), ['/apply?next=%2Fprofile%3Ftab%3Dchat', '/apply?next=%2Fcreate-event']);
+  assert.deepEqual(run(false), ['/apply?next=%2Fprofile%3Ftab%3Dchat', '/create-event']);
   assert.deepEqual(run(true), ['/profile?tab=chat', '/create-event']);
 });
 

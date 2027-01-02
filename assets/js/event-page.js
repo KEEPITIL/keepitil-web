@@ -168,6 +168,7 @@
           if(!rows.length){ if(vsub) vsub.textContent=''; box.innerHTML=''; return; }
           if(vsub) vsub.textContent='— '+rows.length+' more upcoming here';
           box.innerHTML = rows.map(evMini).join('');
+          dedupeSimilar();
         }).catch(function(){});
     }
 
@@ -181,10 +182,23 @@
           if(!box||!rows.length) return;
           box.innerHTML = rows.map(evMini).join('');
           if(ssec) ssec.style.display='';
+          dedupeSimilar();
         }).catch(function(){});
     }
   }
   function KH(u){ return (window.KilImgHost&&window.KilImgHost.clean)?window.KilImgHost.clean(u):u; }   /* known-unloadable cover hosts (assets/js/kil-img-host.js) never get a request */
+  /* One card per event link: "more at this venue" wins over "More like this" (same venue and city overlap). Either list may load first. */
+  function dedupeSimilar(){
+    var box=$('ev-similar'), ssec=$('sec-similar'), seen={};
+    if(!box) return;
+    [$('ev-venue-more'), box].forEach(function(list){
+      if(!list) return;
+      Array.prototype.slice.call(list.querySelectorAll('a.evmini')).forEach(function(a){
+        var h=a.getAttribute('href'); if(seen[h]) a.parentNode.removeChild(a); else seen[h]=1;
+      });
+    });
+    if(ssec && !box.querySelector('a.evmini')) ssec.style.display='none';
+  }
   function evMini(e){
     var d=''; try{ d=fmt(localDate(e.starts_at,e.tz)); }catch(_x){}
     return '<a class="evmini" href="/event?e='+encodeURIComponent(e.slug)+'">'

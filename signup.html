@@ -48,7 +48,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
    Google/Apple buttons. On phones it is anchored to the END of this page instead, in the body's own 72px bottom room under the footer,
    so it never covers the form. Desktop is unchanged. */
 @media(max-width:768px){body{position:relative}body #kilo-btn{position:absolute;bottom:16px}}
-.ev-flyer{display:block;width:100%;max-width:380px;margin:0 auto 18px;}
+.ev-flyer{display:block;width:100%;max-width:380px;margin:18px auto 0;}
 .ev-flyer img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--dark3);}
 .biz-note{font-size:.85rem;line-height:1.5;color:#c8c8d0;margin:0 0 16px;padding:12px 14px;border:1px solid var(--dark3);border-radius:10px;background:var(--dark2);text-align:left;}
 .biz-note b{color:#fff;}
@@ -66,6 +66,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--dark3);}
 .row{font-size:.86rem;color:var(--grey);}
 .row a{text-decoration:underline}
+.row a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
 .row.legal{font-size:.75rem;margin-top:12px;}
 footer{text-align:center;padding:22px;border-top:1px solid var(--dark3);color:var(--grey);font-size:.75rem;}
 footer a{margin:0 5px;}
@@ -99,7 +100,6 @@ footer a{margin:0 5px;}
 <main>
 <h1 class="kil-sr">Create your KEEPITIL account</h1>
   <div class="signup-col" style="width:100%;max-width:380px">
-  <div class="ev-flyer"><img id="signup-flyer" src="/assets/images/keepitil-add-free-listing-flyer-SIGNUP.png" width="1200" height="1500" alt="Add your free listing on KEEPITIL" decoding="async"></div>
   <div class="card">
     <div class="logo">KEEPITIL</div>
     <div class="sub">Create your account</div>
@@ -117,6 +117,7 @@ footer a{margin:0 5px;}
       </div>
     <div class="row">Already have an account? <a href="/apply">Log in</a></div>
   </div>
+  <div class="ev-flyer"><img id="signup-flyer" src="/assets/images/keepitil-add-free-listing-flyer-SIGNUP.png" width="1200" height="1500" alt="Add your free listing on KEEPITIL" decoding="async"></div>
   </div>
 </main>
 

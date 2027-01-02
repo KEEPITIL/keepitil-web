@@ -24,7 +24,7 @@ test("#kilo-input has an accessible name", () => {
   assert.match(m[0], /aria-label="Ask KEEPITIL"/);
   assert.doesNotMatch('<input id="kilo-input" type="text" placeholder="x"/>'.match(/<input id="kilo-input"[^>]*>/)[0], /aria-label/, "negative control");
 });
-test("footer links, social icons, footer brand, shell nav links and Forgot password are at least 24px", () => {
+test("footer links, social icons, footer brand, shell nav links are at least 24px and Forgot password 44px", () => {
   const s = read("keepitil-shell.js");
   for (const sel of ["#v3-footer .v3-foot-links a", "#v3-footer .v3-foot-social a", "#v3-footer .v3-foot-about a.v3-foot-brand", "#v3shell-nav .v3s-links a"]) {
     const rules = [];
@@ -33,7 +33,7 @@ test("footer links, social icons, footer brand, shell nav links and Forgot passw
     assert.ok(rules.some((r) => /min-height:24px/.test(r)), sel);
   }
   const a = __A(read("apply.html")).match(/\.forgot\{([^}]*)\}/);
-  assert.ok(a && /min-height:24px/.test(a[1]) && /padding:4px 0/.test(a[1]));
+  assert.ok(a && /min-height:44px/.test(a[1]) && /padding:4px 0/.test(a[1]));
   assert.doesNotMatch(".forgot{display:inline-block;margin-top:16px;font-size:.82rem;}".match(/\.forgot\{([^}]*)\}/)[1], /min-height/, "negative control");
 });
 test("Black Friday leftovers are gone: no early-access script, lead line or season entry", () => {

@@ -195,7 +195,7 @@ document.getElementById('q').addEventListener('input',e=>{
   render();
 });
 renderSubs();render();
-try{ if(new URLSearchParams(location.search).get('view')==='maps') setMaps(true); }catch(e){}
+try{ if(new URLSearchParams(location.search).get('view')==='maps'){ setMaps(true); var ms=document.getElementById('mapSec'); if(mapsOn&&ms&&ms.scrollIntoView) ms.scrollIntoView({block:'start'}); } }catch(e){}
 /* ---- LIVE DIRECTORY: pull from Google Sheet master (1UU2). OPT-IN, OFF BY DEFAULT.
    Why off: the sheet is not publicly shared (anonymous HTTP 401), so every page view made a failing
    cross-origin request (CORS block + ERR_FAILED in the console) and silently kept the built-in roster anyway.

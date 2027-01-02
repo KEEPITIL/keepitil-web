@@ -814,7 +814,7 @@ async function authNow(){ try{ var r=await supa.auth.getSession(); authSeen(r&&r
 { var _dbt=$('draftBtn'); if(_dbt) _dbt.addEventListener('click',function(){ DRAFT_MODE=true; var f=$('form'); if(f.requestSubmit) f.requestSubmit(); else { var ev0=document.createEvent('Event'); ev0.initEvent('submit',true,true); f.dispatchEvent(ev0); } }); }
 $('form').addEventListener('submit',async function(e){
   e.preventDefault();
-  if(STALE){ var sb_=$('staleBox'); if(sb_&&sb_.scrollIntoView) sb_.scrollIntoView({block:'center'}); return; }
+  if(STALE){ DRAFT_MODE=false; var sb_=$('staleBox'); if(sb_&&sb_.scrollIntoView) sb_.scrollIntoView({block:'center'}); return; }
   /* who pressed the button, noted before anything is awaited; same() holds every write to it */
   var actorGen=AUTH_LOG.length, actorId=AUTH_UID, moved=false, unsaved=[];
   /* what: the follow-up about to be sent, remembered by name when it is not */

@@ -217,3 +217,15 @@ test('device id: crypto only (randomUUID, else getRandomValues); with neither th
   assert.equal(t.host.querySelector('button'), null); assert.match(t.host.textContent, /RSVP isn't available in this browser/); assert.deepEqual(t.calls, []);
   assert.doesNotMatch(readFileSync(join(root, 'assets/js/kil-rsvp.js'), 'utf8'), /Math\.random/);
 });
+
+test('closed and rate-limited refusals say so; a request that never answers fails after the timeout and can be retried', async () => {
+  globalThis.KIL_RSVP_TIMEOUT = 20;
+  try {
+    for (const [message, re] of [['event_closed', /not open for RSVPs/], ['rate_limited', /Too many tries/]]) {
+      const s = setup(); R.mount(s.host, { ev: EV, store: s.store, now: NOW, sb: { from: () => ({ insert: () => Promise.resolve({ error: { message } }) }) } }); click(s.host, '.rsvp-tap'); await tick();
+      assert.match(s.host.querySelector('.rsvp-err').textContent, re);
+    }
+    const h = setup(); h.setMode('pending'); h.mount(); click(h.host, '.rsvp-tap'); await new Promise((r) => setTimeout(r, 60));
+    assert.equal(h.host.querySelector('.rsvp-tap').disabled, false); assert.match(h.host.querySelector('.rsvp-err').textContent, /not saved/);
+  } finally { delete globalThis.KIL_RSVP_TIMEOUT; }
+});

@@ -119,14 +119,29 @@
     return { p_slug: rec.event_slug, p_device: a.device || null, p_name: rec.buyer_name || null, p_email: rec.buyer_email || null, p_phone: a.phone || null,
              p_show_name: a.show_name === 'true' ? true : (a.show_name === 'false' ? false : null), p_source: a.source || 'one_tap', p_hp: hp || null };
   }
-  function send(sb, rec, hp) {
+  /* a request that never answers counts as failed after 15 s, so the button comes back */
+  function timed(p) {
+    return new Promise(function (ok, no) {
+      var t = setTimeout(function () { no(new Error('timeout')); }, root.KIL_RSVP_TIMEOUT || 15000);
+      Promise.resolve(p).then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); no(e); });
+    });
+  }
+  function failText(why) {
+    var w = String(why || '');
+    if (/event_closed/.test(w)) return 'This event is not open for RSVPs anymore.';
+    if (/rate_limited|rate limit|too many/i.test(w)) return 'Too many tries just now. Wait a few minutes and try again.';
+    return TAP_FAIL;
+  }
+  /* true only when the server affirms the save; `out.why` keeps the reason it gave */
+  function send(sb, rec, hp, out) {
+    function no(x) { if (out) out.why = (x && ((x.error && (x.error.message || x.error)) || (x.data && x.data.error) || x.message)) || ''; return false; }
     try {
       if (sb && typeof sb.rpc === 'function') {
-        return Promise.resolve(sb.rpc('kil_rsvp', rpcArgs(rec, hp))).then(function (r) { return !!(r && !r.error && r.data && r.data.ok === true); }, function () { return false; });
+        return timed(sb.rpc('kil_rsvp', rpcArgs(rec, hp))).then(function (r) { return r && !r.error && r.data && r.data.ok === true ? true : no(r); }, no);
       }
       if (hp) return Promise.resolve(true);                                   /* no server to tell: looks done, sends nothing */
-      return Promise.resolve(sb.from('event_registrations').insert(rec)).then(function (r) { return !(r && r.error); }, function () { return false; });
-    } catch (e) { return Promise.resolve(false); }
+      return timed(sb.from('event_registrations').insert(rec)).then(function (r) { return r && r.error === null ? true : no(r); }, no);
+    } catch (e) { return Promise.resolve(no(e)); }
   }
   /* One hit for the event page, and a conversion after a saved RSVP. No-op unless the client exposes rpc (the tests' fake does not). */
   function recordTraffic(sb, slug, kind) {
@@ -257,7 +272,7 @@
         b.addEventListener('click', tap);
         if (state.busy) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
         host.appendChild(b);
-        if (state.failed) { var bad = el(doc, 'p', 'rsvp-err', TAP_FAIL); bad.setAttribute('role', 'alert'); host.appendChild(bad); }
+        if (state.failed) { var bad = el(doc, 'p', 'rsvp-err', failText(state.why)); bad.setAttribute('role', 'alert'); host.appendChild(bad); }
         /* signed in: say BEFORE the tap that the host will see the name and email (the account's own; the host list never calls them verified: a signed-out visitor can type any address) */
         if (copy.shared) {
           var pre = el(doc, 'p', 'rsvp-ok rsvp-pre', ''); host.appendChild(pre);
@@ -297,9 +312,10 @@
           if (fname) { extra.name = fname; extra.answers.show_name = wantShow ? 'true' : 'false'; }
           if (pv) extra.answers.phone = pv;
           /* honeypot: a bot that fills every input sends it with the form; the SERVER drops the row (kil_rsvp p_hp), and the page looks done either way */
-          send(sb, buildRecord(ev, extra), hp.value).then(function (okk) { if (okk && !hp.value) recordTraffic(sb, ev.slug, 'conversion');
+          var out = {};
+          send(sb, buildRecord(ev, extra), hp.value, out).then(function (okk) { if (okk && !hp.value) recordTraffic(sb, ev.slug, 'conversion');
             if (okk) { state.email = true; if (fname && wantShow) ownName = fname; write(store, ev.slug, { going: 1, sent: state.sent ? 1 : 0, email: 1 }); render(); invite(); }
-            else { go.disabled = false; err.textContent = copy.emailFail; }
+            else { go.disabled = false; err.textContent = failText(out.why) === TAP_FAIL ? copy.emailFail : failText(out.why); }
           });
         });
         host.appendChild(f);
@@ -326,7 +342,8 @@
     function sendTap(quiet) {
       state.busy = true;
       who.then(function (id) {
-        return send(sb, buildRecord(ev, { device: device, email: id && id.email, name: id && id.name })).then(function (okk) { return { ok: okk, id: id }; });
+        var out = {};
+        return send(sb, buildRecord(ev, { device: device, email: id && id.email, name: id && id.name }), null, out).then(function (okk) { state.why = out.why; return { ok: okk, id: id }; });
       }).then(function (o) { state.busy = false; if (!o.ok) { state.failed = !quiet; render(); recheck(); } if (o.ok) { var first = !state.going; state.going = true; state.failed = false; if (first && !quiet) bump(); if (first) render(); write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); invite(); state.sent = true; if (o.id) { state.shared = true; write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0, shared: 1 }); render(); } else { write(store, ev.slug, { going: 1, sent: 1, email: state.email ? 1 : 0 }); } recordTraffic(sb, ev.slug, 'conversion'); } });
     }
 

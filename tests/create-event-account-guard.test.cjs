@@ -75,6 +75,15 @@ test('a skipped listing review is named in the not-saved list', async () => {
   const p = await page({ review: true }); await p.go(); p.to(null); await tick(); p.o.save(); await tick(60);
   assert.match(p.$('doneP').textContent, /Not saved: time zone.*listing review\.$/); assert.deepEqual(writes(p), ['kil_publish_own_event']); p.close();
 });
+test('flag on: an account change before the click locks the form until "Continue as" is pressed', async () => {
+  const p = await page(); p.to('b'); await tick();
+  assert.match(p.$('staleBox').textContent, /account changed.*Continue as/); await p.go(false); await tick(40); assert.deepEqual(writes(p), []);
+  p.$('staleGo').click(); assert.equal(p.$('staleBox'), null); await p.go(); assert.deepEqual(writes(p), ['kil_publish_own_event']); p.close();
+});
+test('"Save draft" on a locked form does not turn the next Publish into a draft', async () => {
+  const p = await page(); p.to('b'); await tick(); p.$('draftBtn').click(); await tick(40); assert.deepEqual(writes(p), []);
+  p.$('staleGo').click(); await p.go(); const sent = p.o.calls.find((c) => c[0] === 'kil_publish_own_event'); assert.ok(sent, 'published, not saved as a draft'); assert.match(JSON.stringify(sent[1]), /"status":"published"/); p.close();
+});
 test('submitted before the host switch existed, B\'s switch loads before the save completes: nothing is sent under B', async () => {
   const p = await page({ hostsLate: true }); assert.equal(p.$('hostSel'), null); await p.go();
   p.to('b'); await tick(); p.o.hosts[p.o.hosts.length - 1](); await tick(); assert.ok(p.$('hostSel'));

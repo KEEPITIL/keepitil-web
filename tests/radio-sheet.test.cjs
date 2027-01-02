@@ -159,3 +159,30 @@ test('CHROME NEGATIVE CONTROL: without the hide rule the full sheet shows TWO pr
   const out = await measure('/create/', 390, async ({ evaluate }) => { await evaluate(`document.getElementById('rs-handle').click()`); await wait(500); return evaluate(ONE); }, { overlays: { '/create/index.html': appHtml, '/assets/js/pages/radio-sheet.js': broken }, height: 844, settleMs: 1800 });
   assert.deepEqual(out.vis, { prev: 2, next: 2 });
 });
+
+// ── STATIONS row = NOW PLAYING row (Joe 12-30): no arrows, full width, swiped left / right
+const ROW = `(async()=>{document.getElementById('rs-handle').click();await new Promise(r=>setTimeout(r,500));
+  const q=(x)=>document.querySelector(x), strip=q('#kr-stations-d'), sc=q('#kr-stations-scroll'), tr=q('#kr-tracks-scroll');
+  const card=()=>{const c=document.createElement('button');c.className='kr-st';c.innerHTML='<span class="kr-st-noart"></span><span>X</span>';return c;};
+  strip.innerHTML='';for(let i=0;i<6;i++)strip.appendChild(card());strip.children[4].classList.add('on');
+  const arrows=[...document.querySelectorAll('#kr-drawer .kr-railbtn')].filter(e=>e.getBoundingClientRect().width>0).length;
+  const a=sc.getBoundingClientRect(), t=tr.getBoundingClientRect(), left0=sc.scrollLeft;
+  window.__kilRadioSheet.set('peek');strip.children[0].classList.remove('on');[...strip.children].forEach((c,i)=>c.classList.toggle('on',i===4));
+  const set=window.KIL_SET_RADIO_UI;window.KIL_SET_RADIO_UI=()=>{};window.__kilRadioSheet.set('full');window.KIL_SET_RADIO_UI=set;
+  const o=strip.children[4].getBoundingClientRect(), off=Math.abs((o.left+o.width/2)-(a.left+a.width/2)), max=sc.scrollWidth-sc.clientWidth;
+  sc.scrollLeft=0;window.dispatchEvent(new Event('resize'));await new Promise(r=>setTimeout(r,100));
+  return {arrows,row:[Math.round(a.left),Math.round(a.right)],tracks:[Math.round(t.left),Math.round(t.right)],overflowX:getComputedStyle(sc).overflowX,max,off,afterResize:sc.scrollLeft,pageW:document.documentElement.scrollWidth,vw:innerWidth};})()`;
+for (const app of [true, false]) {
+  test(`CHROME 390 ${app ? 'app' : 'phone website'}: STATIONS has no arrows, spans the same width as NOW PLAYING, scrolls sideways, and opens on the current station`, { skip: SKIP }, async () => {
+    const out = await measure('/create/', 390, ({ evaluate }) => evaluate(ROW), { overlays: app ? { '/create/index.html': appHtml } : {}, height: 844, settleMs: 1800 });
+    assert.equal(out.arrows, 0, 'no station arrows'); assert.deepEqual(out.row, out.tracks, 'same left and right edge as the track row');
+    assert.equal(out.overflowX, 'auto'); assert.ok(out.max > 100, 'there is something to swipe to: ' + out.max);
+    assert.ok(out.off < 2, 'the current station is centred on open, off by ' + out.off); assert.equal(out.afterResize, 0, 'a relayout never pulls the row back');
+    assert.ok(out.pageW <= out.vw + 1, 'the page itself does not scroll sideways');
+  });
+}
+test('CHROME NEGATIVE CONTROL: without the hide rule the station arrows come back (so the test can fail)', { skip: SKIP }, async () => {
+  const broken = SHEET.replace("#kr-drawer .kr-railbtn{display:none!important;}", '#kr-drawer .kr-railbtn{}'); assert.notEqual(broken, SHEET);
+  const out = await measure('/create/', 390, ({ evaluate }) => evaluate(ROW), { overlays: { '/create/index.html': appHtml, '/assets/js/pages/radio-sheet.js': broken }, height: 844, settleMs: 1800 });
+  assert.equal(out.arrows, 2);
+});

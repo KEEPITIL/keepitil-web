@@ -19,6 +19,7 @@ const SKIP_FILE = /\.min\.js$|\.test\.(mjs|cjs|js)$/;   // test files quote bad 
 // The test at the bottom fails when an entry is already clean, so this list cannot rot: delete the entry once fixed.
 export const PENDING = {
   'assets/js/event-page.js': 'the Buy Tickets / Book VIP buttons link to ev.ticket, which may be an affiliate (sponsored, keep Referer) or a plain organizer link: needs a per-link rule before either rel is right (2 anchors; share, map, calendar and blog links are fixed)',
+  'supabase/functions/auth-send-email/brand.mjs': 'auth EMAIL html (draft PR #555), not a page: a mail client opens these links, so there is no window.opener to protect; the two links must stay byte-identical to the live Supabase Auth Go templates (tests/fixtures/auth-email-go parity). Add the rel when the fixtures are re-rendered from updated templates',
   'create-event.html': 'payoutsDashboard() opens about:blank inside the click and points it at Stripe after an async call, so it needs the tab handle (noopener would return null); it clears tab.opener before navigating',
 };
 

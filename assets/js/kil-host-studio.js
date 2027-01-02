@@ -26,33 +26,60 @@
   function hostLabel() { var s = $('hostSel') || $('orgSel'); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].textContent : ''; }
 
   /* ── Hosting as ── */
+  /* gen: only the newest load may draw, and an account change or sign-out empties the switch at once, so one account's profiles are never offered to (or sent for) another */
+  var gen = 0, watching = false;
+  function drop() { var s = $('hostSel'), o = $('orgSel'); if (s) { s.remove(); if (o) o.style.display = ''; } hosts = null; uid = ''; }
+  function idOf(s) { return s && s.user ? s.user.id : ''; }
+  function session(sb) { return sb.auth.getSession().then(function (r) { return r && r.data && r.data.session; }); }
   function loadHosts(sb, editSlug) {
-    return sb.auth.getSession().then(function (r) {
-      var s = r && r.data && r.data.session; if (!s) return false;
-      uid = s.user.id;
+    var mine = ++gen;
+    return session(sb).then(function (s) {
+      if (mine !== gen) return false;
+      var id = idOf(s); if (!id) { drop(); return false; }
+      if (uid && uid !== id) drop();
       return sb.rpc('kil_my_hosts', { p_event_slug: editSlug || null }).then(function (res) {
-        var d = res && !res.error && res.data; if (!d || !Array.isArray(d.hosts) || !d.hosts.length) return false;
-        var org = $('orgSel'); if (!org || $('hostSel')) return false;
-        hosts = d.hosts;
+        if (mine !== gen) return false;
+        var d = res && !res.error && res.data; if (!d || !Array.isArray(d.hosts)) return false;
+        var list = d.hosts.filter(function (h) { return h && typeof h.slug === 'string' && h.slug.trim(); });
+        var org = $('orgSel'); if (!list.length || !org) return false;
+        drop(); hosts = list; uid = id;
         var sel = el('select'); sel.id = 'hostSel'; sel.setAttribute('aria-labelledby', 'orgLab');
         var me = el('option', '', org.options.length ? org.options[org.selectedIndex].textContent : 'Your account'); me.value = ''; sel.appendChild(me);
         hosts.forEach(function (h) { var o = el('option', '', h.name || ('@' + h.slug)); o.value = h.slug; sel.appendChild(o); });
-        var last = ''; try { last = store().getItem('kil-host:' + uid) || ''; } catch (e) {}
+        var last = ''; try { last = store().getItem('kil-host:' + id) || ''; } catch (e) {}
         var want = editSlug ? (d.current || '') : last;   /* editing keeps what the event has; a new event starts with the last choice made by THIS account */
         sel.value = hosts.some(function (h) { return h.slug === want; }) ? want : '';
-        sel.addEventListener('change', function () { try { store().setItem('kil-host:' + uid, sel.value); } catch (e) {} });
+        sel.addEventListener('change', function () { try { store().setItem('kil-host:' + id, sel.value); } catch (e) {} });
         org.style.display = 'none'; org.parentNode.appendChild(sel);
         return true;
       });
     }).catch(function () { return false; });
   }
+  function watch(sb, editSlug) {
+    if (watching || !sb.auth.onAuthStateChange) return; watching = true;
+    var who;
+    sb.auth.onAuthStateChange(function (ev, s) {
+      var id = idOf(s), first = who === undefined; if (id === who) return; who = id;
+      if (first && (ev === 'INITIAL_SESSION' || (id && id === uid))) return;
+      gen++; drop();
+      if (id) root.setTimeout(function () { loadHosts(sb, editSlug); }, 0);
+    });
+  }
+  /* only an answer that says yes counts: ok:true, or the server's echo of exactly this event and host */
+  function saved(r, slug, host) {
+    var d = r && !r.error && r.data; if (!d || d.error || d.ok === false) return false;
+    return d.ok === true || (d.slug === slug && d.host === host);
+  }
   /* After the event is stored. Resolves '' or the sentence to show: a failure never loses the event, and is never silent. */
   function afterSave(sb, slugs) {
     var sel = $('hostSel'); if (!sel) return Promise.resolve('');
-    var host = sel.value || null, fail = 'Your event is saved, but it could not be listed under ' + hostLabel() + '. Open it again and press Save.';
+    var host = sel.value || null, owner = uid, mine = gen, fail = 'Your event is saved, but it could not be listed under ' + hostLabel() + '. Open it again and press Save.';
     return (slugs || []).reduce(function (p, slug) {
       return p.then(function (msg) {
-        return sb.rpc('kil_set_event_host', { p_slug: slug, p_host: host }).then(function (r) { return (!r || r.error || (r.data && r.data.error)) ? fail : msg; }, function () { return fail; });
+        return session(sb).then(function (s) {
+          if (mine !== gen || idOf(s) !== owner) return fail;
+          return sb.rpc('kil_set_event_host', { p_slug: slug, p_host: host }).then(function (r) { return saved(r, slug, host) ? msg : fail; });
+        }).catch(function () { return fail; });
       });
     }, Promise.resolve(''));
   }
@@ -136,9 +163,11 @@
     mountVisibility();
     var sub = $('submitBtn');
     if (sub && !$('previewBtn')) { var p = el('button', '', 'Preview'); p.type = 'button'; p.id = 'previewBtn'; p.addEventListener('click', openPreview); sub.parentNode.insertBefore(p, sub); }
-    return sb ? loadHosts(sb, editSlug) : Promise.resolve(false);
+    if (!sb) return Promise.resolve(false);
+    watch(sb, editSlug);
+    return loadHosts(sb, editSlug);
   }
   var api = { enabled: enabled, mount: mount, afterSave: function (sb, slugs) { return on ? afterSave(sb, slugs) : Promise.resolve(''); }, done: done, syncVisibility: syncVisibility, previewData: previewData, eventUrl: eventUrl, chosen: chosen };
-  if (typeof module === 'object' && module.exports) module.exports = function (win) { root = win; on = false; hosts = null; return api; };
+  if (typeof module === 'object' && module.exports) module.exports = function (win) { root = win; on = false; hosts = null; uid = ''; gen = 0; watching = false; return api; };
   else root.KilHostStudio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

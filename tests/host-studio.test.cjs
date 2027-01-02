@@ -9,7 +9,7 @@ const FORM = '<!doctype html><body><form id="form"><div><select id="orgSel"><opt
   + '<div><button type="submit" id="submitBtn">Create</button></div></form><div id="done"><p id="doneP"></p></div></body>';
 const page = (url) => { const w = new JSDOM(FORM, { url: url || 'http://localhost/create-event' }).window; return { w, hs: make(w), $: (id) => w.document.getElementById(id) }; };
 const sb = (o = {}) => { const calls = []; return { calls, auth: { getSession: async () => ({ data: { session: o.out ? null : { user: { id: 'u1' } } } }) },
-  rpc: async (n, a) => { calls.push([n, a]); if (o.missing) return { error: { code: 'PGRST202' } }; if (n === 'kil_my_hosts') return { data: { hosts: [{ slug: 'crew', name: 'The Crew' }], current: o.current || null } }; return { data: o.refuse ? { error: 'not_your_profile' } : { slug: a.p_slug } }; } }; };
+  rpc: async (n, a) => { calls.push([n, a]); if (o.missing) return { error: { code: 'PGRST202' } }; if (n === 'kil_my_hosts') return { data: { hosts: [{ slug: 'crew', name: 'The Crew' }], current: o.current || null } }; return { data: o.refuse ? { error: 'not_your_profile' } : { slug: a.p_slug, host: a.p_host } }; } }; };
 
 test('off in production, on for QA by localhost or the device switch', async () => {
   const prod = page('https://keepitil.com/create-event');

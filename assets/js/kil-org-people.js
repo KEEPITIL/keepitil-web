@@ -70,6 +70,7 @@
     var doc = host.ownerDocument, mine = ++latest;
     function clear() { var old = doc.getElementById('orgPeople'); if (old) old.remove(); }
     return sb.auth.getSession().then(function (s) {
+      if (mine !== latest) return false;
       if (!(s && s.data && s.data.session)) { clear(); return false; }
       return sb.rpc('kil_org_people').then(function (r) {
         if (mine !== latest) return false;

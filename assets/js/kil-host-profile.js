@@ -17,8 +17,14 @@
     var el = win.document.getElementById('shows-list'); if (!el) return;
     var s = split(events, now == null ? Date.now() : now);
     function head(t) { return '<h3 class="hp-h" style="grid-column:1/-1;width:100%;margin:12px 0 4px">' + t + '</h3>'; }
-    function list(a) { return a.map(function (e) { return win.evFlyer(win.dbToEv(e, 'mine')); }).join(''); }
-    var h = (s.upcoming.length ? head('Upcoming') + list(s.upcoming) : '') + (s.past.length ? head('Past') + list(s.past) : '');
+    /* a past event offers no ticket button: it says Ended, with its year */
+    function card(e, ended) {
+      var o = win.dbToEv(e, 'mine');
+      if (ended) { o.tix = ''; o.tags = 'Ended · ' + new Date(e.starts_at).getFullYear(); }
+      return win.evFlyer(o);
+    }
+    function list(a, ended) { return a.map(function (e) { return card(e, ended); }).join(''); }
+    var h = (s.upcoming.length ? head('Upcoming') + list(s.upcoming, false) : '') + (s.past.length ? head('Past') + list(s.past, true) : '');
     el.innerHTML = h || '<div class="pf-empty">No events yet.</div>';
   }
   function install(win) {
